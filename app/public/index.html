@@ -36,6 +36,8 @@
 
   /* status strip */
   #status { grid-area:status; display:flex; gap:4px; align-items:center; flex-wrap:wrap; padding:5px 8px; }
+  #status .pill.bad { background:#4a1714; border-color:var(--bad); color:#ffd9d6; font-weight:700; }
+  #status .pill.warn { background:#463500; border-color:var(--warn); color:#ffe9b0; font-weight:700; }
   #pillRow { display:contents; }
   #pillRow.min .pill:not(.warn):not(.bad):not(.live) { display:none; }
   #health { cursor:pointer; color:inherit; }
@@ -255,7 +257,7 @@
 <div id="layout">
   <header id="status" class="panel">
     <button id="aboutBtn" type="button" aria-label="About and status" title="About and status" style="flex:none;background:none;border:0;padding:0;min-height:0;width:36px;height:36px;display:inline-flex;align-items:center;justify-content:center"><img data-logo width="28" height="28" alt=""></button>
-    <button id="health" class="pill" aria-expanded="false" title="Tap to show or hide the detail"><span class="dot"></span><span id="healthTxt">Checking…</span></button>
+    <button id="health" class="pill" aria-haspopup="dialog" title="Tap for what needs attention"><span class="dot"></span><span id="healthTxt">Checking…</span></button>
     <span id="pillRow" class="min">
     <span id="pMixer" class="pill"><span class="dot"></span><span>Mixer</span></span>
     <span id="pObs" class="pill"><span class="dot"></span><span>OBS</span></span>
@@ -502,7 +504,14 @@ $('wlList').addEventListener('click', async (e) => {
   await post(`/api/wireless/${b.dataset.wrx}/${b.dataset.wch}/mute/${b.dataset.wm === 'true' ? 'off' : 'on'}`)
 })
 document.querySelectorAll('#modeSeg button').forEach((b) => b.onclick = () => post('/api/mode/' + b.dataset.mode))
-$('health').onclick = () => { const h = $('health'); if (h.dataset.open) delete h.dataset.open; else h.dataset.open = '1'; h.setAttribute('aria-expanded', !!h.dataset.open); $('pillRow').classList.toggle('min', !h.dataset.open) }
+{ let hp = null, ht = null
+  const FIX = { pMixer: 'Check the mixer address on Devices, and that the mixer is on the same network.', pObs: 'Start OBS and turn on its WebSocket server (Tools menu), then check the address on Devices.', pWl: 'Open Wireless to see which receiver or battery needs attention.', pCam: 'Check the camera address on Devices. A red or grey light can also just mean it is on standby.', pZoom: 'The Zoom/Teams output is not running. Start it from its card if the show needs it.' }
+  const items = () => ['pMixer', 'pObs', 'pWl', 'pCam', 'pZoom'].map($).filter((e) => !e.hidden).map((e) => ({ id: e.id, level: e.classList.contains('bad') ? 'bad' : e.classList.contains('warn') ? 'warn' : 'ok', text: e.textContent.trim() }))
+  const hhtml = () => { const it = items(), order = { bad: 0, warn: 1, ok: 2 }, col = { bad: 'var(--bad)', warn: 'var(--warn)', ok: 'var(--ok)' }
+    it.sort((a, b) => order[a.level] - order[b.level])
+    const need = it.filter((x) => x.level !== 'ok').length
+    return `<h2 style="margin:0 0 4px;padding-right:34px;font-size:20px">${need ? need + ' thing' + (need > 1 ? 's need' : ' needs') + ' attention' : 'All systems OK'}</h2>` + it.map((x) => `<div style="display:flex;gap:10px;align-items:flex-start;padding:10px 0;border-top:1px solid var(--line)"><span style="flex:none;width:12px;height:12px;border-radius:50%;margin-top:5px;background:${col[x.level]}"></span><div><div style="font-weight:${x.level === 'ok' ? 400 : 700}">${esc(x.text)}</div>${x.level !== 'ok' ? `<div style="color:var(--muted);font-size:14px;margin-top:2px">${esc(FIX[x.id] || '')}</div>` : ''}</div></div>`).join('') + '<div style="margin-top:12px"><a href="/devices" style="color:var(--accent)">Open Devices</a></div>' }
+  $('health').onclick = () => { if (hp) return; hp = uiPanel('Status', hhtml(), { onClose: () => { hp = null; clearInterval(ht) } }); ht = setInterval(() => hp && hp.update(hhtml()), 1000) } }
 $('menuBtn').onclick = (e) => { e.stopPropagation(); $('menu').hidden = !$('menu').hidden }
 document.addEventListener('click', () => { $('menu').hidden = true })
 function pill(id, cls, text) { const e = $(id); e.className = 'pill ' + cls; e.lastElementChild.textContent = text }
@@ -544,7 +553,7 @@ function render(r) {
     const bad = ps.filter((e) => e.classList.contains('bad')).length, warn = ps.filter((e) => e.classList.contains('warn')).length
     const h = $('health'); h.className = 'pill ' + (bad ? 'bad' : warn ? 'warn' : 'ok')
     $('healthTxt').textContent = bad ? bad + ' problem' + (bad > 1 ? 's' : '') : warn ? warn + ' to check' : 'All systems OK'
-    $('pillRow').classList.toggle('min', !$('health').dataset.open) }
+    $('pillRow').classList.add('min') }
   $('tagDry').hidden = !r.mixer.dryRun
   $('tagReh').hidden = !r.show.rehearsal
   $('rehBtn').textContent = r.show.rehearsal ? 'End rehearsal' : 'Rehearse'

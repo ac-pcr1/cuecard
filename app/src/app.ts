@@ -36,6 +36,7 @@ export class App extends EventEmitter<{ actions: [Action[]] }> {
   }
 
   start(): void {
+    if (!this.opts.host) return // mixer not configured: nothing to connect to
     this.dlz.connect()
     this.timer = setInterval(() => this.tick(), this.opts.tickMs ?? 250)
   }

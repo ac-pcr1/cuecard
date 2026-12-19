@@ -2,7 +2,7 @@
  * Room config (room.json, or the file named by ROOM_CONFIG). Everything here is
  * site-specific: OBS address, Companion address, outputs, panic state, who may control.
  */
-import { readFileSync } from 'node:fs'
+import { readFileSync, writeFileSync, renameSync } from 'node:fs'
 import { DEFAULT_LOUDNESS, type LoudnessConfig } from '../engine/loudness.js'
 
 export type OutputKind = 'virtualcam' | 'stream' | 'record' | 'manual'
@@ -11,6 +11,8 @@ export type CompanionPress = { page: number; row: number; col: number }
 
 export type RoomConfig = {
   room: string
+  /** The mixer's address. Empty means not configured; DLZ_HOST / DLZ_PORT override. */
+  dlz: { host: string; port: number }
   obs: { url: string; password?: string }
   companion: { url: string }
   camera: { obsSource: string; label: string }
@@ -30,6 +32,7 @@ export type RoomConfig = {
 
 export const DEFAULT_ROOM: RoomConfig = {
   room: 'Room',
+  dlz: { host: '', port: 80 },
   obs: { url: 'ws://127.0.0.1:4455', password: '' },
   companion: { url: '' },
   camera: { obsSource: 'Camera', label: 'Camera' },
@@ -49,6 +52,7 @@ export function loadRoom(path: string): RoomConfig {
   const c: RoomConfig = {
     ...DEFAULT_ROOM,
     ...raw,
+    dlz: { ...DEFAULT_ROOM.dlz, ...raw.dlz },
     obs: { ...DEFAULT_ROOM.obs, ...raw.obs },
     companion: { ...DEFAULT_ROOM.companion, ...raw.companion },
     camera: { ...DEFAULT_ROOM.camera, ...raw.camera },
@@ -56,9 +60,39 @@ export function loadRoom(path: string): RoomConfig {
     loudness: { ...DEFAULT_ROOM.loudness, ...raw.loudness },
     control: { ...DEFAULT_ROOM.control, ...raw.control },
   }
+  if (process.env.DLZ_HOST) c.dlz.host = process.env.DLZ_HOST
+  if (process.env.DLZ_PORT) c.dlz.port = Number(process.env.DLZ_PORT)
   if (process.env.OBS_URL) c.obs.url = process.env.OBS_URL
   if (process.env.OBS_PASSWORD) c.obs.password = process.env.OBS_PASSWORD
   if (process.env.COMPANION_URL) c.companion.url = process.env.COMPANION_URL
   if (process.env.CONTROL_PIN) c.control = { ...c.control, remote: true, pin: process.env.CONTROL_PIN }
   return c
+}
+
+export type AddressEdit = { dlzHost?: string; dlzPort?: number; obsUrl?: string; companionUrl?: string }
+
+/** Write edited addresses into room.json, keeping every other key. Applied on the next start. */
+export function saveAddresses(path: string, a: AddressEdit): { ok: true } | { ok: false; reason: string } {
+  let raw: Record<string, any> = {}
+  try {
+    raw = JSON.parse(readFileSync(path, 'utf8'))
+  } catch (e) {
+    if ((e as NodeJS.ErrnoException).code !== 'ENOENT') return { ok: false, reason: `room config is not valid JSON: ${(e as Error).message}` }
+  }
+  if (a.dlzPort !== undefined && !(Number.isInteger(a.dlzPort) && a.dlzPort >= 1 && a.dlzPort <= 65535)) return { ok: false, reason: 'mixer port must be 1-65535' }
+  const obsUrl = a.obsUrl?.trim()
+  if (obsUrl !== undefined && obsUrl !== '' && !/^wss?:\/\/\S+$/.test(obsUrl)) return { ok: false, reason: 'OBS address must start with ws:// or wss://' }
+  const host = a.dlzHost?.trim()
+  if (host !== undefined && /[\s/]/.test(host)) return { ok: false, reason: 'mixer address must be a host name or IP, no spaces or slashes' }
+  if (host !== undefined) raw.dlz = { ...raw.dlz, host }
+  if (a.dlzPort !== undefined) raw.dlz = { ...raw.dlz, port: a.dlzPort }
+  if (obsUrl !== undefined) raw.obs = { ...raw.obs, url: obsUrl }
+  if (a.companionUrl !== undefined) raw.companion = { ...raw.companion, url: a.companionUrl.trim() }
+  try {
+    writeFileSync(path + '.tmp', JSON.stringify(raw, null, 2) + '\n')
+    renameSync(path + '.tmp', path)
+  } catch (e) {
+    return { ok: false, reason: (e as Error).message }
+  }
+  return { ok: true }
 }

@@ -69,7 +69,7 @@
     <div id="msg"></div>
   </section>
   <section class="panel">
-    <h2>Presets <span style="float:right;text-transform:none;letter-spacing:0"><label><input type="checkbox" id="editMode"> Rename / new picture</label> &nbsp; <label><input type="checkbox" id="saveMode"> Save mode</label></span></h2>
+    <h2>Presets <span style="float:right;text-transform:none;letter-spacing:0"><label><input type="checkbox" id="editMode"> Rename / new picture</label> &nbsp; <label><input type="checkbox" id="delMode"> Delete</label> &nbsp; <label><input type="checkbox" id="saveMode"> Save mode</label></span></h2>
     <div class="presets" id="presets"></div>
     <p class="muted" id="hint" style="font-size:13px">Tap a preset to recall it. Turn on Save mode to store the current view into a preset (it asks first).</p>
   </section>
@@ -158,11 +158,16 @@ document.querySelectorAll('[data-f]').forEach((b) => { const dir = Number(b.data
 for (const ev of ['blur', 'visibilitychange']) addEventListener(ev, () => { if (holder) holder.btn.dispatchEvent(new Event('pointercancel')) })
 $('homeBtn').onclick = async () => say(await post('/api/camera/home'), 'Home')
 $('af').onclick = async () => say(await post('/api/camera/autofocus/on'), 'Auto focus on')
-$('saveMode').onchange = () => { if ($('saveMode').checked) $('editMode').checked = false; $('presets').classList.toggle('saving', $('saveMode').checked) }
-$('editMode').onchange = () => { if ($('editMode').checked) { $('saveMode').checked = false; $('presets').classList.remove('saving') } }
+$('delMode').onchange = () => { if ($('delMode').checked) { $('saveMode').checked = false; $('editMode').checked = false; $('presets').classList.remove('saving') } }
+$('saveMode').onchange = () => { if ($('saveMode').checked) { $('editMode').checked = false; $('delMode').checked = false }; $('presets').classList.toggle('saving', $('saveMode').checked) }
+$('editMode').onchange = () => { if ($('editMode').checked) { $('saveMode').checked = false; $('delMode').checked = false; $('presets').classList.remove('saving') } }
 $('presets').addEventListener('click', async (e) => {
   const n = Number(e.target.dataset?.p)
   if (!n) return
+  if ($('delMode').checked) {
+    if (confirm(`Delete preset ${n}'s name and picture? (The camera keeps the position until you save over it.)`)) say(await post(`/api/camera/preset/${n}/delete`), `Preset ${n} cleared`)
+    await loadNames(); return
+  }
   if ($('editMode').checked) {
     const name = prompt(`Name for preset ${n} (leave empty to clear)`, presetNames[n] || ''); if (name !== null) say(await post(`/api/camera/preset/${n}/name`, { name }), 'Renamed')
     if (confirm(`Take a new preview picture for preset ${n} from the camera as it is now?`)) { const r = await post(`/api/camera/preset/${n}/snapshot`); say(r, 'New picture saved') }

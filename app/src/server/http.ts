@@ -19,7 +19,7 @@
  *   GET  /api/camera            camera status, last preset, presets, control
  *   POST /api/camera/move {pan,tilt,speed} | zoom {dir,speed} | focus {dir} | autofocus/(on|off) | home
  *   POST /api/camera/preset/:n/recall | /save {confirm:true, name?}
- *   GET  /api/camera/preset/:n.jpg   preview picture   POST /api/camera/preset/:n/name {name} | /snapshot
+ *   GET  /api/camera/preset/:n.jpg   preview picture   POST /api/camera/preset/:n/name {name} | /snapshot | /delete (clears our name and picture; the position stays on the camera)
  *   GET  /api/camera/groups | /api/camera/group/:id | /api/camera/position | /api/camera/presets   advanced (needs control: they show stream keys)
  *   POST /api/camera/group/:id {values} | /api/camera/goto {pan,tilt,zoom}
  *   GET  /api/wireless          receivers and channels (battery, RF, level, mute)
@@ -219,10 +219,11 @@ export function startHttp(app: App, room: Room, access: Access, port: number, ho
         if (path === '/api/camera/focus') { const d = dir((await body(req)).dir); return json(res, 200, d === null ? bad : cam.focus(d)) }
         if ((cm = /^\/api\/camera\/autofocus\/(on|off)$/.exec(path))) return json(res, 200, cam.autoFocus(cm[1] === 'on'))
         if (path === '/api/camera/home') return json(res, 200, cam.home())
-        if ((cm = /^\/api\/camera\/preset\/(\d{1,3})\/(name|snapshot)$/.exec(path))) {
+        if ((cm = /^\/api\/camera\/preset\/(\d{1,3})\/(name|snapshot|delete)$/.exec(path))) {
           const n = Number(cm[1])
           if (!Number.isInteger(n) || n < 1 || n > room.state().camera.presets) return json(res, 200, { ok: false, reason: 'no such preset' })
           if (cm[2] === 'name') { const b = await body(req); return json(res, 200, room.presetBook.setName(n, String(b.name ?? '')) ? { ok: true } : { ok: false, reason: 'could not save the name' }) }
+          if (cm[2] === 'delete') return json(res, 200, room.presetBook.clear(n) ? { ok: true } : { ok: false, reason: 'could not delete' })
           return json(res, 200, await room.snapshotPreset(n))
         }
         if (path === '/api/camera/goto') { const b = await body(req); return json(res, 200, await cam.goto({ pan: Number(b.pan), tilt: Number(b.tilt), zoom: Number(b.zoom) })) }

@@ -280,7 +280,7 @@
       <div class="crow"><button data-cz="1">Zoom +</button><button data-cz="-1">Zoom &minus;</button></div>
       <div class="crow"><button data-cf="-1">Focus near</button><button data-cf="1">Focus far</button><button id="cAf">Auto</button></div>
       <div class="crow"><span class="muted" style="font-size:12px">Speed</span><input id="cSpeed" type="range" min="1" max="12" value="6" style="flex:1"></div>
-      <div class="crow" style="justify-content:space-between"><span class="muted" style="font-size:12px">Presets</span><span style="font-size:12px"><label><input type="checkbox" id="cEdit" style="width:auto"> Rename</label> &nbsp; <label><input type="checkbox" id="cSave" style="width:auto"> Save mode</label></span></div>
+      <div class="crow" style="justify-content:space-between"><span class="muted" style="font-size:12px">Presets</span><span style="font-size:12px"><label><input type="checkbox" id="cEdit" style="width:auto"> Rename</label> &nbsp; <label><input type="checkbox" id="cDel" style="width:auto"> Delete</label> &nbsp; <label><input type="checkbox" id="cSave" style="width:auto"> Save mode</label></span></div>
       <div id="cPresets"></div>
       <div class="crow"><span id="cMsg" class="muted" style="font-size:12px;flex:1"></span><a href="/camera" class="muted" style="font-size:12px">all camera settings &#9654;</a></div>
     </div>
@@ -375,10 +375,15 @@ document.querySelectorAll('[data-cf]').forEach((b) => { const dir = Number(b.dat
   camHold(b, () => post('/api/camera/focus', { dir }), () => post('/api/camera/focus', { dir: 0 })) })
 $('cHome').onclick = async () => csay(await post('/api/camera/home'), 'Home')
 $('cAf').onclick = async () => csay(await post('/api/camera/autofocus/on'), 'Auto focus on')
-$('cSave').onchange = () => { if ($('cSave').checked) $('cEdit').checked = false; $('cPresets').classList.toggle('saving', $('cSave').checked) }
-$('cEdit').onchange = () => { if ($('cEdit').checked) { $('cSave').checked = false; $('cPresets').classList.remove('saving') } }
+$('cDel').onchange = () => { if ($('cDel').checked) { $('cSave').checked = false; $('cEdit').checked = false; $('cPresets').classList.remove('saving') } }
+$('cSave').onchange = () => { if ($('cSave').checked) { $('cEdit').checked = false; $('cDel').checked = false }; $('cPresets').classList.toggle('saving', $('cSave').checked) }
+$('cEdit').onchange = () => { if ($('cEdit').checked) { $('cSave').checked = false; $('cDel').checked = false; $('cPresets').classList.remove('saving') } }
 $('cPresets').addEventListener('click', async (e) => {
   const n = Number(e.target.closest('button')?.dataset.cp); if (!n) return
+  if ($('cDel').checked) {
+    if (confirm(`Delete preset ${n}'s name and picture? (The camera keeps the position until you save over it.)`)) csay(await post(`/api/camera/preset/${n}/delete`), `Preset ${n} cleared`)
+    return loadCamNames()
+  }
   if ($('cEdit').checked) {
     const name = prompt(`Name for preset ${n} (leave empty to clear)`, camNames[n] || ''); if (name !== null) csay(await post(`/api/camera/preset/${n}/name`, { name }), 'Renamed')
     if (confirm(`Take a new preview picture for preset ${n} from the camera as it is now?`)) csay(await post(`/api/camera/preset/${n}/snapshot`), 'New picture saved')

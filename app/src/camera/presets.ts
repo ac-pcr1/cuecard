@@ -3,7 +3,7 @@
  * Names live in state/camera-presets/names.json, pictures in 1.img, 2.img ... (small JPEGs
  * taken from the camera's OBS source at the moment a preset is saved or refreshed).
  */
-import { existsSync, mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 export class PresetBook {
@@ -47,6 +47,14 @@ export class PresetBook {
       const m = /^data:(image\/[a-z+]+);base64,(.+)$/.exec(readFileSync(join(this.dir, `${n}.img`), 'utf8'))
       return m ? { type: m[1].replace('jpg', 'jpeg'), data: Buffer.from(m[2], 'base64') } : null
     } catch { return null }
+  }
+
+  /** Forgets a preset's name and picture (the position itself stays on the camera). */
+  clear(n: number): boolean {
+    if (!this.ok(n)) return false
+    this.setName(n, '')
+    try { rmSync(join(this.dir, `${n}.img`), { force: true }) } catch { return false }
+    return true
   }
 
   /** When the picture was last taken (for cache-busting), or 0. */

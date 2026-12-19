@@ -30,3 +30,12 @@ test('preset names and pictures persist; ours beat the camera\'s; bad input is r
   b.setName(2, '')
   assert.equal(b.name(2), '')
 })
+
+test('clear forgets the name and picture', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'pb-'))
+  const b = new PresetBook(dir)
+  b.setName(4, 'Wide'); b.saveSnapshot(4, 'data:image/jpeg;base64,SlBFR0RBVEE=')
+  assert.ok(b.clear(4))
+  assert.equal(b.name(4), ''); assert.equal(b.snapshot(4), null); assert.equal(b.snapshotTime(4), 0)
+  assert.equal(new PresetBook(dir).name(4), '')
+})

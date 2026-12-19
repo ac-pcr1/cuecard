@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <title></title>
+<link rel="icon" type="image/svg+xml" href="/logo.svg">
 <script src="/brand.js"></script>
 <style>
   .keys { display:grid; grid-template-columns:repeat(3,52px); grid-auto-rows:auto; justify-content:center; gap:6px 14px; margin:6px 0; } .keys .kc { text-align:center; font-size:11px; white-space:nowrap; font-size:12px; color:var(--muted); } .keys button { width:52px; height:48px; padding:0; font-weight:700; font-size:18px; border-radius:10px; }
@@ -242,6 +243,7 @@
 <body class="watch">
 <div id="layout">
   <header id="status" class="panel">
+    <img data-logo width="28" height="28" alt="" style="flex:none" title="Cue Card">
     <button id="health" class="pill" aria-expanded="false" title="Tap to show or hide the detail"><span class="dot"></span><span id="healthTxt">Checking…</span></button>
     <span id="pillRow" class="min">
     <span id="pMixer" class="pill"><span class="dot"></span><span>Mixer</span></span>
@@ -530,6 +532,7 @@ function render(r) {
   // run of show
   const sh = r.show
   $('showName').textContent = sh.name
+  document.title = (window.BRAND || 'Cue Card') + (sh.name ? ' \u00b7 ' + sh.name : '')
   $('steps').innerHTML = sh.steps.map((s, i) => `<li data-i="${i}" class="${!sh.started ? (i === 0 ? 'nxt' : '') : i < sh.index ? 'done' : i === sh.index ? 'cur' : i === sh.index + 1 ? 'nxt' : ''}"><button type="button" class="stepBtn" aria-label="Step ${i + 1}: ${esc(s.title)}" ${sh.started && i === sh.index ? 'aria-current="step"' : ''}>
       <span class="n">${i + 1}</span><span class="t">${esc(s.title)}<div class="s">${[s.scene, s.camera ? 'cam ' + (camNames[s.camera] || s.camera) : '', s.durationMin ? s.durationMin + ' min' : '', ...Object.values(s.presenters || {}), s.cues?.length ? s.cues.length + ' cue' + (s.cues.length > 1 ? 's' : '') : ''].filter(Boolean).map(esc).join(' · ')}</div></span>
       <span class="light ${i === (sh.started ? sh.index : 0) || i === (sh.started ? sh.index : 0) + 1 ? sh.lights[i] : ''}" title="preflight"></span></button></li>`).join('')

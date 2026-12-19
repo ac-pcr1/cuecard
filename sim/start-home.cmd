@@ -1,0 +1,14 @@
+@echo off
+rem Home test rig: fake DLZ + fake OBS + the app, then opens the operator page.
+rem   start-home.cmd           use the fake OBS
+rem   start-home.cmd realobs   use real OBS on this PC instead (start OBS first)
+cd /d "%~dp0"
+if not exist node_modules call npm install
+if not exist "..\app\node_modules" (pushd ..\app & call npm install & popd)
+pushd ..\app & call npm run build & popd
+start "Fake DLZ" cmd /k node fake-dlz.mjs --talkers 2 --zoom --dead 3 --hot 2
+if /i not "%~1"=="realobs" start "Fake OBS" cmd /k node fake-obs.mjs
+timeout /t 2 /nobreak >nul
+start "Room control app" cmd /k "%~dp0app-against-sim.cmd"
+timeout /t 4 /nobreak >nul
+start "" http://localhost:8080/

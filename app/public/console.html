@@ -1,0 +1,394 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Console</title>
+<style>
+  :root { --bg:#101214; --panel:#1a1d21; --panel2:#23272c; --line:#33383f; --text:#e8eaed; --muted:#8b939c;
+    --ok:#2ea85f; --warn:#e0a000; --bad:#d9443a; --accent:#3b82f6; --live:#e5322d; --solo:#d9b400; }
+  * { box-sizing:border-box; }
+  html, body { margin:0; background:var(--bg); color:var(--text); font:15px/1.35 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  button, a.btn { font:inherit; color:inherit; background:var(--panel2); border:1px solid var(--line); border-radius:8px; padding:7px 11px; cursor:pointer; touch-action:manipulation; text-decoration:none; user-select:none; -webkit-user-select:none; }
+  button:active { filter:brightness(1.3); }
+  button:disabled, input:disabled, select:disabled { opacity:.4; cursor:default; }
+  select { font:inherit; color:var(--text); background:var(--bg); border:1px solid var(--line); border-radius:6px; padding:5px 7px; }
+  .muted { color:var(--muted); } .tab { font-variant-numeric:tabular-nums; }
+  .panel { background:var(--panel); border:1px solid var(--line); border-radius:10px; }
+  header { display:flex; gap:6px; align-items:center; flex-wrap:wrap; padding:8px; position:sticky; top:0; z-index:2; background:var(--bg); }
+  header h1 { font-size:17px; margin:0 6px 0 2px; }
+  .pill { display:inline-flex; align-items:center; gap:6px; padding:4px 10px; border-radius:999px; background:var(--panel2); border:1px solid var(--line); font-size:13px; }
+  .dot { width:9px; height:9px; border-radius:50%; background:var(--muted); }
+  .ok .dot { background:var(--ok); } .warn .dot { background:var(--warn); } .bad .dot { background:var(--bad); }
+  .tag { font-size:12px; font-weight:700; letter-spacing:.04em; padding:3px 8px; border-radius:6px; }
+  .tag.dry { background:#5a4500; color:#ffd666; } .tag.watch { background:#3a3f46; color:#cfd6de; } .tag.ctl { background:#14532d; color:#a7f3c6; }
+  #layer { margin-left:auto; }
+  main { padding:0 8px 8px; display:flex; flex-direction:column; gap:8px; }
+  h2 { font-size:13px; margin:0 0 6px; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); font-weight:600; }
+
+  /* strips */
+  #strips { display:flex; gap:6px; overflow-x:auto; padding:8px; }
+  .strip { flex:none; width:96px; display:flex; flex-direction:column; align-items:stretch; gap:5px; padding:6px; border-radius:8px; background:var(--panel2); border:1px solid var(--line); }
+  .strip.master { border-color:#555d68; }
+  .strip .name { font-weight:600; font-size:13px; text-align:center; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .strip .db { text-align:center; font-size:13px; }
+  .fwrap { display:flex; gap:4px; justify-content:center; height:190px; }
+  .meter { width:8px; background:#000; border-radius:3px; position:relative; overflow:hidden; }
+  .meter i { position:absolute; left:0; right:0; bottom:0; height:0; background:linear-gradient(to top, var(--ok) 70%, var(--warn) 88%, var(--bad)); }
+  input.fader { writing-mode:vertical-lr; direction:rtl; width:36px; height:100%; margin:0; accent-color:var(--accent); }
+  input.h { width:100%; margin:0; accent-color:var(--accent); }
+  .row { display:flex; gap:4px; } .row > * { flex:1; padding:6px 0; }
+  .lbl { font-size:11px; color:var(--muted); text-align:center; }
+  button.on.mute { background:#7a1d18; border-color:var(--bad); }
+  button.on.solo { background:#6b5800; border-color:var(--solo); }
+  button.on.p48 { background:#7a1d18; border-color:var(--bad); }
+  .chips { display:grid; grid-template-columns:1fr 1fr; gap:3px; }
+  .chips button { padding:3px 0; font-size:11px; }
+  .chips button.on { background:#1e3a8a; border-color:var(--accent); }
+
+  /* panels */
+  #grid { display:grid; grid-template-columns:repeat(auto-fit, minmax(300px, 1fr)); gap:8px; }
+  #grid > section { padding:10px; }
+  .pads { display:grid; grid-template-columns:repeat(3, 1fr); gap:6px; }
+  .pad { height:74px; border-radius:10px; font-weight:600; font-size:14px; display:flex; flex-direction:column; justify-content:center; align-items:center; border:2px solid var(--line); background:var(--panel2); }
+  .pad small { font-weight:400; font-size:11px; color:var(--muted); }
+  .pad.active { border-color:#fff; box-shadow:0 0 12px var(--pc, var(--accent)); }
+  .banks { display:grid; grid-template-columns:repeat(8, 1fr); gap:3px; margin-bottom:6px; }
+  .banks button { padding:5px 0; }
+  .banks button.on, .tog.on { background:#1e3a8a; border-color:var(--accent); }
+  .togs { display:grid; grid-template-columns:repeat(auto-fit, minmax(90px, 1fr)); gap:6px; margin-top:6px; }
+  .tog { padding:12px 6px; }
+  .tog.fx.on { background:#4c1d95; border-color:#a78bfa; }
+  .transport { display:flex; gap:6px; margin-top:8px; } .transport button { flex:1; padding:12px 0; font-size:18px; }
+  .bar { height:8px; background:#000; border-radius:4px; overflow:hidden; margin-top:6px; } .bar i { display:block; height:100%; width:0; background:var(--accent); }
+  .big { font-size:20px; font-weight:600; }
+  button.rec { background:#7a1d18; border-color:var(--bad); }
+  .recon { color:var(--live); }
+  .snaps { display:flex; flex-wrap:wrap; gap:6px; margin-top:6px; }
+  .snaps button.cur { border-color:var(--ok); }
+  body.watch .ctl, body.watch input.fader, body.watch input.h { pointer-events:none; opacity:.55; }
+  #toast { position:fixed; left:50%; bottom:16px; transform:translateX(-50%); background:#000d; padding:8px 14px; border-radius:8px; display:none; z-index:9; }
+  .note { font-size:12px; color:var(--muted); margin-top:6px; }
+</style>
+</head>
+<body class="watch">
+<header>
+  <a class="btn" href="/">&#9664; Room</a>
+  <h1>Console</h1>
+  <span id="pMixer" class="pill"><span class="dot"></span><span>Mixer</span></span>
+  <span id="tagDry" class="tag dry" hidden title="Changes are logged by the app and not sent to the mixer">MIXER DRY RUN</span>
+  <span id="tagMode" class="tag watch">WATCH ONLY</span>
+  <button id="unlockBtn" hidden>Unlock</button>
+  <label id="layer" class="muted">Faders:
+    <select id="layerSel">
+      <option value="main">Main mix</option>
+      <option value="aux.0">Phones 1 sends</option><option value="aux.1">Phones 2 sends</option>
+      <option value="aux.2">Phones 3 sends</option><option value="aux.3">Phones 4 sends</option>
+      <option value="fx.0">FX 1 sends</option><option value="fx.1">FX 2 sends</option>
+    </select>
+  </label>
+</header>
+<main>
+  <section class="panel" id="strips"></section>
+  <div id="grid">
+    <section class="panel">
+      <h2>Sample pads</h2>
+      <div class="banks" id="banks"></div>
+      <div class="pads" id="pads"></div>
+      <div class="togs">
+        <button class="ctl" id="stopPads">Stop all pads</button>
+        <button class="ctl tog" data-key="censorBleep">Censor</button>
+        <button class="ctl tog" data-key="autoDucking">Ducking</button>
+        <button class="ctl tog" data-key="ctrl.fade.enable">Fade</button>
+      </div>
+    </section>
+    <section class="panel">
+      <h2>FX</h2>
+      <div class="togs">
+        <button class="ctl tog fx" data-key="fx.rev.enabled">Reverb</button>
+        <button class="ctl tog fx" data-key="fx.del.enabled">Delay</button>
+        <button class="ctl tog fx" data-key="fx.phone.enabled">Telephone</button>
+        <button class="ctl tog fx" data-key="fx.voice.enabled">Voice</button>
+      </div>
+      <div style="margin-top:8px" class="muted">Voice mode
+        <select id="voiceMode" class="ctl"><option value="pitch">Pitch</option><option value="disguise">Disguise</option><option value="robot">Robot</option></select>
+      </div>
+      <div class="togs" id="fxReturns"></div>
+    </section>
+    <section class="panel">
+      <h2>Player</h2>
+      <div class="big" id="plName">&ndash;</div>
+      <div class="muted tab" id="plState">&ndash;</div>
+      <div class="bar"><i id="plBar"></i></div>
+      <div class="transport">
+        <button class="ctl" data-cmd="MEDIA_PREV" title="Previous">&#9198;</button>
+        <button class="ctl" data-cmd="MEDIA_PLAY" title="Play">&#9654;</button>
+        <button class="ctl" data-cmd="MEDIA_PAUSE" title="Pause">&#10074;&#10074;</button>
+        <button class="ctl" data-cmd="MEDIA_STOP" title="Stop">&#9632;</button>
+        <button class="ctl" data-cmd="MEDIA_NEXT" title="Next">&#9197;</button>
+      </div>
+    </section>
+    <section class="panel">
+      <h2>Recorder</h2>
+      <div class="big tab" id="recTime">0:00</div>
+      <div class="muted" id="recState">&ndash;</div>
+      <div class="transport">
+        <button class="ctl rec" id="recStart">&#9679; Rec</button>
+        <button class="ctl" id="recPause">Pause</button>
+        <button class="ctl" id="recStop">Stop</button>
+      </div>
+    </section>
+    <section class="panel">
+      <h2>Snapshots</h2>
+      <div>Current: <b id="snapCur">&ndash;</b></div>
+      <div class="snaps" id="snaps"></div>
+      <button class="ctl" id="snapList" style="margin-top:8px">Refresh list</button>
+      <div class="note">Loading a snapshot changes the whole mixer.</div>
+    </section>
+    <section class="panel">
+      <h2>Presenters</h2>
+      <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center">
+        <select id="presMic" style="width:auto"><option value="i.0">Mic 1</option><option value="i.1">Mic 2</option><option value="i.2">Mic 3</option><option value="i.3">Mic 4</option></select>
+        <input id="presName" placeholder="Name" maxlength="40" style="width:140px">
+        <button class="ctl" id="presSave">Save this mic</button>
+      </div>
+      <div class="snaps" id="presList"></div>
+      <div class="note">Saves the mic's gain, pan, EQ/comp/gate/de-ess on/off, comp threshold, ratio and makeup, and gate threshold under that name. Tap a name to load it onto the mic picked above. A run-of-show step can load it too.</div>
+    </section>
+  </div>
+</main>
+<div id="toast"></div>
+<script>
+const $ = (id) => document.getElementById(id)
+let C = null, control = false, pinAvailable = false
+let layer = 'main'
+const dragging = new Set()      // keys being moved right now: ignore pushes for them
+const sentAt = new Map()
+
+function toast(msg, ms = 2500) { const t = $('toast'); t.textContent = msg; t.style.display = 'block'; clearTimeout(toast.t); toast.t = setTimeout(() => t.style.display = 'none', ms) }
+async function post(path, body) {
+  const r = await fetch(path, { method:'POST', headers:{ 'content-type':'application/json' }, body: body === undefined ? undefined : JSON.stringify(body) })
+  const j = await r.json().catch(() => ({}))
+  if (r.status === 403) toast(j.reason || 'Watch only')
+  else if (j && j.ok === false) toast(j.reason || 'Refused')
+  else if (j && j.error) toast(j.error)
+  else if (j && j.dryRun) toast('Dry run: logged, not sent to the mixer', 1200)
+  return j
+}
+const set = (key, value) => post('/api/set', { key, value })
+const cmd = (c, args) => post('/api/cmd', { cmd: c, args })
+const mmss = (s) => s == null ? '–' : `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`
+const fmtDb = (v) => v == null ? '–' : v <= -95 ? '-∞' : (v > 0 ? '+' : '') + v.toFixed(1)
+function pill(id, cls, text) { const e = $(id); e.className = 'pill ' + cls; e.lastElementChild.textContent = text }
+function el(tag, attrs = {}, kids = []) {
+  const e = document.createElement(tag)
+  for (const [k, v] of Object.entries(attrs)) if (k === 'text') e.textContent = v; else if (k === 'cls') e.className = v; else e.setAttribute(k, v)
+  for (const c of kids) e.append(c)
+  return e
+}
+
+// ---- strips: built once per layout, updated in place ----------------------
+let builtFor = ''
+function faderKey(s) { return layer === 'main' ? `${s.id}.mix` : `${s.id}.${layer}.value` }
+function faderVal(s) {
+  if (layer === 'main') return s.mix
+  const [kind, n] = layer.split('.')
+  return kind === 'aux' ? s.aux[n].value : s.fx[n]
+}
+function visible(s) {
+  if (layer === 'main') return true
+  if (!['mic', 'player', 'virtual', 'samples'].includes(s.kind)) return false
+  if (layer.startsWith('fx') && s.kind === 'samples') return false
+  return faderVal(s) !== null
+}
+function buildStrips() {
+  const box = $('strips'); box.textContent = ''
+  const shown = C.strips.filter(visible)
+  if (!shown.length) box.append(el('div', { cls:'muted', text: layer === 'main' ? 'No channels yet (mixer not synced).' : 'The mixer reported no send levels for this layer.' }))
+  for (const s of shown) {
+    const card = el('div', { cls: 'strip' + (s.kind === 'master' ? ' master' : ''), 'data-id': s.id })
+    card.append(el('div', { cls:'name', text: s.label }))
+    const f = el('input', { type:'range', cls:'fader', min: layer === 'main' ? -60 : -60, max: layer === 'main' ? 6 : 10, step: 0.5 })
+    f.addEventListener('pointerdown', () => dragging.add(faderKey(s)))
+    f.addEventListener('pointerup', () => setTimeout(() => dragging.delete(faderKey(s)), 600))
+    f.addEventListener('input', () => {
+      const v = Number(f.value) <= -60 ? -96 : Number(f.value)
+      card.querySelector('.db').textContent = fmtDb(v)
+      const k = faderKey(s), t = Date.now()
+      if (t - (sentAt.get(k) ?? 0) > 60) { sentAt.set(k, t); set(k, v) }
+    })
+    f.addEventListener('change', () => set(faderKey(s), Number(f.value) <= -60 ? -96 : Number(f.value)))
+    card.append(el('div', { cls:'fwrap' }, [el('div', { cls:'meter' }, [el('i')]), f]))
+    card.append(el('div', { cls:'db tab', text:'–' }))
+    const row = el('div', { cls:'row' })
+    if (layer === 'main' || layer.startsWith('aux')) row.append(el('button', { cls:'ctl mute', 'data-act':'mute', text:'M' }))
+    if (layer === 'main' && s.solo !== null) row.append(el('button', { cls:'ctl solo', 'data-act':'solo', text:'S' }))
+    card.append(row)
+    if (layer === 'main' && s.pan !== null) {
+      const p = el('input', { type:'range', cls:'h pan', min:0, max:1, step:0.01, title:'Pan (double-click to centre)' })
+      p.addEventListener('input', () => set(`${s.id}.pan`, Number(p.value)))
+      p.addEventListener('dblclick', () => { p.value = 0.5; set(`${s.id}.pan`, 0.5) })
+      card.append(el('div', { cls:'lbl', text:'pan' }), p)
+    }
+    if (layer === 'main' && s.gain !== null) {
+      const g = el('input', { type:'range', cls:'h gain', min:0, max:80, step:1 })
+      g.addEventListener('change', () => set(`${s.id}.gain`, Number(g.value)))
+      card.append(el('div', { cls:'lbl gl', text:'gain' }), g)
+    }
+    if (layer === 'main' && (s.phantom !== null || Object.keys(s.bypass).length)) {
+      const chips = el('div', { cls:'chips' })
+      if (s.phantom !== null) chips.append(el('button', { cls:'ctl p48', 'data-act':'phantom', text:'48V' }))
+      for (const p of ['eq', 'comp', 'gate', 'ds']) if (p in s.bypass) chips.append(el('button', { cls:'ctl', 'data-act':'bp-' + p, text: p.toUpperCase(), title: 'Lit = in circuit; tap to bypass' }))
+      card.append(chips)
+    }
+    box.append(card)
+  }
+  builtFor = layer + '|' + shown.map((s) => s.id).join(',')
+}
+function updateStrips() {
+  const want = layer + '|' + C.strips.filter(visible).map((s) => s.id).join(',')
+  if (want !== builtFor) buildStrips()
+  for (const s of C.strips) {
+    const card = document.querySelector(`.strip[data-id="${s.id}"]`); if (!card) continue
+    const v = faderVal(s)
+    if (!dragging.has(faderKey(s))) {
+      card.querySelector('.fader').value = Math.max(-60, v ?? -60)
+      card.querySelector('.db').textContent = fmtDb(v)
+    }
+    const mute = card.querySelector('[data-act=mute]')
+    if (mute) mute.classList.toggle('on', layer === 'main' ? s.mute : s.aux[layer.split('.')[1]].mute)
+    card.querySelector('[data-act=solo]')?.classList.toggle('on', !!s.solo)
+    const pan = card.querySelector('.pan'); if (pan && s.pan !== null && document.activeElement !== pan) pan.value = s.pan
+    const gain = card.querySelector('.gain'); if (gain && s.gain !== null) { if (document.activeElement !== gain) gain.value = s.gain; card.querySelector('.gl').textContent = `gain ${s.gain} dB` }
+    card.querySelector('[data-act=phantom]')?.classList.toggle('on', !!s.phantom)
+    for (const p of ['eq', 'comp', 'gate', 'ds']) card.querySelector(`[data-act=bp-${p}]`)?.classList.toggle('on', s.bypass[p] === false)
+  }
+}
+$('strips').addEventListener('click', (e) => {
+  const b = e.target.closest('button[data-act]'); if (!b) return
+  const s = C.strips.find((x) => x.id === b.closest('.strip').dataset.id); if (!s) return
+  const act = b.dataset.act
+  if (act === 'mute') {
+    if (layer === 'main') set(`${s.id}.mute`, s.mute ? 0 : 1)
+    else { const n = layer.split('.')[1]; set(`${s.id}.aux.${n}.mute`, s.aux[n].mute ? 0 : 1) }
+  }
+  if (act === 'solo') set(`${s.id}.solo`, s.solo ? 0 : 1)
+  if (act === 'phantom') {
+    if (!s.phantom && !confirm(`Turn on 48 V phantom power on ${s.label}? Only for condenser mics.`)) return
+    set(`${s.id}.phantom`, s.phantom ? 0 : 1)
+  }
+  if (act.startsWith('bp-')) { const p = act.slice(3); set(`${s.id}.${p}.bypass`, s.bypass[p] ? 0 : 1) }
+})
+$('layerSel').onchange = () => { layer = $('layerSel').value; buildStrips(); updateStrips() }
+
+// ---- pads, FX, player, recorder, snapshots ---------------------------------
+for (let b = 0; b < 8; b++) $('banks').append(el('button', { cls:'ctl', 'data-bank': b, text: String(b + 1) }))
+$('banks').onclick = (e) => { const b = e.target.closest('[data-bank]'); if (b) set('bank', Number(b.dataset.bank)) }
+for (let i = 0; i < 6; i++) {
+  const p = el('button', { cls:'ctl pad', 'data-idx': i }, [el('span', { cls:'pn', text:`Pad ${i + 1}` }), el('small', { cls:'pm' })])
+  // press on touch-down, release on lift: FX pads are held, sample pads just fire
+  p.addEventListener('pointerdown', (e) => { e.preventDefault(); p.setPointerCapture(e.pointerId); p.dataset.down = '1'; cmd('PADPRSD', { idx: i, val: 1 }) })
+  const up = () => { if (p.dataset.down) { delete p.dataset.down; cmd('PADPRSD', { idx: i, val: 0 }) } }
+  p.addEventListener('pointerup', up); p.addEventListener('pointercancel', up)
+  $('pads').append(p)
+}
+$('stopPads').onclick = () => cmd('STOP_ACTIVE_PADS')
+document.querySelectorAll('.tog[data-key]').forEach((b) => b.onclick = () => set(b.dataset.key, b.classList.contains('on') ? 0 : 1))
+$('voiceMode').onchange = () => set('fx.voice.mode', $('voiceMode').value)
+$('fxReturns').onclick = (e) => {
+  const b = e.target.closest('[data-ret]'); if (!b) return
+  const r = C.fx.returns.find((x) => x.id === b.dataset.ret); set(`${r.id}.bypass`, r.bypass ? 0 : 1)
+}
+document.querySelectorAll('[data-cmd]').forEach((b) => b.onclick = () => cmd(b.dataset.cmd))
+$('recStart').onclick = () => cmd(C?.recorder.state === 'paused' ? 'REC_CONT' : 'REC_START')
+$('recPause').onclick = () => cmd('REC_PAUSE')
+$('recStop').onclick = () => { if (confirm('Stop and save the recording?')) cmd('REC_STOP') }
+$('snapList').onclick = () => cmd('SNAP_LIST')
+$('snaps').onclick = (e) => {
+  const b = e.target.closest('[data-snap]'); if (!b) return
+  if (confirm(`Load snapshot "${b.dataset.snap}"? This changes the whole mixer.`)) cmd('SNAP_LOAD', { name: b.dataset.snap })
+}
+$('unlockBtn').onclick = async () => {
+  const pin = prompt('Control PIN'); if (!pin) return
+  const r = await post('/api/unlock', { pin })
+  if (r.ok) { toast('Control unlocked on this device'); refresh() }
+}
+
+function render(c) {
+  C = c
+  const mx = c.status
+  pill('pMixer', mx === 'ready' ? 'ok' : mx === 'disconnected' ? 'bad' : 'warn', mx === 'ready' ? `Mixer OK (${c.model})` : 'Mixer ' + mx)
+  $('tagDry').hidden = !c.dryRun
+  document.body.classList.toggle('watch', !control)
+  $('tagMode').className = 'tag ' + (control ? 'ctl' : 'watch'); $('tagMode').textContent = control ? 'CONTROL' : 'WATCH ONLY'
+  $('unlockBtn').hidden = control || !pinAvailable
+  updateStrips()
+  document.querySelectorAll('#banks [data-bank]').forEach((b) => b.classList.toggle('on', Number(b.dataset.bank) === c.pads.bank))
+  for (const p of c.pads.pads) {
+    const b = document.querySelector(`.pad[data-idx="${p.idx}"]`)
+    b.querySelector('.pn').textContent = p.name
+    b.querySelector('.pm').textContent = p.mode === 'fx' ? 'FX hit (hold)' : p.mode === 'control' ? 'control' : ''
+    b.classList.toggle('active', p.active)
+    b.style.setProperty('--pc', p.color || 'var(--accent)'); b.style.borderColor = p.active ? '#fff' : (p.color || '')
+  }
+  const togs = { 'censorBleep': c.controls.censor, 'autoDucking': c.controls.ducking, 'ctrl.fade.enable': c.controls.fade,
+    'fx.rev.enabled': c.fx.reverb, 'fx.del.enabled': c.fx.delay, 'fx.phone.enabled': c.fx.phone, 'fx.voice.enabled': c.fx.voice }
+  document.querySelectorAll('.tog[data-key]').forEach((b) => { const v = togs[b.dataset.key]; b.classList.toggle('on', !!v); b.title = v === null ? 'Not reported by the mixer' : '' })
+  if (c.fx.voiceMode && document.activeElement !== $('voiceMode')) $('voiceMode').value = c.fx.voiceMode
+  $('fxReturns').textContent = ''
+  for (const r of c.fx.returns) $('fxReturns').append(el('button', { cls:'ctl tog' + (r.bypass === false ? ' on' : ''), 'data-ret': r.id, text: `${r.id === 'f.0' ? 'FX 1' : 'FX 2'}${r.type ? ' ' + r.type : ''}: ${r.bypass ? 'bypassed' : 'on'}` }))
+  const pl = c.player
+  $('plName').textContent = pl.name || 'No track'
+  $('plState').textContent = `${pl.state ?? '–'}  ${mmss(pl.pos)} / ${mmss(pl.length)}`
+  $('plBar').style.width = pl.length ? Math.min(100, (pl.pos ?? 0) / pl.length * 100) + '%' : '0'
+  const rc = c.recorder
+  $('recTime').textContent = mmss(rc.time ?? 0)
+  $('recTime').classList.toggle('recon', rc.state === 'recording')
+  $('recState').textContent = (rc.state ?? '–') + (rc.file ? ` · ${rc.file}` : '')
+  $('snapCur').textContent = c.snapshots.current || '–'
+  $('snaps').textContent = ''
+  for (const n of c.snapshots.list) $('snaps').append(el('button', { cls:'ctl' + (n === c.snapshots.current ? ' cur' : ''), 'data-snap': n, text: n }))
+  if (!c.snapshots.list.length) $('snaps').append(el('span', { cls:'muted', text:'Tap Refresh list to ask the mixer.' }))
+}
+function meters(lv) {
+  for (const card of document.querySelectorAll('.strip')) {
+    const l = lv[card.dataset.id]; if (!l) continue
+    const db = l.post ?? l.gain ?? l.pre
+    card.querySelector('.meter i').style.height = Math.max(0, Math.min(100, (db + 60) / 60 * 100)) + '%'
+  }
+}
+let presenters = []
+function renderPresenters() {
+  $('presList').textContent = ''
+  for (const n of presenters) $('presList').append(el('button', { cls:'ctl', 'data-pres': n, text: n }))
+  if (!presenters.length) $('presList').append(el('span', { cls:'muted', text:'None saved yet.' }))
+}
+async function loadPresenters() { try { presenters = (await fetch('/api/room').then((r) => r.json())).presenters || []; renderPresenters() } catch {} }
+$('presSave').onclick = async () => {
+  const name = $('presName').value.trim(); if (!name) return toast('Type a name first')
+  if (presenters.includes(name) && !confirm(`Replace the saved settings for "${name}"?`)) return
+  const r = await post('/api/presenters/save', { name, ch: $('presMic').value })
+  if (r.ok) { toast(`Saved ${name}`); loadPresenters() }
+}
+$('presList').onclick = async (e) => {
+  const b = e.target.closest('[data-pres]'); if (!b) return
+  const mic = $('presMic').selectedOptions[0].textContent
+  if (!confirm(`Load "${b.dataset.pres}" onto ${mic}?`)) return
+  const r = await post('/api/presenters/load', { name: b.dataset.pres, ch: $('presMic').value })
+  if (r.ok) toast(r.dryRun ? 'Dry run: logged, not sent to the mixer' : `Loaded ${b.dataset.pres} on ${mic}`)
+}
+async function refresh() {
+  loadPresenters()
+  const w = await fetch('/api/whoami').then((r) => r.json())
+  control = w.control; pinAvailable = w.pinAvailable
+  render(await fetch('/api/console').then((r) => r.json()))
+}
+const es = new EventSource('/api/events')
+es.addEventListener('console', (e) => render(JSON.parse(e.data)))
+es.addEventListener('meters', (e) => meters(JSON.parse(e.data)))
+es.addEventListener('status', () => refresh())
+es.onerror = () => pill('pMixer', 'bad', 'App not reachable')
+refresh()
+</script>
+</body>
+</html>

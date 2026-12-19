@@ -1,0 +1,10 @@
+{
+  "name": "Presenter plus Zoom guest",
+  "steps": [
+    { "id": "pre", "title": "Pre-show holding", "scene": "Holding", "profile": "default", "needs": ["zoom"], "notes": "Start Zoom/Teams output. Join the call, check the guest hears the room (mix-minus) and the room hears the guest." },
+    { "id": "welcome", "title": "Welcome", "scene": "Presenter", "durationMin": 2, "needs": ["zoom"] },
+    { "id": "guest", "title": "Zoom guest", "scene": "Presenter + Zoom", "durationMin": 15, "needs": ["zoom"], "notes": "Guest on the room screens. Keep presenter mic open for questions." },
+    { "id": "qa", "title": "Q&A", "scene": "Presenter + Zoom", "durationMin": 10, "needs": ["zoom"] },
+    { "id": "close", "title": "Close and holding", "scene": "Holding", "notes": "Stop Zoom/Teams output after the guest leaves." }
+  ]
+}

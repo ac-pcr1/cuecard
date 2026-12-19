@@ -1,0 +1,65 @@
+/**
+ * DLZ room control: auto-mix for the Mackie DLZ Creator, OBS outputs and previews,
+ * run of show, and a LAN operator page.
+ *
+ *   DLZ_HOST=192.168.10.50 node dist/src/main.js
+ *
+ * Env:
+ *   DLZ_HOST       mixer IP (required)
+ *   DLZ_PORT       default 80
+ *   DLZ_DRY_RUN    default 1: compute and log mixer writes, never send them. Set 0 only after the probe.
+ *   DLZ_PROFILE    profile to load at start (profiles/<name>.json), default "default"
+ *   HTTP_PORT      web page / API port, default 8080
+ *   HTTP_HOST      bind address, default 0.0.0.0 (all interfaces, so phones and tablets on the LAN can watch)
+ *   ROOM_CONFIG    room config file, default room.json
+ *   OBS_URL, OBS_PASSWORD, COMPANION_URL   override room.json
+ *   CONTROL_PIN    turn on control from other devices with this PIN (4+ characters)
+ */
+import { readFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
+import { dirname, join, resolve } from 'node:path'
+import { networkInterfaces } from 'node:os'
+import { App } from './app.js'
+import { startHttp } from './server/http.js'
+import { Access } from './server/access.js'
+import { loadRoom } from './room/config.js'
+import { Room } from './room/room.js'
+
+const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..')
+const version = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')).version as string
+const host = process.env.DLZ_HOST
+if (!host) {
+  console.error('Set DLZ_HOST to the mixer IP (Settings -> Network on the mixer).')
+  process.exit(1)
+}
+const log = (msg: string) => console.log(new Date().toISOString(), msg)
+const dryRun = process.env.DLZ_DRY_RUN !== '0'
+const profilesDir = join(root, 'profiles')
+const app = new App({ host, port: Number(process.env.DLZ_PORT ?? 80), dryRun, profilesDir })
+const config = loadRoom(resolve(process.env.ROOM_CONFIG ?? join(root, 'room.json')))
+const room = new Room(app, config, profilesDir, join(root, 'shows'), log)
+room.version = version
+const access = new Access(config.control)
+
+app.start()
+room.start()
+app.dlz.once('ready', () => {
+  app.loadProfile(process.env.DLZ_PROFILE ?? 'default').catch((e) => console.error('profile:', e.message))
+})
+const httpPort = Number(process.env.HTTP_PORT ?? 8080)
+const httpHost = process.env.HTTP_HOST ?? '0.0.0.0'
+startHttp(app, room, access, httpPort, httpHost, join(root, 'public'))
+
+const lan = Object.values(networkInterfaces()).flat().filter((i) => i && i.family === 'IPv4' && !i.internal).map((i) => i!.address)
+log(`mixer ${host}:${process.env.DLZ_PORT ?? 80} ${dryRun ? '(DRY RUN: no writes reach the mixer)' : '(LIVE)'}; OBS ${config.obs.url}; Companion ${config.companion.url || 'not set'}`)
+log(`room control ${version}`)
+log(`operator page: http://localhost:${httpPort}/  (this machine: full control)`)
+for (const a of httpHost === '0.0.0.0' ? lan : [httpHost]) log(`other devices: http://${a}:${httpPort}/  (${config.control.remote ? 'watch; unlock with PIN' : 'watch only'})`)
+
+const shutdown = () => {
+  room.stop()
+  app.stop()
+  process.exit(0)
+}
+process.on('SIGINT', shutdown)
+process.on('SIGTERM', shutdown)

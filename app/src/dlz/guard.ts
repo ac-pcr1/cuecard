@@ -1,0 +1,198 @@
+/**
+ * Write guard: the only path from the app to the mixer.
+ * - allow-list of key patterns and commands (no settings.*, no formatting, no firmware, no reset,
+ *   no delete, no Bluetooth pairing, no lock)
+ * - clamps per parameter, argument checks per command
+ * - per-key rate limit with coalescing (latest value wins)
+ *
+ * Every entry says where it comes from, so the Monday probe knows what to check:
+ *   module  = read in bitfocus/companion-module-mackie-dlzcreator v1.2 source (its author reports
+ *             reads on build 1731; writes are "server readback", not proven hardware behaviour)
+ *   notes   = Oulsen/DLZ-Creator-Modded reverse-engineering notes
+ *   guess   = our own inference, not seen anywhere
+ * Nothing here has been confirmed on AC's mixer yet.
+ */
+
+export type Value = number | string
+export type Source = 'module' | 'notes' | 'guess'
+
+export type KeyRule = {
+  re: RegExp
+  what: string
+  source: Source
+  clamp?: (v: number) => number
+  /** String-valued key: only these values. */
+  str?: readonly string[]
+}
+
+const bool = (v: number) => (v ? 1 : 0)
+const range = (lo: number, hi: number) => (v: number) => Math.min(hi, Math.max(lo, v))
+const STRIP = String.raw`(i\.[0-3]|p\.[0-2]|v\.[0-1]|a\.[0-3]|f\.[0-1]|s|m)`
+const SRC = String.raw`(i\.[0-3]|p\.[0-2]|v\.[0-1]|s)` // channels that feed aux/FX sends
+const CH = String.raw`(i\.[0-3]|p\.[0-2]|v\.[0-1])`
+const k = (s: string) => new RegExp(`^${s}$`)
+
+export const KEY_RULES: KeyRule[] = [
+  // --- basic (auto-mix loop uses these) ---
+  { re: k(`${STRIP}\\.mix`), what: 'fader, dB (clamped to +6)', source: 'module', clamp: range(-96, 6) },
+  { re: k(`${STRIP}\\.mute`), what: 'mute', source: 'module', clamp: bool },
+  { re: /^i\.[0-3]\.gain$/, what: 'preamp gain, 0-80 dB', source: 'module', clamp: (v) => Math.round(range(0, 80)(v)) },
+  { re: /^amix$/, what: 'AutoMix on/off', source: 'module', clamp: bool },
+  { re: /^i\.[0-3]\.amix$/, what: 'mic assigned to AutoMix', source: 'module', clamp: bool },
+  { re: /^i\.[0-3]\.amixweight$/, what: 'AutoMix weight (range unknown)', source: 'guess' },
+  { re: /^i\.[0-3]\.autogain$/, what: 'start auto gain', source: 'module', clamp: () => 1 },
+  // --- advanced console ---
+  { re: k(`${SRC}\\.solo`), what: 'solo (master solo is refused by the mixer)', source: 'module', clamp: bool },
+  { re: k(`${CH}\\.pan`), what: 'pan, 0 left .. 0.5 centre .. 1 right', source: 'module', clamp: range(0, 1) },
+  { re: /^i\.[0-3]\.phantom$/, what: '48 V phantom power', source: 'module', clamp: bool },
+  { re: k(`${CH}\\.(eq|comp|gate)\\.bypass`), what: 'EQ / compressor / gate bypass', source: 'module', clamp: bool },
+  { re: /^i\.[0-3]\.ds\.bypass$/, what: 'de-esser bypass', source: 'module', clamp: bool },
+  // presenter profiles: compressor and gate settings (ranges from the Companion module's controls)
+  { re: /^i\.[0-3]\.comp\.thresh$/, what: 'compressor threshold, -60 to 0 dB', source: 'module', clamp: range(-60, 0) },
+  { re: /^i\.[0-3]\.comp\.ratio$/, what: 'compressor ratio, 1 to 20', source: 'module', clamp: range(1, 20) },
+  { re: /^i\.[0-3]\.comp\.gain$/, what: 'compressor make-up gain, 0 to 24 dB', source: 'module', clamp: range(0, 24) },
+  { re: /^i\.[0-3]\.gate\.thresh$/, what: 'gate threshold, -60 to 0 dB', source: 'module', clamp: range(-60, 0) },
+  { re: k(`${SRC}\\.aux\\.[0-3]\\.value`), what: 'aux (headphone) send, dB', source: 'module', clamp: range(-96, 10) },
+  { re: k(`${SRC}\\.aux\\.[0-3]\\.mute`), what: 'aux send mute', source: 'module', clamp: bool },
+  { re: k(`${CH}\\.fx\\.[0-1]\\.value`), what: 'FX send, dB', source: 'module', clamp: range(-96, 10) },
+  { re: /^f\.[0-1]\.bypass$/, what: 'FX return bypass', source: 'module', clamp: bool },
+  { re: /^fx\.(rev|del|phone|voice)\.enabled$/, what: 'FX channel: reverb / delay / telephone / voice on', source: 'module', clamp: bool },
+  { re: /^fx\.voice\.mode$/, what: 'voice FX mode', source: 'module', str: ['pitch', 'disguise', 'robot'] },
+  { re: /^censorBleep$/, what: 'censor bleep on/off', source: 'module', clamp: bool },
+  { re: /^autoDucking$/, what: 'auto-ducking on/off', source: 'module', clamp: bool },
+  { re: /^ctrl\.fade\.enable$/, what: 'fade on/off', source: 'module', clamp: bool },
+  { re: /^bank$/, what: 'sample pad bank, 0-7', source: 'module', clamp: (v) => Math.round(range(0, 7)(v)) },
+]
+
+/**
+ * Read-only keys the console shows. The app never writes these; listed for the probe.
+ */
+export const READ_KEYS: Array<{ key: string; what: string; source: Source }> = [
+  { key: 'B.<bank>.<pad>.name', what: 'pad name', source: 'module' },
+  { key: 'B.<bank>.<pad>.active', what: 'pad playing / held', source: 'module' },
+  { key: 'B.<bank>.<pad>.mode', what: 'pad mode: 0 sample, 1 control, 2 FX', source: 'module' },
+  { key: 'B.<bank>.<pad>.colorhex', what: 'pad colour', source: 'notes' },
+  { key: 'player.state', what: '0 closed, 1 error, 2 stop, 3 play, 4 loop, 5 pause', source: 'module' },
+  { key: 'player.name', what: 'current track', source: 'module' },
+  { key: 'player.pos / player.length', what: 'position and length (units unknown: seconds assumed)', source: 'guess' },
+  { key: 'recState', what: '0 ready, 1 recording, 2 paused, 3 saving, 4 saved, 5 full', source: 'module' },
+  { key: 'recTime / recFile', what: 'recording time (seconds assumed) and file name', source: 'guess' },
+  { key: 'snapshot', what: 'current snapshot name', source: 'module' },
+  { key: 'f.<n>.fxtype', what: 'FX return type: 0 reverb, 1 delay, 2 telephone, 3 voice', source: 'module' },
+]
+
+export type CommandRule = {
+  what: string
+  source: Source
+  /** Read-only: allowed even in dry run, because it changes nothing on the mixer. */
+  read?: boolean
+  /** Returns cleaned args, or a reason string when refused. */
+  args?: (a: Record<string, unknown>) => Record<string, unknown> | string
+}
+
+const int = (v: unknown, lo: number, hi: number) => (typeof v === 'number' && Number.isInteger(v) && v >= lo && v <= hi ? v : null)
+
+export const COMMAND_RULES: Record<string, CommandRule> = {
+  INIT: { what: 'read the whole state', source: 'module', read: true },
+  SNAP_LIST: { what: 'list snapshots (reply shape not seen: we guess an array of names)', source: 'module', read: true },
+  SNAP_LOAD: {
+    what: 'recall a snapshot by name',
+    source: 'module',
+    args: (a) => (typeof a.name === 'string' && a.name.length > 0 && a.name.length <= 64 ? { name: a.name } : 'snapshot name required'),
+  },
+  AUTO_GAIN_STOP: { what: 'stop auto gain', source: 'module' },
+  PADPRSD: {
+    what: 'pad press (val 1) / release (val 0); idx 0-5 within the current bank',
+    source: 'module',
+    args: (a) => {
+      const idx = int(a.idx, 0, 5), val = int(a.val, 0, 1)
+      return idx === null || val === null ? 'pad idx 0-5 and val 0 or 1 required' : { idx, val }
+    },
+  },
+  STOP_ACTIVE_PADS: { what: 'stop every playing pad', source: 'module' },
+  MEDIA_PLAY: { what: 'player play', source: 'module' },
+  MEDIA_PAUSE: { what: 'player pause', source: 'module' },
+  MEDIA_STOP: { what: 'player stop', source: 'module' },
+  MEDIA_NEXT: { what: 'player next track', source: 'module' },
+  MEDIA_PREV: { what: 'player previous track', source: 'module' },
+  REC_START: { what: 'start recording to SD/USB', source: 'module' },
+  REC_PAUSE: { what: 'pause recording', source: 'module' },
+  REC_CONT: { what: 'continue a paused recording', source: 'module' },
+  REC_STOP: { what: 'stop and save the recording', source: 'module' },
+}
+
+/** Commands the app may send. Everything else (FORMAT_*, FACTORY_RESET, FIRMWARE_*, *_DELETE, BT_*) is refused. */
+export const ALLOWED_COMMANDS = new Set(Object.keys(COMMAND_RULES))
+
+export function checkWrite(key: string, value: Value): { ok: true; value: Value } | { ok: false; reason: string } {
+  const rule = KEY_RULES.find((r) => r.re.test(key))
+  if (!rule) return { ok: false, reason: `key not allowed: ${key}` }
+  if (rule.str) {
+    return typeof value === 'string' && rule.str.includes(value)
+      ? { ok: true, value }
+      : { ok: false, reason: `${key} must be one of ${rule.str.join(', ')}` }
+  }
+  if (typeof value !== 'number' || !Number.isFinite(value)) return { ok: false, reason: `non-numeric value for ${key}` }
+  return { ok: true, value: rule.clamp ? rule.clamp(value) : value }
+}
+
+export function checkCommand(
+  cmd: string,
+  args: Record<string, unknown> = {},
+): { ok: true; args?: Record<string, unknown>; read: boolean } | { ok: false; reason: string } {
+  const rule = Object.hasOwn(COMMAND_RULES, cmd) ? COMMAND_RULES[cmd] : undefined
+  if (!rule) return { ok: false, reason: `command not allowed: ${cmd}` }
+  const read = !!rule.read
+  if (!rule.args) return { ok: true, read }
+  const r = rule.args(args ?? {})
+  return typeof r === 'string' ? { ok: false, reason: r } : { ok: true, args: r, read }
+}
+
+/** Coalesces writes per key and releases at most one per key per `minIntervalMs`. */
+export class WriteQueue {
+  private pending = new Map<string, Value>()
+  private lastSent = new Map<string, number>()
+  private timer: NodeJS.Timeout | null = null
+
+  constructor(
+    private send: (batch: Record<string, Value>) => void,
+    private minIntervalMs = 100,
+    private now: () => number = Date.now,
+  ) {}
+
+  enqueue(key: string, value: Value): { ok: boolean; reason?: string } {
+    const c = checkWrite(key, value)
+    if (!c.ok) return { ok: false, reason: c.reason }
+    this.pending.set(key, c.value)
+    this.schedule()
+    return { ok: true }
+  }
+
+  flush(): void {
+    const t = this.now()
+    const batch: Record<string, Value> = {}
+    for (const [k, v] of this.pending) {
+      if (t - (this.lastSent.get(k) ?? 0) >= this.minIntervalMs) {
+        batch[k] = v
+        this.lastSent.set(k, t)
+        this.pending.delete(k)
+      }
+    }
+    if (Object.keys(batch).length) this.send(batch)
+    if (this.pending.size) this.schedule()
+  }
+
+  private schedule(): void {
+    if (this.timer) return
+    this.timer = setTimeout(() => {
+      this.timer = null
+      this.flush()
+    }, this.minIntervalMs / 2)
+  }
+
+  stop(): void {
+    if (this.timer) clearTimeout(this.timer)
+    this.timer = null
+    this.pending.clear()
+  }
+}

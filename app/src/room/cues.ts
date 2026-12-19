@@ -1,0 +1,97 @@
+/**
+ * Mixer cues for run-of-show steps, one per line, e.g.
+ *   pad 1 3            sample pad 3 in bank 1 (press and release)
+ *   stop pads
+ *   snapshot Lunch talk
+ *   mute mic2 | unmute mic2        mic1-4, player1-3, samples, main, or a key like i.1
+ *   fx reverb on | fx voice off    reverb, delay, phone, voice
+ *   player play | pause | stop | next | prev
+ *   rec start | pause | stop
+ *   set i.0.comp.thresh -18        any key the guard allows
+ * Everything still goes through the write guard.
+ */
+import { checkWrite } from '../dlz/guard.js'
+
+export type Cue =
+  | { kind: 'pad'; bank: number; idx: number }
+  | { kind: 'stoppads' }
+  | { kind: 'snapshot'; name: string }
+  | { kind: 'set'; key: string; value: number | string }
+  | { kind: 'cmd'; cmd: string }
+
+const CH: Record<string, string> = {
+  mic1: 'i.0', mic2: 'i.1', mic3: 'i.2', mic4: 'i.3', player1: 'p.0', player2: 'p.1', player3: 'p.2', samples: 's', main: 'm',
+}
+const FX: Record<string, string> = { reverb: 'rev', delay: 'del', phone: 'phone', telephone: 'phone', voice: 'voice' }
+const PLAYER: Record<string, string> = { play: 'MEDIA_PLAY', pause: 'MEDIA_PAUSE', stop: 'MEDIA_STOP', next: 'MEDIA_NEXT', prev: 'MEDIA_PREV' }
+const REC: Record<string, string> = { start: 'REC_START', pause: 'REC_PAUSE', stop: 'REC_STOP' }
+
+export function parseCue(line: string): Cue | string {
+  const t = line.trim().replace(/\s+/g, ' ')
+  const [w0 = '', w1 = '', w2 = ''] = t.toLowerCase().split(' ')
+  const ch = (w: string) => CH[w] ?? (/^(i\.[0-3]|p\.[0-2]|v\.[0-1]|a\.[0-3]|f\.[0-1]|s|m)$/.test(w) ? w : null)
+  switch (w0) {
+    case 'pad': {
+      const bank = Number(w1), idx = Number(w2)
+      if (!(Number.isInteger(bank) && bank >= 1 && bank <= 8 && Number.isInteger(idx) && idx >= 1 && idx <= 6)) return 'pad needs a bank 1-8 and a pad 1-6, e.g. "pad 1 3"'
+      return { kind: 'pad', bank: bank - 1, idx: idx - 1 }
+    }
+    case 'stop': return w1 === 'pads' ? { kind: 'stoppads' } : 'did you mean "stop pads"?'
+    case 'snapshot': {
+      const name = t.slice('snapshot '.length).trim()
+      return name && name.length <= 64 ? { kind: 'snapshot', name } : 'snapshot needs a name'
+    }
+    case 'mute': case 'unmute': {
+      const c = ch(w1)
+      return c ? { kind: 'set', key: `${c}.mute`, value: w0 === 'mute' ? 1 : 0 } : `unknown channel "${w1}" (mic1-4, player1-3, samples, main)`
+    }
+    case 'fx': {
+      if (!FX[w1] || !['on', 'off'].includes(w2)) return 'fx needs reverb, delay, phone or voice, then on or off'
+      return { kind: 'set', key: `fx.${FX[w1]}.enabled`, value: w2 === 'on' ? 1 : 0 }
+    }
+    case 'player': return PLAYER[w1] ? { kind: 'cmd', cmd: PLAYER[w1] } : 'player needs play, pause, stop, next or prev'
+    case 'rec': return REC[w1] ? { kind: 'cmd', cmd: REC[w1] } : 'rec needs start, pause or stop'
+    case 'set': {
+      const key = t.split(' ')[1] ?? ''
+      const raw = t.split(' ').slice(2).join(' ')
+      if (!key || raw === '') return 'set needs a key and a value'
+      const value = /^-?\d+(\.\d+)?$/.test(raw) ? Number(raw) : raw
+      const g = checkWrite(key, value) // refuse at edit time what the guard would refuse at show time
+      return g.ok ? { kind: 'set', key, value } : `set ${key}: ${g.reason}`
+    }
+    default: return `unknown cue "${w0}"`
+  }
+}
+
+export function describeCue(c: Cue): string {
+  switch (c.kind) {
+    case 'pad': return `Pad ${c.idx + 1} (bank ${c.bank + 1})`
+    case 'stoppads': return 'Stop pads'
+    case 'snapshot': return `Snapshot ${c.name}`
+    case 'set': return `${c.key} = ${c.value}`
+    case 'cmd': return c.cmd
+  }
+}
+
+export interface CueTarget {
+  set(key: string, value: number | string): { ok: boolean; reason?: string }
+  command(cmd: string, args?: Record<string, unknown>): { ok: boolean; reason?: string }
+}
+
+export async function runCue(c: Cue, t: CueTarget, wait = (ms: number) => new Promise((r) => setTimeout(r, ms))) {
+  switch (c.kind) {
+    case 'pad': {
+      const b = t.set('bank', c.bank)
+      if (!b.ok) return b
+      await wait(150) // let the bank change land before the press
+      const r = t.command('PADPRSD', { idx: c.idx, val: 1 })
+      if (!r.ok) return r
+      await wait(150)
+      return t.command('PADPRSD', { idx: c.idx, val: 0 })
+    }
+    case 'stoppads': return t.command('STOP_ACTIVE_PADS')
+    case 'snapshot': return t.command('SNAP_LOAD', { name: c.name })
+    case 'set': return t.set(c.key, c.value)
+    case 'cmd': return t.command(c.cmd)
+  }
+}

@@ -1,0 +1,228 @@
+/**
+ * Local HTTP server: operator page, engineer (mix) page, JSON API for Companion / Stream Deck
+ * (Generic HTTP module), and a Server-Sent Events stream for meters, previews and state.
+ * Node's built-in http only.
+ *
+ * Watching is open to the LAN. Every POST needs control (see access.ts): the machine running
+ * the app, an address in control.allowFrom, or a device unlocked with the PIN.
+ *
+ *   GET  /                      operator page (run of show)
+ *   GET  /mix                   engineer page (auto-mix detail)
+ *   GET  /console               advanced console: strips, sends, FX, pads, player, recorder
+ *   GET  /api/console           what the console page shows
+ *   GET  /api/status            mixer, engine and fader summary
+ *   GET  /api/room              everything the operator page shows
+ *   GET  /api/whoami            {control, pinAvailable}
+ *   POST /api/assist/(duck|zoom)/(on|off)   music ducking, Zoom guest leveling
+ *   POST /api/loudness/reset
+ *   POST /api/miccheck/(start|listen|next|stop), /goto/:n, /apply/:ch
+ *   POST /api/presenters/(save|load) {name, ch}
+ *   GET  /api/events            SSE: meters (~10 Hz), previews (~1 Hz), room, actions
+ *   POST /api/unlock            {"pin":"1234"}  /api/lock
+ *   POST /api/auto/on|off       auto-mix loop
+ *   POST /api/profile/:name     load profiles/<name>.json
+ *   POST /api/release/:ch       end a hands-off hold (e.g. i.1)
+ *   POST /api/set               {"key":"i.1.mix","value":-3}  (same guard as the loop)
+ *   POST /api/cmd               {"cmd":"PADPRSD","args":{"idx":0,"val":1}}  (guarded command list)
+ *   POST /api/mute/:ch/on|off   mic mute (i.0 .. i.3)
+ *   POST /api/snapshot/:name    recall a mixer snapshot
+ *   POST /api/show/next|back    run of show; /api/show/goto/:n (0-based)
+ *   POST /api/show/rehearsal/on|off
+ *   POST /api/show/template/:name   replace the current show with a template
+ *   POST /api/show/save         body: the whole show {name, steps}
+ *   POST /api/panic             drop to the safe state in room.json
+ *   POST /api/output/:id/start|stop
+ */
+import { createServer, type IncomingMessage, type ServerResponse } from 'node:http'
+import { readFile } from 'node:fs/promises'
+import { join } from 'node:path'
+import type { App } from '../app.js'
+import type { Room } from '../room/room.js'
+import type { Access } from './access.js'
+import { consoleState } from '../dlz/console.js'
+
+const PAGES: Record<string, string> = { '/': 'index.html', '/index.html': 'index.html', '/mix': 'mix.html', '/mix.html': 'mix.html', '/console': 'console.html', '/console.html': 'console.html' }
+
+export function startHttp(app: App, room: Room, access: Access, port: number, host: string, publicDir: string) {
+  const clients = new Set<ServerResponse>()
+
+  const sse = (event: string, data: unknown) => {
+    const line = `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`
+    for (const c of clients) c.write(line)
+  }
+  let lastMeterPush = 0
+  app.dlz.on('meters', (f) => {
+    if (f.at - lastMeterPush < 90) return
+    lastMeterPush = f.at
+    sse('meters', f.levels)
+  })
+  app.on('actions', (a) => sse('actions', a))
+  // console state at most ~10 times a second, only when something changed and someone watches
+  let consoleQueued = false
+  const pushConsole = () => {
+    if (consoleQueued || !clients.size) return
+    consoleQueued = true
+    setTimeout(() => { consoleQueued = false; sse('console', consoleState(app.dlz)) }, 100)
+  }
+  app.dlz.on('change', pushConsole)
+  app.dlz.on('ready', pushConsole)
+  app.dlz.on('status', pushConsole)
+  app.dlz.on('reply', (c) => c === 'SNAP_LIST' && pushConsole())
+  app.dlz.on('status', (s) => { sse('status', s); sse('room', room.state()) })
+  let roomQueued = false
+  const pushRoom = () => {
+    if (roomQueued) return
+    roomQueued = true
+    setTimeout(() => { roomQueued = false; sse('room', room.state()) }, 50)
+  }
+  room.show.on('changed', pushRoom)
+  room.obs.on('changed', pushRoom)
+  room.obs.on('status', pushRoom)
+  // mic check countdown: push room 4x a second while it runs
+  const checkTimer = setInterval(() => { if (clients.size && room.micCheck.active) sse('room', room.state()) }, 250)
+  // previews and the slower state (camera, meters-arriving) once a second while someone watches
+  let busy = false
+  const previewTimer = setInterval(async () => {
+    if (!clients.size || busy) return
+    busy = true
+    try {
+      sse('preview', await room.previews())
+      sse('room', room.state())
+    } finally {
+      busy = false
+    }
+  }, 1000)
+
+  const json = (res: ServerResponse, code: number, body: unknown, headers: Record<string, string> = {}) => {
+    res.writeHead(code, { 'content-type': 'application/json', 'cache-control': 'no-store', ...headers })
+    res.end(JSON.stringify(body))
+  }
+  const readBody = (req: IncomingMessage) =>
+    new Promise<string>((resolve, reject) => {
+      let b = ''
+      req.on('data', (c) => {
+        b += c
+        if (b.length > 200_000) reject(new Error('body too large'))
+      })
+      req.on('end', () => resolve(b))
+    })
+  const body = async (req: IncomingMessage) => JSON.parse((await readBody(req)) || '{}')
+
+  const server = createServer(async (req, res) => {
+    const url = new URL(req.url ?? '/', 'http://x')
+    const path = url.pathname
+    try {
+      if (req.method === 'GET' && PAGES[path]) {
+        res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' })
+        return res.end(await readFile(join(publicDir, PAGES[path])))
+      }
+      if (req.method === 'GET' && path === '/api/status') return json(res, 200, app.status())
+      if (req.method === 'GET' && path === '/api/room') return json(res, 200, { ...room.state(), control: access.canControl(req) })
+      if (req.method === 'GET' && path === '/api/console') return json(res, 200, { ...consoleState(app.dlz), control: access.canControl(req) })
+      if (req.method === 'GET' && path === '/api/whoami') return json(res, 200, { control: access.canControl(req), pinAvailable: access.pinAvailable() })
+      if (req.method === 'GET' && path === '/api/events') {
+        res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-cache', connection: 'keep-alive' })
+        res.write(`event: status\ndata: ${JSON.stringify(app.dlz.status)}\n\n`)
+        res.write(`event: room\ndata: ${JSON.stringify(room.state())}\n\n`)
+        clients.add(res)
+        req.on('close', () => clients.delete(res))
+        return
+      }
+      if (req.method !== 'POST') return json(res, 404, { error: 'not found' })
+
+      if (path === '/api/unlock') {
+        const r = access.unlock(req, String((await body(req)).pin ?? ''))
+        if (!r.ok) return json(res, 403, r)
+        return json(res, 200, { ok: true }, { 'set-cookie': `dlz_ctl=${r.token}; HttpOnly; SameSite=Strict; Path=/` })
+      }
+      if (path === '/api/lock') {
+        access.lock(req)
+        return json(res, 200, { ok: true }, { 'set-cookie': 'dlz_ctl=; Max-Age=0; Path=/' })
+      }
+      if (!access.canControl(req)) return json(res, 403, { ok: false, reason: 'watch only: this device has no control' })
+
+      let m: RegExpExecArray | null
+      if ((m = /^\/api\/auto\/(on|off)$/.exec(path))) return json(res, 200, app.setAuto(m[1] === 'on'))
+      if ((m = /^\/api\/profile\/([a-z0-9_-]{1,40})$/i.exec(path))) return json(res, 200, await app.loadProfile(m[1]))
+      if ((m = /^\/api\/release\/([a-z](?:\.\d)?)$/.exec(path))) {
+        app.engine.release(m[1])
+        return json(res, 200, { ok: true })
+      }
+      if ((m = /^\/api\/snapshot\/(.{1,64})$/.exec(path)))
+        return json(res, 200, app.dlz.command('SNAP_LOAD', { name: decodeURIComponent(m[1]) }))
+      if (path === '/api/set') {
+        const b = await body(req)
+        const v = typeof b.value === 'string' && !/^-?\d/.test(b.value) ? b.value : Number(b.value)
+        const r = app.manualSet(String(b.key), v)
+        return json(res, 200, { ...r, dryRun: app.dlz.dryRun })
+      }
+      if (path === '/api/cmd') {
+        const b = await body(req)
+        const args = b.args && typeof b.args === 'object' && !Array.isArray(b.args) ? b.args : undefined
+        return json(res, 200, app.dlz.command(String(b.cmd), args))
+      }
+      if ((m = /^\/api\/mute\/(i\.[0-3])\/(on|off)$/.exec(path))) {
+        const r = app.manualSet(`${m[1]}.mute`, m[2] === 'on' ? 1 : 0)
+        pushRoom()
+        return json(res, 200, r)
+      }
+      if (path === '/api/show/next') return json(res, 200, await room.show.next())
+      if (path === '/api/show/back') return json(res, 200, await room.show.back())
+      if ((m = /^\/api\/show\/goto\/(\d{1,3})$/.exec(path))) return json(res, 200, await room.show.goTo(Number(m[1])))
+      if ((m = /^\/api\/show\/rehearsal\/(on|off)$/.exec(path))) {
+        room.show.setRehearsal(m[1] === 'on')
+        return json(res, 200, { ok: true })
+      }
+      if ((m = /^\/api\/show\/template\/([a-z0-9_-]{1,40})$/i.exec(path))) {
+        room.show.loadTemplate(m[1])
+        return json(res, 200, { ok: true })
+      }
+      if (path === '/api/show/save') {
+        room.show.setShow(await body(req))
+        return json(res, 200, { ok: true })
+      }
+      if ((m = /^\/api\/assist\/(duck|zoom)\/(on|off)$/.exec(path))) { const r = app.setAssist(m[1] as 'duck' | 'zoom', m[2] === 'on'); pushRoom(); return json(res, 200, r) }
+      if (path === '/api/loudness/reset') { room.loudness.reset(); pushRoom(); return json(res, 200, { ok: true }) }
+      if (path === '/api/miccheck/start') { const r = room.startMicCheck(); pushRoom(); return json(res, 200, r) }
+      if (path === '/api/miccheck/listen') { room.micCheck.listen(Date.now()); pushRoom(); return json(res, 200, { ok: true }) }
+      if (path === '/api/miccheck/next') { room.micCheck.goTo(room.micCheck.index + 1); pushRoom(); return json(res, 200, { ok: true }) }
+      if ((m = /^\/api\/miccheck\/goto\/(\d)$/.exec(path))) { room.micCheck.goTo(Number(m[1])); pushRoom(); return json(res, 200, { ok: true }) }
+      if (path === '/api/miccheck/stop') { room.micCheck.stop(); pushRoom(); return json(res, 200, { ok: true }) }
+      if ((m = /^\/api\/miccheck\/apply\/(i\.[0-3])$/.exec(path))) { const r = room.applyMicGain(m[1]); pushRoom(); return json(res, 200, { ...r, dryRun: app.dlz.dryRun }) }
+      if (path === '/api/presenters/save' || path === '/api/presenters/load') {
+        const b = await body(req)
+        const name = String(b.name ?? ''), ch = String(b.ch ?? '')
+        if (path.endsWith('save')) {
+          if (app.dlz.status !== 'ready') return json(res, 200, { ok: false, reason: 'mixer not connected' })
+          // let any knob change from the last moment reach the mixer and come back before reading
+          await new Promise((r) => setTimeout(r, 400))
+          const r = room.presenters.save(name, ch, (k) => app.dlz.num(k))
+          pushRoom()
+          return json(res, 200, r)
+        }
+        if (app.dlz.status !== 'ready') return json(res, 200, { ok: false, reason: 'mixer not connected' })
+        return json(res, 200, { ...room.presenters.load(name, ch, (k, v) => app.manualSet(k, v)), dryRun: app.dlz.dryRun })
+      }
+      if (path === '/api/panic') return json(res, 200, { ok: true, fired: await room.show.panic() })
+      if ((m = /^\/api\/output\/([a-z0-9_-]{1,40})\/(start|stop)$/i.exec(path))) {
+        const r = await room.outputs(m[1], m[2] === 'start')
+        pushRoom()
+        return json(res, 200, r)
+      }
+      return json(res, 404, { error: 'not found' })
+    } catch (e) {
+      return json(res, 400, { error: String((e as Error).message ?? e) })
+    }
+  })
+  server.on('close', () => { clearInterval(previewTimer); clearInterval(checkTimer) })
+  server.on('error', (e: NodeJS.ErrnoException) => {
+    if (e.code === 'EADDRINUSE') {
+      console.error(`\nPort ${port} is already in use: another copy of the app (an older one?) is probably still running.`)
+      console.error(`Close its "Room control app" window, or set HTTP_PORT to another port, then start this again.\n`)
+      process.exit(1)
+    }
+    throw e
+  })
+  server.listen(port, host)
+  return server
+}

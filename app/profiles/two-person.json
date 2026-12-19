@@ -1,0 +1,10 @@
+{
+  "name": "two-person",
+  "mics": [
+    { "ch": "i.0", "label": "Host", "role": "host", "automixWeight": 2 },
+    { "ch": "i.1", "label": "Guest", "role": "guest", "automixWeight": 2 }
+  ],
+  "dspAutomix": true,
+  "beds": [{ "ch": "p.0", "baseDb": -12 }],
+  "duck": { "depthDb": 15 }
+}

@@ -1,0 +1,57 @@
+{
+  "name": "One presenter",
+  "steps": [
+    {
+      "id": "pre",
+      "title": "Pre-show holding",
+      "notes": "Holding slide up. Walk-in music on Player 1. Check presenter mic.",
+      "scene": "Holding",
+      "profile": "default",
+      "companion": [],
+      "needs": []
+    },
+    {
+      "id": "welcome",
+      "title": "Welcome",
+      "notes": "Host introduces the presenter.",
+      "scene": "Presenter",
+      "companion": [],
+      "durationMin": 2,
+      "needs": []
+    },
+    {
+      "id": "talk",
+      "title": "Presentation",
+      "notes": "Cut to Slides when the deck is up.",
+      "scene": "Presenter",
+      "companion": [],
+      "durationMin": 20,
+      "needs": []
+    },
+    {
+      "id": "slides",
+      "title": "Slides",
+      "notes": "Back to Presenter for Q&A.",
+      "scene": "Slides",
+      "companion": [],
+      "needs": []
+    },
+    {
+      "id": "qa",
+      "title": "Q&A",
+      "notes": "Repeat audience questions into the mic.",
+      "scene": "Wide",
+      "companion": [],
+      "durationMin": 10,
+      "needs": []
+    },
+    {
+      "id": "close",
+      "title": "Close and holding",
+      "notes": "Thank-you slide. Bring music back up.",
+      "scene": "Holding",
+      "companion": [],
+      "needs": []
+    }
+  ]
+}

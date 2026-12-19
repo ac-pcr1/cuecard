@@ -1,0 +1,138 @@
+/**
+ * OBS over obs-websocket 5. The app never encodes video: OBS does program, virtual camera
+ * (Zoom/Teams), NDI and stream outputs; the app switches scenes, starts and stops outputs,
+ * and pulls small screenshots for the operator previews.
+ * If OBS isn't running the page shows it as disconnected; the app keeps retrying.
+ */
+import { EventEmitter } from 'node:events'
+import OBSWebSocket from 'obs-websocket-js/json'
+import type { OutputDef } from '../room/config.js'
+
+export type ObsStatus = 'disconnected' | 'connecting' | 'connected'
+
+export class Obs extends EventEmitter<{ status: [ObsStatus]; changed: [] }> {
+  status: ObsStatus = 'disconnected'
+  scenes: string[] = []
+  program = ''
+  version = ''
+  lastError = ''
+  private ws = new OBSWebSocket()
+  private active: Record<string, boolean> = { stream: false, virtualcam: false, record: false }
+  private retry: NodeJS.Timeout | null = null
+  private stopped = false
+
+  constructor(private url: string, private password: string | undefined, private log: (m: string) => void) {
+    super()
+    this.ws.on('ConnectionClosed', (e) => {
+      if (this.status === 'connected') this.log(`obs: disconnected (${e.message || e.code})`)
+      this.setStatus('disconnected')
+      this.scheduleRetry()
+    })
+    this.ws.on('CurrentProgramSceneChanged', (d) => { this.program = d.sceneName; this.emit('changed') })
+    this.ws.on('SceneListChanged', () => this.refreshScenes())
+    this.ws.on('StreamStateChanged', (d) => { this.active.stream = d.outputActive; this.emit('changed') })
+    this.ws.on('VirtualcamStateChanged', (d) => { this.active.virtualcam = d.outputActive; this.emit('changed') })
+    this.ws.on('RecordStateChanged', (d) => { this.active.record = d.outputActive; this.emit('changed') })
+  }
+
+  async connect(): Promise<void> {
+    if (this.stopped || this.status !== 'disconnected') return
+    this.setStatus('connecting')
+    try {
+      const r = await this.ws.connect(this.url, this.password || undefined, { rpcVersion: 1 })
+      this.version = r.obsWebSocketVersion
+      this.lastError = ''
+      await this.refresh()
+      this.setStatus('connected')
+      this.log(`obs: connected ${this.url} (obs-websocket ${this.version})`)
+    } catch (e) {
+      const msg = (e as Error).message || String(e)
+      if (msg !== this.lastError) this.log(`obs: can't connect to ${this.url}: ${msg}`)
+      this.lastError = msg
+      this.setStatus('disconnected')
+      this.scheduleRetry()
+    }
+  }
+
+  private scheduleRetry() {
+    if (this.stopped || this.retry) return
+    this.retry = setTimeout(() => { this.retry = null; void this.connect() }, 3000)
+  }
+
+  private setStatus(s: ObsStatus) {
+    if (this.status === s) return
+    this.status = s
+    this.emit('status', s)
+  }
+
+  private async refreshScenes() {
+    const l = await this.ws.call('GetSceneList')
+    this.scenes = (l.scenes as Array<{ sceneName: string; sceneIndex: number }>).sort((a, b) => b.sceneIndex - a.sceneIndex).map((s) => s.sceneName)
+    this.program = l.currentProgramSceneName
+    this.emit('changed')
+  }
+
+  private async refresh() {
+    await this.refreshScenes()
+    const [st, vc, rec] = await Promise.allSettled([this.ws.call('GetStreamStatus'), this.ws.call('GetVirtualCamStatus'), this.ws.call('GetRecordStatus')])
+    if (st.status === 'fulfilled') this.active.stream = st.value.outputActive
+    if (vc.status === 'fulfilled') this.active.virtualcam = vc.value.outputActive
+    if (rec.status === 'fulfilled') this.active.record = rec.value.outputActive
+  }
+
+  outputState(o: OutputDef): 'live' | 'off' | 'unknown' {
+    if (o.kind === 'manual' || this.status !== 'connected') return 'unknown'
+    return this.active[o.kind] ? 'live' : 'off'
+  }
+
+  async setOutput(o: OutputDef, on: boolean): Promise<{ ok: boolean; reason?: string }> {
+    if (o.kind === 'manual') return { ok: false, reason: `${o.label} isn't controlled from here yet` }
+    if (this.status !== 'connected') return { ok: false, reason: 'OBS not connected' }
+    const req = { stream: ['StartStream', 'StopStream'], virtualcam: ['StartVirtualCam', 'StopVirtualCam'], record: ['StartRecord', 'StopRecord'] }[o.kind]
+    try {
+      await this.ws.call((on ? req[0] : req[1]) as 'StartStream')
+      this.log(`obs: ${o.label} ${on ? 'start' : 'stop'}`)
+      return { ok: true }
+    } catch (e) {
+      return { ok: false, reason: (e as Error).message }
+    }
+  }
+
+  async setScene(sceneName: string): Promise<{ ok: boolean; reason?: string }> {
+    if (this.status !== 'connected') return { ok: false, reason: 'OBS not connected' }
+    if (!this.scenes.includes(sceneName)) return { ok: false, reason: `no OBS scene "${sceneName}"` }
+    try {
+      await this.ws.call('SetCurrentProgramScene', { sceneName })
+      this.log(`obs: program scene ${sceneName}`)
+      return { ok: true }
+    } catch (e) {
+      return { ok: false, reason: (e as Error).message }
+    }
+  }
+
+  async sourceActive(sourceName: string): Promise<boolean | null> {
+    if (this.status !== 'connected') return null
+    try {
+      return (await this.ws.call('GetSourceActive', { sourceName })).videoActive
+    } catch {
+      return null
+    }
+  }
+
+  /** Small JPEG of a scene for the previews, as a data URL. */
+  async screenshot(sourceName: string, width = 480): Promise<string | null> {
+    if (this.status !== 'connected' || !sourceName) return null
+    try {
+      const r = await this.ws.call('GetSourceScreenshot', { sourceName, imageFormat: 'jpg', imageWidth: width, imageCompressionQuality: 60 })
+      return r.imageData
+    } catch {
+      return null
+    }
+  }
+
+  close() {
+    this.stopped = true
+    if (this.retry) clearTimeout(this.retry)
+    void this.ws.disconnect().catch(() => {})
+  }
+}

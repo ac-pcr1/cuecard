@@ -1,0 +1,24 @@
+{
+  "name": "dlz-room-control",
+  "version": "0.3.0",
+  "private": true,
+  "description": "LAN room control for the Mackie DLZ Creator: auto-mix, OBS outputs, run of show, operator page. No AI, no cloud.",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "start": "node dist/src/main.js",
+    "test": "npm run build && node --test dist/test/*.test.js"
+  },
+  "dependencies": {
+    "obs-websocket-js": "^5.0.8",
+    "socket.io-client": "^4.8.1"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "socket.io": "^4.8.1",
+    "typescript": "^5.9.0"
+  }
+}

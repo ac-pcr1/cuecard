@@ -1,0 +1,93 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { checkWrite, checkCommand, ALLOWED_COMMANDS, KEY_RULES, COMMAND_RULES } from '../src/dlz/guard.js'
+import { DlzConnection, parseSnapList } from '../src/dlz/connection.js'
+import { consoleState } from '../src/dlz/console.js'
+
+test('advanced keys: allowed and clamped', () => {
+  assert.deepEqual(checkWrite('i.0.solo', 5), { ok: true, value: 1 })
+  assert.deepEqual(checkWrite('p.1.pan', 1.4), { ok: true, value: 1 })
+  assert.deepEqual(checkWrite('i.2.aux.3.value', 30), { ok: true, value: 10 })
+  assert.deepEqual(checkWrite('s.aux.0.mute', 1), { ok: true, value: 1 })
+  assert.deepEqual(checkWrite('i.1.fx.1.value', -200), { ok: true, value: -96 })
+  assert.deepEqual(checkWrite('bank', 9), { ok: true, value: 7 })
+  assert.deepEqual(checkWrite('fx.voice.mode', 'robot'), { ok: true, value: 'robot' })
+  assert.equal(checkWrite('fx.voice.mode', 'evil').ok, false)
+  assert.equal(checkWrite('fx.voice.mode', 2).ok, false)
+  assert.equal(checkWrite('i.0.ds.bypass', 0).ok, true)
+  assert.equal(checkWrite('p.0.ds.bypass', 0).ok, false, 'de-esser is mic only')
+  assert.equal(checkWrite('m.solo', 1).ok, false, 'master solo refused')
+  assert.equal(checkWrite('s.fx.0.value', 0).ok, false, 'samples bus has no FX send')
+  for (const k of ['lock', 'settings.bt.enabled', 'B.0.1.name', 'B.0.1.mode', 'player.state', 'recState', 'snapshot', 'f.0.fxtype'])
+    assert.equal(checkWrite(k, 1).ok, false, k)
+})
+
+test('advanced commands: allowed with checked args, dangerous ones refused', () => {
+  assert.deepEqual(checkCommand('PADPRSD', { idx: 2, val: 1 }), { ok: true, args: { idx: 2, val: 1 }, read: false })
+  assert.equal(checkCommand('PADPRSD', { idx: 6, val: 1 }).ok, false)
+  assert.equal(checkCommand('PADPRSD', { idx: 1, val: 2 }).ok, false)
+  assert.equal(checkCommand('PADPRSD', { idx: '1', val: 1 }).ok, false)
+  assert.deepEqual(checkCommand('SNAP_LOAD', { name: 'Lunch', extra: 'x' }), { ok: true, args: { name: 'Lunch' }, read: false })
+  assert.equal(checkCommand('SNAP_LOAD', {}).ok, false)
+  for (const c of ['MEDIA_PLAY', 'MEDIA_STOP', 'REC_START', 'REC_STOP', 'STOP_ACTIVE_PADS']) assert.equal(checkCommand(c).ok, true, c)
+  for (const c of ['FORMAT_SD', 'FORMAT_USB', 'FACTORY_RESET', 'FIRMWARE_UPDATE', 'SNAP_DELETE', 'SNAP_SAVE', 'BT_PAIR', 'SAMPLE_LOAD', 'PAD_CLEAR', 'MEDIA_SWITCH_TRACK', 'toString', '__proto__']) {
+    assert.equal(checkCommand(c).ok, false, c)
+    assert.equal(ALLOWED_COMMANDS.has(c), false, c)
+  }
+})
+
+test('every rule says where it came from', () => {
+  for (const r of KEY_RULES) assert.ok(['module', 'notes', 'guess'].includes(r.source), String(r.re))
+  for (const [c, r] of Object.entries(COMMAND_RULES)) assert.ok(['module', 'notes', 'guess'].includes(r.source), c)
+})
+
+test('commands: dry run logs and sends nothing; refused before sync', () => {
+  const d = new DlzConnection({ host: '127.0.0.1', dryRun: true })
+  assert.equal(d.command('MEDIA_PLAY').ok, false, 'not synced')
+  d.receive({ cmd: 'INIT', id: 1, data: { 'i.3.gain': 40 } })
+  const seen: unknown[] = []
+  d.on('command', (...a) => seen.push(a))
+  assert.deepEqual(d.command('MEDIA_PLAY'), { ok: true, dryRun: true })
+  assert.equal(d.command('FACTORY_RESET').ok, false)
+  assert.deepEqual(d.command('SNAP_LIST'), { ok: true }, 'a read goes out even in dry run')
+  assert.deepEqual(seen, [['MEDIA_PLAY', undefined, true], ['SNAP_LIST', undefined, false]])
+})
+
+test('snapshot list reply: several shapes accepted, junk ignored', () => {
+  assert.deepEqual(parseSnapList(['A', 'B']), ['A', 'B'])
+  assert.deepEqual(parseSnapList([{ name: 'A' }, { x: 1 }]), ['A'])
+  assert.deepEqual(parseSnapList({ list: ['C'] }), ['C'])
+  assert.deepEqual(parseSnapList('nope'), [])
+  const d = new DlzConnection({ host: '127.0.0.1' })
+  d.receive({ cmd: 'SNAP_LIST', id: 3, data: ['Default', 'Lunch talk'] })
+  assert.deepEqual(d.snapshots, ['Default', 'Lunch talk'])
+})
+
+test('console state from a synced snapshot', () => {
+  const d = new DlzConnection({ host: '127.0.0.1' })
+  d.receive({
+    cmd: 'INIT', id: 1,
+    data: {
+      'i.0.mix': -3, 'i.0.mute': 0, 'i.0.solo': 1, 'i.0.pan': 0.5, 'i.0.gain': 42, 'i.0.phantom': 0,
+      'i.0.eq.bypass': 0, 'i.0.comp.bypass': 1, 'i.0.aux.2.value': -12, 'i.0.fx.1.value': -20, 'i.3.gain': 40,
+      'm.mix': 0, 'f.1.mix': -6, 'f.1.fxtype': 0, 'f.1.bypass': 0,
+      bank: 1, 'B.1.2.name': 'Phone voice', 'B.1.2.mode': 2, 'B.1.2.active': 1, 'B.1.2.colorhex': '2ea85f',
+      'player.state': 3, 'player.name': 'Walk-in music.mp3', 'player.pos': 10, 'player.length': 184,
+      recState: 1, recTime: 65, 'fx.rev.enabled': 1, 'fx.voice.mode': 'robot', censorBleep: 0, snapshot: 'Default',
+    },
+  })
+  const c = consoleState(d)
+  const mic = c.strips.find((s) => s.id === 'i.0')!
+  assert.equal(mic.mix, -3); assert.equal(mic.solo, true); assert.equal(mic.gain, 42)
+  assert.deepEqual(mic.bypass, { eq: false, comp: true })
+  assert.equal(mic.aux[2].value, -12); assert.equal(mic.fx[1], -20); assert.equal(mic.aux[0].value, null)
+  assert.equal(c.strips.find((s) => s.id === 'm')!.solo, null, 'no solo key reported')
+  assert.equal(c.pads.bank, 1)
+  assert.deepEqual(c.pads.pads[2], { idx: 2, name: 'Phone voice', active: true, mode: 'fx', color: '#2ea85f' })
+  assert.equal(c.pads.pads[0].name, 'Pad 1')
+  assert.deepEqual(c.player, { state: 'playing', name: 'Walk-in music.mp3', pos: 10, length: 184 })
+  assert.equal(c.recorder.state, 'recording')
+  assert.equal(c.fx.reverb, true); assert.equal(c.fx.delay, null); assert.equal(c.fx.voiceMode, 'robot')
+  assert.deepEqual(c.fx.returns, [{ id: 'f.1', type: 'Reverb', bypass: false }])
+  assert.equal(c.controls.censor, false); assert.equal(c.controls.ducking, null)
+})

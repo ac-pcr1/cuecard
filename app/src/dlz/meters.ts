@@ -1,0 +1,78 @@
+/**
+ * DLZ meter (VU) decoding.
+ *
+ * What the reverse-engineering notes say (Oulsen/DLZ-Creator-Modded, build 1731):
+ *  - The DSP sends a `VU` command through the hub. Per strip type it carries
+ *    `<type>.pre` (before preamp gain), `<type>.gain` (after gain, before fader)
+ *    and `<type>.post` (after fader; master `m.post` is BEFORE the master fader).
+ *  - Each value is base64, one byte per channel (stereo strips: two bytes, L/R).
+ *  - level = byte / 254 on an 80 dB scale, 1.0 = 0 dBFS  =>  dBFS = (v - 1) * 80.
+ * NOT yet confirmed for a LAN client: the outer envelope. The decoder accepts
+ * `{cmd:'VU', args:{...}}`, `{cmd:'VU', data:{...}}` or the bare map.
+ */
+
+export type Tap = 'pre' | 'gain' | 'post'
+
+/** Channel count and stereo-ness per strip type (full-size DLZ Creator). */
+export const STRIP_LAYOUT: Record<string, { count: number; stereo: boolean }> = {
+  i: { count: 4, stereo: false }, // mic inputs 1-4
+  p: { count: 3, stereo: true }, // players 5/6, 7/8, 9/10
+  s: { count: 1, stereo: true }, // samples bus 11/12
+  m: { count: 1, stereo: true }, // master
+  a: { count: 4, stereo: true }, // headphone mixes
+  f: { count: 2, stereo: true }, // FX returns
+  v: { count: 0, stereo: true }, // virtual strips (XS only)
+}
+
+export const FLOOR_DB = -80
+
+export function byteToDb(b: number): number {
+  const v = Math.max(0, Math.min(b, 255)) / 254
+  if (v <= 0) return FLOOR_DB
+  return Math.max(FLOOR_DB, (v - 1) * 80)
+}
+
+/** Channel id as used in state keys: `i.0`, `p.2`, `m`, `s`. */
+export function channelId(type: string, index: number): string {
+  return type === 'm' || type === 's' ? type : `${type}.${index}`
+}
+
+export type MeterFrame = {
+  at: number
+  /** channelId -> tap -> dBFS (stereo strips: louder side). */
+  levels: Record<string, Partial<Record<Tap, number>>>
+}
+
+export function isVuMessage(msg: unknown): boolean {
+  return !!msg && typeof msg === 'object' && (msg as any).cmd === 'VU'
+}
+
+export function decodeVu(msg: any, at = Date.now(), layout = STRIP_LAYOUT): MeterFrame | null {
+  if (!msg || typeof msg !== 'object') return null
+  const body = msg.cmd === 'VU' ? (msg.args ?? msg.data ?? msg) : msg
+  if (!body || typeof body !== 'object') return null
+  const levels: MeterFrame['levels'] = {}
+  let found = false
+  for (const [key, raw] of Object.entries(body)) {
+    const m = /^([a-z])\.(pre|gain|post)$/.exec(key)
+    if (!m || typeof raw !== 'string') continue
+    const [, type, tap] = m
+    let bytes: Buffer
+    try {
+      bytes = Buffer.from(raw, 'base64')
+    } catch {
+      continue
+    }
+    const shape = layout[type] ?? { count: bytes.length, stereo: false }
+    const per = shape.stereo ? 2 : 1
+    const n = Math.floor(bytes.length / per)
+    for (let i = 0; i < n; i++) {
+      let db = FLOOR_DB
+      for (let k = 0; k < per; k++) db = Math.max(db, byteToDb(bytes[i * per + k]))
+      const id = channelId(type, i)
+      ;(levels[id] ??= {})[tap as Tap] = db
+      found = true
+    }
+  }
+  return found ? { at, levels } : null
+}

@@ -1,0 +1,16 @@
+{
+  "name": "dlz-home-sim",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Home simulator for the DLZ room-control app: a fake DLZ Creator and a fake OBS. Separate from the app; delete this folder when the real gear is back.",
+  "type": "module",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "dlz": "node fake-dlz.mjs",
+    "obs": "node fake-obs.mjs"
+  },
+  "dependencies": {
+    "socket.io": "^4.8.1",
+    "ws": "^8.18.0"
+  }
+}

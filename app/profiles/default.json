@@ -1,0 +1,12 @@
+{
+  "name": "default",
+  "mics": [
+    { "ch": "i.0", "label": "Host", "role": "host", "automixWeight": 2 },
+    { "ch": "i.1", "label": "Guest 1", "role": "guest", "automixWeight": 1 },
+    { "ch": "i.2", "label": "Guest 2", "role": "guest", "automixWeight": 1 },
+    { "ch": "i.3", "label": "Guest 3", "role": "guest", "automixWeight": 1 }
+  ],
+  "dspAutomix": true,
+  "beds": [{ "ch": "p.0", "baseDb": -10 }],
+  "duck": { "depthDb": 12, "attackDbPerSec": 30, "releaseDbPerSec": 4, "holdSec": 1.5 }
+}

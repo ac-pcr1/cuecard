@@ -12,6 +12,9 @@
  *   GET  /api/console           what the console page shows
  *   GET  /api/status            mixer, engine and fader summary
  *   GET  /api/room              everything the operator page shows
+ *   GET  /api/devices           everything the room talks to, with state and address
+ *   POST /api/devices/test      {host, port}  one-off TCP connect
+ *   POST /api/devices/save      {dlzHost?, dlzPort?, obsUrl?, companionUrl?} into room.json (applies on restart)
  *   GET  /api/whoami            {control, pinAvailable}
  *   POST /api/assist/(duck|zoom)/(on|off)   music ducking, Zoom guest leveling
  *   POST /api/loudness/reset
@@ -40,10 +43,12 @@ import type { App } from '../app.js'
 import type { Room } from '../room/room.js'
 import type { Access } from './access.js'
 import { consoleState } from '../dlz/console.js'
+import { testConnect } from '../room/devices.js'
+import { saveAddresses } from '../room/config.js'
 
 const PAGES: Record<string, string> = { '/': 'index.html', '/index.html': 'index.html', '/mix': 'mix.html', '/mix.html': 'mix.html', '/console': 'console.html', '/console.html': 'console.html' }
 
-export function startHttp(app: App, room: Room, access: Access, port: number, host: string, publicDir: string) {
+export function startHttp(app: App, room: Room, access: Access, port: number, host: string, publicDir: string, roomPath = '') {
   const clients = new Set<ServerResponse>()
 
   const sse = (event: string, data: unknown) => {
@@ -119,6 +124,7 @@ export function startHttp(app: App, room: Room, access: Access, port: number, ho
       if (req.method === 'GET' && path === '/api/status') return json(res, 200, app.status())
       if (req.method === 'GET' && path === '/api/room') return json(res, 200, { ...room.state(), control: access.canControl(req) })
       if (req.method === 'GET' && path === '/api/console') return json(res, 200, { ...consoleState(app.dlz), control: access.canControl(req) })
+      if (req.method === 'GET' && path === '/api/devices') return json(res, 200, { devices: room.devices.list(), control: access.canControl(req) })
       if (req.method === 'GET' && path === '/api/whoami') return json(res, 200, { control: access.canControl(req), pinAvailable: access.pinAvailable() })
       if (req.method === 'GET' && path === '/api/events') {
         res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-cache', connection: 'keep-alive' })
@@ -140,6 +146,22 @@ export function startHttp(app: App, room: Room, access: Access, port: number, ho
         return json(res, 200, { ok: true }, { 'set-cookie': 'dlz_ctl=; Max-Age=0; Path=/' })
       }
       if (!access.canControl(req)) return json(res, 403, { ok: false, reason: 'watch only: this device has no control' })
+
+      if (path === '/api/devices/test') {
+        const b = await body(req)
+        return json(res, 200, await testConnect(String(b.host ?? '').trim(), Number(b.port)))
+      }
+      if (path === '/api/devices/save') {
+        if (!roomPath) return json(res, 200, { ok: false, reason: 'no room config file to save to' })
+        const b = await body(req)
+        const r = saveAddresses(roomPath, {
+          dlzHost: typeof b.dlzHost === 'string' ? b.dlzHost : undefined,
+          dlzPort: b.dlzPort === undefined ? undefined : Number(b.dlzPort),
+          obsUrl: typeof b.obsUrl === 'string' ? b.obsUrl : undefined,
+          companionUrl: typeof b.companionUrl === 'string' ? b.companionUrl : undefined,
+        })
+        return json(res, 200, r.ok ? { ok: true, restartNeeded: true } : r)
+      }
 
       let m: RegExpExecArray | null
       if ((m = /^\/api\/auto\/(on|off)$/.exec(path))) return json(res, 200, app.setAuto(m[1] === 'on'))

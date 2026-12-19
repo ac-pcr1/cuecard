@@ -10,6 +10,7 @@ import { Presenters } from './presenters.js'
 import { runCue } from './cues.js'
 import { MicCheck } from '../engine/miccheck.js'
 import { LoudnessMeter } from '../engine/loudness.js'
+import { DeviceRegistry } from './devices.js'
 
 export class Room {
   readonly obs: Obs
@@ -18,6 +19,7 @@ export class Room {
   readonly presenters: Presenters
   version = ''
   readonly micCheck = new MicCheck()
+  readonly devices = new DeviceRegistry()
   readonly loudness: LoudnessMeter
   cameraActive: boolean | null = null
   private poll: NodeJS.Timeout
@@ -28,6 +30,27 @@ export class Room {
     this.companion = new Companion(config.companion.url, log)
     this.presenters = new Presenters(join(showsDir, '..', 'presenters'))
     this.loudness = new LoudnessMeter(config.loudness)
+    this.devices.register({
+      id: 'mixer', kind: 'mixer', label: 'Mixer (Mackie DLZ Creator)', editable: true,
+      address: () => (config.dlz.host ? `${config.dlz.host}:${config.dlz.port}` : ''),
+      status: () => (app.dlz.status === 'ready' ? 'connected' : app.dlz.status === 'disconnected' ? 'down' : 'connecting'),
+      dryRun: () => app.dlz.dryRun,
+    })
+    this.devices.register({
+      id: 'obs', kind: 'obs', label: 'OBS (video core)', editable: true,
+      address: () => config.obs.url,
+      status: () => (this.obs.status === 'connected' ? 'connected' : this.obs.status === 'connecting' ? 'connecting' : 'down'),
+      error: () => (this.obs.status === 'connected' ? '' : this.obs.lastError),
+    })
+    this.devices.register({
+      id: 'companion', kind: 'companion', label: 'Companion (buttons)', editable: true,
+      address: () => config.companion.url,
+      status: () => 'connected',
+      error: () => 'Not checked: Companion is only called when a step presses a button.',
+    })
+    this.devices.register({ id: 'camera', kind: 'camera', label: `${config.camera.label} (camera)`, address: () => '', status: () => 'down' })
+    this.devices.register({ id: 'wireless', kind: 'wireless', label: 'Shure wireless receivers', address: () => '', status: () => 'down' })
+    this.devices.register({ id: 'dante', kind: 'dante', label: 'Dante audio network', address: () => '', status: () => 'down' })
     // program level = master meter (before the master fader) + master fader
     app.dlz.on('meters', (f) => {
       const m = f.levels['m']?.post
@@ -103,6 +126,7 @@ export class Room {
       camera: { label: this.config.camera.label, active: this.cameraActive },
       companion: { configured: this.companion.configured },
       outputs: this.config.outputs.map((o) => ({ id: o.id, label: o.label, kind: o.kind, note: o.note, state: this.obs.outputState(o) })),
+      devices: this.devices.list(),
       show: this.show.state(),
     }
   }

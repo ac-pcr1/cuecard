@@ -45,7 +45,7 @@ app.dlz.once('ready', () => {
 })
 const httpPort = Number(process.env.HTTP_PORT ?? 8080)
 const httpHost = process.env.HTTP_HOST ?? '0.0.0.0'
-startHttp(app, room, access, httpPort, httpHost, join(root, 'public'))
+startHttp(app, room, access, httpPort, httpHost, join(root, 'public'), roomPath)
 
 const lan = Object.values(networkInterfaces()).flat().filter((i) => i && i.family === 'IPv4' && !i.internal).map((i) => i!.address)
 log(`mixer ${host ? `${host}:${config.dlz.port}` : 'not configured (set it on /devices)'} ${dryRun ? '(DRY RUN: no writes reach the mixer)' : '(LIVE)'}; OBS ${config.obs.url}; Companion ${config.companion.url || 'not set'}`)

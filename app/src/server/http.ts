@@ -55,6 +55,7 @@
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http'
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
+import { networkInterfaces, hostname, platform, release } from 'node:os'
 import type { App } from '../app.js'
 import type { Room } from '../room/room.js'
 import type { Access } from './access.js'
@@ -189,6 +190,14 @@ export function startHttp(app: App, room: Room, access: Access, port: number, ho
       if (req.method === 'GET' && path === '/api/camera') return json(res, 200, { ...room.state().camera, control: access.canControl(req) })
       if (req.method === 'GET' && path === '/api/wireless') return json(res, 200, { ...room.state().wireless, control: access.canControl(req) })
       if (req.method === 'GET' && path === '/api/mode') return json(res, 200, { mode: room.mode.get() })
+      if (req.method === 'GET' && path === '/api/about') {
+        const lan = Object.values(networkInterfaces()).flat().filter((i) => i && i.family === 'IPv4' && !i.internal).map((i) => i!.address)
+        return json(res, 200, {
+          name: brandName(publicDir), version: room.version, node: process.version, platform: `${platform()} ${release()}`, host: hostname(),
+          uptimeSec: Math.round(process.uptime()), startedAt: Date.now() - Math.round(process.uptime() * 1000), port, addresses: lan,
+          docker: process.env.ROOM_CONFIG === '/config/room.json', config: process.env.ROOM_CONFIG || '', build: process.env.BUILD_COMMIT || '',
+        })
+      }
       if (req.method === 'GET' && path === '/api/whoami') return json(res, 200, { control: access.canControl(req), pinAvailable: access.pinAvailable() })
       if (req.method === 'GET' && path === '/api/events') {
         res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-cache', connection: 'keep-alive' })

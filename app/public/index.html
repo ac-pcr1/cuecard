@@ -243,7 +243,7 @@
 <body class="watch">
 <div id="layout">
   <header id="status" class="panel">
-    <img data-logo width="28" height="28" alt="" style="flex:none" title="Cue Card">
+    <button id="aboutBtn" type="button" aria-label="About and status" title="About and status" style="flex:none;background:none;border:0;padding:0;min-height:0;width:36px;height:36px;display:inline-flex;align-items:center;justify-content:center"><img data-logo width="28" height="28" alt=""></button>
     <button id="health" class="pill" aria-expanded="false" title="Tap to show or hide the detail"><span class="dot"></span><span id="healthTxt">Checking…</span></button>
     <span id="pillRow" class="min">
     <span id="pMixer" class="pill"><span class="dot"></span><span>Mixer</span></span>
@@ -920,6 +920,46 @@ $('tplLoad').onclick = async () => {
   if (!await uiConfirm(`Replace the whole run of show with ${kind === 't' ? 'the template' : 'your show'} "${nm}"?`, { ok: 'Replace the show', danger: true })) return
   const r = await post(kind === 't' ? '/api/show/template/' + nm : '/api/show/saved/' + nm)
   if (r.ok) { await refresh(); $('editor').classList.remove('open') }
+}
+
+// ---- About / status panel (click the logo) ----
+{ const E = (v) => esc(v ?? '')
+  const row = (k, v) => `<tr><td style="color:var(--muted,#8b939c);padding:3px 14px 3px 0;white-space:nowrap;width:110px">${E(k)}</td><td>${v}</td></tr>`
+  const dot = (c) => `<span style="display:inline-block;width:9px;height:9px;border-radius:50%;background:${c};margin-right:6px"></span>`
+  const lamp = (ok, warn) => dot(ok ? 'var(--ok,#3ecf8e)' : warn ? 'var(--warn,#f0b429)' : 'var(--bad,#ef4444)')
+  const up = (s) => { const d = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60); return (d ? d + 'd ' : '') + (h || d ? h + 'h ' : '') + m + 'm' }
+  let panel = null, timer = null, about = null
+  const sec = (t) => `<h3 style="margin:14px 0 4px;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted,#8b939c)">${t}</h3>`
+  const html = () => {
+    const r = R; if (!r || !about) return '<p>Loading…</p>'
+    const mode = (d) => d ? '<b style="color:var(--warn,#f0b429)">DRY RUN</b> (nothing is sent)' : '<b style="color:var(--ok,#3ecf8e)">LIVE</b>'
+    const w = r.wireless, urls = (about.addresses || []).map((a) => `http://${a}:${about.port}/`)
+    return `<div style="display:flex;align-items:center;gap:12px;padding-right:34px"><img src="/logo.svg" width="52" height="52" alt=""><div><div style="font-size:22px;font-weight:700">${E(about.name)}</div><div style="color:var(--muted,#8b939c)">Version ${E(about.version)}${about.build ? ' · build ' + E(about.build) : ''}</div></div></div>
+    ${sec('Status')}<table style="width:100%;font-size:14px">
+      ${row('Mixer', lamp(r.mixer.status === 'ready', r.mixer.status === 'connecting') + E(r.mixer.status) + (r.mixer.model ? ' · ' + E(r.mixer.model) : '') + ' · ' + mode(r.mixer.dryRun))}
+      ${row('OBS', lamp(r.obs.status === 'connected', r.obs.status === 'connecting') + E(r.obs.status) + (r.obs.program ? ' · on air: ' + E(r.obs.program) : ''))}
+      ${row('Camera', lamp(r.camera.status === 'connected', r.camera.status === 'connecting') + E(r.camera.label) + ': ' + E(r.camera.status) + ' · ' + mode(r.camera.dryRun))}
+      ${row('Wireless', w && w.worst !== 'none' ? lamp(w.worst === 'ok', w.worst === 'warn') + E(w.worst) + ' · ' + mode(r.wireless.dryRun) : 'no receivers set up')}
+      ${row('Companion', r.companion.configured ? 'set up' : 'not set')}
+    </table>
+    ${sec('Show')}<table style="width:100%;font-size:14px">
+      ${row('Loaded', E(r.show.name))}${row('Step', r.show.started ? (r.show.index + 1) + ' of ' + r.show.steps.length + ' · ' + E(r.show.steps[r.show.index]?.title) : 'not started')}
+      ${row('Rehearsal', r.show.rehearsal ? 'on' : 'off')}${row('Mode', E(r.mode))}${row('This device', control ? 'full control' : 'watch only')}
+    </table>
+    ${sec('This computer')}<table style="width:100%;font-size:14px">
+      ${row('Running for', E(up(about.uptimeSec + Math.round((Date.now() - about.fetched) / 1000))))}${row('Runs in', about.docker ? 'Docker' : 'plain Node')}
+      ${row('Node', E(about.node))}${row('System', E(about.platform))}${row('Address', urls.length ? urls.map((u) => `<a href="${E(u)}" style="color:var(--accent)">${E(u)}</a>`).join('<br>') : 'no network address found')}
+    </table>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:16px"><a href="/devices" class="ctl" style="padding:10px 14px;border:1px solid var(--line);border-radius:8px;color:inherit;text-decoration:none">Devices</a><button id="aboutCopy" type="button" class="ctl">Copy details</button></div>`
+  }
+  const text = () => { const r = R; return [`${about.name} ${about.version}${about.build ? ' build ' + about.build : ''}`, `mixer ${r.mixer.status} ${r.mixer.dryRun ? 'dry-run' : 'live'}`, `obs ${r.obs.status}`, `camera ${r.camera.status} ${r.camera.dryRun ? 'dry-run' : 'live'}`, `show ${r.show.name}`, `${about.docker ? 'docker' : 'node'} ${about.node} · ${about.platform}`].join('\n') }
+  const draw = () => { if (!panel) return; if (!panel.update(html())) return; const c = document.getElementById('aboutCopy'); if (c) c.onclick = async () => { try { await navigator.clipboard.writeText(text()); toast('Details copied') } catch { toast('Could not copy') } } }
+  $('aboutBtn').onclick = async () => {
+    if (panel) return
+    about = null; panel = uiPanel('About and status', html(), { onClose: () => { panel = null; clearInterval(timer) } })
+    const load = async () => { try { about = await fetch('/api/about').then((x) => x.json()); about.fetched = Date.now(); draw() } catch {} }
+    await load(); timer = setInterval(draw, 1000)
+  }
 }
 
 // ---- live data ------------------------------------------------------------

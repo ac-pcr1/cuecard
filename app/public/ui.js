@@ -121,4 +121,25 @@
   // press-and-hold controls (camera, joystick, mute) must not pop the browser's right-click / long-press menu
   document.addEventListener('contextmenu', (e) => { if (e.target.closest && e.target.closest('button, .joy, [role=button], input[type=range]')) e.preventDefault() })
   { const st = document.createElement('style'); st.textContent = 'button,.joy,input[type=range]{-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}'; document.head.appendChild(st) }
+
+  // Info panel: uiPanel(title, html) -> { el, close, update(html) }. html must already be escaped. Esc, x and backdrop close it.
+  window.uiPanel = (title, html, { onClose } = {}) => {
+    const opener = document.activeElement
+    const back = document.createElement('div'); back.className = 'uiBack'
+    const box = document.createElement('div'); box.className = 'uiBox'; box.style.width = 'min(560px,100%)'; box.style.maxHeight = '90vh'; box.style.overflow = 'auto'
+    box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true'); box.setAttribute('aria-label', title)
+    const x = document.createElement('button'); x.className = 'uiX'; x.type = 'button'; x.setAttribute('aria-label', 'Close'); x.textContent = '\u00d7'
+    const body = document.createElement('div'); body.innerHTML = html
+    box.appendChild(x); box.appendChild(body); back.appendChild(box)
+    const close = () => { document.removeEventListener('keydown', key, true); back.remove(); try { opener?.focus() } catch {} onClose?.() }
+    const key = (e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close() } else if (e.key === 'Tab') {
+      const f = [...box.querySelectorAll('button, a[href], input')].filter((n) => !n.disabled), first = f[0], last = f[f.length - 1]
+      if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus() }
+      else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus() }
+      else if (!box.contains(document.activeElement)) { e.preventDefault(); first.focus() }
+    } }
+    x.onclick = close; back.addEventListener('mousedown', (e) => { if (e.target === back) close() })
+    document.addEventListener('keydown', key, true); document.body.appendChild(back); x.focus()
+    return { el: box, close, update: (h) => { if (h !== body.dataset.h) { body.dataset.h = h; body.innerHTML = h; return true } return false } }
+  }
 })()

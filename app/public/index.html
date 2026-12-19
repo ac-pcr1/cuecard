@@ -148,6 +148,7 @@
   <header id="status" class="panel">
     <span id="pMixer" class="pill"><span class="dot"></span><span>Mixer</span></span>
     <span id="pObs" class="pill"><span class="dot"></span><span>OBS</span></span>
+    <span id="pWl" class="pill" hidden><span class="dot"></span><span>Wireless</span></span>
     <span id="pCam" class="pill"><span class="dot"></span><span>Camera</span></span>
     <span id="pZoom" class="pill"><span class="dot"></span><span>Zoom</span></span>
     <span id="pLoud" class="pill" title="Approximate program loudness from the mixer's master meter (no K-weighting). Tap to reset the integrated value."><span class="dot"></span><span>Loudness --</span></span>
@@ -157,6 +158,7 @@
     <button id="unlockBtn" hidden>Unlock</button>
     <button id="modeBtn" class="pill" style="color:inherit" title="Simple: this page only. Advanced: adds the Console and Devices pages.">Simple</button>
     <a href="/console" id="consoleLink" class="pill" style="color:inherit;text-decoration:none" title="Advanced console: channels, sends, FX, pads, player, recorder" hidden>Console &#9654;</a>
+    <a href="/wireless" id="wirelessLink" class="pill" style="color:inherit;text-decoration:none" title="Wireless receivers: battery, RF, levels, mute" hidden>Wireless &#9654;</a>
     <a href="/camera" id="cameraLink" class="pill" style="color:inherit;text-decoration:none" title="Camera: move, zoom, focus, presets" hidden>Camera &#9654;</a>
     <a href="/devices" id="devicesLink" class="pill" style="color:inherit;text-decoration:none" title="What the room is connected to, with addresses" hidden>Devices &#9654;</a>
     <span class="pill" id="pTalker"><span class="dot"></span><span id="talker">No one talking</span></span>
@@ -252,8 +254,9 @@ const mmss = (sec) => { const s = Math.abs(Math.round(sec)); return `${Math.floo
 function render(r) {
   R = r
   $('modeBtn').textContent = r.mode === 'advanced' ? 'Advanced' : 'Simple'
-  $('consoleLink').hidden = $('devicesLink').hidden = $('cameraLink').hidden = r.mode !== 'advanced'
+  $('consoleLink').hidden = $('devicesLink').hidden = $('cameraLink').hidden = $('wirelessLink').hidden = r.mode !== 'advanced'
   // status strip
+  { const w = r.wireless; $('pWl').hidden = !w || w.worst === 'none'; if (w && w.worst !== 'none') pill('pWl', w.worst, 'Wireless ' + (w.worst === 'ok' ? 'OK' : w.worst === 'warn' ? 'battery low' : 'check')) }
   const mx = r.mixer.status
   pill('pMixer', mx === 'ready' ? 'ok' : mx === 'disconnected' ? 'bad' : 'warn', 'Mixer ' + (mx === 'ready' ? (r.metersArriving ? 'OK' : 'no meters') : mx))
   if (mx === 'ready' && !r.metersArriving) $('pMixer').className = 'pill warn'

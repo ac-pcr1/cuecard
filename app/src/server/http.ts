@@ -61,6 +61,7 @@ import type { Access } from './access.js'
 import { consoleState } from '../dlz/console.js'
 import { testConnect } from '../room/devices.js'
 import { saveAddresses } from '../room/config.js'
+import { brandName, brandScript } from '../brand.js'
 
 const PAGES: Record<string, string> = { '/': 'index.html', '/index.html': 'index.html', '/mix': 'mix.html', '/mix.html': 'mix.html', '/console': 'console.html', '/console.html': 'console.html', '/devices': 'devices.html', '/devices.html': 'devices.html', '/camera': 'camera.html', '/camera.html': 'camera.html', '/wireless': 'wireless.html', '/wireless.html': 'wireless.html', '/countdown': 'countdown.html', '/countdown.html': 'countdown.html', '/countdown-look': 'countdown-look.html' }
 
@@ -144,6 +145,10 @@ export function startHttp(app: App, room: Room, access: Access, port: number, ho
       if (req.method === 'GET' && path === '/' && !room.config.dlz.host && url.searchParams.get('operator') !== '1') {
         res.writeHead(302, { location: '/devices' })
         return res.end()
+      }
+      if (req.method === 'GET' && path === '/brand.js') {
+        res.writeHead(200, { 'content-type': 'text/javascript; charset=utf-8', 'cache-control': 'no-store' })
+        return res.end(brandScript(brandName(publicDir)))
       }
       if (req.method === 'GET' && path === '/ui.js') {
         res.writeHead(200, { 'content-type': 'text/javascript; charset=utf-8', 'cache-control': 'no-store' })
@@ -352,7 +357,7 @@ export function startHttp(app: App, room: Room, access: Access, port: number, ho
   server.on('error', (e: NodeJS.ErrnoException) => {
     if (e.code === 'EADDRINUSE') {
       console.error(`\nPort ${port} is already in use: another copy of the app (an older one?) is probably still running.`)
-      console.error(`Close its "Room control app" window, or set HTTP_PORT to another port, then start this again.\n`)
+      console.error(`Close its "app" window, or set HTTP_PORT to another port, then start this again.\n`)
       process.exit(1)
     }
     throw e

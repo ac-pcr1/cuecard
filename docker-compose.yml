@@ -14,6 +14,7 @@ services:
     environment:
       OBS_URL: ${OBS_URL:-ws://host.docker.internal:4455}
       OBS_PASSWORD: ${OBS_PASSWORD:-}
+      APP_NAME: ${APP_NAME:-}               # product name shown in page titles; empty = public/brand.json (Cue Card)
       CONTROL_PIN: ${CONTROL_PIN:-}
       DLZ_DRY_RUN: ${DLZ_DRY_RUN:-1}        # set to 0 to let it write to the mixer
       CAMERA_DRY_RUN: ${CAMERA_DRY_RUN:-1}   # set to 0 to let it move the real camera

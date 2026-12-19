@@ -4,7 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<title>Room control</title>
+<title></title>
+<script src="/brand.js"></script>
 <style>
   .keys { display:grid; grid-template-columns:repeat(3,52px); grid-auto-rows:auto; justify-content:center; gap:6px 14px; margin:6px 0; } .keys .kc { text-align:center; font-size:11px; white-space:nowrap; font-size:12px; color:var(--muted); } .keys button { width:52px; height:48px; padding:0; font-weight:700; font-size:18px; border-radius:10px; }
 
@@ -263,6 +264,7 @@
     <span id="menuWrap" class="advOnly">
       <button id="menuBtn" class="pill" style="color:inherit" aria-haspopup="true">Pages &#9662;</button>
       <div id="menu" hidden>
+        <div class="muted" style="padding:6px 12px;font-size:11px;letter-spacing:.06em;text-transform:uppercase" data-brand></div>
         <a href="/console">Console<small>channels, sends, FX, pads</small></a>
         <a href="/mix">Mix detail<small>auto-mix</small></a>
         <a href="/camera">Camera<small>move, zoom, presets</small></a>

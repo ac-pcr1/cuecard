@@ -24,6 +24,7 @@ import { startHttp } from './server/http.js'
 import { Access } from './server/access.js'
 import { loadRoom } from './room/config.js'
 import { Room } from './room/room.js'
+import { brandName } from './brand.js'
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..')
 const version = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')).version as string
@@ -49,7 +50,7 @@ startHttp(app, room, access, httpPort, httpHost, join(root, 'public'), roomPath)
 
 const lan = Object.values(networkInterfaces()).flat().filter((i) => i && i.family === 'IPv4' && !i.internal).map((i) => i!.address)
 log(`mixer ${host ? `${host}:${config.dlz.port}` : 'not configured (set it on /devices)'} ${dryRun ? '(DRY RUN: no writes reach the mixer)' : '(LIVE)'}; OBS ${config.obs.url}; Companion ${config.companion.url || 'not set'}`)
-log(`room control ${version}`)
+log(`${brandName(join(root, 'public'))} ${version}`)
 log(`operator page: http://localhost:${httpPort}/  (this machine: full control)`)
 for (const a of httpHost === '0.0.0.0' ? lan : [httpHost]) log(`other devices: http://${a}:${httpPort}/  (${config.control.remote ? 'watch; unlock with PIN' : 'watch only'})`)
 

@@ -1,4 +1,6 @@
-# DLZ room control
+# Cue Card (DLZ room control)
+
+The product name is set in one place: `APP_NAME` (env) or `app/public/brand.json`. Change it there and restart; page titles and the log pick it up from `/brand.js`. Folder and package names (`dlz-room-control`) are internal and do not need to change.
 
 Room control for the lunchroom / event space: auto-mix for the Mackie DLZ Creator, OBS outputs and previews, a run of show, and an operator page on the LAN. Runs on any box on the mixer's network. No AI, no cloud, no accounts. A Claude layer is available as a separate, optional module (`optional/mcp`).
 

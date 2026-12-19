@@ -6,21 +6,30 @@
       "title": "Pre-show holding",
       "scene": "Holding",
       "profile": "default",
-      "notes": "Holding slide up, walk-in music on Player 1. Run Mic check on the presenter mic. Camera: Bolin preset 1 (wide) once the camera module lands."
+      "notes": "Holding slide up, walk-in music on Player 1. Run Mic check on the presenter mic. Preset 1 = wide, 2 = host, 3 = presenter.",
+      "cues": [
+        "cam preset 1"
+      ]
     },
     {
       "id": "welcome",
       "title": "Welcome",
       "scene": "Presenter",
       "durationMin": 2,
-      "notes": "Host introduces the presenter. Camera: Bolin preset 2 (host)."
+      "notes": "Host introduces the presenter.",
+      "cues": [
+        "cam preset 2"
+      ]
     },
     {
       "id": "talk",
       "title": "Presentation",
       "scene": "Presenter",
       "durationMin": 20,
-      "notes": "Camera: Bolin preset 3 (presenter). Cut to Slides when the deck is up."
+      "notes": "Camera: Bolin preset 3 (presenter). Cut to Slides when the deck is up.",
+      "cues": [
+        "cam preset 3"
+      ]
     },
     {
       "id": "slides",
@@ -33,7 +42,10 @@
       "title": "Q&A",
       "scene": "Wide",
       "durationMin": 10,
-      "notes": "Repeat audience questions into the mic. Camera: Bolin preset 1 (wide)."
+      "notes": "Repeat audience questions into the mic.",
+      "cues": [
+        "cam preset 1"
+      ]
     },
     {
       "id": "close",

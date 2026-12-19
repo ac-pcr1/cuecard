@@ -19,6 +19,10 @@ Landscape tablet layout:
 - **Simple / Advanced** (Mode button): Simple shows the operator page only; Advanced adds the Console and Devices links. `/console` redirects to `/` in Simple. The choice is kept in `state/mode.json` and never changes device state.
 - **KGO**: `ROOM_CONFIG=room.kgo.json` and the `kgo-presentation` show template; see `../docs/kgo-setup.md`.
 
+## Camera (`/camera`, Advanced mode)
+
+Pan/tilt/zoom (hold a button to move), focus, auto focus, home, and a preset grid with a confirmed Save. Starts in dry run: `CAMERA_DRY_RUN=0` to send. Run-of-show cues `cam preset N` and `cam home` recall presets with the step (preflight is red if the camera is down or the preset doesn't exist). Movement stops by itself if the page goes quiet. Driver, commands and how to add another make: [CAMERA.md](CAMERA.md).
+
 ## Console page (`/console`): advanced DLZ control
 
 Open it from **Console ▶** in the status strip. Same control rule as the operator page: watch-only devices see it but can't change anything, and dry run still holds (the MIXER DRY RUN tag shows, and changes are logged, not sent).
@@ -114,7 +118,7 @@ npm test   # meters, guard, engine, run of show, access, end-to-end against a fa
 ## What's stubbed in this rough-in
 
 - **Building screens (NDI)** and **In-house platform (SRT)** are `manual` outputs: shown with a note, no light or Start/Stop yet. NDI out is a DistroAV setting that's on whenever OBS runs; the SRT push goes through the Multiple RTMP Outputs plugin, which has no websocket control I can rely on, and the destination isn't known yet. If the public stream moves to that plugin instead, the SRT push can take OBS's main stream output and get a real light.
-- **Camera** light only says whether the `Camera` source is on program in OBS. No PTZ status or presets from the app; presets go through Companion presses on each step.
+- **Camera** light says whether the `Camera` source is on program in OBS; the camera's own link state and presets are on `/camera` (see CAMERA.md; unconfirmed on a real Bolin).
 - **Zoom/Teams** light is OBS's Virtual Camera. Whether the meeting is actually joined, and the mix-minus, aren't checked.
 - **Previews** are OBS screenshots about once a second, not live video.
 - Mix-minus, NDI audio to OBS and Stream Deck page layouts are not built.

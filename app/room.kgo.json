@@ -13,7 +13,12 @@
   },
   "camera": {
     "obsSource": "Camera",
-    "label": "Bolin PTZ"
+    "label": "Bolin PTZ",
+    "driver": "visca-ip",
+    "host": "127.0.0.1",
+    "port": 5678,
+    "presets": 16,
+    "dryRun": true
   },
   "outputs": [
     {

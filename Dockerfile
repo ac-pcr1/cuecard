@@ -19,7 +19,7 @@ COPY app/presenters ./presenters.default
 COPY app/profiles ./profiles
 COPY app/room.kgo.json /defaults/room.json
 COPY docker-entrypoint.sh /entrypoint.sh
-RUN chmod +x /entrypoint.sh && mkdir -p /config shows presenters state
+RUN sed -i 's/\r$//' /entrypoint.sh && chmod +x /entrypoint.sh && mkdir -p /config shows presenters state
 VOLUME ["/config", "/app/shows", "/app/presenters", "/app/state"]
 EXPOSE 8080
 ENTRYPOINT ["/entrypoint.sh"]

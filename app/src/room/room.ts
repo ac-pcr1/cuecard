@@ -11,6 +11,7 @@ import { runCue } from './cues.js'
 import { MicCheck } from '../engine/miccheck.js'
 import { LoudnessMeter } from '../engine/loudness.js'
 import { DeviceRegistry } from './devices.js'
+import { ModeStore } from './mode.js'
 
 export class Room {
   readonly obs: Obs
@@ -20,6 +21,7 @@ export class Room {
   version = ''
   readonly micCheck = new MicCheck()
   readonly devices = new DeviceRegistry()
+  readonly mode: ModeStore
   readonly loudness: LoudnessMeter
   cameraActive: boolean | null = null
   private poll: NodeJS.Timeout
@@ -30,6 +32,7 @@ export class Room {
     this.companion = new Companion(config.companion.url, log)
     this.presenters = new Presenters(join(showsDir, '..', 'presenters'))
     this.loudness = new LoudnessMeter(config.loudness)
+    this.mode = new ModeStore(join(showsDir, '..', 'state', 'mode.json'))
     this.devices.register({
       id: 'mixer', kind: 'mixer', label: 'Mixer (Mackie DLZ Creator)', editable: true,
       address: () => (config.dlz.host ? `${config.dlz.host}:${config.dlz.port}` : ''),
@@ -126,6 +129,7 @@ export class Room {
       camera: { label: this.config.camera.label, active: this.cameraActive },
       companion: { configured: this.companion.configured },
       outputs: this.config.outputs.map((o) => ({ id: o.id, label: o.label, kind: o.kind, note: o.note, state: this.obs.outputState(o) })),
+      mode: this.mode.get(),
       devices: this.devices.list(),
       show: this.show.state(),
     }

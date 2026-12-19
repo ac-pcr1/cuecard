@@ -12,6 +12,7 @@
  *   GET  /api/console           what the console page shows
  *   GET  /api/status            mixer, engine and fader summary
  *   GET  /api/room              everything the operator page shows
+ *   GET  /api/mode, POST /api/mode/(simple|advanced)   Simple hides the advanced pages (/console)
  *   GET  /api/devices           everything the room talks to, with state and address
  *   POST /api/devices/test      {host, port}  one-off TCP connect
  *   POST /api/devices/save      {dlzHost?, dlzPort?, obsUrl?, companionUrl?} into room.json (applies on restart)
@@ -47,6 +48,9 @@ import { testConnect } from '../room/devices.js'
 import { saveAddresses } from '../room/config.js'
 
 const PAGES: Record<string, string> = { '/': 'index.html', '/index.html': 'index.html', '/mix': 'mix.html', '/mix.html': 'mix.html', '/console': 'console.html', '/console.html': 'console.html' }
+
+/** Pages only served in Advanced mode. */
+const ADVANCED_PAGES = new Set(['/console', '/console.html'])
 
 export function startHttp(app: App, room: Room, access: Access, port: number, host: string, publicDir: string, roomPath = '') {
   const clients = new Set<ServerResponse>()
@@ -117,6 +121,10 @@ export function startHttp(app: App, room: Room, access: Access, port: number, ho
     const url = new URL(req.url ?? '/', 'http://x')
     const path = url.pathname
     try {
+      if (req.method === 'GET' && ADVANCED_PAGES.has(path) && room.mode.get() === 'simple') {
+        res.writeHead(302, { location: '/' })
+        return res.end()
+      }
       if (req.method === 'GET' && PAGES[path]) {
         res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' })
         return res.end(await readFile(join(publicDir, PAGES[path])))
@@ -125,6 +133,7 @@ export function startHttp(app: App, room: Room, access: Access, port: number, ho
       if (req.method === 'GET' && path === '/api/room') return json(res, 200, { ...room.state(), control: access.canControl(req) })
       if (req.method === 'GET' && path === '/api/console') return json(res, 200, { ...consoleState(app.dlz), control: access.canControl(req) })
       if (req.method === 'GET' && path === '/api/devices') return json(res, 200, { devices: room.devices.list(), control: access.canControl(req) })
+      if (req.method === 'GET' && path === '/api/mode') return json(res, 200, { mode: room.mode.get() })
       if (req.method === 'GET' && path === '/api/whoami') return json(res, 200, { control: access.canControl(req), pinAvailable: access.pinAvailable() })
       if (req.method === 'GET' && path === '/api/events') {
         res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-cache', connection: 'keep-alive' })
@@ -164,6 +173,7 @@ export function startHttp(app: App, room: Room, access: Access, port: number, ho
       }
 
       let m: RegExpExecArray | null
+      if ((m = /^\/api\/mode\/(simple|advanced)$/.exec(path))) { room.mode.set(m[1] as 'simple' | 'advanced'); pushRoom(); return json(res, 200, { ok: true, mode: room.mode.get() }) }
       if ((m = /^\/api\/auto\/(on|off)$/.exec(path))) return json(res, 200, app.setAuto(m[1] === 'on'))
       if ((m = /^\/api\/profile\/([a-z0-9_-]{1,40})$/i.exec(path))) return json(res, 200, await app.loadProfile(m[1]))
       if ((m = /^\/api\/release\/([a-z](?:\.\d)?)$/.exec(path))) {

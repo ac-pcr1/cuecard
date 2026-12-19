@@ -22,7 +22,7 @@ Open http://localhost:8080/. With no mixer address it opens on **Devices**; tap 
 ## 3. Going live (real hardware)
 1. Devices page: enter the mixer IP, OBS address (`ws://host:4455`, password in `room.kgo.json`), Companion address. **Test**, then **Save addresses**, then restart the app. Keep `DLZ_DRY_RUN` at its default until the probe (`../probe`) has confirmed key names.
 2. OBS scenes to create: `Holding`, `Presenter`, `Slides`, `Wide`, `Safe`.
-3. Camera: enter the Bolin's IP on the Devices page (port 5678), Save, restart, then try the `/camera` page in dry run before setting `CAMERA_DRY_RUN=0`. Save presets 1 = wide, 2 = host, 3 = presenter; the KGO steps recall them with `cam preset N`. Commands are unconfirmed on a real Bolin: see `app/CAMERA.md`.
+3. Camera: enter the Bolin's IP on the Devices page (port 5678), Save, restart, then try the `/camera` page in dry run before setting `CAMERA_DRY_RUN=0`. Save presets 1 = wide, 2 = host, 3 = presenter; the KGO steps recall them through each step's Camera preset setting (Edit on the operator page), right after the OBS scene. Commands are unconfirmed on a real Bolin: see `app/CAMERA.md`.
 3c. Wireless: put each Shure receiver's IP in `wireless.receivers` (room.json, or the Devices page for existing entries), Test, Save, restart. Watch `/wireless` in dry run first; commands are unconfirmed on real SLX-D: see `app/WIRELESS.md`.
 3b. Companion: buttons are optional; the KGO template presses none.
 4. Outputs: Zoom/Teams = OBS virtual camera; public stream = OBS stream; building screens (NDI) and in-house (SRT) stay manual until the SRT destination is known.

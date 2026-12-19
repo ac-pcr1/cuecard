@@ -18,7 +18,8 @@ Safety built in: movement stops by itself 1.5 s after the last move or zoom comm
 `driver` (`visca-ip`), `host`, `port` (5678), `presets` (16), `dryRun` (true), plus `obsSource` and `label`. Env: `CAMERA_HOST`, `CAMERA_PORT`, `CAMERA_DRY_RUN=0`.
 
 ## Using it
-- Page: `/camera` (Advanced mode). Run-of-show cues: `cam preset 3`, `cam home`.
+- Page: `/camera` (Advanced mode).
+- Run of show: each step has a **Camera preset** picker in the editor. It fires right after the step's OBS scene, so the shot and the framing change together. Preflight is red if the camera is down or the preset doesn't exist. Cue lines `cam preset 3` and `cam home` also work, for anything more custom.
 - API: see the header of `src/server/http.ts`.
 
 ## Adding another camera make or model

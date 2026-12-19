@@ -16,6 +16,8 @@ export type Step = {
   title: string
   notes?: string
   scene?: string
+  /** Camera preset to recall right after the OBS scene (1-based). */
+  camera?: number
   profile?: string
   /** Presenter profile per mic, e.g. {"i.0": "Dana"}. */
   presenters?: Record<string, string>
@@ -67,6 +69,7 @@ export function validateShow(raw: any): Show {
       title: clean(s.title || `Step ${i + 1}`, 80),
       notes: clean(s.notes, 2000) || undefined,
       scene: clean(s.scene, 80) || undefined,
+      camera: Number.isInteger(Number(s.camera)) && s.camera !== null && s.camera !== '' && Number(s.camera) >= 1 && Number(s.camera) <= 255 ? Number(s.camera) : undefined,
       profile: /^[a-z0-9_-]{1,40}$/i.test(s.profile ?? '') ? s.profile : undefined,
       presenters: s.presenters && typeof s.presenters === 'object' && !Array.isArray(s.presenters)
         ? Object.fromEntries(Object.entries(s.presenters).filter(([ch, n]) => /^i\.[0-3]$/.test(ch) && typeof n === 'string' && n.trim()).map(([ch, n]) => [ch, clean(n, 40)]))
@@ -133,6 +136,10 @@ export class ShowRunner extends EventEmitter<{ changed: [] }> {
       else if (!d.obsScenes().includes(step.scene)) checks.push({ label: `Scene "${step.scene}"`, result: 'fail', detail: 'not in OBS' })
       else checks.push({ label: `Scene "${step.scene}"`, result: 'ok' })
     }
+    if (step.camera) {
+      checks.push({ label: `Camera preset ${step.camera}`, result: 'ok' })
+      this.cameraChecks(checks, step.camera)
+    }
     if (step.profile)
       checks.push(d.profileExists(step.profile) ? { label: `Mix profile "${step.profile}"`, result: 'ok' } : { label: `Mix profile "${step.profile}"`, result: 'fail', detail: 'file missing' })
     for (const [ch, name] of Object.entries(step.presenters ?? {}))
@@ -140,10 +147,7 @@ export class ShowRunner extends EventEmitter<{ changed: [] }> {
     ;(step.cues ?? []).forEach((line, i) => {
       const c = parseCue(line)
       checks.push(typeof c === 'string' ? { label: `Cue ${i + 1} "${line}"`, result: 'fail', detail: c } : { label: `Cue: ${describeCue(c)}`, result: 'ok' })
-      if (typeof c !== 'string' && c.kind === 'cam') {
-        if (d.cameraStatus() !== 'connected') checks.push({ label: 'Camera', result: 'fail', detail: 'camera not connected' })
-        else if (c.action === 'preset' && c.n > d.cameraPresets()) checks.push({ label: 'Camera', result: 'fail', detail: `preset ${c.n} is beyond the camera's ${d.cameraPresets()} presets` })
-      }
+      if (typeof c !== 'string' && c.kind === 'cam') this.cameraChecks(checks, c.action === 'preset' ? c.n : null)
     })
     if (step.companion?.length)
       checks.push(d.companionConfigured() ? { label: 'Companion', result: 'ok' } : { label: 'Companion', result: 'warn', detail: 'not set: button presses will be skipped' })
@@ -156,6 +160,13 @@ export class ShowRunner extends EventEmitter<{ changed: [] }> {
     }
     const light = checks.some((c) => c.result === 'fail') ? 'red' : checks.some((c) => c.result === 'warn') ? 'amber' : 'green'
     return { light, checks }
+  }
+
+  /** Adds a failing check if the camera is down or the preset doesn't exist. */
+  private cameraChecks(checks: Check[], preset: number | null) {
+    const d = this.deps
+    if (d.cameraStatus() !== 'connected') checks.push({ label: 'Camera', result: 'fail', detail: 'camera not connected' })
+    else if (preset !== null && preset > d.cameraPresets()) checks.push({ label: 'Camera', result: 'fail', detail: `preset ${preset} is beyond the camera's ${d.cameraPresets()} presets` })
   }
 
   async next() {
@@ -183,6 +194,7 @@ export class ShowRunner extends EventEmitter<{ changed: [] }> {
     const out: Fired[] = []
     const plan: Array<[string, () => Promise<{ ok: boolean; reason?: string }>]> = []
     if (step.scene) plan.push([`OBS scene ${step.scene}`, () => d.setScene(step.scene!)])
+    if (step.camera) plan.push([`Camera preset ${step.camera}`, () => d.runCue({ kind: 'cam', action: 'preset', n: step.camera! })])
     for (const [ch, name] of Object.entries(step.presenters ?? {})) plan.push([`Presenter ${name} on ${ch}`, async () => d.loadPresenter(name, ch)])
     if (step.profile) plan.push([`Mix profile ${step.profile}`, () => d.loadProfile(step.profile!)])
     for (const line of step.cues ?? []) {

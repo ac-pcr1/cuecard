@@ -275,7 +275,7 @@ function render(r) {
   const sh = r.show
   $('showName').textContent = sh.name
   $('steps').innerHTML = sh.steps.map((s, i) => `<li data-i="${i}" class="${i < sh.index ? 'done' : i === sh.index ? 'cur' : i === sh.index + 1 ? 'nxt' : ''}">
-      <span class="n">${i + 1}</span><span class="t">${esc(s.title)}<div class="s">${[s.scene, s.durationMin ? s.durationMin + ' min' : '', s.profile ? 'mix: ' + s.profile : '', ...Object.values(s.presenters || {}), s.cues?.length ? s.cues.length + ' cue' + (s.cues.length > 1 ? 's' : '') : ''].filter(Boolean).map(esc).join(' · ')}</div></span>
+      <span class="n">${i + 1}</span><span class="t">${esc(s.title)}<div class="s">${[s.scene, s.camera ? 'cam ' + s.camera : '', s.durationMin ? s.durationMin + ' min' : '', s.profile ? 'mix: ' + s.profile : '', ...Object.values(s.presenters || {}), s.cues?.length ? s.cues.length + ' cue' + (s.cues.length > 1 ? 's' : '') : ''].filter(Boolean).map(esc).join(' · ')}</div></span>
       <span class="light ${sh.lights[i]}" title="preflight"></span></li>`).join('')
   const cur = sh.steps[sh.index], nxt = sh.steps[sh.index + 1]
   $('curTitle').textContent = cur ? `${sh.index + 1}. ${cur.title}` : 'No steps'
@@ -455,6 +455,7 @@ function edRender() {
     <td><input data-f="title" value="${esc(s.title)}" placeholder="Title">
       <textarea data-f="notes" rows="2" placeholder="Notes for the operator" style="margin-top:4px">${esc(s.notes || '')}</textarea></td>
     <td style="width:170px"><select data-f="scene"><option value="">(no scene change)</option>${[...new Set([...scenes, ...(s.scene ? [s.scene] : [])])].map((n) => `<option ${n === s.scene ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select>
+      <select data-f="camera" title="Camera preset recalled right after the scene" style="margin-top:4px"><option value="">(camera as is)</option>${Array.from({ length: R.camera?.presets || 16 }, (_, k) => k + 1).map((n) => `<option value="${n}" ${n === s.camera ? 'selected' : ''}>Camera preset ${n}</option>`).join('')}</select>
       <input data-f="profile" value="${esc(s.profile || '')}" placeholder="mix profile" style="margin-top:4px"></td>
     <td style="width:150px"><input data-f="durationMin" type="number" min="0" step="0.5" value="${s.durationMin ?? ''}" placeholder="minutes">
       <input data-f="companion" value="${esc((s.companion || []).map((p) => `${p.page}/${p.row}/${p.col}`).join(', '))}" placeholder="Companion 1/0/1" style="margin-top:4px"></td>
@@ -468,7 +469,7 @@ function edRead() {
   document.querySelectorAll('#edRows tr').forEach((tr) => {
     const s = draft.steps[Number(tr.dataset.i)]
     const v = (f) => tr.querySelector(`[data-f="${f}"]`).value.trim()
-    s.title = v('title'); s.notes = v('notes') || undefined; s.scene = v('scene') || undefined; s.profile = v('profile') || undefined
+    s.title = v('title'); s.notes = v('notes') || undefined; s.scene = v('scene') || undefined; s.camera = v('camera') ? Number(v('camera')) : undefined; s.profile = v('profile') || undefined
     s.durationMin = v('durationMin') ? Number(v('durationMin')) : undefined
     s.companion = v('companion').split(/[,\s]+/).filter(Boolean).map((t) => t.split('/').map(Number)).filter((a) => a.length === 3 && a.every((n) => Number.isInteger(n) && n >= 0)).map(([page, row, col]) => ({ page, row, col }))
     s.needs = [...tr.querySelectorAll('[data-need]:checked')].map((c) => c.dataset.need)

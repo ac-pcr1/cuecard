@@ -22,7 +22,7 @@ Landscape tablet layout:
 
 ## Camera (`/camera`, Advanced mode)
 
-Pan/tilt/zoom (hold a button to move), focus, auto focus, home, and a preset grid with a confirmed Save. Starts in dry run: `CAMERA_DRY_RUN=0` to send. Run-of-show cues `cam preset N` and `cam home` recall presets with the step (preflight is red if the camera is down or the preset doesn't exist). Movement stops by itself if the page goes quiet. Driver, commands and how to add another make: [CAMERA.md](CAMERA.md).
+Pan/tilt/zoom (hold a button to move), focus, auto focus, home, and a preset grid with a confirmed Save. Starts in dry run: `CAMERA_DRY_RUN=0` to send. Each run-of-show step has a Camera preset picker (Edit): the preset is recalled right after the step's OBS scene, and preflight is red if the camera is down or the preset doesn't exist. The cues `cam preset N` and `cam home` still work. Movement stops by itself if the page goes quiet. Driver, commands and how to add another make: [CAMERA.md](CAMERA.md).
 
 ## Wireless (`/wireless`, Advanced mode)
 

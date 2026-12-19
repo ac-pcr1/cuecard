@@ -137,3 +137,44 @@ test('cam cues: fire through runCue, and not at all in rehearsal', async () => {
   await b.runner.goTo(0)
   assert.deepEqual(b.calls, [])
 })
+
+// ---- per-step camera preset
+import { validateShow } from '../src/show/show.js'
+
+test('validateShow keeps a whole camera preset 1-255 and drops anything else', () => {
+  const s = (camera: unknown) => validateShow({ steps: [{ id: 'a', title: 'A', camera }] }).steps[0].camera
+  assert.equal(s(3), 3)
+  assert.equal(s('4'), 4)
+  for (const bad of [0, 256, -1, 2.5, 'x', null, undefined]) assert.equal(s(bad), undefined, String(bad))
+})
+
+function camStep(over: Partial<ShowDeps> = {}) {
+  const r = setup(over)
+  r.runner.setShow({ name: 'C', steps: [{ id: 'a', title: 'A', scene: 'Presenter', camera: 3 }, { id: 'b', title: 'B', scene: 'Presenter', camera: 99 }, { id: 'c', title: 'C', scene: 'Presenter' }] })
+  return r
+}
+
+test('a step with a camera preset fires the scene first, then the preset', async () => {
+  const { runner, calls } = camStep()
+  await runner.goTo(0)
+  assert.equal(calls[0], 'scene Presenter')
+  assert.match(calls[1], /"kind":"cam".*"n":3/)
+  assert.equal(calls.length, 2)
+})
+
+test('camera preset: nothing fires in rehearsal; preflight green, red when down, red when beyond the presets', async () => {
+  const a = camStep()
+  a.runner.setRehearsal(true)
+  await a.runner.goTo(0)
+  assert.deepEqual(a.calls, [])
+  const ok = camStep()
+  assert.equal(ok.runner.preflight(ok.runner.show.steps[0]).light, 'green')
+  const down = camStep({ cameraStatus: () => 'down' })
+  const pf = down.runner.preflight(down.runner.show.steps[0])
+  assert.equal(pf.light, 'red')
+  assert.ok(pf.checks.some((c) => /camera not connected/.test(c.detail ?? '')))
+  const far = ok.runner.preflight(ok.runner.show.steps[1])
+  assert.equal(far.light, 'red')
+  assert.ok(far.checks.some((c) => /16 presets/.test(c.detail ?? '')))
+  assert.equal(ok.runner.preflight(ok.runner.show.steps[2]).checks.some((c) => c.label.startsWith('Camera')), false, 'no camera check without a preset')
+})

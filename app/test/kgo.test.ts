@@ -4,7 +4,6 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { loadRoom } from '../src/room/config.js'
 import { validateShow } from '../src/show/show.js'
-import { parseCue } from '../src/room/cues.js'
 
 test('KGO room config points at the simulators and lists the four outputs', () => {
   const c = loadRoom(join(process.cwd(), 'room.kgo.json'))
@@ -25,19 +24,14 @@ test('KGO show template is valid, uses the five scenes, and presses only page 1'
   }
 })
 
-test('KGO config addresses the simulated camera; every template cue is a camera cue within 16 presets', () => {
+test('KGO config addresses the simulated camera; steps recall presets through the camera field, all within 16', () => {
   const c = loadRoom(join(process.cwd(), 'room.kgo.json'))
   assert.equal(c.camera.host, '127.0.0.1')
   assert.equal(c.camera.port, 5678)
   assert.equal(c.camera.driver, 'visca-ip')
   const show = validateShow(JSON.parse(readFileSync(join(process.cwd(), 'shows', 'templates', 'kgo-presentation.json'), 'utf8')))
-  const cues = show.steps.flatMap((s) => s.cues ?? [])
-  assert.ok(cues.length >= 4)
-  for (const line of cues) {
-    const q = parseCue(line)
-    assert.ok(typeof q !== 'string' && q.kind === 'cam', line)
-    if (typeof q !== 'string' && q.kind === 'cam' && q.action === 'preset') assert.ok(q.n <= 16)
-  }
+  assert.deepEqual(show.steps.map((s) => [s.id, s.camera]), [['pre', 1], ['welcome', 2], ['talk', 3], ['slides', undefined], ['qa', 1], ['close', undefined]])
+  for (const st of show.steps) assert.equal(st.cues, undefined, 'presets use the camera field, not cue lines')
 })
 
 test('KGO config lists two simulated Shure receivers, dry run on', () => {

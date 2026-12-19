@@ -192,12 +192,13 @@
   .stc { background:var(--panel2); border:1px solid var(--line); border-radius:10px; }
   .stc.drag { position:relative; z-index:5; box-shadow:0 8px 24px #000a; border-color:var(--accent); opacity:.95; }
   .stc.shift { transition:transform var(--dur-ui); }
-  .stc .hd { display:flex; align-items:center; gap:8px; padding:8px; }
+  .stc .hd { display:grid; grid-template-columns:auto 22px minmax(0,1fr) 250px auto; align-items:center; gap:8px; padding:8px; }
   .stc .handle { cursor:grab; touch-action:none; user-select:none; font-size:20px; line-height:1; padding:6px 8px; color:var(--muted); border-radius:6px; background:none; border:0; }
   .stc .handle:active { cursor:grabbing; }
   .stc .num { color:var(--muted); width:22px; text-align:right; flex:none; }
-  .stc .hd input[data-f=title] { flex:1 1 140px; min-width:0; font-weight:600; }
-  .stc .sum { display:flex; gap:6px; flex-wrap:wrap; font-size:12px; color:var(--muted); }
+  .stc .hd input[data-f=title] { min-width:0; width:100%; font-weight:600; }
+  .stc .sum { display:flex; gap:6px; flex-wrap:nowrap; justify-content:flex-end; overflow:hidden; min-width:0; font-size:12px; color:var(--muted); }
+  @media (max-width:760px) { .stc .hd { grid-template-columns:auto 22px minmax(0,1fr) auto; } .stc .sum { grid-column:3 / 4; grid-row:2; justify-content:flex-start; flex-wrap:wrap; } }
   .stc .sum span { background:#0003; border:1px solid var(--line); border-radius:999px; padding:2px 8px; white-space:nowrap; }
   .stc .body { display:none; padding:0 10px 10px; gap:8px; }
   .stc.open .body { display:grid; }
@@ -359,8 +360,8 @@
   </aside>
 
   <div id="next">
-    <button id="backBtn" class="ctl">◀ Back</button>
-    <button id="nextBtn"><span class="light" id="nextLight"></span><span><span class="lt" id="nextLt">NEXT</span><br><span id="nextTitle">-</span></span></button>
+    <button id="backBtn" title="Back (Ctrl+Shift+Space)" class="ctl">◀ Back</button>
+    <button id="nextBtn" title="Next (Ctrl+Space)"><span class="light" id="nextLight"></span><span><span class="lt" id="nextLt">NEXT</span><br><span id="nextTitle">-</span></span></button>
   </div>
   <button id="safeBtn" title="Mutes the mics and switches to the safe scene">SAFE</button>
 </div>
@@ -709,6 +710,15 @@ $('nextBtn').onclick = async () => {
   busy = true
   try { await uiBusy($('nextBtn'), '', () => post('/api/show/next')) } finally { busy = false }
 }
+// Ctrl+Space = Next, Ctrl+Shift+Space = Back (works from anywhere on the page, not while typing or with a dialog or the editor open)
+document.addEventListener('keydown', (e) => {
+  if (e.code !== 'Space' || !e.ctrlKey || e.altKey || e.metaKey || e.repeat) return
+  const t = e.target
+  if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return
+  if (document.querySelector('.uiBack') || $('editor').classList.contains('open') || !control) return
+  e.preventDefault()
+  ;(e.shiftKey ? $('backBtn') : $('nextBtn')).click()
+})
 $('backBtn').onclick = () => post('/api/show/back')
 $('steps').onclick = async (e) => {
   const li = e.target.closest('li'); if (!li || !control) return
@@ -806,7 +816,7 @@ function edRender() {
     const hasAudio = false || Object.keys(s.presenters || {}).length || (s.cues || []).length
     return `<div class="stc ${edOpen.has(s.id) ? 'open' : ''}" data-i="${i}" data-id="${esc(s.id)}">
     <div class="hd"><button type="button" class="handle" aria-label="Move step ${i + 1}: drag, or press the up and down arrow keys" title="Drag to reorder">&#8942;&#8942;</button><span class="num">${i + 1}</span>
-      <input data-f="title" value="${esc(s.title)}" placeholder="Title"><span class="sum">${sum}</span>
+      <input data-f="title" value="${esc(s.title)}" placeholder="Title"><span class="sum" title="${esc([s.scene, camTxt, s.durationMin ? s.durationMin + ' min' : ''].filter(Boolean).join(' · '))}">${sum}</span>
       <button data-act="toggle">${edOpen.has(s.id) ? 'Done' : 'Edit'}</button></div>
     <div class="body">
       <div class="g">

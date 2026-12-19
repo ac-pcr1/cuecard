@@ -70,5 +70,18 @@ $('list').addEventListener('click', async (e) => {
 new EventSource('/api/events').addEventListener('room', (e) => { const r = JSON.parse(e.data); render(r.wireless) })
 refresh(); setInterval(refresh, 3000)
 </script>
+<script>
+// "Watch only" pages get an Unlock button when a PIN is set (the operator page has one too).
+fetch('/api/whoami').then((r) => r.json()).then((w) => {
+  if (w.control || !w.pinAvailable) return
+  const b = document.createElement('button'); b.className = 'pill'; b.textContent = 'Unlock'
+  b.onclick = async () => {
+    const pin = prompt('Control PIN'); if (!pin) return
+    const r = await fetch('/api/unlock', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ pin }) }).then((x) => x.json())
+    if (r.ok) location.reload(); else alert(r.reason || 'Wrong PIN')
+  }
+  ;(document.querySelector('header') || document.body).appendChild(b)
+}).catch(() => {})
+</script>
 </body>
 </html>

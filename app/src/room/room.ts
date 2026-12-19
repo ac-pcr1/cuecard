@@ -191,14 +191,20 @@ export class Room {
     return this.obs.setOutput(o, on)
   }
 
-  /** The cleanup: stops every live output OBS runs (Zoom camera, streams, recording). Manual ones (NDI, SRT) can't be stopped from here. */
+  /** The cleanup: stops every live OBS output one at a time and waits for OBS to confirm each. Zoom camera first, recording next, the public stream last. NDI and SRT (manual) can't be stopped from here. */
   async stopAllOutputs() {
     const done: { label: string; ok: boolean; reason?: string }[] = []
     if (this.show.rehearsal) return { ok: true, stopped: done, note: 'rehearsal is on: nothing was stopped' }
-    for (const o of this.config.outputs) {
-      if (o.kind === 'manual' || this.obs.outputState(o) !== 'live') continue
+    const order = { virtualcam: 0, record: 1, stream: 2, manual: 9 } as const
+    const live = this.config.outputs.filter((o) => o.kind !== 'manual' && this.obs.outputState(o) === 'live').sort((a, b) => order[a.kind] - order[b.kind])
+    for (const o of live) {
       const r = await this.obs.setOutput(o, false)
-      done.push({ label: o.label, ok: r.ok, reason: r.reason })
+      let ok = r.ok, reason = r.reason
+      if (ok) {
+        for (let t = 0; t < 40 && this.obs.outputState(o) === 'live'; t++) await new Promise((res) => setTimeout(res, 150))
+        if (this.obs.outputState(o) === 'live') { ok = false; reason = 'asked to stop but OBS still says it is live' }
+      }
+      done.push({ label: o.label, ok, reason })
     }
     return { ok: done.every((d) => d.ok), stopped: done }
   }

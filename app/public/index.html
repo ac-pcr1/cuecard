@@ -471,12 +471,11 @@ function render(r) {
     $('whenNext').innerHTML = nx ? `<h3>When you press Next: ${esc(nx.title)}</h3><ul>${items.map(([k, v]) => `<li><span class="t">${esc(k)}</span>${esc(v)}</li>`).join('') || '<li class="muted">Nothing set for this step</li>'}</ul>` : '<h3>This is the last step</h3>' }
 
   // outputs
-  const needOf = (st) => (st ? st.needs ?? sh.outputs ?? [] : [])
-  const nowNeeds = needOf(cur), nextNeeds = needOf(nxt)
-  $('outputs').innerHTML = r.outputs.map((o) => `<div class="out panel ${o.state === 'live' ? 'live' : ''}" ${nowNeeds.includes(o.id) ? 'style="border-color:var(--accent)"' : ''}>
+  const inShow = new Set([...(sh.outputs ?? []), ...sh.steps.flatMap((st) => st.needs ?? [])])
+  $('outputs').innerHTML = r.outputs.map((o) => `<div class="out panel ${o.state === 'live' ? 'live' : ''}">
       <div class="row"><span class="dot" style="background:${o.state === 'live' ? 'var(--live)' : o.state === 'off' ? 'var(--muted)' : 'transparent'};${o.state === 'unknown' ? 'border:1px dashed var(--muted)' : ''}"></span>
       <span class="name">${esc(o.label)}</span><span class="st" style="color:${o.state === 'live' ? 'var(--live)' : 'var(--muted)'}">${o.state === 'live' ? 'LIVE' : o.state === 'off' ? 'OFF' : o.kind === 'manual' ? 'NOT MONITORED' : 'NO OBS'}</span></div>
-      <div class="note" style="color:${nowNeeds.includes(o.id) ? 'var(--accent)' : 'var(--muted)'}">${nowNeeds.includes(o.id) ? 'Needed this step' : nextNeeds.includes(o.id) ? 'Needed next step' : 'Not used this step'}${o.state === 'off' && nowNeeds.includes(o.id) && !sh.autoStart ? ' (not live: start it yourself, or turn on auto-start in the editor)' : ''}</div>
+      <div class="note" style="color:${inShow.has(o.id) && o.state === 'off' ? 'var(--warn)' : 'var(--muted)'}">${inShow.has(o.id) ? (o.state === 'live' ? 'Part of this show' : o.state === 'off' ? 'Part of this show: not live yet' + (sh.autoStart ? ' (starts with the first step that needs it)' : '') : 'Part of this show') : 'Not part of this show'}</div>
       ${o.kind === 'manual' ? `<div class="note">${esc(o.note || '')}</div>` : `<button class="ctl" data-out="${esc(o.id)}" data-on="${o.state === 'live' ? 0 : 1}" ${o.state === 'unknown' ? 'disabled' : ''}>${o.state === 'live' ? 'Stop' : 'Start'}</button>`}
     </div>`).join('')
 

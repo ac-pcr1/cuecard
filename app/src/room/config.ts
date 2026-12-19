@@ -73,7 +73,7 @@ export function loadRoom(path: string): RoomConfig {
   return c
 }
 
-export type AddressEdit = { dlzHost?: string; dlzPort?: number; obsUrl?: string; companionUrl?: string }
+export type AddressEdit = { dlzHost?: string; dlzPort?: number; obsUrl?: string; companionUrl?: string; cameraHost?: string; cameraPort?: number }
 
 /** Write edited addresses into room.json, keeping every other key. Applied on the next start. */
 export function saveAddresses(path: string, a: AddressEdit): { ok: true } | { ok: false; reason: string } {
@@ -84,12 +84,17 @@ export function saveAddresses(path: string, a: AddressEdit): { ok: true } | { ok
     if ((e as NodeJS.ErrnoException).code !== 'ENOENT') return { ok: false, reason: `room config is not valid JSON: ${(e as Error).message}` }
   }
   if (a.dlzPort !== undefined && !(Number.isInteger(a.dlzPort) && a.dlzPort >= 1 && a.dlzPort <= 65535)) return { ok: false, reason: 'mixer port must be 1-65535' }
+  if (a.cameraPort !== undefined && !(Number.isInteger(a.cameraPort) && a.cameraPort >= 1 && a.cameraPort <= 65535)) return { ok: false, reason: 'camera port must be 1-65535' }
+  const camHost = a.cameraHost?.trim()
+  if (camHost !== undefined && /[\s/]/.test(camHost)) return { ok: false, reason: 'camera address must be a host name or IP, no spaces or slashes' }
   const obsUrl = a.obsUrl?.trim()
   if (obsUrl !== undefined && obsUrl !== '' && !/^wss?:\/\/\S+$/.test(obsUrl)) return { ok: false, reason: 'OBS address must start with ws:// or wss://' }
   const host = a.dlzHost?.trim()
   if (host !== undefined && /[\s/]/.test(host)) return { ok: false, reason: 'mixer address must be a host name or IP, no spaces or slashes' }
   if (host !== undefined) raw.dlz = { ...raw.dlz, host }
   if (a.dlzPort !== undefined) raw.dlz = { ...raw.dlz, port: a.dlzPort }
+  if (camHost !== undefined) raw.camera = { ...raw.camera, host: camHost }
+  if (a.cameraPort !== undefined) raw.camera = { ...raw.camera, port: a.cameraPort }
   if (obsUrl !== undefined) raw.obs = { ...raw.obs, url: obsUrl }
   if (a.companionUrl !== undefined) raw.companion = { ...raw.companion, url: a.companionUrl.trim() }
   try {

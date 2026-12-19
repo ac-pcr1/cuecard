@@ -174,3 +174,77 @@ test('a cam cue goes to the camera even when the mixer is not connected', async 
     assert.equal(r.fired?.[0].reason, 'camera not configured')
   } finally { room.stop(); app.stop() }
 })
+
+import { readFileSync } from 'node:fs'
+import { Access } from '../src/server/access.js'
+import { startHttp } from '../src/server/http.js'
+
+function bootHttp(port: number, canControl = true, dryRun = true) {
+  const dir = mkdtempSync(join(tmpdir(), 'camhttp-'))
+  mkdirSync(join(dir, 'shows'))
+  const roomPath = join(dir, 'room.json')
+  writeFileSync(roomPath, '{}')
+  const app = new App({ host: '', port: 80, dryRun: true, profilesDir: join(process.cwd(), 'profiles') })
+  const room = new Room(app, { ...DEFAULT_ROOM }, join(process.cwd(), 'profiles'), join(dir, 'shows'), () => {})
+  const s = stub()
+  ;(room as any).camera = new CameraControl(s.d, { presets: 16, dryRun, log: () => {} })
+  const access = new Access(DEFAULT_ROOM.control)
+  if (!canControl) access.canControl = () => false
+  const server = startHttp(app, room, access, port, '127.0.0.1', join(process.cwd(), 'public'), roomPath)
+  return { roomPath, calls: s.calls, close: () => { server.close(); server.closeAllConnections?.(); room.stop(); app.stop() } }
+}
+const cpost = (port: number, path: string, body: unknown = {}) =>
+  fetch(`http://127.0.0.1:${port}${path}`, { method: 'POST', body: JSON.stringify(body) }).then(async (r) => ({ status: r.status, json: await r.json() as any }))
+
+test('GET /api/camera reports status, presets and control', async () => {
+  const s = bootHttp(18121)
+  try {
+    const j = await (await fetch('http://127.0.0.1:18121/api/camera')).json() as any
+    assert.equal(j.status, 'connected')
+    assert.equal(j.presets, 16)
+    assert.equal(j.control, true)
+    assert.equal(j.dryRun, true)
+  } finally { s.close() }
+})
+
+test('camera POSTs: recall ok (dry run), bad preset refused, save needs confirm, live sends', async () => {
+  const s = bootHttp(18122)
+  try {
+    assert.deepEqual((await cpost(18122, '/api/camera/preset/3/recall')).json, { ok: true, dryRun: true })
+    assert.equal((await cpost(18122, '/api/camera/preset/99/recall')).json.ok, false)
+    assert.equal((await cpost(18122, '/api/camera/preset/3/save')).json.ok, false)
+    assert.deepEqual(s.calls, [])
+  } finally { s.close() }
+  const live = bootHttp(18123, true, false)
+  try {
+    await cpost(18123, '/api/camera/preset/3/recall')
+    await cpost(18123, '/api/camera/preset/3/save', { confirm: true })
+    await cpost(18123, '/api/camera/move', { pan: 1, tilt: 0, speed: 8 })
+    await cpost(18123, '/api/camera/zoom', { dir: -1, speed: 3 })
+    await cpost(18123, '/api/camera/focus', { dir: 1 })
+    await cpost(18123, '/api/camera/autofocus/on')
+    await cpost(18123, '/api/camera/home')
+    assert.deepEqual(live.calls, ['recall 3', 'save 3', 'move 1 0 8', 'zoom -1 3', 'focus 1', 'af true', 'home'])
+    assert.equal((await cpost(18123, '/api/camera/move', { pan: 5, tilt: 0, speed: 8 })).json.ok, false)
+  } finally { live.close() }
+})
+
+test('a watch-only device gets 403 on every camera POST', async () => {
+  const s = bootHttp(18124, false, false)
+  try {
+    for (const p of ['/api/camera/move', '/api/camera/zoom', '/api/camera/focus', '/api/camera/autofocus/on', '/api/camera/home', '/api/camera/preset/1/recall', '/api/camera/preset/1/save'])
+      assert.equal((await cpost(18124, p, { pan: 1, tilt: 0, speed: 8, dir: 1, confirm: true })).status, 403, p)
+    assert.deepEqual(s.calls, [])
+  } finally { s.close() }
+})
+
+test('devices/save takes cameraHost and cameraPort; bad port refused', async () => {
+  const s = bootHttp(18125)
+  try {
+    assert.equal((await cpost(18125, '/api/devices/save', { cameraHost: '10.0.0.9', cameraPort: 5678 })).json.ok, true)
+    const j = JSON.parse(readFileSync(s.roomPath, 'utf8'))
+    assert.equal(j.camera.host, '10.0.0.9')
+    assert.equal(j.camera.port, 5678)
+    assert.equal((await cpost(18125, '/api/devices/save', { cameraPort: 0 })).json.ok, false)
+  } finally { s.close() }
+})

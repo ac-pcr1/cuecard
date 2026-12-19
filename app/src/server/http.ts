@@ -14,6 +14,9 @@
  *   GET  /api/console           what the console page shows
  *   GET  /api/status            mixer, engine and fader summary
  *   GET  /api/room              everything the operator page shows
+ *   GET  /api/camera            camera status, last preset, presets, control
+ *   POST /api/camera/move {pan,tilt,speed} | zoom {dir,speed} | focus {dir} | autofocus/(on|off) | home
+ *   POST /api/camera/preset/:n/recall | /save {confirm:true}
  *   GET  /api/mode, POST /api/mode/(simple|advanced)   Simple hides the advanced pages (/console)
  *   GET  /api/devices           everything the room talks to, with state and address
  *   POST /api/devices/test      {host, port}  one-off TCP connect
@@ -139,6 +142,7 @@ export function startHttp(app: App, room: Room, access: Access, port: number, ho
       if (req.method === 'GET' && path === '/api/room') return json(res, 200, { ...room.state(), control: access.canControl(req) })
       if (req.method === 'GET' && path === '/api/console') return json(res, 200, { ...consoleState(app.dlz), control: access.canControl(req) })
       if (req.method === 'GET' && path === '/api/devices') return json(res, 200, { devices: room.devices.list(), control: access.canControl(req) })
+      if (req.method === 'GET' && path === '/api/camera') return json(res, 200, { ...room.state().camera, control: access.canControl(req) })
       if (req.method === 'GET' && path === '/api/mode') return json(res, 200, { mode: room.mode.get() })
       if (req.method === 'GET' && path === '/api/whoami') return json(res, 200, { control: access.canControl(req), pinAvailable: access.pinAvailable() })
       if (req.method === 'GET' && path === '/api/events') {
@@ -174,8 +178,28 @@ export function startHttp(app: App, room: Room, access: Access, port: number, ho
           dlzPort: b.dlzPort === undefined ? undefined : Number(b.dlzPort),
           obsUrl: typeof b.obsUrl === 'string' ? b.obsUrl : undefined,
           companionUrl: typeof b.companionUrl === 'string' ? b.companionUrl : undefined,
+          cameraHost: typeof b.cameraHost === 'string' ? b.cameraHost : undefined,
+          cameraPort: b.cameraPort === undefined ? undefined : Number(b.cameraPort),
         })
         return json(res, 200, r.ok ? { ok: true, restartNeeded: true } : r)
+      }
+
+      if (path.startsWith('/api/camera/')) {
+        const cam = room.camera
+        const dir = (v: unknown) => (v === -1 || v === 0 || v === 1 ? v : null)
+        const bad = { ok: false, reason: 'direction must be -1, 0 or 1' }
+        let cm: RegExpExecArray | null
+        if (path === '/api/camera/move') { const b = await body(req); const p = dir(b.pan), t = dir(b.tilt); return json(res, 200, p === null || t === null ? bad : cam.move(p, t, b.speed)) }
+        if (path === '/api/camera/zoom') { const b = await body(req); const d = dir(b.dir); return json(res, 200, d === null ? bad : cam.zoom(d, b.speed)) }
+        if (path === '/api/camera/focus') { const d = dir((await body(req)).dir); return json(res, 200, d === null ? bad : cam.focus(d)) }
+        if ((cm = /^\/api\/camera\/autofocus\/(on|off)$/.exec(path))) return json(res, 200, cam.autoFocus(cm[1] === 'on'))
+        if (path === '/api/camera/home') return json(res, 200, cam.home())
+        if ((cm = /^\/api\/camera\/preset\/(\d{1,3})\/(recall|save)$/.exec(path))) {
+          const n = Number(cm[1])
+          const r = cm[2] === 'recall' ? cam.recall(n) : cam.save(n, (await body(req)).confirm === true)
+          pushRoom()
+          return json(res, 200, r)
+        }
       }
 
       let m: RegExpExecArray | null

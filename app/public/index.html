@@ -121,6 +121,7 @@
   .clive { position:relative; background:#000; border-radius:8px; overflow:hidden; aspect-ratio:16/9; flex:none; border:1px solid var(--line); } .clive img { width:100%; height:100%; object-fit:contain; display:block; } .clive img:not([src]) { display:none; } #cLiveMsg { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; text-align:center; padding:6px; font-size:11px; } #cLiveMsg[hidden] { display:none; }
   .cpad { display:grid; grid-template-columns:repeat(3, 1fr); grid-auto-rows:52px; gap:6px; } .cpad button { font-size:20px; padding:0; }
   .crow { display:flex; gap:6px; align-items:center; } .crow button { flex:1; min-width:0; padding:8px 4px; font-size:13px; }
+  .crow .pmode { flex:none; } .crow .pmode button { flex:none; min-width:auto; padding:6px 10px; white-space:nowrap; }
   #cPresets { display:grid; grid-template-columns:repeat(3, 1fr); gap:6px; } #cPresets button { height:62px; font-size:15px; padding:0; background-size:cover; background-position:center; text-shadow:0 1px 3px #000; }
   #cPresets button.on { background:#1e3a8a; border-color:var(--accent); } #cPresets.saving button { border-color:var(--warn); }
   #cPresets small { display:block; font-size:10px; color:#e8edf3; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; padding:0 2px; }

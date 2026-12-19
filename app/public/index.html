@@ -33,7 +33,16 @@
   .tag { font-size:12px; font-weight:700; letter-spacing:.04em; padding:3px 8px; border-radius:6px; }
   .tag.dry { background:#5a4500; color:#ffd666; } .tag.reh { background:#1e3a8a; color:#bfd4ff; } .tag.watch { background:#3a3f46; color:#cfd6de; } .tag.ctl { background:#14532d; color:#a7f3c6; }
   #talker { font-weight:600; }
-  #tod { margin-left:auto; font-size:20px; font-weight:600; }
+  body:not(.adv) .advOnly { display:none !important; }
+  .seg { display:inline-flex; border:1px solid var(--line); border-radius:999px; overflow:hidden; margin-left:auto; }
+  .seg button { border:0; border-radius:0; background:var(--panel2); color:var(--muted); padding:4px 12px; font-size:13px; min-height:0; }
+  .seg button.on { background:var(--accent); color:#fff; font-weight:700; }
+  #menuWrap { position:relative; }
+  #menu { position:absolute; right:0; top:110%; z-index:15; background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:4px; min-width:230px; box-shadow:0 8px 24px #000a; }
+  #menu a { display:flex; justify-content:space-between; gap:12px; padding:8px 10px; border-radius:6px; color:inherit; text-decoration:none; }
+  #menu a:hover { background:var(--panel2); }
+  #menu small { color:var(--muted); }
+  #tod { margin-left:4px; font-size:20px; font-weight:600; }
 
   /* run of show */
   #ros { grid-area:ros; display:flex; flex-direction:column; overflow:hidden; }
@@ -154,26 +163,34 @@
     <span id="pWl" class="pill" hidden><span class="dot"></span><span>Wireless</span></span>
     <span id="pCam" class="pill"><span class="dot"></span><span>Camera</span></span>
     <span id="pZoom" class="pill"><span class="dot"></span><span>Zoom</span></span>
-    <span id="pLoud" class="pill" title="Approximate program loudness from the mixer's master meter (no K-weighting). Tap to reset the integrated value."><span class="dot"></span><span>Loudness --</span></span>
+    <span id="pLoud" class="pill advOnly" title="Approximate program loudness from the mixer's master meter (no K-weighting). Tap to reset the integrated value."><span class="dot"></span><span>Loudness --</span></span>
     <span id="tagDry" class="tag dry" hidden>MIXER DRY RUN</span>
     <span id="tagReh" class="tag reh" hidden>REHEARSAL</span>
     <span id="tagMode" class="tag watch">WATCH ONLY</span>
     <button id="unlockBtn" hidden>Unlock</button>
-    <button id="modeBtn" class="pill" style="color:inherit" title="Simple: this page only. Advanced: adds the Console and Devices pages.">Simple</button>
-    <a href="/console" id="consoleLink" class="pill" style="color:inherit;text-decoration:none" title="Advanced console: channels, sends, FX, pads, player, recorder" hidden>Console &#9654;</a>
-    <a href="/wireless" id="wirelessLink" class="pill" style="color:inherit;text-decoration:none" title="Wireless receivers: battery, RF, levels, mute" hidden>Wireless &#9654;</a>
-    <a href="/camera" id="cameraLink" class="pill" style="color:inherit;text-decoration:none" title="Camera: move, zoom, focus, presets" hidden>Camera &#9654;</a>
-    <a href="/devices" id="devicesLink" class="pill" style="color:inherit;text-decoration:none" title="What the room is connected to, with addresses" hidden>Devices &#9654;</a>
     <span class="pill" id="pTalker"><span class="dot"></span><span id="talker">No one talking</span></span>
     <span id="tod" class="tab">--:--:--</span>
-    <span id="ver" class="muted" style="font-size:11px"></span>
+    <span id="ver" class="muted advOnly" style="font-size:11px"></span>
+    <span id="modeSeg" class="seg" title="Simple: just run the show. Advanced: adds the control pages and setup tools.">
+      <button id="mSimple" data-mode="simple">Simple</button><button id="mAdv" data-mode="advanced">Advanced</button>
+    </span>
+    <span id="menuWrap" class="advOnly">
+      <button id="menuBtn" class="pill" style="color:inherit" aria-haspopup="true">Pages &#9662;</button>
+      <div id="menu" hidden>
+        <a href="/console">Console<small>channels, sends, FX, pads</small></a>
+        <a href="/mix">Mix detail<small>auto-mix</small></a>
+        <a href="/camera">Camera<small>move, zoom, presets</small></a>
+        <a href="/wireless">Wireless<small>battery, RF, mute</small></a>
+        <a href="/devices">Devices<small>what is connected</small></a>
+      </div>
+    </span>
   </header>
 
   <section id="ros" class="panel">
     <div class="head">
       <h2 id="showName">Run of show</h2>
       <button id="rehBtn" class="ctl" title="Walk through the steps with nothing going live">Rehearse</button>
-      <button id="editBtn" class="ctl">Edit</button>
+      <button id="editBtn" class="ctl advOnly">Edit</button>
     </div>
     <ol id="steps"></ol>
   </section>
@@ -199,10 +216,10 @@
   </main>
 
   <aside id="mics" class="panel">
-    <div class="head"><h2>Mics</h2><button id="micChkBtn" class="ctl linkBtn" title="Guided level check, one mic at a time, before the show">Mic check…</button></div>
+    <div class="head"><h2>Mics</h2><button id="micChkBtn" class="ctl linkBtn advOnly" title="Guided level check, one mic at a time, before the show">Mic check…</button></div>
     <div id="micList"></div>
-    <div id="autoRow"><button id="autoBtn" class="ctl" style="flex:1">Auto-mix off</button><a href="/mix" class="muted" style="font-size:12px">detail</a></div>
-    <div class="assistRow"><button id="duckBtn" class="ctl" title="Walk-in music dips while any mic is open, comes back after">Duck music</button><button id="zoomLvBtn" class="ctl" title="Keeps the far-end guests at a steady level">Level Zoom</button></div>
+    <div id="autoRow" class="advOnly"><button id="autoBtn" class="ctl" style="flex:1">Auto-mix off</button><a href="/mix" class="muted" style="font-size:12px">detail</a></div>
+    <div class="assistRow advOnly"><button id="duckBtn" class="ctl" title="Walk-in music dips while any mic is open, comes back after">Duck music</button><button id="zoomLvBtn" class="ctl" title="Keeps the far-end guests at a steady level">Level Zoom</button></div>
   </aside>
 
   <div id="next">
@@ -253,14 +270,16 @@ async function post(path, body) {
   else if (j && j.error) toast(j.error)
   return j
 }
-$('modeBtn').onclick = () => post('/api/mode/' + (R?.mode === 'advanced' ? 'simple' : 'advanced'))
+document.querySelectorAll('#modeSeg button').forEach((b) => b.onclick = () => post('/api/mode/' + b.dataset.mode))
+$('menuBtn').onclick = (e) => { e.stopPropagation(); $('menu').hidden = !$('menu').hidden }
+document.addEventListener('click', () => { $('menu').hidden = true })
 function pill(id, cls, text) { const e = $(id); e.className = 'pill ' + cls; e.lastElementChild.textContent = text }
 const mmss = (sec) => { const s = Math.abs(Math.round(sec)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` }
 
 function render(r) {
   R = r
-  $('modeBtn').textContent = r.mode === 'advanced' ? 'Advanced' : 'Simple'
-  $('consoleLink').hidden = $('devicesLink').hidden = $('cameraLink').hidden = $('wirelessLink').hidden = r.mode !== 'advanced'
+  document.body.classList.toggle('adv', r.mode === 'advanced')
+  $('mSimple').classList.toggle('on', r.mode !== 'advanced'); $('mAdv').classList.toggle('on', r.mode === 'advanced')
   // status strip
   { const w = r.wireless; $('pWl').hidden = !w || w.worst === 'none'; if (w && w.worst !== 'none') pill('pWl', w.worst, 'Wireless ' + (w.worst === 'ok' ? 'OK' : w.worst === 'warn' ? 'battery low' : 'check')) }
   const mx = r.mixer.status

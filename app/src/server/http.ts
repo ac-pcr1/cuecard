@@ -153,6 +153,7 @@ export function startHttp(app: App, room: Room, access: Access, port: number, ho
       if (req.method === 'GET' && path.startsWith('/api/camera/')) {
         if (!access.canControl(req)) return json(res, 403, { ok: false, reason: 'camera settings need control' })
         let gm: RegExpExecArray | null
+        if (path === '/api/camera/live') return json(res, 200, await room.cameraLive())
         if (path === '/api/camera/groups') return json(res, 200, { groups: room.camera.groups() })
         if (path === '/api/camera/position') return json(res, 200, await room.camera.position())
         if (path === '/api/camera/presets') { const c = await room.camera.presetNames(); return json(res, 200, room.presetBook.list(room.state().camera.presets, Array.isArray(c) ? c : [])) }

@@ -190,6 +190,12 @@ export class Room {
     return this.obs.setOutput(o, on)
   }
 
+  /** One live frame of the camera's OBS source for the camera pages. */
+  async cameraLive(): Promise<{ image: string | null; error: string }> {
+    const image = await this.obs.screenshot(this.config.camera.obsSource, 480)
+    return { image, error: image ? '' : `no picture from OBS source "${this.config.camera.obsSource}"${this.obs.lastScreenshotError ? ': ' + this.obs.lastScreenshotError : ''}` }
+  }
+
   /** Takes a small picture of the camera's OBS source and keeps it as the preview for a preset. */
   async snapshotPreset(n: number): Promise<{ ok: boolean; reason?: string }> {
     const img = await this.obs.screenshot(this.config.camera.obsSource, 320)

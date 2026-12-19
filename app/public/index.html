@@ -70,6 +70,7 @@
   .pv.next { border-color:var(--accent); }
   .pv img { width:100%; height:100%; object-fit:contain; display:block; }
   .pv .lbl { position:absolute; left:0; top:0; padding:3px 8px; font-size:12px; font-weight:700; background:#000a; }
+  .pv .none[hidden] { display:none; }
   .pv .none { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; color:var(--muted); font-size:13px; text-align:center; padding:10px; }
   #info { display:grid; grid-template-columns: 1fr auto; gap:8px; }
   #notesBox { padding:10px; }
@@ -107,6 +108,7 @@
   #dockTabs { display:flex; border-bottom:1px solid var(--line); flex:none; }
   #dockTabs button { flex:1; border:0; border-radius:0; background:transparent; color:var(--muted); padding:10px 4px; font-weight:600; border-bottom:2px solid transparent; }
   #dockTabs button.on { color:var(--text); border-bottom-color:var(--accent); }
+  .clive { position:relative; background:#000; border-radius:8px; overflow:hidden; aspect-ratio:16/9; flex:none; border:1px solid var(--line); } .clive img { width:100%; height:100%; object-fit:contain; display:block; } .clive img:not([src]) { display:none; } #cLiveMsg { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; text-align:center; padding:6px; font-size:11px; } #cLiveMsg[hidden] { display:none; }
   .cpad { display:grid; grid-template-columns:repeat(3, 1fr); grid-auto-rows:52px; gap:6px; } .cpad button { font-size:20px; padding:0; }
   .crow { display:flex; gap:6px; align-items:center; } .crow button { flex:1; min-width:0; padding:8px 4px; font-size:13px; }
   #cPresets { display:grid; grid-template-columns:repeat(3, 1fr); gap:6px; } #cPresets button { height:62px; font-size:15px; padding:0; background-size:cover; background-position:center; text-shadow:0 1px 3px #000; }
@@ -269,6 +271,7 @@
     <div class="assistRow advOnly"><button id="duckBtn" class="ctl" title="Walk-in music dips while any mic is open, comes back after">Duck music</button><button id="zoomLvBtn" class="ctl" title="Keeps the far-end guests at a steady level">Level Zoom</button></div>
       </div>
     <div id="tabCamera" class="pane" hidden>
+      <div class="clive"><img id="cLive" alt=""><div id="cLiveMsg" class="muted">Live picture loads here</div></div>
       <div class="cpad">
         <span></span><button data-cm="0,1">&#9650;</button><span></span>
         <button data-cm="-1,0">&#9664;</button><button id="cHome">Home</button><button data-cm="1,0">&#9654;</button>
@@ -388,6 +391,12 @@ $('cPresets').addEventListener('click', async (e) => {
     $('cSave').checked = false; $('cPresets').classList.remove('saving'); loadCamNames()
   } else csay(await post(`/api/camera/preset/${n}/recall`), `Preset ${n}`)
 })
+async function camLiveTick() {
+  if (document.hidden || $('tabCamera').hidden) return
+  const r = await fetch('/api/camera/live').then((x) => (x.status === 403 ? { error: 'Unlock to see the live picture' } : x.json())).catch(() => ({ error: 'no answer' }))
+  if (r.image) { $('cLive').src = r.image; $('cLiveMsg').hidden = true } else { $('cLiveMsg').hidden = false; $('cLiveMsg').textContent = r.error || 'no picture' }
+}
+setInterval(camLiveTick, 1000)
 function renderWl(w) {
   const bars = (n) => (n === null || n === undefined ? '<span class="muted">?</span>' : `<span class="b ${n <= 1 ? 'low' : n === 2 ? 'mid' : ''}" title="${n} of 5">${'&#9646;'.repeat(n)}<span style="opacity:.25">${'&#9646;'.repeat(5 - n)}</span></span>`)
   const rx = w?.receivers ?? []

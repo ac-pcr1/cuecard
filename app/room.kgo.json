@@ -1,0 +1,64 @@
+{
+  "room": "KGO Event Presentation",
+  "dlz": {
+    "host": "127.0.0.1",
+    "port": 8089
+  },
+  "obs": {
+    "url": "ws://127.0.0.1:4455",
+    "password": ""
+  },
+  "companion": {
+    "url": ""
+  },
+  "camera": {
+    "obsSource": "Camera",
+    "label": "Bolin PTZ"
+  },
+  "outputs": [
+    {
+      "id": "zoom",
+      "label": "Zoom / Teams",
+      "kind": "virtualcam"
+    },
+    {
+      "id": "screens",
+      "label": "Building screens (NDI)",
+      "kind": "manual",
+      "note": "OBS NDI output (DistroAV). On whenever OBS is running with NDI output enabled."
+    },
+    {
+      "id": "public",
+      "label": "Public stream",
+      "kind": "stream"
+    },
+    {
+      "id": "inhouse",
+      "label": "In-house platform (SRT)",
+      "kind": "manual",
+      "note": "SRT push via Multiple RTMP Outputs plugin. Destination not set yet."
+    }
+  ],
+  "loudness": {
+    "targetLufs": -16,
+    "toleranceLu": 2,
+    "offsetDb": 0,
+    "warnAfterSec": 10
+  },
+  "panic": {
+    "obsScene": "Safe",
+    "muteMics": [
+      "i.0",
+      "i.1",
+      "i.2",
+      "i.3"
+    ],
+    "autoMixOff": true,
+    "companion": []
+  },
+  "control": {
+    "remote": false,
+    "pin": "",
+    "allowFrom": []
+  }
+}

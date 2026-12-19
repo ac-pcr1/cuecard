@@ -1,0 +1,25 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { loadRoom } from '../src/room/config.js'
+import { validateShow } from '../src/show/show.js'
+
+test('KGO room config points at the simulators and lists the four outputs', () => {
+  const c = loadRoom(join(process.cwd(), 'room.kgo.json'))
+  assert.equal(c.room, 'KGO Event Presentation')
+  assert.equal(c.dlz.host, '127.0.0.1')
+  assert.equal(c.dlz.port, 8089)
+  assert.equal(c.obs.url, 'ws://127.0.0.1:4455')
+  assert.deepEqual(c.outputs.map((o) => o.id), ['zoom', 'screens', 'public', 'inhouse'])
+  assert.equal(c.panic.obsScene, 'Safe')
+})
+
+test('KGO show template is valid, uses the five scenes, and presses only page 1', () => {
+  const show = validateShow(JSON.parse(readFileSync(join(process.cwd(), 'shows', 'templates', 'kgo-presentation.json'), 'utf8')))
+  assert.deepEqual(show.steps.map((s) => s.id), ['pre', 'welcome', 'talk', 'slides', 'qa', 'close'])
+  for (const s of show.steps) {
+    assert.ok(['Holding', 'Presenter', 'Slides', 'Wide', 'Safe'].includes(s.scene ?? ''), `${s.id} scene ${s.scene}`)
+    for (const p of s.companion ?? []) assert.equal(p.page, 1)
+  }
+})

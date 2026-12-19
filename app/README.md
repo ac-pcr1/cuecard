@@ -13,6 +13,12 @@ Landscape tablet layout:
 - **Mics** (right): meters, current talker, per-mic mute, auto-mix on/off. **/mix** keeps the engineer page with faders, holds and the auto-mix log.
 - **Bottom**: wide **Next** bar (asks first if the next step's check is red), Back, and **Panic** (tap twice within 3 s): auto-mix off, mute the mics, OBS to the `Safe` scene, optional Companion presses; set in `room.json`.
 
+## Devices page (`/devices`) and modes
+
+- **Devices** lists everything the room talks to (mixer, OBS, Companion, and placeholders for the camera, Shure wireless and Dante) with state, address, SIMULATED / DRY RUN tags and last error. Mixer, OBS and Companion addresses are editable there: **Test** does a one-off TCP connect, **Save addresses** writes `room.json` and applies on restart. With no mixer address set, `/` opens on Devices (`/?operator=1` skips it). `DLZ_HOST` is optional now; `dlz.host` / `dlz.port` in `room.json` work too.
+- **Simple / Advanced** (Mode button): Simple shows the operator page only; Advanced adds the Console and Devices links. `/console` redirects to `/` in Simple. The choice is kept in `state/mode.json` and never changes device state.
+- **KGO**: `ROOM_CONFIG=room.kgo.json` and the `kgo-presentation` show template; see `../docs/kgo-setup.md`.
+
 ## Console page (`/console`): advanced DLZ control
 
 Open it from **Console ▶** in the status strip. Same control rule as the operator page: watch-only devices see it but can't change anything, and dry run still holds (the MIXER DRY RUN tag shows, and changes are logged, not sent).

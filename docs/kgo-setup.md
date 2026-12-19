@@ -1,0 +1,33 @@
+# KGO Event Presentation: setup checklist
+
+Run against the simulators first, then swap in real addresses on the Devices page. Nothing below needs real hardware until you reach "Going live".
+
+## 1. Start it
+```
+cd sim && npm install
+node fake-dlz.mjs --talkers 2 --zoom      # fake mixer, port 8089
+node fake-obs.mjs                         # fake OBS, port 4455
+cd ../app && npm install && npm run build
+ROOM_CONFIG=room.kgo.json DLZ_DRY_RUN=0 npm start   # DLZ_DRY_RUN=0 only writes to the fake mixer
+```
+Open http://localhost:8080/. With no mixer address it opens on **Devices**; tap **Operator page** (or `/?operator=1`) to skip. Load the **KGO presentation** template from the run-of-show editor.
+
+## 2. Simple and Advanced
+- **Simple** (default): the operator page only, with Next, Back and Panic.
+- **Advanced**: adds the Console and Devices links. Switch with the Mode button. It changes what is shown, never device state.
+
+## 3. Going live (real hardware)
+1. Devices page: enter the mixer IP, OBS address (`ws://host:4455`, password in `room.kgo.json`), Companion address. **Test**, then **Save addresses**, then restart the app. Keep `DLZ_DRY_RUN` at its default until the probe (`../probe`) has confirmed key names.
+2. OBS scenes to create: `Holding`, `Presenter`, `Slides`, `Wide`, `Safe`.
+3. Companion: buttons are optional. The KGO template presses none; camera presets arrive with the Bolin module.
+4. Outputs: Zoom/Teams = OBS virtual camera; public stream = OBS stream; building screens (NDI) and in-house (SRT) stay manual until the SRT destination is known.
+
+## 4. Dante routing (recorded, not controlled by the app)
+Same VLAN as the mixer. Shure SLX-D receivers with Dante (exact part numbers to confirm). Fill in from Dante Controller:
+
+| Shure receiver / channel | Dante name | Goes to |
+|---|---|---|
+| | | |
+
+## 5. Still simulated or not built
+Bolin camera control, Shure wireless control, Dante control, NDI/SRT lights, mix-minus. See `docs/superpowers/specs/2026-12-19-kgo-event-presentation-design.md`.

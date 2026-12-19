@@ -1,0 +1,45 @@
+{
+  "name": "KGO presentation",
+  "steps": [
+    {
+      "id": "pre",
+      "title": "Pre-show holding",
+      "scene": "Holding",
+      "profile": "default",
+      "notes": "Holding slide up, walk-in music on Player 1. Run Mic check on the presenter mic. Camera: Bolin preset 1 (wide) once the camera module lands."
+    },
+    {
+      "id": "welcome",
+      "title": "Welcome",
+      "scene": "Presenter",
+      "durationMin": 2,
+      "notes": "Host introduces the presenter. Camera: Bolin preset 2 (host)."
+    },
+    {
+      "id": "talk",
+      "title": "Presentation",
+      "scene": "Presenter",
+      "durationMin": 20,
+      "notes": "Camera: Bolin preset 3 (presenter). Cut to Slides when the deck is up."
+    },
+    {
+      "id": "slides",
+      "title": "Slides",
+      "scene": "Slides",
+      "notes": "Back to Presenter for Q&A."
+    },
+    {
+      "id": "qa",
+      "title": "Q&A",
+      "scene": "Wide",
+      "durationMin": 10,
+      "notes": "Repeat audience questions into the mic. Camera: Bolin preset 1 (wide)."
+    },
+    {
+      "id": "close",
+      "title": "Close and holding",
+      "scene": "Holding",
+      "notes": "Thank-you slide. Bring music back up. Stop public stream last."
+    }
+  ]
+}

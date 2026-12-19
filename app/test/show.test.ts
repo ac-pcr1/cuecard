@@ -50,10 +50,11 @@ test('first template loads, Next fires scene, profile and Companion', async () =
   assert.equal(runner.show.name, 'Basic')
   assert.equal(runner.index, 0)
   await runner.goTo(0)
+  assert.deepEqual(calls, ['scene Holding', 'profile default'], 'the show profile loads when the show starts')
   calls.length = 0
   await runner.next()
   assert.equal(runner.index, 1)
-  assert.deepEqual(calls, ['scene Presenter', 'profile default', 'press 1/0/2'])
+  assert.deepEqual(calls, ['scene Presenter', 'press 1/0/2'], 'and not again on later steps')
 })
 
 test('rehearsal walks the steps and fires nothing, safe included', async () => {

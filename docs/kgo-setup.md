@@ -84,3 +84,5 @@ Templates are never changed. **Save as…** in the editor asks for a name, refus
 **Starting the show:** the first step is shown as ready, not running. Its clock, its scene and its auto-started outputs begin only when you press **START SHOW** (the Next button before the show starts). Loading, editing or saving a show never starts a clock.
 
 **Starting a step's clock yourself:** tick "I start this step's clock myself" on a step. Pressing START SHOW (or Next) still runs the step (scene, outputs), but its time waits at the full length, and the viewer countdown shows no timer, until you press **Start clock** on the operator page. Use it for a pre-show holding step when the streams are up before you want the countdown to begin.
+
+**Editing the run of show:** each step is a compact card (title, scene, length). Drag the handle on the left (mouse or touch) to reorder; tap Edit to open a step. The audio mix profile is chosen once for the whole show (a drop-down of the profiles on disk) and loads when the show starts. "I start the clock myself" is offered on the first step and "Stop all outputs when time is up" on the last.

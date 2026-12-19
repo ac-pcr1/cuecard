@@ -1,5 +1,5 @@
 /** Ties the mixer app, OBS, Companion and the run of show together for the operator page. */
-import { existsSync } from 'node:fs'
+import { existsSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import type { App } from '../app.js'
 import { Obs } from '../obs/obs.js'
@@ -35,7 +35,9 @@ export class Room {
   private poll: NodeJS.Timeout
   private checkTimer: NodeJS.Timeout
 
+  private profilesDir: string
   constructor(readonly app: App, readonly config: RoomConfig, profilesDir: string, showsDir: string, readonly log: (m: string) => void) {
+    this.profilesDir = profilesDir
     this.countdownStyle = new CountdownStyleStore(join(showsDir, '..', 'state', 'countdown-style.json'))
     this.obs = new Obs(config.obs.url, config.obs.password, log)
     this.obs.watch(config.outputs.flatMap((o) => (o.obsOutput ? [o.obsOutput] : [])))
@@ -161,6 +163,7 @@ export class Room {
       loudness: this.loudness.status(Date.now()),
       micCheck: this.micCheck.state(Date.now()),
       presenters: this.presenters.list(),
+      profiles: this.profileNames(),
       mics: mic.map((m) => ({ ch: m.ch, label: m.label, muted: this.app.dlz.num(`${m.ch}.mute`) === 1, handsOff: m.handsOff })),
       obs: { status: this.obs.status, program: this.obs.program, scenes: this.obs.scenes, error: this.obs.status === 'connected' ? '' : this.obs.lastError },
       camera: { label: this.config.camera.label, active: this.cameraActive, status: this.camera.status, lastPreset: this.camera.lastPreset, dryRun: this.camera.dryRun, presets: this.config.camera.presets },
@@ -211,6 +214,11 @@ export class Room {
       done.push({ label: o.label, ok, reason })
     }
     return { ok: done.every((d) => d.ok), stopped: done }
+  }
+
+  /** Mix profiles on disk (profiles/<name>.json), for the show editor's drop-down. */
+  profileNames(): string[] {
+    try { return readdirSync(this.profilesDir).filter((f) => f.endsWith('.json')).map((f) => f.slice(0, -5)).filter((n) => /^[a-z0-9_-]{1,40}$/i.test(n)).sort() } catch { return [] }
   }
 
   /** One live frame of the camera's OBS source for the camera pages. */

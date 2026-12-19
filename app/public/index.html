@@ -167,10 +167,25 @@
   #editor .box { max-width:980px; margin:0 auto; max-height:100%; display:flex; flex-direction:column; background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:12px; }
   #editor .edScroll { flex:1 1 auto; min-height:0; overflow:auto; margin:6px 0; }
   #editor .edFoot { flex:none; display:flex; gap:8px; justify-content:flex-end; padding-top:8px; border-top:1px solid var(--line); }
-  #editor table { width:100%; border-collapse:collapse; }
-  #editor td { padding:4px; vertical-align:top; }
-  #editor tr.step { border-top:1px solid var(--line); }
-  #editor .tools button { padding:4px 8px; }
+  #edRows { display:flex; flex-direction:column; gap:8px; position:relative; }
+  .stc { background:var(--panel2); border:1px solid var(--line); border-radius:10px; }
+  .stc.drag { position:relative; z-index:5; box-shadow:0 8px 24px #000a; border-color:var(--accent); opacity:.95; }
+  .stc.shift { transition:transform .12s; }
+  .stc .hd { display:flex; align-items:center; gap:8px; padding:8px; }
+  .stc .handle { cursor:grab; touch-action:none; user-select:none; font-size:20px; line-height:1; padding:6px 8px; color:var(--muted); border-radius:6px; }
+  .stc .handle:active { cursor:grabbing; }
+  .stc .num { color:var(--muted); width:22px; text-align:right; flex:none; }
+  .stc .hd input[data-f=title] { flex:1 1 140px; min-width:0; font-weight:600; }
+  .stc .sum { display:flex; gap:6px; flex-wrap:wrap; font-size:12px; color:var(--muted); }
+  .stc .sum span { background:#0003; border:1px solid var(--line); border-radius:999px; padding:2px 8px; white-space:nowrap; }
+  .stc .body { display:none; padding:0 10px 10px; gap:8px; }
+  .stc.open .body { display:grid; }
+  #edRows.dragging .body { display:none !important; }
+  .stc details { border:1px solid var(--line); border-radius:8px; padding:6px 8px; }
+  .stc summary { cursor:pointer; font-size:13px; color:var(--muted); user-select:none; } .stc details[open] summary { margin-bottom:6px; }
+  .stc .g { display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:6px; align-items:start; }
+  .stc .chips { display:flex; flex-wrap:wrap; gap:4px; } .stc .chip { padding:4px 8px; font-size:13px; } .stc .chip.on { background:#1e3a8a; border-color:var(--accent); }
+  .stc label.ck { display:block; font-size:13px; grid-column:1/-1; }
   #toast { position:fixed; left:50%; bottom:96px; transform:translateX(-50%); background:#000d; border:1px solid var(--line); padding:8px 14px; border-radius:8px; display:none; z-index:20; max-width:90vw; }
 
   /* phone / portrait / small tablet: one column. body.adv is named so it beats the wide Advanced layout above. */
@@ -307,7 +322,7 @@
   <label class="muted" style="font-size:12px">Show name <input id="edName"></label>
   <div id="edOuts" style="margin:8px 0 2px; font-size:13px"></div>
   <div class="edScroll">
-  <table><tbody id="edRows"></tbody></table>
+  <div id="edRows"></div>
   <p><button id="edAdd">+ Add step</button></p>
   <p class="muted" style="font-size:12px">Companion presses: page/row/column, comma separated (e.g. 1/0/1, 1/0/2).<br>
     Presenters: saved on the Console page; loaded onto that mic when the step starts.<br>
@@ -468,7 +483,7 @@ function render(r) {
     const needs = nx ? (sh.outputs ?? []) : []
     const items = nx ? [
       nx.scene && ['Scene', nx.scene], nx.camera && ['Camera preset', '#' + nx.camera + (camNames[nx.camera] ? ' ' + camNames[nx.camera] : '')],
-      nx.profile && ['Mix profile', nx.profile], Object.keys(nx.presenters || {}).length && ['Presenters', Object.values(nx.presenters).join(', ')],
+      !sh.started && sh.profile && ['Mix profile', sh.profile], Object.keys(nx.presenters || {}).length && ['Presenters', Object.values(nx.presenters).join(', ')],
       nx.cues?.length && ['Mixer cues', nx.cues.length + ''], nx.companion?.length && ['Companion', nx.companion.length + ' press' + (nx.companion.length > 1 ? 'es' : '')],
       needs.length && [sh.autoStart ? 'Starts outputs' : 'Needs live', needs.map((id) => r.outputs.find((o) => o.id === id)?.label || id).join(', ')],
       nx.durationMin && ['Planned', nx.durationMin + ' min'],
@@ -675,34 +690,51 @@ function edRender() {
   const outs = R.outputs
   $('edName').value = draft.name
   $('edOuts').innerHTML = `<b>Streams and outputs for this show</b> <span class="muted">(set once for the whole show, not per step)</span><br>` +
+    `<label style="display:block;margin:4px 0">Audio mix profile for the show: <select id="edProfile" style="width:auto"><option value="">(keep the current mix)</option>${[...new Set([...(R.profiles || []), ...(draft.profile ? [draft.profile] : [])])].map((n) => `<option value="${esc(n)}" ${n === draft.profile ? 'selected' : ''}>${esc(n)}${(R.profiles || []).includes(n) ? '' : ' (not found)'}</option>`).join('')}</select> <span class="muted">loaded when the show starts</span></label>` +
     outs.map((o) => `<label style="margin-right:12px"><input type="checkbox" data-showout="${esc(o.id)}" ${(draft.outputs || []).includes(o.id) ? 'checked' : ''} style="width:auto"> ${esc(o.label)}</label>`).join('') +
     `<br><label><input type="checkbox" id="edAuto" ${draft.autoStart ? 'checked' : ''} style="width:auto"> Start them automatically when a step begins (only starts, never stops; skips ones already live and manual ones)</label>` +
     `<div class="muted" style="font-size:12px">Off: they are only checked, and the step's light goes amber if one is not live. On: includes the public stream, which goes live when the first step that needs it begins.</div>`
-  $('edRows').innerHTML = draft.steps.map((s, i) => `<tr class="step" data-i="${i}">
-    <td style="width:28px" class="muted">${i + 1}</td>
-    <td><input data-f="title" value="${esc(s.title)}" placeholder="Title">
-      <textarea data-f="notes" rows="2" placeholder="Notes for the operator" style="margin-top:4px">${esc(s.notes || '')}</textarea></td>
-    <td style="width:170px"><select data-f="scene"><option value="">(no scene change)</option>${[...new Set([...scenes, ...(s.scene ? [s.scene] : [])])].map((n) => `<option ${n === s.scene ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select>
-      <select data-f="camera" title="Camera preset recalled right after the scene" style="margin-top:4px"><option value="">(camera as is)</option>${Array.from({ length: R.camera?.presets || 16 }, (_, k) => k + 1).map((n) => `<option value="${n}" ${n === s.camera ? 'selected' : ''}>${n}${camNames[n] ? ': ' + esc(camNames[n]) : ''}</option>`).join('')}</select>
-      <input data-f="profile" value="${esc(s.profile || '')}" placeholder="mix profile" style="margin-top:4px"></td>
-    <td style="width:150px"><input data-f="durationMin" type="number" min="0" step="0.5" value="${s.durationMin ?? ''}" placeholder="minutes">
-      <input data-f="message" value="${esc(s.message || '')}" placeholder="Message on the stream countdown" title="Shown to viewers on the /countdown page" style="margin-top:4px">
-      <label style="display:block;font-size:12px;margin-top:4px"><input type="checkbox" data-f="holdClock" ${s.holdClock ? 'checked' : ''} style="width:auto"> I start this step's clock myself</label>
-      <label style="display:block;font-size:12px;margin-top:4px"><input type="checkbox" data-f="stopAfter" ${s.stopAfter ? 'checked' : ''} style="width:auto"> Stop all outputs when time is up</label>
-      <input data-f="companion" value="${esc((s.companion || []).map((p) => `${p.page}/${p.row}/${p.col}`).join(', '))}" placeholder="Companion 1/0/1" style="margin-top:4px"></td>
-    <td style="width:190px; font-size:12px">${R.mics.map((m) => `<label style="display:block">${esc(m.label)} <select data-pres="${m.ch}" style="width:auto"><option value="">(as is)</option>${[...new Set([...R.presenters, ...(s.presenters?.[m.ch] ? [s.presenters[m.ch]] : [])])].map((n) => `<option ${s.presenters?.[m.ch] === n ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></label>`).join('')}
-      <textarea data-f="cues" rows="3" placeholder="Mixer cues, one per line" style="margin-top:4px; font-family:ui-monospace,monospace; font-size:12px">${esc((s.cues || []).join('\n'))}</textarea></td>
-    <td class="tools" style="width:110px"><button data-act="up">↑</button><button data-act="down">↓</button><button data-act="del">✕</button></td></tr>`).join('')
+  const last = draft.steps.length - 1
+  $('edRows').innerHTML = draft.steps.map((s, i) => {
+    const camTxt = s.camera ? (camNames[s.camera] || 'preset ' + s.camera) : ''
+    const sum = [s.scene, camTxt && '\u{1F4F7} ' + camTxt, s.durationMin && s.durationMin + ' min', i === 0 && s.holdClock && 'manual clock', i === last && s.stopAfter && 'stops outputs'].filter(Boolean).map((t) => `<span>${esc(t)}</span>`).join('')
+    const hasAudio = false || Object.keys(s.presenters || {}).length || (s.cues || []).length
+    return `<div class="stc ${edOpen.has(s.id) ? 'open' : ''}" data-i="${i}" data-id="${esc(s.id)}">
+    <div class="hd"><span class="handle" title="Drag to reorder">&#8942;&#8942;</span><span class="num">${i + 1}</span>
+      <input data-f="title" value="${esc(s.title)}" placeholder="Title"><span class="sum">${sum}</span>
+      <button data-act="toggle">${edOpen.has(s.id) ? 'Done' : 'Edit'}</button></div>
+    <div class="body">
+      <div class="g">
+        <label class="muted">Scene<select data-f="scene" style="width:100%"><option value="">(no scene change)</option>${[...new Set([...scenes, ...(s.scene ? [s.scene] : [])])].map((n) => `<option ${n === s.scene ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></label>
+        <label class="muted">Length (minutes)<input data-f="durationMin" type="number" min="0" step="0.5" value="${s.durationMin ?? ''}" placeholder="none" style="width:100%"></label>
+      </div>
+      <div><div class="muted" style="font-size:13px;margin-bottom:4px">Camera preset (recalled after the scene; tap again to clear)</div>
+        <input type="hidden" data-f="camera" value="${s.camera ?? ''}">
+        <div class="chips">${Array.from({ length: R.camera?.presets || 16 }, (_, k) => k + 1).map((n) => `<button type="button" class="chip ${n === s.camera ? 'on' : ''}" data-cam="${n}">${n}${camNames[n] ? ': ' + esc(camNames[n]) : ''}</button>`).join('')}</div></div>
+      <div class="g"><label class="muted" style="grid-column:1/-1">Message on the stream countdown<input data-f="message" value="${esc(s.message || '')}" placeholder="e.g. We begin shortly" style="width:100%"></label>
+        ${i === 0 ? `<label class="ck"><input type="checkbox" data-f="holdClock" ${s.holdClock ? 'checked' : ''} style="width:auto"> I start the clock myself (the step runs, the countdown waits for Start clock)</label>` : ''}
+        ${i === last ? `<label class="ck"><input type="checkbox" data-f="stopAfter" ${s.stopAfter ? 'checked' : ''} style="width:auto"> Stop all outputs when time is up</label>` : ''}</div>
+      <details ${hasAudio ? 'open' : ''}><summary>Audio: presenters and mixer cues</summary>
+        <div class="g">${R.mics.map((m) => `<label class="muted">${esc(m.label)}<select data-pres="${m.ch}" style="width:100%"><option value="">(as is)</option>${[...new Set([...R.presenters, ...(s.presenters?.[m.ch] ? [s.presenters[m.ch]] : [])])].map((n) => `<option ${s.presenters?.[m.ch] === n ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></label>`).join('')}</div>
+        <textarea data-f="cues" rows="3" placeholder="Mixer cues, one per line" style="width:100%;margin-top:6px;font-family:ui-monospace,monospace;font-size:12px">${esc((s.cues || []).join('\n'))}</textarea></details>
+      <details ${s.notes || (s.companion || []).length ? 'open' : ''}><summary>Notes and Companion</summary>
+        <textarea data-f="notes" rows="2" placeholder="Notes for the operator" style="width:100%">${esc(s.notes || '')}</textarea>
+        <input data-f="companion" value="${esc((s.companion || []).map((p) => `${p.page}/${p.row}/${p.col}`).join(', '))}" placeholder="Companion 1/0/1, 1/0/2" style="width:100%;margin-top:6px"></details>
+      <div style="display:flex;gap:6px;justify-content:flex-end"><button data-act="up">&uarr; Move up</button><button data-act="down">&darr; Move down</button><button data-act="del">Delete step</button></div>
+    </div></div>`
+  }).join('')
 }
+let edOpen = new Set()
 function edRead() {
   draft.name = $('edName').value
-  document.querySelectorAll('#edRows tr').forEach((tr) => {
+  document.querySelectorAll('#edRows .stc').forEach((tr) => {
     const s = draft.steps[Number(tr.dataset.i)]
     const v = (f) => tr.querySelector(`[data-f="${f}"]`).value.trim()
-    s.title = v('title'); s.notes = v('notes') || undefined; s.scene = v('scene') || undefined; s.camera = v('camera') ? Number(v('camera')) : undefined; s.profile = v('profile') || undefined
+    const ck = (f) => tr.querySelector(`[data-f="${f}"]`)?.checked || undefined
+    s.title = v('title'); s.notes = v('notes') || undefined; s.scene = v('scene') || undefined; s.camera = v('camera') ? Number(v('camera')) : undefined;
     s.durationMin = v('durationMin') ? Number(v('durationMin')) : undefined
-    s.message = v('message') || undefined; s.stopAfter = tr.querySelector('[data-f="stopAfter"]').checked || undefined
-    s.holdClock = tr.querySelector('[data-f="holdClock"]').checked || undefined
+    s.message = v('message') || undefined
+    s.stopAfter = ck('stopAfter'); s.holdClock = ck('holdClock') // only the last / first step offer these; others drop them
     s.companion = v('companion').split(/[,\s]+/).filter(Boolean).map((t) => t.split('/').map(Number)).filter((a) => a.length === 3 && a.every((n) => Number.isInteger(n) && n >= 0)).map(([page, row, col]) => ({ page, row, col }))
     s.needs = undefined // outputs are set for the whole show, not per step
     const pres = {}; tr.querySelectorAll('[data-pres]').forEach((x) => { if (x.value) pres[x.dataset.pres] = x.value }); s.presenters = Object.keys(pres).length ? pres : undefined
@@ -711,25 +743,62 @@ function edRead() {
   // show-level last: the steps above were compared against the previous show outputs
   draft.outputs = [...document.querySelectorAll('[data-showout]:checked')].map((c) => c.dataset.showout)
   draft.autoStart = !!$('edAuto')?.checked
+  draft.profile = $('edProfile')?.value || undefined
 }
 $('edOuts').onchange = () => { edRead(); edRender() }
 $('editBtn').onclick = async () => {
   await loadCamNames()
-  draft = JSON.parse(JSON.stringify({ name: R.show.name, steps: R.show.steps, outputs: R.show.outputs, autoStart: R.show.autoStart }))
+  draft = JSON.parse(JSON.stringify({ name: R.show.name, steps: R.show.steps, outputs: R.show.outputs, autoStart: R.show.autoStart, profile: R.show.profile || undefined }))
   $('tplSel').innerHTML = `<optgroup label="Templates">${R.show.templates.map((t) => `<option value="t:${esc(t)}">${esc(t)}</option>`).join('')}</optgroup>` +
     (R.show.savedShows?.length ? `<optgroup label="My shows">${R.show.savedShows.map((t) => `<option value="s:${esc(t)}">${esc(t)}</option>`).join('')}</optgroup>` : '')
   edRender(); $('editor').classList.add('open')
 }
 $('edRows').onclick = async (e) => {
+  const chip = e.target.closest('[data-cam]')
+  if (chip) {
+    const card = chip.closest('.stc'), inp = card.querySelector('[data-f="camera"]'), n = chip.dataset.cam
+    inp.value = inp.value === n ? '' : n
+    card.querySelectorAll('[data-cam]').forEach((c) => c.classList.toggle('on', c.dataset.cam === inp.value))
+    return
+  }
   const b = e.target.closest('[data-act]'); if (!b) return
   edRead()
-  const i = Number(b.closest('tr').dataset.i), st = draft.steps
+  const card = b.closest('.stc'), i = Number(card.dataset.i), st = draft.steps
+  if (b.dataset.act === 'toggle') { const id = st[i].id; edOpen.has(id) ? edOpen.delete(id) : edOpen.add(id) }
   if (b.dataset.act === 'up' && i > 0) [st[i - 1], st[i]] = [st[i], st[i - 1]]
   if (b.dataset.act === 'down' && i < st.length - 1) [st[i + 1], st[i]] = [st[i], st[i + 1]]
-  if (b.dataset.act === 'del' && await uiConfirm(`Delete "${st[i].title}"?`)) st.splice(i, 1)
+  if (b.dataset.act === 'del' && await uiConfirm(`Delete "${st[i].title}"?`, { ok: 'Delete', danger: true })) st.splice(i, 1)
   edRender()
 }
-$('edAdd').onclick = () => { edRead(); draft.steps.push({ id: 's' + Date.now().toString(36), title: 'New step' }); edRender() }
+// drag a step by its handle (mouse or touch): other cards slide out of the way, release to drop
+let edDrag = null
+$('edRows').addEventListener('pointerdown', (e) => {
+  const h = e.target.closest('.handle'); if (!h) return
+  e.preventDefault(); edRead()
+  const box = $('edRows'), card = h.closest('.stc'); box.classList.add('dragging')
+  const cards = [...box.children], rects = cards.map((c) => c.getBoundingClientRect()), idx = cards.indexOf(card)
+  cards.forEach((c) => c.classList.add('shift')); card.classList.remove('shift'); card.classList.add('drag')
+  edDrag = { card, cards, rects, idx, to: idx, y0: e.clientY, h: rects[idx].height + 8 }
+  h.setPointerCapture(e.pointerId)
+})
+$('edRows').addEventListener('pointermove', (e) => {
+  if (!edDrag) return
+  const d = edDrag, dy = e.clientY - d.y0
+  d.card.style.transform = `translateY(${dy}px)`
+  const mid = d.rects[d.idx].top + d.rects[d.idx].height / 2 + dy
+  d.to = d.rects.reduce((n, r, i) => n + (i !== d.idx && r.top + r.height / 2 < mid ? 1 : 0), 0)
+  d.cards.forEach((c, i) => { if (i === d.idx) return; c.style.transform = d.idx < d.to && i > d.idx && i <= d.to ? `translateY(${-d.h}px)` : d.to < d.idx && i >= d.to && i < d.idx ? `translateY(${d.h}px)` : '' })
+})
+const edDrop = () => {
+  if (!edDrag) return
+  const d = edDrag; edDrag = null
+  $('edRows').classList.remove('dragging')
+  if (d.to !== d.idx) { const [m] = draft.steps.splice(d.idx, 1); draft.steps.splice(d.to, 0, m) }
+  edRender()
+}
+$('edRows').addEventListener('pointerup', edDrop)
+$('edRows').addEventListener('pointercancel', edDrop)
+$('edAdd').onclick = () => { edRead(); const id = 's' + Date.now().toString(36); draft.steps.push({ id, title: 'New step' }); edOpen.add(id); edRender(); $('edRows').lastElementChild?.scrollIntoView({ block: 'nearest' }) }
 $('edCancel').onclick = () => $('editor').classList.remove('open')
 $('edSave').onclick = async () => {
   edRead()

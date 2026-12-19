@@ -40,6 +40,8 @@ export type Show = {
   steps: Step[]
   /** Outputs every step expects live, unless the step lists its own `needs`. */
   outputs?: string[]
+  /** Audio mix profile for the whole show, loaded when the show starts. */
+  profile?: string
   /** Start the needed outputs that are not live when a step begins. Never stops one. Off unless set. */
   autoStart?: boolean
 }
@@ -81,8 +83,12 @@ export function validateShow(raw: any): Show {
   // Outputs are a whole-show setting. Older shows had per-step lists: fold them into the show's list and drop them.
   const showOutputs: string[] = Array.isArray(raw.outputs) ? raw.outputs.map((n: unknown) => clean(n, 40)).filter(Boolean) : []
   for (const st of raw.steps) if (Array.isArray(st?.needs)) for (const n of st.needs) { const id = clean(n, 40); if (id && !showOutputs.includes(id)) showOutputs.push(id) }
+  // The mix profile is a whole-show setting too: an older show's first per-step profile becomes the show's.
+  const okProfile = (p: unknown) => (typeof p === 'string' && /^[a-z0-9_-]{1,40}$/i.test(p) ? p : undefined)
+  const showProfile = okProfile(raw.profile) ?? raw.steps.map((st: any) => okProfile(st?.profile)).find(Boolean)
   return {
     name: clean(raw.name || 'Show', 80),
+    profile: showProfile,
     outputs: showOutputs.slice(0, 8),
     autoStart: raw.autoStart === true,
     steps: raw.steps.map((s: any, i: number) => ({
@@ -91,7 +97,6 @@ export function validateShow(raw: any): Show {
       notes: clean(s.notes, 2000) || undefined,
       scene: clean(s.scene, 80) || undefined,
       camera: Number.isInteger(Number(s.camera)) && s.camera !== null && s.camera !== '' && Number(s.camera) >= 1 && Number(s.camera) <= 255 ? Number(s.camera) : undefined,
-      profile: /^[a-z0-9_-]{1,40}$/i.test(s.profile ?? '') ? s.profile : undefined,
       presenters: s.presenters && typeof s.presenters === 'object' && !Array.isArray(s.presenters)
         ? Object.fromEntries(Object.entries(s.presenters).filter(([ch, n]) => /^i\.[0-3]$/.test(ch) && typeof n === 'string' && n.trim()).map(([ch, n]) => [ch, clean(n, 40)]))
         : undefined,
@@ -228,8 +233,8 @@ export class ShowRunner extends EventEmitter<{ changed: [] }> {
       checks.push({ label: `Camera preset ${step.camera}`, result: 'ok' })
       this.cameraChecks(checks, step.camera)
     }
-    if (step.profile)
-      checks.push(d.profileExists(step.profile) ? { label: `Mix profile "${step.profile}"`, result: 'ok' } : { label: `Mix profile "${step.profile}"`, result: 'fail', detail: 'file missing' })
+    if (this.show.profile && step === this.show.steps[0])
+      checks.push(d.profileExists(this.show.profile) ? { label: `Mix profile "${this.show.profile}"`, result: 'ok' } : { label: `Mix profile "${this.show.profile}"`, result: 'fail', detail: 'file missing' })
     for (const [ch, name] of Object.entries(step.presenters ?? {}))
       checks.push(d.presenterExists(name) ? { label: `${name} on ${ch}`, result: 'ok' } : { label: `${name} on ${ch}`, result: 'fail', detail: 'no saved presenter by that name' })
     ;(step.cues ?? []).forEach((line, i) => {
@@ -276,25 +281,26 @@ export class ShowRunner extends EventEmitter<{ changed: [] }> {
   async goTo(i: number): Promise<{ ok: boolean; reason?: string; fired?: Fired[] }> {
     const step = this.show.steps[i]
     if (!step) return { ok: false, reason: 'no such step' }
+    const wasStarted = this.started
     this.index = i
     this.started = true
     this.clockRunning = !step.holdClock
     this.stepStartedAt = Date.now()
     this.safeAt = null
-    this.lastFired = await this.fire(step)
+    this.lastFired = await this.fire(step, wasStarted)
     this.deps.log(`step ${i + 1} "${step.title}"${this.rehearsal ? ' (rehearsal)' : ''}`)
     this.emit('changed')
     return { ok: true, fired: this.lastFired }
   }
 
-  private async fire(step: Step): Promise<Fired[]> {
+  private async fire(step: Step, wasStarted: boolean): Promise<Fired[]> {
     const d = this.deps
     const out: Fired[] = []
     const plan: Array<[string, () => Promise<{ ok: boolean; reason?: string }>]> = []
     if (step.scene) plan.push([`OBS scene ${step.scene}`, () => d.setScene(step.scene!)])
     if (step.camera) plan.push([`Camera preset ${step.camera}`, () => d.runCue({ kind: 'cam', action: 'preset', n: step.camera! })])
     for (const [ch, name] of Object.entries(step.presenters ?? {})) plan.push([`Presenter ${name} on ${ch}`, async () => d.loadPresenter(name, ch)])
-    if (step.profile) plan.push([`Mix profile ${step.profile}`, () => d.loadProfile(step.profile!)])
+    if (this.show.profile && !wasStarted) plan.push([`Mix profile ${this.show.profile}`, () => d.loadProfile(this.show.profile!)])
     for (const line of step.cues ?? []) {
       const c = parseCue(line)
       if (typeof c === 'string') plan.push([`Cue "${line}"`, async () => ({ ok: false, reason: c })])
@@ -340,6 +346,7 @@ export class ShowRunner extends EventEmitter<{ changed: [] }> {
     return {
       name: this.show.name,
       outputs: this.show.outputs ?? [],
+      profile: this.show.profile ?? '',
       autoStart: !!this.show.autoStart,
       steps: this.show.steps,
       index: this.index,

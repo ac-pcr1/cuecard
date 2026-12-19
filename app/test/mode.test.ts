@@ -116,3 +116,24 @@ test('/wireless is Advanced-only; /api/wireless is served in both modes', async 
     assert.equal((await get(18117, '/api/wireless')).status, 200)
   } finally { s.close() }
 })
+
+test('unlock tokens survive a restart, and expire', async () => {
+  const { Access } = await import('../src/server/access.js')
+  const file = join(mkdtempSync(join(tmpdir(), 'acc-')), 'unlock.json')
+  const cfg = { remote: true, pin: '4321', allowFrom: [] } as any
+  const req = (cookie = '') => ({ socket: { remoteAddress: '172.17.0.1' }, headers: { cookie } }) as any
+  const a = new Access(cfg, file)
+  const r = a.unlock(req(), '4321')
+  assert.ok(r.ok)
+  const cookie = `dlz_ctl=${(r as any).token}`
+  assert.equal(a.canControl(req(cookie)), true)
+  assert.equal(new Access(cfg, file).canControl(req(cookie)), true, 'a new process still knows the token')
+  const f2 = join(mkdtempSync(join(tmpdir(), 'acc-')), 'unlock.json')
+  const c = `dlz_ctl=${((new Access(cfg, f2, 1)).unlock(req(), '4321') as any).token}`
+  await new Promise((r) => setTimeout(r, 5))
+  assert.equal(new Access(cfg, f2).canControl(req(c)), false, 'expired tokens are dropped on load')
+  const short = new Access(cfg, undefined, 1)
+  const t = (short.unlock(req(), '4321') as any).token
+  await new Promise((r) => setTimeout(r, 5))
+  assert.equal(short.canControl(req(`dlz_ctl=${t}`)), false)
+})

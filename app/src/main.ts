@@ -36,7 +36,7 @@ const host = config.dlz.host
 const app = new App({ host, port: config.dlz.port, dryRun, profilesDir })
 const room = new Room(app, config, profilesDir, join(root, 'shows'), log)
 room.version = version
-const access = new Access(config.control)
+const access = new Access(config.control, join(root, 'state', 'unlock.json'))
 
 app.start()
 room.start()

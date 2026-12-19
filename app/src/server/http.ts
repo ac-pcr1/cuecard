@@ -164,7 +164,7 @@ export function startHttp(app: App, room: Room, access: Access, port: number, ho
       if (path === '/api/unlock') {
         const r = access.unlock(req, String((await body(req)).pin ?? ''))
         if (!r.ok) return json(res, 403, r)
-        return json(res, 200, { ok: true }, { 'set-cookie': `dlz_ctl=${r.token}; HttpOnly; SameSite=Strict; Path=/` })
+        return json(res, 200, { ok: true }, { 'set-cookie': `dlz_ctl=${r.token}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${Math.round(access.ttlMs / 1000)}` })
       }
       if (path === '/api/lock') {
         access.lock(req)

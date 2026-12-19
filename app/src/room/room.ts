@@ -13,6 +13,7 @@ import { LoudnessMeter } from '../engine/loudness.js'
 import { DeviceRegistry } from './devices.js'
 import { ModeStore } from './mode.js'
 import { CameraControl, createDriver } from '../camera/camera.js'
+import { WirelessControl, createWirelessDrivers } from '../wireless/wireless.js'
 
 export class Room {
   readonly obs: Obs
@@ -24,6 +25,7 @@ export class Room {
   readonly devices = new DeviceRegistry()
   readonly mode: ModeStore
   readonly camera: CameraControl
+  readonly wireless: WirelessControl
   readonly loudness: LoudnessMeter
   cameraActive: boolean | null = null
   private poll: NodeJS.Timeout
@@ -35,6 +37,7 @@ export class Room {
     this.presenters = new Presenters(join(showsDir, '..', 'presenters'))
     this.loudness = new LoudnessMeter(config.loudness)
     this.camera = new CameraControl(createDriver(config.camera, log), { presets: config.camera.presets, dryRun: config.camera.dryRun, log })
+    this.wireless = new WirelessControl(createWirelessDrivers(config.wireless, log), { dryRun: config.wireless.dryRun, log })
     this.mode = new ModeStore(join(showsDir, '..', 'state', 'mode.json'))
     this.devices.register({
       id: 'mixer', kind: 'mixer', label: 'Mixer (Mackie DLZ Creator)', editable: true,
@@ -60,7 +63,14 @@ export class Room {
       status: () => (this.camera.status === 'not-configured' ? 'down' : this.camera.status),
       dryRun: () => this.camera.dryRun,
     })
-    this.devices.register({ id: 'wireless', kind: 'wireless', label: 'Shure wireless receivers', address: () => '', status: () => 'down' })
+    if (!config.wireless.receivers.length) this.devices.register({ id: 'wireless', kind: 'wireless', label: 'Wireless receivers', address: () => '', status: () => 'down' })
+    for (const r of config.wireless.receivers)
+      this.devices.register({
+        id: `wireless-${r.id}`, kind: 'wireless', label: `${r.label} (wireless)`, editable: true,
+        address: () => (r.host ? `${r.host}:${r.port}` : ''),
+        status: () => this.wireless.drivers.find((d) => d.id === r.id)?.status ?? 'down',
+        dryRun: () => this.wireless.dryRun,
+      })
     this.devices.register({ id: 'dante', kind: 'dante', label: 'Dante audio network', address: () => '', status: () => 'down' })
     // program level = master meter (before the master fader) + master fader
     app.dlz.on('meters', (f) => {
@@ -121,6 +131,7 @@ export class Room {
   start() {
     void this.obs.connect()
     this.camera.driver?.connect()
+    this.wireless.connect()
   }
 
   state() {
@@ -141,6 +152,7 @@ export class Room {
       camera: { label: this.config.camera.label, active: this.cameraActive, status: this.camera.status, lastPreset: this.camera.lastPreset, dryRun: this.camera.dryRun, presets: this.config.camera.presets },
       companion: { configured: this.companion.configured },
       outputs: this.config.outputs.map((o) => ({ id: o.id, label: o.label, kind: o.kind, note: o.note, state: this.obs.outputState(o) })),
+      wireless: { ...this.wireless.state(), dryRun: this.wireless.dryRun },
       mode: this.mode.get(),
       devices: this.devices.list(),
       show: this.show.state(),
@@ -182,6 +194,7 @@ export class Room {
     clearInterval(this.checkTimer)
     this.camera.stop()
     this.camera.driver?.close()
+    this.wireless.close()
     this.obs.close()
   }
 }

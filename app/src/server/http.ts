@@ -18,6 +18,8 @@
  *   GET  /api/camera            camera status, last preset, presets, control
  *   POST /api/camera/move {pan,tilt,speed} | zoom {dir,speed} | focus {dir} | autofocus/(on|off) | home
  *   POST /api/camera/preset/:n/recall | /save {confirm:true}
+ *   GET  /api/wireless          receivers and channels (battery, RF, level, mute)
+ *   POST /api/wireless/:rx/:ch/mute/(on|off)
  *   GET  /api/mode, POST /api/mode/(simple|advanced)   Simple hides the advanced pages (/console)
  *   GET  /api/devices           everything the room talks to, with state and address
  *   POST /api/devices/test      {host, port}  one-off TCP connect
@@ -93,6 +95,7 @@ export function startHttp(app: App, room: Room, access: Access, port: number, ho
   room.show.on('changed', pushRoom)
   room.obs.on('changed', pushRoom)
   room.obs.on('status', pushRoom)
+  for (const d of room.wireless.drivers) d.on('change', pushRoom)
   // mic check countdown: push room 4x a second while it runs
   const checkTimer = setInterval(() => { if (clients.size && room.micCheck.active) sse('room', room.state()) }, 250)
   // previews and the slower state (camera, meters-arriving) once a second while someone watches
@@ -144,6 +147,7 @@ export function startHttp(app: App, room: Room, access: Access, port: number, ho
       if (req.method === 'GET' && path === '/api/console') return json(res, 200, { ...consoleState(app.dlz), control: access.canControl(req) })
       if (req.method === 'GET' && path === '/api/devices') return json(res, 200, { devices: room.devices.list(), control: access.canControl(req) })
       if (req.method === 'GET' && path === '/api/camera') return json(res, 200, { ...room.state().camera, control: access.canControl(req) })
+      if (req.method === 'GET' && path === '/api/wireless') return json(res, 200, { ...room.state().wireless, control: access.canControl(req) })
       if (req.method === 'GET' && path === '/api/mode') return json(res, 200, { mode: room.mode.get() })
       if (req.method === 'GET' && path === '/api/whoami') return json(res, 200, { control: access.canControl(req), pinAvailable: access.pinAvailable() })
       if (req.method === 'GET' && path === '/api/events') {
@@ -180,6 +184,7 @@ export function startHttp(app: App, room: Room, access: Access, port: number, ho
           obsUrl: typeof b.obsUrl === 'string' ? b.obsUrl : undefined,
           companionUrl: typeof b.companionUrl === 'string' ? b.companionUrl : undefined,
           cameraHost: typeof b.cameraHost === 'string' ? b.cameraHost : undefined,
+          wirelessHosts: b.wirelessHosts && typeof b.wirelessHosts === 'object' && !Array.isArray(b.wirelessHosts) ? b.wirelessHosts : undefined,
           cameraPort: b.cameraPort === undefined ? undefined : Number(b.cameraPort),
         })
         return json(res, 200, r.ok ? { ok: true, restartNeeded: true } : r)
@@ -204,6 +209,7 @@ export function startHttp(app: App, room: Room, access: Access, port: number, ho
       }
 
       let m: RegExpExecArray | null
+      if ((m = /^\/api\/wireless\/([a-z0-9_-]{1,20})\/(\d{1,3})\/mute\/(on|off)$/i.exec(path))) { const r = room.wireless.mute(m[1], Number(m[2]), m[3] === 'on'); pushRoom(); return json(res, 200, r) }
       if ((m = /^\/api\/mode\/(simple|advanced)$/.exec(path))) { room.mode.set(m[1] as 'simple' | 'advanced'); pushRoom(); return json(res, 200, { ok: true, mode: room.mode.get() }) }
       if ((m = /^\/api\/auto\/(on|off)$/.exec(path))) return json(res, 200, app.setAuto(m[1] === 'on'))
       if ((m = /^\/api\/profile\/([a-z0-9_-]{1,40})$/i.exec(path))) return json(res, 200, await app.loadProfile(m[1]))

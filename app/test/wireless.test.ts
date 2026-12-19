@@ -134,3 +134,86 @@ test('wireless config defaults, env, bad ids dropped, unknown driver gives no dr
   assert.deepEqual(createWirelessDrivers({ ...c.wireless, driver: 'nope' }, () => {}), [])
   assert.equal(createWirelessDrivers({ ...c.wireless, receivers: [{ ...c.wireless.receivers[0], host: '' }] }, () => {}).length, 0)
 })
+
+// ---- Task 3: room wiring and API
+import { mkdirSync, readFileSync } from 'node:fs'
+import { App } from '../src/app.js'
+import { Room } from '../src/room/room.js'
+import { Access } from '../src/server/access.js'
+import { DEFAULT_ROOM } from '../src/room/config.js'
+import { startHttp } from '../src/server/http.js'
+
+function bootW(port: number, opts: { control?: boolean; dryRun?: boolean; receivers?: boolean } = {}) {
+  const { control = true, dryRun = true, receivers = true } = opts
+  const dir = mkdtempSync(join(tmpdir(), 'wlhttp-'))
+  mkdirSync(join(dir, 'shows'))
+  const roomPath = join(dir, 'room.json')
+  const rxCfg = [{ id: 'rx1', label: 'Rack A', host: '10.0.0.2', port: 2202, channels: 2 }, { id: 'rx2', label: 'Rack B', host: '', port: 2202, channels: 2 }]
+  writeFileSync(roomPath, JSON.stringify({ wireless: { receivers: rxCfg } }))
+  const app = new App({ host: '', port: 80, dryRun: true, profilesDir: join(process.cwd(), 'profiles') })
+  const cfg = { ...DEFAULT_ROOM, wireless: { ...DEFAULT_ROOM.wireless, dryRun, receivers: receivers ? rxCfg : [] } }
+  const room = new Room(app, cfg, join(process.cwd(), 'profiles'), join(dir, 'shows'), () => {})
+  const s = stubRx('rx1')
+  if (receivers) (room as any).wireless = new WirelessControl([s.d], { dryRun, log: () => {} })
+  const access = new Access(DEFAULT_ROOM.control)
+  if (!control) access.canControl = () => false
+  const server = startHttp(app, room, access, port, '127.0.0.1', join(process.cwd(), 'public'), roomPath)
+  return { roomPath, calls: s.calls, close: () => { server.close(); server.closeAllConnections?.(); room.stop(); app.stop() } }
+}
+const wget = (port: number, path: string) => fetch(`http://127.0.0.1:${port}${path}`).then((r) => r.json() as Promise<any>)
+const wpost = (port: number, path: string, body: unknown = {}) =>
+  fetch(`http://127.0.0.1:${port}${path}`, { method: 'POST', body: JSON.stringify(body) }).then(async (r) => ({ status: r.status, json: await r.json() as any }))
+
+test('GET /api/wireless: empty with no receivers; channels with one', async () => {
+  const none = bootW(18131, { receivers: false })
+  try {
+    const j = await wget(18131, '/api/wireless')
+    assert.deepEqual(j.receivers, [])
+    assert.equal(j.worst, 'none')
+    const dev = (await wget(18131, '/api/devices')).devices.filter((d: any) => d.kind === 'wireless')
+    assert.deepEqual(dev.map((d: any) => d.id), ['wireless'])
+    assert.equal(dev[0].status, 'not-configured')
+  } finally { none.close() }
+  const one = bootW(18132)
+  try {
+    const j = await wget(18132, '/api/wireless')
+    assert.equal(j.receivers[0].channels.length, 2)
+    assert.equal(j.dryRun, true)
+    assert.equal(j.control, true)
+    const ids = (await wget(18132, '/api/devices')).devices.filter((d: any) => d.kind === 'wireless').map((d: any) => d.id)
+    assert.deepEqual(ids, ['wireless-rx1', 'wireless-rx2'])
+  } finally { one.close() }
+})
+
+test('mute API: dry run, live, bad input, watch-only', async () => {
+  const d = bootW(18133)
+  try {
+    assert.deepEqual((await wpost(18133, '/api/wireless/rx1/1/mute/on')).json, { ok: true, dryRun: true })
+    assert.equal((await wpost(18133, '/api/wireless/rx9/1/mute/on')).json.ok, false)
+    assert.equal((await wpost(18133, '/api/wireless/rx1/3/mute/on')).json.ok, false)
+    assert.deepEqual(d.calls, [])
+  } finally { d.close() }
+  const l = bootW(18134, { dryRun: false })
+  try {
+    await wpost(18134, '/api/wireless/rx1/2/mute/off')
+    assert.deepEqual(l.calls, ['mute 2 false'])
+  } finally { l.close() }
+  const w = bootW(18135, { control: false, dryRun: false })
+  try {
+    assert.equal((await wpost(18135, '/api/wireless/rx1/1/mute/on')).status, 403)
+    assert.deepEqual(w.calls, [])
+  } finally { w.close() }
+})
+
+test('devices/save wirelessHosts updates the matching receiver and keeps its other fields', async () => {
+  const s = bootW(18136)
+  try {
+    assert.equal((await wpost(18136, '/api/devices/save', { wirelessHosts: { rx2: '10.0.0.9' } })).json.ok, true)
+    const rx = JSON.parse(readFileSync(s.roomPath, 'utf8')).wireless.receivers
+    assert.equal(rx[1].host, '10.0.0.9')
+    assert.equal(rx[1].label, 'Rack B')
+    assert.equal(rx[0].host, '10.0.0.2')
+    assert.equal((await wpost(18136, '/api/devices/save', { wirelessHosts: { nope: '10.0.0.9' } })).json.ok, false)
+    assert.equal((await wpost(18136, '/api/devices/save', { wirelessHosts: { rx1: 'a b' } })).json.ok, false)
+  } finally { s.close() }
+})

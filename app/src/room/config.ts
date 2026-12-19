@@ -89,7 +89,7 @@ export function loadRoom(path: string): RoomConfig {
   return c
 }
 
-export type AddressEdit = { dlzHost?: string; dlzPort?: number; obsUrl?: string; companionUrl?: string; cameraHost?: string; cameraPort?: number }
+export type AddressEdit = { dlzHost?: string; dlzPort?: number; obsUrl?: string; companionUrl?: string; cameraHost?: string; cameraPort?: number; wirelessHosts?: Record<string, string> }
 
 /** Write edited addresses into room.json, keeping every other key. Applied on the next start. */
 export function saveAddresses(path: string, a: AddressEdit): { ok: true } | { ok: false; reason: string } {
@@ -103,6 +103,14 @@ export function saveAddresses(path: string, a: AddressEdit): { ok: true } | { ok
   if (a.cameraPort !== undefined && !(Number.isInteger(a.cameraPort) && a.cameraPort >= 1 && a.cameraPort <= 65535)) return { ok: false, reason: 'camera port must be 1-65535' }
   const camHost = a.cameraHost?.trim()
   if (camHost !== undefined && /[\s/]/.test(camHost)) return { ok: false, reason: 'camera address must be a host name or IP, no spaces or slashes' }
+  if (a.wirelessHosts) {
+    const rxs: any[] = raw.wireless?.receivers ?? []
+    for (const [id, h] of Object.entries(a.wirelessHosts)) {
+      if (!rxs.some((r) => r?.id === id)) return { ok: false, reason: `no receiver "${id}" in the room config` }
+      if (typeof h !== 'string' || /[\s/]/.test(h.trim())) return { ok: false, reason: 'receiver address must be a host name or IP, no spaces or slashes' }
+    }
+    for (const r of rxs) if (r && Object.hasOwn(a.wirelessHosts, r.id)) r.host = a.wirelessHosts[r.id].trim()
+  }
   const obsUrl = a.obsUrl?.trim()
   if (obsUrl !== undefined && obsUrl !== '' && !/^wss?:\/\/\S+$/.test(obsUrl)) return { ok: false, reason: 'OBS address must start with ws:// or wss://' }
   const host = a.dlzHost?.trim()

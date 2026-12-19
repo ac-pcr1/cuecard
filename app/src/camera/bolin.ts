@@ -76,8 +76,11 @@ export class BolinHttpCamera extends EventEmitter<{ status: [CameraStatus] }> im
     const body = JSON.stringify({ Cmd: cmd, Version: VERSION, ...(content ? { Content: content } : {}) })
     const headers: Record<string, string> = { 'content-type': 'application/json' }
     if (cookie && this.token) headers.cookie = `Username=${this.user};Token=${this.token}`
-    const r = await fetch(`http://${this.host}:${this.port}/apiv2/${area}`, { method: 'POST', headers, body, signal: AbortSignal.timeout(3000) })
-    const j: any = await r.json()
+    const url = `http://${this.host}:${this.port}/apiv2/${area}`
+    let r: Response
+    try { r = await fetch(url, { method: 'POST', headers, body, signal: AbortSignal.timeout(3000) }) }
+    catch (e: any) { throw new Error(`cannot reach ${this.host}:${this.port} (${e.cause?.code ?? e.name ?? e.message})`) }
+    const j: any = await r.json().catch(() => { throw new Error(`${url} did not answer like a Bolin camera (HTTP ${r.status})`) })
     return j?.Content ?? {}
   }
 

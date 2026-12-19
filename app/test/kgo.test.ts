@@ -46,3 +46,9 @@ test('KGO config lists two simulated Shure receivers, dry run on', () => {
   assert.equal(c.wireless.dryRun, true)
   assert.deepEqual(c.wireless.receivers.map((r) => [r.id, r.host, r.port, r.channels]), [['rx1', '127.0.0.1', 2202, 2], ['rx2', '127.0.0.1', 2203, 2]])
 })
+
+test('KGO config records the Dante network note and starts with no routes', () => {
+  const c = loadRoom(join(process.cwd(), 'room.kgo.json'))
+  assert.match(c.dante.note, /Same VLAN/)
+  assert.deepEqual(c.dante.routes, [])
+})

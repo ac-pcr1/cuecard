@@ -71,7 +71,12 @@ export class Room {
         status: () => this.wireless.drivers.find((d) => d.id === r.id)?.status ?? 'down',
         dryRun: () => this.wireless.dryRun,
       })
-    this.devices.register({ id: 'dante', kind: 'dante', label: 'Dante audio network', address: () => '', status: () => 'down' })
+    this.devices.register({
+      id: 'dante', kind: 'dante', label: 'Dante audio network', manual: true,
+      address: () => '',
+      status: () => (config.dante.routes.length ? 'manual' : 'not-configured'),
+      info: () => (config.dante.routes.length ? `${config.dante.routes.length} route${config.dante.routes.length === 1 ? '' : 's'} recorded. Set in Dante Controller; the app does not change them.` : 'No routing recorded. Dante is set in Dante Controller; list the routes under "dante" in room.json.'),
+    })
     // program level = master meter (before the master fader) + master fader
     app.dlz.on('meters', (f) => {
       const m = f.levels['m']?.post

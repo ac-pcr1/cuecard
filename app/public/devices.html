@@ -43,7 +43,7 @@
 const $ = (id) => document.getElementById(id)
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;' }[c]))
 let control = false, mode = 'simple', built = false
-const STATUS = { connected: 'Connected', connecting: 'Connecting', down: 'Not reachable', 'not-configured': 'Not set up yet' }
+const STATUS = { connected: 'Connected', connecting: 'Connecting', down: 'Not reachable', 'not-configured': 'Not set up yet', manual: 'Manual' }
 
 async function post(path, body) {
   const r = await fetch(path, { method: 'POST', body: JSON.stringify(body || {}) })
@@ -69,9 +69,15 @@ function build(devs) {
     }
     return `<div class="dev" id="d_${d.id}"><div class="dot"></div><div><div class="name">${esc(d.label)}
       <span class="tag" id="s_${d.id}"></span> <span class="tag sim" id="m_${d.id}" hidden>SIMULATED</span> <span class="tag dry" id="y_${d.id}" hidden>DRY RUN</span></div>
-      <div class="muted" id="a_${d.id}"></div><div class="muted" id="e_${d.id}"></div>${edit}</div></div>`
+      <div class="muted" id="a_${d.id}"></div><div class="muted" id="e_${d.id}"></div><div class="muted" id="i_${d.id}"></div>${d.id === 'dante' ? '<div id="routes"></div>' : ''}${edit}</div></div>`
   }).join('')
   built = true
+}
+
+function renderRoutes(dante) {
+  const el = $('routes')
+  if (!el || !dante) return
+  el.innerHTML = (dante.note ? `<div class="muted">${esc(dante.note)}</div>` : '') + (dante.routes.length ? '<table style="margin-top:6px;border-collapse:collapse;font-size:13px">' + dante.routes.map((r) => `<tr><td style="padding:2px 10px 2px 0">${esc(r.from)}</td><td style="padding:2px 10px">&rarr;</td><td style="padding:2px 10px 2px 0">${esc(r.to)}</td><td class="muted">${esc(r.note)}</td></tr>`).join('') + '</table>' : '')
 }
 
 function render(devs) {
@@ -81,8 +87,9 @@ function render(devs) {
     $('s_' + d.id).textContent = STATUS[d.status]
     $('m_' + d.id).hidden = !d.simulated
     $('y_' + d.id).hidden = !d.dryRun
-    $('a_' + d.id).textContent = d.address || (d.editable ? '' : 'Driver comes in a later step')
+    $('a_' + d.id).textContent = d.address || (d.editable || d.kind === 'dante' ? '' : 'Add receivers under "wireless" in room.json')
     $('e_' + d.id).textContent = d.error
+    $('i_' + d.id).textContent = d.info
   }
   document.querySelectorAll('.edit input, .edit button, #save').forEach((e) => (e.disabled = !control))
   $('ctl').textContent = control ? 'CONTROL' : 'WATCH ONLY'
@@ -95,6 +102,7 @@ async function refresh() {
   control = j.control
   mode = (await (await fetch('/api/mode')).json()).mode
   render(j.devices)
+  renderRoutes(j.dante)
 }
 
 document.addEventListener('click', async (e) => {

@@ -89,3 +89,52 @@ test('save without control is 403 and leaves room.json alone; with control it sa
     assert.equal((await post(18103, '/api/devices/test', { host: '', port: 80 })).json.ok, false)
   } finally { c.close() }
 })
+
+// ---- Dante: routing is recorded, not controlled
+import { loadRoom } from '../src/room/config.js'
+
+test('dante config: defaults empty; bad routes dropped; text trimmed and capped', () => {
+  const p = join(mkdtempSync(join(tmpdir(), 'dante-')), 'room.json')
+  writeFileSync(p, '{}')
+  assert.deepEqual(loadRoom(p).dante, { note: '', routes: [] })
+  writeFileSync(p, JSON.stringify({ dante: { note: ' same VLAN ', routes: [{ from: 'SLXD4-1 ch1', to: 'USB bridge 1', note: 'lav' }, { from: '', to: 'x' }, { to: 'y' }, 'junk', { from: 'a'.repeat(200), to: 'b' }] } }))
+  const d = loadRoom(p).dante
+  assert.equal(d.note, 'same VLAN')
+  assert.equal(d.routes.length, 2)
+  assert.deepEqual(d.routes[0], { from: 'SLXD4-1 ch1', to: 'USB bridge 1', note: 'lav' })
+  assert.equal(d.routes[1].from.length, 80)
+})
+
+test('registry: a manual device with no address is manual, not not-configured', () => {
+  const r = new DeviceRegistry()
+  r.register({ id: 'd', kind: 'dante', label: 'D', manual: true, address: () => '', status: () => 'manual', info: () => '2 routes recorded' })
+  const [d] = r.list()
+  assert.equal(d.status, 'manual')
+  assert.equal(d.info, '2 routes recorded')
+})
+
+function bootDante(port: number, routes: { from: string; to: string; note?: string }[]) {
+  const dir = mkdtempSync(join(tmpdir(), 'dantehttp-'))
+  mkdirSync(join(dir, 'shows'))
+  const app = new App({ host: '', port: 80, dryRun: true, profilesDir: join(process.cwd(), 'profiles') })
+  const room = new Room(app, { ...DEFAULT_ROOM, dante: { note: 'same VLAN', routes: routes.map((r) => ({ note: '', ...r })) } }, join(process.cwd(), 'profiles'), join(dir, 'shows'), () => {})
+  const server = startHttp(app, room, new Access(DEFAULT_ROOM.control), port, '127.0.0.1', join(process.cwd(), 'public'), join(dir, 'room.json'))
+  return { close: () => { server.close(); server.closeAllConnections?.(); room.stop(); app.stop() } }
+}
+
+test('/api/devices carries the Dante routes; the row is not-configured with none, manual with some', async () => {
+  const a = bootDante(18141, [])
+  try {
+    const j = await (await fetch('http://127.0.0.1:18141/api/devices')).json() as any
+    assert.deepEqual(j.dante, { note: 'same VLAN', routes: [] })
+    assert.equal(j.devices.find((d: any) => d.id === 'dante').status, 'not-configured')
+  } finally { a.close() }
+  const b = bootDante(18142, [{ from: 'SLXD4-1 ch1', to: 'USB bridge 1' }])
+  try {
+    const j = await (await fetch('http://127.0.0.1:18142/api/devices')).json() as any
+    const d = j.devices.find((x: any) => x.id === 'dante')
+    assert.equal(d.status, 'manual')
+    assert.match(d.info, /1 route/)
+    assert.equal(j.dante.routes[0].to, 'USB bridge 1')
+  } finally { b.close() }
+})

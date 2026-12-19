@@ -146,7 +146,7 @@ export function startHttp(app: App, room: Room, access: Access, port: number, ho
       if (req.method === 'GET' && path === '/api/status') return json(res, 200, app.status())
       if (req.method === 'GET' && path === '/api/room') return json(res, 200, { ...room.state(), control: access.canControl(req) })
       if (req.method === 'GET' && path === '/api/console') return json(res, 200, { ...consoleState(app.dlz), control: access.canControl(req) })
-      if (req.method === 'GET' && path === '/api/devices') return json(res, 200, { devices: room.devices.list(), control: access.canControl(req) })
+      if (req.method === 'GET' && path === '/api/devices') return json(res, 200, { devices: room.devices.list(), dante: room.config.dante, control: access.canControl(req) })
       if (req.method === 'GET' && path === '/api/camera') return json(res, 200, { ...room.state().camera, control: access.canControl(req) })
       if (req.method === 'GET' && path === '/api/wireless') return json(res, 200, { ...room.state().wireless, control: access.canControl(req) })
       if (req.method === 'GET' && path === '/api/mode') return json(res, 200, { mode: room.mode.get() })

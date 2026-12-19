@@ -85,5 +85,9 @@
         "channels": 2
       }
     ]
+  },
+  "dante": {
+    "note": "Same VLAN as the mixer. Routing is set in Dante Controller; record it here.",
+    "routes": []
   }
 }

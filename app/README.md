@@ -17,6 +17,7 @@ Landscape tablet layout:
 
 - **Devices** lists everything the room talks to (mixer, OBS, Companion, and placeholders for the camera, Shure wireless and Dante) with state, address, SIMULATED / DRY RUN tags and last error. Mixer, OBS and Companion addresses are editable there: **Test** does a one-off TCP connect, **Save addresses** writes `room.json` and applies on restart. With no mixer address set, `/` opens on Devices (`/?operator=1` skips it). `DLZ_HOST` is optional now; `dlz.host` / `dlz.port` in `room.json` work too.
 - **Simple / Advanced** (Mode button): Simple shows the operator page only; Advanced adds the Console and Devices links. `/console` redirects to `/` in Simple. The choice is kept in `state/mode.json` and never changes device state.
+- **Dante** shows as a manual row: the app can't change Dante routing, so the routes you set in Dante Controller are recorded under `dante.routes` in `room.json` and listed on the Devices page.
 - **KGO**: `ROOM_CONFIG=room.kgo.json` and the `kgo-presentation` show template; see `../docs/kgo-setup.md`.
 
 ## Camera (`/camera`, Advanced mode)

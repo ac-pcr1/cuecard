@@ -28,6 +28,8 @@ Open http://localhost:8080/. With no mixer address it opens on **Devices**; tap 
 4. Outputs: Zoom/Teams = OBS virtual camera; public stream = OBS stream; building screens (NDI) and in-house (SRT) stay manual until the SRT destination is known.
 
 ## 4. Dante routing (recorded, not controlled by the app)
+The app has no way to change Dante routing (Dante has no open control API), so it records what you set. In Dante Controller: put each receiver channel's transmit flow on the routing grid, subscribe it on the device that feeds OBS or the mixer, and check clocking (one leader). Then list each route under `dante.routes` in room.json, e.g. `{ "from": "Receiver 1 ch 1 (Dana lav)", "to": "Dante-to-USB bridge ch 1", "note": "" }`; the Devices page shows them, so the next person can see how the room is wired. Restart to pick up changes.
+
 Same VLAN as the mixer. Shure SLX-D receivers with Dante (exact part numbers to confirm). Fill in from Dante Controller:
 
 | Shure receiver / channel | Dante name | Goes to |

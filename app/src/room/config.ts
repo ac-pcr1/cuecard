@@ -6,6 +6,7 @@ import { readFileSync, writeFileSync, renameSync } from 'node:fs'
 import { DEFAULT_LOUDNESS, type LoudnessConfig } from '../engine/loudness.js'
 
 export type ReceiverDef = { id: string; label: string; host: string; port: number; channels: number }
+export type DanteRoute = { from: string; to: string; note: string }
 export type OutputKind = 'virtualcam' | 'stream' | 'record' | 'manual'
 export type OutputDef = { id: string; label: string; kind: OutputKind; note?: string }
 export type CompanionPress = { page: number; row: number; col: number }
@@ -20,6 +21,8 @@ export type RoomConfig = {
   camera: { obsSource: string; label: string; driver: string; host: string; port: number; presets: number; dryRun: boolean }
   /** Wireless-mic receivers, one entry each. driver picks the implementation. */
   wireless: { driver: string; dryRun: boolean; receivers: ReceiverDef[] }
+  /** Dante routing is set in Dante Controller; this records it so the room documents itself. */
+  dante: { note: string; routes: DanteRoute[] }
   outputs: OutputDef[]
   panic: { obsScene?: string; muteMics: string[]; autoMixOff: boolean; companion: CompanionPress[] }
   /** Approximate stream loudness from the mixer's master meter (see engine/loudness.ts). */
@@ -41,6 +44,7 @@ export const DEFAULT_ROOM: RoomConfig = {
   companion: { url: '' },
   camera: { obsSource: 'Camera', label: 'Camera', driver: 'visca-ip', host: '', port: 5678, presets: 16, dryRun: true },
   wireless: { driver: 'shure-cmd', dryRun: true, receivers: [] },
+  dante: { note: '', routes: [] },
   outputs: [],
   panic: { obsScene: 'Safe', muteMics: [], autoMixOff: true, companion: [] },
   loudness: DEFAULT_LOUDNESS,
@@ -55,6 +59,16 @@ function normalizeWireless(raw: Partial<RoomConfig['wireless']> | undefined): Ro
     receivers.push({ id: r.id, label: String(r.label ?? r.id).slice(0, 60), host: String(r.host ?? '').trim(), port: Number(r.port) || 2202, channels: Math.min(8, Math.max(1, Number(r.channels) || 2)) })
   }
   return { driver: raw?.driver ?? d.driver, dryRun: raw?.dryRun ?? d.dryRun, receivers }
+}
+
+function normalizeDante(raw: Partial<RoomConfig['dante']> | undefined): RoomConfig['dante'] {
+  const routes: DanteRoute[] = []
+  for (const r of Array.isArray(raw?.routes) ? raw!.routes : []) {
+    const from = typeof r?.from === 'string' ? r.from.trim().slice(0, 80) : ''
+    const to = typeof r?.to === 'string' ? r.to.trim().slice(0, 80) : ''
+    if (from && to) routes.push({ from, to, note: typeof r.note === 'string' ? r.note.trim().slice(0, 120) : '' })
+  }
+  return { note: typeof raw?.note === 'string' ? raw.note.trim().slice(0, 200) : '', routes }
 }
 
 export function loadRoom(path: string): RoomConfig {
@@ -72,6 +86,7 @@ export function loadRoom(path: string): RoomConfig {
     companion: { ...DEFAULT_ROOM.companion, ...raw.companion },
     camera: { ...DEFAULT_ROOM.camera, ...raw.camera },
     wireless: normalizeWireless(raw.wireless),
+    dante: normalizeDante(raw.dante),
     panic: { ...DEFAULT_ROOM.panic, ...raw.panic },
     loudness: { ...DEFAULT_ROOM.loudness, ...raw.loudness },
     control: { ...DEFAULT_ROOM.control, ...raw.control },

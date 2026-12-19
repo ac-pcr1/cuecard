@@ -6,7 +6,8 @@
 import { createConnection } from 'node:net'
 
 export type DeviceKind = 'mixer' | 'obs' | 'companion' | 'camera' | 'wireless' | 'dante'
-export type DeviceStatus = 'connected' | 'connecting' | 'down' | 'not-configured'
+/** manual: recorded by hand, not monitored or controlled by the app (Dante routing). */
+export type DeviceStatus = 'connected' | 'connecting' | 'down' | 'not-configured' | 'manual'
 
 export type DeviceSource = {
   id: string
@@ -16,6 +17,10 @@ export type DeviceSource = {
   status: () => DeviceStatus
   dryRun?: () => boolean
   error?: () => string
+  /** One line of extra detail for the page. */
+  info?: () => string
+  /** Has no address to connect to; status() is trusted as is. */
+  manual?: boolean
   /** Address can be edited on the devices page. */
   editable?: boolean
 }
@@ -29,6 +34,7 @@ export type DeviceInfo = {
   simulated: boolean
   dryRun: boolean
   error: string
+  info: string
   editable: boolean
 }
 
@@ -52,10 +58,11 @@ export class DeviceRegistry {
         kind: s.kind,
         label: s.label,
         address,
-        status: address ? s.status() : 'not-configured',
+        status: address || s.manual ? s.status() : 'not-configured',
         simulated: isSimulatedAddress(address),
         dryRun: s.dryRun?.() ?? false,
         error: s.error?.() ?? '',
+        info: s.info?.() ?? '',
         editable: s.editable ?? false,
       }
     })

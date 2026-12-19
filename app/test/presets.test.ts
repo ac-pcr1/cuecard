@@ -39,3 +39,15 @@ test('clear forgets the name and picture', () => {
   assert.equal(b.name(4), ''); assert.equal(b.snapshot(4), null); assert.equal(b.snapshotTime(4), 0)
   assert.equal(new PresetBook(dir).name(4), '')
 })
+
+import { cleanStyle, DEFAULT_COUNTDOWN_STYLE } from '../src/room/countdown-style.js'
+test('countdown style is cleaned: bad colours, sizes and logos fall back', () => {
+  const s = cleanStyle({ bg: 'red', text: '#ABCDEF', titleScale: 9999, timerScale: 'x', align: 'right', logo: 'javascript:alert(1)', showName: false })
+  assert.equal(s.bg, DEFAULT_COUNTDOWN_STYLE.bg)
+  assert.equal(s.text, '#abcdef')
+  assert.equal(s.titleScale, 200)
+  assert.equal(s.timerScale, 100)
+  assert.equal(s.align, 'center')
+  assert.equal(s.logo, '')
+  assert.equal(s.showName, false)
+})

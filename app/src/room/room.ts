@@ -3,6 +3,7 @@ import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import type { App } from '../app.js'
 import { Obs } from '../obs/obs.js'
+import { CountdownStyleStore } from './countdown-style.js'
 import { ShowRunner } from '../show/show.js'
 import { Companion } from './companion.js'
 import type { RoomConfig } from './config.js'
@@ -18,6 +19,7 @@ import { WirelessControl, createWirelessDrivers } from '../wireless/wireless.js'
 
 export class Room {
   readonly obs: Obs
+  readonly countdownStyle: CountdownStyleStore
   readonly companion: Companion
   readonly show: ShowRunner
   readonly presenters: Presenters
@@ -34,6 +36,7 @@ export class Room {
   private checkTimer: NodeJS.Timeout
 
   constructor(readonly app: App, readonly config: RoomConfig, profilesDir: string, showsDir: string, readonly log: (m: string) => void) {
+    this.countdownStyle = new CountdownStyleStore(join(showsDir, '..', 'state', 'countdown-style.json'))
     this.obs = new Obs(config.obs.url, config.obs.password, log)
     this.obs.watch(config.outputs.flatMap((o) => (o.obsOutput ? [o.obsOutput] : [])))
     this.companion = new Companion(config.companion.url, log)

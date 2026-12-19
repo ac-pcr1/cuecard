@@ -2,21 +2,33 @@
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Countdown</title>
 <style>
-  /* For viewers: add this page as a Browser source in OBS (1920x1080): http://<this machine>:8080/countdown */
-  html,body { margin:0; height:100%; background:#0b1220; color:#fff; font-family:system-ui,Segoe UI,sans-serif; overflow:hidden; }
-  body { display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; gap:2vw; padding:4vw; box-sizing:border-box; }
-  #show { font-size:3vw; letter-spacing:.12em; text-transform:uppercase; color:#8fa3bf; }
-  #title { font-size:6vw; font-weight:700; }
-  #time { font-size:17vw; font-weight:800; font-variant-numeric:tabular-nums; line-height:1; }
-  #label { font-size:3vw; color:#8fa3bf; }
-  #msg { font-size:3.6vw; max-width:80vw; color:#dbe5f2; }
+  /* For viewers: add this page as a Browser source in OBS (1920x1080): http://<this machine>:8080/countdown. Change the look at /countdown-look */
+  :root { --bg:#0b1220; --text:#fff; --accent:#fff; --muted:#8fa3bf; --ts:1; --ms:1; --gs:1; --font:system-ui,Segoe UI,sans-serif; --al:center; --logo:15vh; }
+  html,body { margin:0; height:100%; background:var(--bg); color:var(--text); font-family:var(--font); overflow:hidden; }
+  body { display:flex; flex-direction:column; align-items:var(--ai,center); justify-content:center; text-align:var(--al); gap:2vw; padding:4vw; box-sizing:border-box; }
+  #logo { height:var(--logo); max-width:60vw; object-fit:contain; }
+  #show { font-size:calc(3vw * var(--ts)); letter-spacing:.12em; text-transform:uppercase; color:var(--muted); }
+  #title { font-size:calc(6vw * var(--ts)); font-weight:700; }
+  #time { font-size:calc(17vw * var(--gs)); font-weight:800; font-variant-numeric:tabular-nums; line-height:1; color:var(--accent); }
+  #label { font-size:calc(3vw * var(--ts)); color:var(--muted); }
+  #msg { font-size:calc(3.6vw * var(--ms)); max-width:80vw; color:var(--text); opacity:.9; }
 </style></head><body>
-<div id="show"></div><div id="title"></div><div id="label"></div><div id="time"></div><div id="msg"></div>
+<img id="logo" alt="" hidden><div id="show"></div><div id="title"></div><div id="label"></div><div id="time"></div><div id="msg"></div>
 <script>
 const $ = (id) => document.getElementById(id)
 let d = null, skew = 0
 const mmss = (s) => { s = Math.max(0, Math.round(s)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0') }
-async function load() { try { d = await (await fetch('/api/countdown', { cache: 'no-store' })).json(); skew = d.now - Date.now() } catch {} }
+const FONTS = { sans: 'system-ui,Segoe UI,sans-serif', serif: 'Georgia,"Times New Roman",serif', mono: 'ui-monospace,Consolas,monospace' }
+function look(st) {
+  if (!st) return
+  const r = document.documentElement.style
+  r.setProperty('--bg', st.bg); r.setProperty('--text', st.text); r.setProperty('--accent', st.accent); r.setProperty('--muted', st.muted)
+  r.setProperty('--ts', st.titleScale / 100); r.setProperty('--gs', st.timerScale / 100); r.setProperty('--ms', st.messageScale / 100)
+  r.setProperty('--font', FONTS[st.font] || FONTS.sans); r.setProperty('--al', st.align); r.setProperty('--ai', st.align === 'left' ? 'flex-start' : 'center'); r.setProperty('--logo', st.logoSize + 'vh')
+  $('logo').hidden = !st.logo; if (st.logo && $('logo').getAttribute('src') !== st.logo) $('logo').src = st.logo
+  $('show').style.display = st.showName ? '' : 'none'
+}
+async function load() { try { d = await (await fetch('/api/countdown', { cache: 'no-store' })).json(); skew = d.now - Date.now(); look(d.style) } catch {} }
 function draw() {
   if (!d) return
   $('show').textContent = d.show; $('title').textContent = d.title; $('msg').textContent = d.message

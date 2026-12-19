@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Countdown look</title>
+<style>
+  :root { --bg:#101214; --panel:#1a1d21; --panel2:#23272c; --line:#33383f; --text:#e8eaed; --muted:#8b939c; --ok:#2ea85f; --accent:#3b82f6; }
+  * { box-sizing:border-box; }
+  html,body { margin:0; background:var(--bg); color:var(--text); font:15px/1.35 system-ui,-apple-system,"Segoe UI",sans-serif; }
+  header { display:flex; gap:8px; align-items:center; flex-wrap:wrap; padding:10px; } header h1 { font-size:18px; margin:0 8px 0 2px; }
+  button, select, input { font:inherit; color:inherit; background:var(--panel2); border:1px solid var(--line); border-radius:8px; padding:8px 12px; }
+  button { cursor:pointer; min-height:40px; } button.pri { background:var(--ok); border-color:var(--ok); color:#fff; font-weight:700; }
+  .pill { display:inline-flex; align-items:center; padding:4px 10px; border-radius:999px; background:var(--panel2); border:1px solid var(--line); font-size:13px; cursor:pointer; }
+  main { display:grid; grid-template-columns:minmax(300px,380px) 1fr; gap:14px; padding:0 10px 14px; align-items:start; }
+  form { background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:12px; display:grid; gap:10px; }
+  label { display:grid; grid-template-columns:120px 1fr; gap:8px; align-items:center; } label.chk { grid-template-columns:auto 1fr; }
+  input[type=color] { padding:2px; height:40px; width:100%; } input[type=range] { padding:0; width:100%; }
+  .row { display:flex; gap:8px; flex-wrap:wrap; }
+  #pv { width:100%; aspect-ratio:16/9; border:1px solid var(--line); border-radius:8px; background:#000; }
+  .muted { color:var(--muted); font-size:13px; }
+  @media (max-width:760px) { main { grid-template-columns:1fr; } }
+</style></head><body>
+<header><h1>Countdown look</h1><a class="pill" href="/">Operator page &#9654;</a></header>
+<main>
+<form id="f" onsubmit="return false">
+  <label>Background <input type="color" name="bg"></label>
+  <label>Text <input type="color" name="text"></label>
+  <label>Timer colour <input type="color" name="accent"></label>
+  <label>Small text <input type="color" name="muted"></label>
+  <label>Title size <input type="range" name="titleScale" min="50" max="200"></label>
+  <label>Timer size <input type="range" name="timerScale" min="50" max="200"></label>
+  <label>Message size <input type="range" name="messageScale" min="50" max="200"></label>
+  <label>Align <select name="align"><option value="center">Centre</option><option value="left">Left</option></select></label>
+  <label>Font <select name="font"><option value="sans">Clean (sans)</option><option value="serif">Classic (serif)</option><option value="mono">Mono</option></select></label>
+  <label class="chk"><input type="checkbox" name="showName"> Show the show name</label>
+  <label>Logo <input type="file" id="logoFile" accept="image/png,image/jpeg,image/svg+xml"></label>
+  <label>Logo size <input type="range" name="logoSize" min="5" max="40"></label>
+  <div class="row"><button type="button" id="noLogo">Remove logo</button><button type="button" id="reset">Reset to default</button></div>
+  <div class="row"><button type="button" class="pri" id="save">Save</button><span id="msg" class="muted"></span></div>
+</form>
+<div><iframe id="pv" src="/countdown"></iframe><p class="muted">Preview of what OBS shows. It uses whichever step is current. Save to update it (and OBS, within a few seconds).</p></div>
+</main>
+<script src="/ui.js"></script>
+<script>
+const $ = (id) => document.getElementById(id), f = $('f')
+let st = null
+const fields = () => [...f.querySelectorAll('[name]')]
+function fill(s) { st = s; for (const el of fields()) { const v = s[el.name]; if (el.type === 'checkbox') el.checked = !!v; else el.value = v } }
+function read() { const o = { ...st }; for (const el of fields()) o[el.name] = el.type === 'checkbox' ? el.checked : el.type === 'range' ? Number(el.value) : el.value; return o }
+const say = (t) => { $('msg').textContent = t; setTimeout(() => { if ($('msg').textContent === t) $('msg').textContent = '' }, 4000) }
+async function post(body) { return fetch('/api/countdown/style', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }).then((r) => r.json()).catch(() => ({ ok: false })) }
+async function save(s) {
+  const r = await post({ style: s })
+  if (!r.ok) return await uiAlert('Could not save. If this page is watch-only, unlock first (button at the top).')
+  fill(r.style); say('Saved'); $('pv').contentWindow.location.reload()
+}
+$('save').onclick = () => save(read())
+$('reset').onclick = async () => { if (!await uiConfirm('Put the countdown back to its default look?', { ok: 'Reset' })) return; const r = await post({ reset: true }); if (r.ok) { fill(r.style); $('pv').contentWindow.location.reload() } }
+$('noLogo').onclick = () => { st = { ...read(), logo: '' }; save(st) }
+$('logoFile').onchange = async (e) => {
+  const file = e.target.files[0]; if (!file) return
+  const url = await new Promise((res) => { const fr = new FileReader(); fr.onload = () => res(fr.result); fr.readAsDataURL(file) })
+  let out = url
+  if (!/svg/.test(file.type)) { // shrink big pictures so they fit
+    const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = url }).catch(() => null)
+    if (img) { const k = Math.min(1, 400 / Math.max(img.width, img.height)), c = document.createElement('canvas'); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k); c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); out = c.toDataURL('image/png') }
+  }
+  if (out.length > 150000) return uiAlert('That picture is too large. Try a smaller or simpler one (PNG, JPG or SVG).')
+  st = { ...read(), logo: out }; save(st)
+}
+fetch('/api/countdown').then((r) => r.json()).then((d) => fill(d.style))
+fetch('/api/whoami').then((r) => r.json()).then((w) => {
+  if (w.control || !w.pinAvailable) return
+  const b = document.createElement('button'); b.className = 'pill'; b.textContent = 'Unlock'
+  b.onclick = async () => {
+    const pin = await uiPrompt('Control PIN', '', { password: true }); if (!pin) return
+    const r = await fetch('/api/unlock', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ pin }) }).then((x) => x.json())
+    if (r.ok) location.reload(); else await uiAlert(r.reason || 'Wrong PIN')
+  }
+  document.querySelector('header').appendChild(b)
+}).catch(() => {})
+</script></body></html>

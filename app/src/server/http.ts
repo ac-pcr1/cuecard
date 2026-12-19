@@ -43,6 +43,7 @@
  *   POST /api/mute/:ch/on|off   mic mute (i.0 .. i.3)
  *   POST /api/snapshot/:name    recall a mixer snapshot
  *   POST /api/show/next|back    run of show; /api/show/goto/:n (0-based)
+ *   POST /api/countdown/style {style | reset:true}   how the countdown page looks (page: /countdown-look)
  *   GET  /api/countdown           for the /countdown page (an OBS browser source); POST /api/show/cancel-stop
  *   POST /api/show/rehearsal/on|off
  *   POST /api/show/template/:name   replace the current show with a template
@@ -61,7 +62,7 @@ import { consoleState } from '../dlz/console.js'
 import { testConnect } from '../room/devices.js'
 import { saveAddresses } from '../room/config.js'
 
-const PAGES: Record<string, string> = { '/': 'index.html', '/index.html': 'index.html', '/mix': 'mix.html', '/mix.html': 'mix.html', '/console': 'console.html', '/console.html': 'console.html', '/devices': 'devices.html', '/devices.html': 'devices.html', '/camera': 'camera.html', '/camera.html': 'camera.html', '/wireless': 'wireless.html', '/wireless.html': 'wireless.html', '/countdown': 'countdown.html', '/countdown.html': 'countdown.html' }
+const PAGES: Record<string, string> = { '/': 'index.html', '/index.html': 'index.html', '/mix': 'mix.html', '/mix.html': 'mix.html', '/console': 'console.html', '/console.html': 'console.html', '/devices': 'devices.html', '/devices.html': 'devices.html', '/camera': 'camera.html', '/camera.html': 'camera.html', '/wireless': 'wireless.html', '/wireless.html': 'wireless.html', '/countdown': 'countdown.html', '/countdown.html': 'countdown.html', '/countdown-look': 'countdown-look.html' }
 
 /** Pages only served in Advanced mode. */
 const ADVANCED_PAGES = new Set(['/console', '/console.html', '/camera', '/camera.html', '/wireless', '/wireless.html'])
@@ -155,7 +156,7 @@ export function startHttp(app: App, room: Room, access: Access, port: number, ho
       if (req.method === 'GET' && path === '/api/countdown') {
         const sh = room.show.state(), st = sh.steps[sh.index]
         const dur = st?.durationMin ? st.durationMin * 60000 : 0
-        return json(res, 200, { now: Date.now(), show: sh.name, title: st?.title ?? '', message: st?.message ?? '', endsAt: dur ? sh.stepStartedAt + dur : null, closing: !!st?.stopAfter })
+        return json(res, 200, { now: Date.now(), show: sh.name, title: st?.title ?? '', message: st?.message ?? '', endsAt: dur ? sh.stepStartedAt + dur : null, closing: !!st?.stopAfter, style: room.countdownStyle.style })
       }
       if (req.method === 'GET' && path === '/api/status') return json(res, 200, app.status())
       if (req.method === 'GET' && path === '/api/room') return json(res, 200, { ...room.state(), control: access.canControl(req) })
@@ -306,6 +307,7 @@ export function startHttp(app: App, room: Room, access: Access, port: number, ho
       if ((m = /^\/api\/show\/saved\/([a-z0-9_-]{1,40})$/i.exec(path))) {
         try { room.show.loadSaved(m[1]); return json(res, 200, { ok: true }) } catch (e) { return json(res, 200, { ok: false, reason: (e as Error).message }) }
       }
+      if (path === '/api/countdown/style') { const b = await body(req); return json(res, 200, { ok: true, style: b.reset === true ? room.countdownStyle.reset() : room.countdownStyle.set(b.style) }) }
       if (path === '/api/show/cancel-stop') { room.show.cancelStop(); return json(res, 200, { ok: true }) }
       if (path === '/api/show/save') {
         room.show.setShow(await body(req))

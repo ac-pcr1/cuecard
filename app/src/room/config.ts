@@ -18,7 +18,7 @@ export type RoomConfig = {
   obs: { url: string; password?: string }
   companion: { url: string }
   /** Camera: obsSource drives the on-air light; the rest picks and addresses the control driver. */
-  camera: { obsSource: string; label: string; driver: string; host: string; port: number; presets: number; dryRun: boolean }
+  camera: { obsSource: string; label: string; driver: string; host: string; port: number; username: string; password: string; presets: number; dryRun: boolean }
   /** Wireless-mic receivers, one entry each. driver picks the implementation. */
   wireless: { driver: string; dryRun: boolean; receivers: ReceiverDef[] }
   /** Dante routing is set in Dante Controller; this records it so the room documents itself. */
@@ -42,7 +42,7 @@ export const DEFAULT_ROOM: RoomConfig = {
   dlz: { host: '', port: 80 },
   obs: { url: 'ws://127.0.0.1:4455', password: '' },
   companion: { url: '' },
-  camera: { obsSource: 'Camera', label: 'Camera', driver: 'visca-ip', host: '', port: 5678, presets: 16, dryRun: true },
+  camera: { obsSource: 'Camera', label: 'Camera', driver: 'visca-ip', host: '', port: 5678, username: 'admin', password: '', presets: 16, dryRun: true },
   wireless: { driver: 'shure-cmd', dryRun: true, receivers: [] },
   dante: { note: '', routes: [] },
   outputs: [],
@@ -96,6 +96,8 @@ export function loadRoom(path: string): RoomConfig {
   if (process.env.WIRELESS_DRY_RUN === '0') c.wireless.dryRun = false
   if (process.env.CAMERA_HOST) c.camera.host = process.env.CAMERA_HOST
   if (process.env.CAMERA_PORT) c.camera.port = Number(process.env.CAMERA_PORT)
+  if (process.env.CAMERA_USER) c.camera.username = process.env.CAMERA_USER
+  if (process.env.CAMERA_PASSWORD) c.camera.password = process.env.CAMERA_PASSWORD
   if (process.env.CAMERA_DRY_RUN === '0') c.camera.dryRun = false
   if (process.env.OBS_URL) c.obs.url = process.env.OBS_URL
   if (process.env.OBS_PASSWORD) c.obs.password = process.env.OBS_PASSWORD

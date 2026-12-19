@@ -1,3 +1,5 @@
+> **Update:** the Bolin N2 is controlled over its HTTP/JSON API (`driver: "bolin-http"`, port 80, username/password), see `docs/bolin-n2-api-notes.md`. The VISCA driver below stays available as `visca-ip`.
+
 # Camera control
 
 The app talks to a camera through the `CameraDriver` interface (`src/camera/camera.ts`). The only driver today is `visca-ip` (`src/camera/visca.ts`): raw VISCA frames over a TCP socket, camera address 1. Bolin PTZs normally listen for this on TCP 5678. **Everything below is unconfirmed on a real Bolin until tried on hardware**; the camera starts in dry run (`camera.dryRun` / `CAMERA_DRY_RUN`, default on), so nothing is sent until you turn it off.

@@ -5,6 +5,7 @@
 import type { EventEmitter } from 'node:events'
 import type { RoomConfig } from '../room/config.js'
 import { ViscaIpCamera } from './visca.js'
+import { BolinHttpCamera } from './bolin.js'
 
 export type Result = { ok: boolean; reason?: string }
 export type CameraStatus = 'connected' | 'connecting' | 'down'
@@ -32,6 +33,7 @@ export function createDriver(cfg: RoomConfig['camera'], log: (m: string) => void
   if (!cfg.host) return null
   switch (cfg.driver) {
     case 'visca-ip': return new ViscaIpCamera(cfg.host, cfg.port, log)
+    case 'bolin-http': return new BolinHttpCamera(cfg.host, cfg.port, cfg.username, cfg.password, log)
     default: return null
   }
 }

@@ -33,7 +33,16 @@
   .tag { font-size:12px; font-weight:700; letter-spacing:.04em; padding:3px 8px; border-radius:6px; }
   .tag.dry { background:#5a4500; color:#ffd666; } .tag.reh { background:#1e3a8a; color:#bfd4ff; } .tag.watch { background:#3a3f46; color:#cfd6de; } .tag.ctl { background:#14532d; color:#a7f3c6; }
   #talker { font-weight:600; }
-  #tod { margin-left:auto; font-size:20px; font-weight:600; }
+  body:not(.adv) .advOnly { display:none !important; }
+  .seg { display:inline-flex; border:1px solid var(--line); border-radius:999px; overflow:hidden; margin-left:auto; }
+  .seg button { border:0; border-radius:0; background:var(--panel2); color:var(--muted); padding:4px 12px; font-size:13px; min-height:0; }
+  .seg button.on { background:var(--accent); color:#fff; font-weight:700; }
+  #menuWrap { position:relative; }
+  #menu { position:absolute; right:0; top:110%; z-index:15; background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:4px; min-width:230px; box-shadow:0 8px 24px #000a; }
+  #menu a { display:flex; justify-content:space-between; gap:12px; padding:8px 10px; border-radius:6px; color:inherit; text-decoration:none; }
+  #menu a:hover { background:var(--panel2); }
+  #menu small { color:var(--muted); }
+  #tod { margin-left:4px; font-size:20px; font-weight:600; }
 
   /* run of show */
   #ros { grid-area:ros; display:flex; flex-direction:column; overflow:hidden; }
@@ -121,9 +130,12 @@
   body.watch #steps li { cursor:default; }
 
   /* editor */
-  #editor { display:none; position:fixed; inset:0; background:#000c; z-index:10; padding:12px; overflow:auto; }
+  #editor { display:none; position:fixed; inset:0; background:#000c; z-index:10; padding:12px; overflow:hidden; }
   #editor.open { display:block; }
-  #editor .box { max-width:980px; margin:0 auto; background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:12px; }
+  /* the box is as tall as the screen at most: the steps scroll, the header and Save/Cancel stay put */
+  #editor .box { max-width:980px; margin:0 auto; max-height:100%; display:flex; flex-direction:column; background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:12px; }
+  #editor .edScroll { flex:1 1 auto; min-height:0; overflow:auto; margin:6px 0; }
+  #editor .edFoot { flex:none; display:flex; gap:8px; justify-content:flex-end; padding-top:8px; border-top:1px solid var(--line); }
   #editor table { width:100%; border-collapse:collapse; }
   #editor td { padding:4px; vertical-align:top; }
   #editor tr.step { border-top:1px solid var(--line); }
@@ -148,24 +160,37 @@
   <header id="status" class="panel">
     <span id="pMixer" class="pill"><span class="dot"></span><span>Mixer</span></span>
     <span id="pObs" class="pill"><span class="dot"></span><span>OBS</span></span>
+    <span id="pWl" class="pill" hidden><span class="dot"></span><span>Wireless</span></span>
     <span id="pCam" class="pill"><span class="dot"></span><span>Camera</span></span>
     <span id="pZoom" class="pill"><span class="dot"></span><span>Zoom</span></span>
-    <span id="pLoud" class="pill" title="Approximate program loudness from the mixer's master meter (no K-weighting). Tap to reset the integrated value."><span class="dot"></span><span>Loudness --</span></span>
+    <span id="pLoud" class="pill advOnly" title="Approximate program loudness from the mixer's master meter (no K-weighting). Tap to reset the integrated value."><span class="dot"></span><span>Loudness --</span></span>
     <span id="tagDry" class="tag dry" hidden>MIXER DRY RUN</span>
     <span id="tagReh" class="tag reh" hidden>REHEARSAL</span>
     <span id="tagMode" class="tag watch">WATCH ONLY</span>
     <button id="unlockBtn" hidden>Unlock</button>
-    <a href="/console" id="consoleLink" class="pill" style="color:inherit;text-decoration:none" title="Advanced console: channels, sends, FX, pads, player, recorder">Console &#9654;</a>
     <span class="pill" id="pTalker"><span class="dot"></span><span id="talker">No one talking</span></span>
     <span id="tod" class="tab">--:--:--</span>
-    <span id="ver" class="muted" style="font-size:11px"></span>
+    <span id="ver" class="muted advOnly" style="font-size:11px"></span>
+    <span id="modeSeg" class="seg" title="Simple: just run the show. Advanced: adds the control pages and setup tools.">
+      <button id="mSimple" data-mode="simple">Simple</button><button id="mAdv" data-mode="advanced">Advanced</button>
+    </span>
+    <span id="menuWrap" class="advOnly">
+      <button id="menuBtn" class="pill" style="color:inherit" aria-haspopup="true">Pages &#9662;</button>
+      <div id="menu" hidden>
+        <a href="/console">Console<small>channels, sends, FX, pads</small></a>
+        <a href="/mix">Mix detail<small>auto-mix</small></a>
+        <a href="/camera">Camera<small>move, zoom, presets</small></a>
+        <a href="/wireless">Wireless<small>battery, RF, mute</small></a>
+        <a href="/devices">Devices<small>what is connected</small></a>
+      </div>
+    </span>
   </header>
 
   <section id="ros" class="panel">
     <div class="head">
       <h2 id="showName">Run of show</h2>
       <button id="rehBtn" class="ctl" title="Walk through the steps with nothing going live">Rehearse</button>
-      <button id="editBtn" class="ctl">Edit</button>
+      <button id="editBtn" class="ctl advOnly">Edit</button>
     </div>
     <ol id="steps"></ol>
   </section>
@@ -191,10 +216,10 @@
   </main>
 
   <aside id="mics" class="panel">
-    <div class="head"><h2>Mics</h2><button id="micChkBtn" class="ctl linkBtn" title="Guided level check, one mic at a time, before the show">Mic check…</button></div>
+    <div class="head"><h2>Mics</h2><button id="micChkBtn" class="ctl linkBtn advOnly" title="Guided level check, one mic at a time, before the show">Mic check…</button></div>
     <div id="micList"></div>
-    <div id="autoRow"><button id="autoBtn" class="ctl" style="flex:1">Auto-mix off</button><a href="/mix" class="muted" style="font-size:12px">detail</a></div>
-    <div class="assistRow"><button id="duckBtn" class="ctl" title="Walk-in music dips while any mic is open, comes back after">Duck music</button><button id="zoomLvBtn" class="ctl" title="Keeps the far-end guests at a steady level">Level Zoom</button></div>
+    <div id="autoRow" class="advOnly"><button id="autoBtn" class="ctl" style="flex:1">Auto-mix off</button><a href="/mix" class="muted" style="font-size:12px">detail</a></div>
+    <div class="assistRow advOnly"><button id="duckBtn" class="ctl" title="Walk-in music dips while any mic is open, comes back after">Duck music</button><button id="zoomLvBtn" class="ctl" title="Keeps the far-end guests at a steady level">Level Zoom</button></div>
   </aside>
 
   <div id="next">
@@ -210,12 +235,15 @@
     <select id="tplSel" style="width:auto"></select><button id="tplLoad">Start from template</button>
   </div>
   <label class="muted" style="font-size:12px">Show name <input id="edName"></label>
+  <div id="edOuts" style="margin:8px 0 2px; font-size:13px"></div>
+  <div class="edScroll">
   <table><tbody id="edRows"></tbody></table>
   <p><button id="edAdd">+ Add step</button></p>
   <p class="muted" style="font-size:12px">Companion presses: page/row/column, comma separated (e.g. 1/0/1, 1/0/2). Needs: outputs that should be live during the step.<br>
     Presenters: saved on the Console page; loaded onto that mic when the step starts.<br>
     Mixer cues, one per line: <code>pad 2 3</code> · <code>stop pads</code> · <code>snapshot Panel</code> · <code>mute mic2</code> / <code>unmute player1</code> · <code>fx reverb on</code> · <code>player play</code> · <code>rec start</code> · <code>set i.0.mix -10</code></p>
-  <div style="display:flex; gap:8px; justify-content:flex-end"><button id="edCancel">Cancel</button><button id="edSave" style="background:var(--ok); border-color:var(--ok); color:#fff">Save</button></div>
+  </div>
+  <div class="edFoot"><button id="edCancel">Cancel</button><button id="edSave" style="background:var(--ok); border-color:var(--ok); color:#fff">Save</button></div>
 </div></div>
 <div id="micCheck" class="overlay"><div class="box" id="mcBox">
   <div class="head" style="border:0; padding:0 0 8px"><h2>Mic check</h2><span class="muted" id="mcHint" style="font-size:13px"></span></div>
@@ -242,12 +270,18 @@ async function post(path, body) {
   else if (j && j.error) toast(j.error)
   return j
 }
+document.querySelectorAll('#modeSeg button').forEach((b) => b.onclick = () => post('/api/mode/' + b.dataset.mode))
+$('menuBtn').onclick = (e) => { e.stopPropagation(); $('menu').hidden = !$('menu').hidden }
+document.addEventListener('click', () => { $('menu').hidden = true })
 function pill(id, cls, text) { const e = $(id); e.className = 'pill ' + cls; e.lastElementChild.textContent = text }
 const mmss = (sec) => { const s = Math.abs(Math.round(sec)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` }
 
 function render(r) {
   R = r
+  document.body.classList.toggle('adv', r.mode === 'advanced')
+  $('mSimple').classList.toggle('on', r.mode !== 'advanced'); $('mAdv').classList.toggle('on', r.mode === 'advanced')
   // status strip
+  { const w = r.wireless; $('pWl').hidden = !w || w.worst === 'none'; if (w && w.worst !== 'none') pill('pWl', w.worst, 'Wireless ' + (w.worst === 'ok' ? 'OK' : w.worst === 'warn' ? 'battery low' : 'check')) }
   const mx = r.mixer.status
   pill('pMixer', mx === 'ready' ? 'ok' : mx === 'disconnected' ? 'bad' : 'warn', 'Mixer ' + (mx === 'ready' ? (r.metersArriving ? 'OK' : 'no meters') : mx))
   if (mx === 'ready' && !r.metersArriving) $('pMixer').className = 'pill warn'
@@ -266,7 +300,7 @@ function render(r) {
   const sh = r.show
   $('showName').textContent = sh.name
   $('steps').innerHTML = sh.steps.map((s, i) => `<li data-i="${i}" class="${i < sh.index ? 'done' : i === sh.index ? 'cur' : i === sh.index + 1 ? 'nxt' : ''}">
-      <span class="n">${i + 1}</span><span class="t">${esc(s.title)}<div class="s">${[s.scene, s.durationMin ? s.durationMin + ' min' : '', s.profile ? 'mix: ' + s.profile : '', ...Object.values(s.presenters || {}), s.cues?.length ? s.cues.length + ' cue' + (s.cues.length > 1 ? 's' : '') : ''].filter(Boolean).map(esc).join(' · ')}</div></span>
+      <span class="n">${i + 1}</span><span class="t">${esc(s.title)}<div class="s">${[s.scene, s.camera ? 'cam ' + s.camera : '', s.durationMin ? s.durationMin + ' min' : '', s.profile ? 'mix: ' + s.profile : '', ...Object.values(s.presenters || {}), s.cues?.length ? s.cues.length + ' cue' + (s.cues.length > 1 ? 's' : '') : ''].filter(Boolean).map(esc).join(' · ')}</div></span>
       <span class="light ${sh.lights[i]}" title="preflight"></span></li>`).join('')
   const cur = sh.steps[sh.index], nxt = sh.steps[sh.index + 1]
   $('curTitle').textContent = cur ? `${sh.index + 1}. ${cur.title}` : 'No steps'
@@ -441,17 +475,22 @@ function edRender() {
   const scenes = R.obs.scenes
   const outs = R.outputs
   $('edName').value = draft.name
+  $('edOuts').innerHTML = `<b>Outputs for the whole show</b> <span class="muted">(each step uses these unless its own boxes differ)</span><br>` +
+    outs.map((o) => `<label style="margin-right:12px"><input type="checkbox" data-showout="${esc(o.id)}" ${(draft.outputs || []).includes(o.id) ? 'checked' : ''} style="width:auto"> ${esc(o.label)}</label>`).join('') +
+    `<br><label><input type="checkbox" id="edAuto" ${draft.autoStart ? 'checked' : ''} style="width:auto"> Start them automatically when a step begins (only starts, never stops; skips ones already live and manual ones)</label>` +
+    `<div class="muted" style="font-size:12px">Off: they are only checked, and the step's light goes amber if one is not live. On: includes the public stream, which goes live when the first step that needs it begins.</div>`
   $('edRows').innerHTML = draft.steps.map((s, i) => `<tr class="step" data-i="${i}">
     <td style="width:28px" class="muted">${i + 1}</td>
     <td><input data-f="title" value="${esc(s.title)}" placeholder="Title">
       <textarea data-f="notes" rows="2" placeholder="Notes for the operator" style="margin-top:4px">${esc(s.notes || '')}</textarea></td>
     <td style="width:170px"><select data-f="scene"><option value="">(no scene change)</option>${[...new Set([...scenes, ...(s.scene ? [s.scene] : [])])].map((n) => `<option ${n === s.scene ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select>
+      <select data-f="camera" title="Camera preset recalled right after the scene" style="margin-top:4px"><option value="">(camera as is)</option>${Array.from({ length: R.camera?.presets || 16 }, (_, k) => k + 1).map((n) => `<option value="${n}" ${n === s.camera ? 'selected' : ''}>Camera preset ${n}</option>`).join('')}</select>
       <input data-f="profile" value="${esc(s.profile || '')}" placeholder="mix profile" style="margin-top:4px"></td>
     <td style="width:150px"><input data-f="durationMin" type="number" min="0" step="0.5" value="${s.durationMin ?? ''}" placeholder="minutes">
       <input data-f="companion" value="${esc((s.companion || []).map((p) => `${p.page}/${p.row}/${p.col}`).join(', '))}" placeholder="Companion 1/0/1" style="margin-top:4px"></td>
     <td style="width:190px; font-size:12px">${R.mics.map((m) => `<label style="display:block">${esc(m.label)} <select data-pres="${m.ch}" style="width:auto"><option value="">(as is)</option>${[...new Set([...R.presenters, ...(s.presenters?.[m.ch] ? [s.presenters[m.ch]] : [])])].map((n) => `<option ${s.presenters?.[m.ch] === n ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></label>`).join('')}
       <textarea data-f="cues" rows="3" placeholder="Mixer cues, one per line" style="margin-top:4px; font-family:ui-monospace,monospace; font-size:12px">${esc((s.cues || []).join('\n'))}</textarea></td>
-    <td style="width:130px; font-size:12px">${outs.map((o) => `<label style="display:block"><input type="checkbox" data-need="${esc(o.id)}" ${s.needs?.includes(o.id) ? 'checked' : ''} style="width:auto"> ${esc(o.label)}</label>`).join('')}</td>
+    <td style="width:130px; font-size:12px">${outs.map((o) => `<label style="display:block"><input type="checkbox" data-need="${esc(o.id)}" ${(s.needs ?? draft.outputs ?? []).includes(o.id) ? 'checked' : ''} style="width:auto"> ${esc(o.label)}</label>`).join('')}</td>
     <td class="tools" style="width:110px"><button data-act="up">↑</button><button data-act="down">↓</button><button data-act="del">✕</button></td></tr>`).join('')
 }
 function edRead() {
@@ -459,16 +498,22 @@ function edRead() {
   document.querySelectorAll('#edRows tr').forEach((tr) => {
     const s = draft.steps[Number(tr.dataset.i)]
     const v = (f) => tr.querySelector(`[data-f="${f}"]`).value.trim()
-    s.title = v('title'); s.notes = v('notes') || undefined; s.scene = v('scene') || undefined; s.profile = v('profile') || undefined
+    s.title = v('title'); s.notes = v('notes') || undefined; s.scene = v('scene') || undefined; s.camera = v('camera') ? Number(v('camera')) : undefined; s.profile = v('profile') || undefined
     s.durationMin = v('durationMin') ? Number(v('durationMin')) : undefined
     s.companion = v('companion').split(/[,\s]+/).filter(Boolean).map((t) => t.split('/').map(Number)).filter((a) => a.length === 3 && a.every((n) => Number.isInteger(n) && n >= 0)).map(([page, row, col]) => ({ page, row, col }))
-    s.needs = [...tr.querySelectorAll('[data-need]:checked')].map((c) => c.dataset.need)
+    const own = [...tr.querySelectorAll('[data-need]:checked')].map((c) => c.dataset.need)
+    const base = draft.outputs || []
+    s.needs = own.length === base.length && own.every((n) => base.includes(n)) ? undefined : own // same as the show: inherit
     const pres = {}; tr.querySelectorAll('[data-pres]').forEach((x) => { if (x.value) pres[x.dataset.pres] = x.value }); s.presenters = Object.keys(pres).length ? pres : undefined
     const cues = v('cues').split('\n').map((c) => c.trim()).filter(Boolean); s.cues = cues.length ? cues : undefined
   })
+  // show-level last: the steps above were compared against the previous show outputs
+  draft.outputs = [...document.querySelectorAll('[data-showout]:checked')].map((c) => c.dataset.showout)
+  draft.autoStart = !!$('edAuto')?.checked
 }
+$('edOuts').onchange = () => { edRead(); edRender() }
 $('editBtn').onclick = () => {
-  draft = JSON.parse(JSON.stringify({ name: R.show.name, steps: R.show.steps }))
+  draft = JSON.parse(JSON.stringify({ name: R.show.name, steps: R.show.steps, outputs: R.show.outputs, autoStart: R.show.autoStart }))
   $('tplSel').innerHTML = R.show.templates.map((t) => `<option>${esc(t)}</option>`).join('')
   edRender(); $('editor').classList.add('open')
 }

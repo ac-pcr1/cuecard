@@ -1,0 +1,249 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Camera</title>
+<style>
+  :root { --bg:#101214; --panel:#1a1d21; --panel2:#23272c; --line:#33383f; --text:#e8eaed; --muted:#8b939c;
+    --ok:#2ea85f; --warn:#e0a000; --bad:#d9443a; --accent:#3b82f6; }
+  * { box-sizing:border-box; }
+  html, body { margin:0; background:var(--bg); color:var(--text); font:15px/1.35 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  button { font:inherit; color:inherit; background:var(--panel2); border:1px solid var(--line); border-radius:10px; padding:10px 14px; cursor:pointer; touch-action:none; user-select:none; -webkit-user-select:none; }
+  button:active, button.held { filter:brightness(1.4); } button:disabled { opacity:.4; cursor:default; }
+  a { color:inherit; text-decoration:none; }
+  header { display:flex; gap:8px; align-items:center; flex-wrap:wrap; padding:10px; }
+  header h1 { font-size:18px; margin:0 8px 0 2px; }
+  .pill { display:inline-flex; align-items:center; gap:6px; padding:4px 10px; border-radius:999px; background:var(--panel2); border:1px solid var(--line); font-size:13px; }
+  .dot { width:9px; height:9px; border-radius:50%; background:var(--muted); } .ok .dot { background:var(--ok); } .warn .dot { background:var(--warn); } .bad .dot { background:var(--bad); }
+  .tag { font-size:12px; font-weight:700; padding:3px 8px; border-radius:6px; background:#3a3f46; color:#cfd6de; } .tag.dry { background:#5a4500; color:#ffd666; }
+  main { display:grid; grid-template-columns:auto 1fr; gap:12px; padding:0 10px 14px; max-width:900px; }
+  .panel { background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:12px; }
+  h2 { font-size:13px; margin:0 0 8px; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); font-weight:600; }
+  .pad { display:grid; grid-template-columns:repeat(3, 76px); grid-auto-rows:76px; gap:6px; }
+  .pad button { font-size:24px; padding:0; }
+  .row { display:flex; gap:6px; flex-wrap:wrap; margin-top:8px; align-items:center; }
+  .row button { flex:1; min-width:70px; }
+  .presets { display:grid; grid-template-columns:repeat(auto-fill, minmax(64px, 1fr)); gap:6px; }
+  .presets button { height:56px; font-size:18px; touch-action:manipulation; } .presets button.on { background:#1e3a8a; border-color:var(--accent); }
+  .presets.saving button { border-color:var(--warn); }
+  #msg { min-height:20px; color:#ffb4ae; font-size:13px; margin-top:8px; } #msg.ok { color:#7ee2a8; }
+  .presets button small { display:block; font-size:11px; color:var(--muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  #adv { grid-column:1 / -1; } #adv[hidden] { display:none; }
+  .tabs { display:flex; gap:6px; flex-wrap:wrap; margin-bottom:10px; align-items:center; }
+  .tabs .sec { color:var(--muted); font-size:12px; text-transform:uppercase; letter-spacing:.06em; margin:0 2px 0 8px; }
+  .tabs button.on { background:#1e3a8a; border-color:var(--accent); }
+  .fields { display:grid; grid-template-columns:repeat(auto-fill, minmax(230px, 1fr)); gap:8px 14px; }
+  .fields label { display:flex; flex-direction:column; gap:3px; font-size:12px; color:var(--muted); }
+  .fields input[type=number], .fields input[type=text], .fields input[type=password], .fields select { width:100%; }
+  .fields .rv { display:flex; gap:8px; align-items:center; } .fields .rv span { min-width:3ch; text-align:right; color:var(--text); }
+  .chan { border-top:1px solid var(--line); margin-top:10px; padding-top:8px; } .chan h3 { margin:0 0 6px; font-size:13px; }
+  #adv input[type=text], #adv input[type=number], #adv input[type=password], #adv select { background:var(--panel2); color:inherit; border:1px solid var(--line); border-radius:6px; padding:6px 8px; font:inherit; }
+  .posbar { display:flex; gap:10px; flex-wrap:wrap; align-items:center; margin-bottom:10px; font-variant-numeric:tabular-nums; }
+  .posbar input { width:80px; }
+  @media (max-width:700px) { main { grid-template-columns:1fr; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>Camera</h1>
+  <a class="pill" href="/?operator=1">Operator page &#9654;</a>
+  <a class="pill" href="/devices">Devices &#9654;</a>
+  <span id="pStatus" class="pill"><span class="dot"></span><span id="stat">Camera</span></span>
+  <span id="tagDry" class="tag dry" hidden>DRY RUN: nothing is sent</span>
+  <span id="ctl" class="tag">WATCH ONLY</span>
+</header>
+<main>
+  <section class="panel">
+    <h2>Move</h2>
+    <div class="pad" id="pad">
+      <span></span><button data-m="0,1">&#9650;</button><span></span>
+      <button data-m="-1,0">&#9664;</button><button id="homeBtn" style="touch-action:manipulation">Home</button><button data-m="1,0">&#9654;</button>
+      <span></span><button data-m="0,-1">&#9660;</button><span></span>
+    </div>
+    <div class="row"><button data-z="1">Zoom +</button><button data-z="-1">Zoom &minus;</button></div>
+    <div class="row"><button data-f="-1">Focus near</button><button data-f="1">Focus far</button><button id="af" style="touch-action:manipulation">Auto focus</button></div>
+    <div class="row"><label for="speed" class="muted">Speed</label><input id="speed" type="range" min="1" max="12" value="6" style="flex:1"></div>
+    <div id="msg"></div>
+  </section>
+  <section class="panel">
+    <h2>Presets <label style="float:right;text-transform:none;letter-spacing:0"><input type="checkbox" id="saveMode"> Save mode</label></h2>
+    <div class="presets" id="presets"></div>
+    <p class="muted" id="hint" style="font-size:13px">Tap a preset to recall it. Turn on Save mode to store the current view into a preset (it asks first).</p>
+  </section>
+  <section class="panel" id="adv" hidden>
+    <h2>Advanced</h2>
+    <div class="posbar">
+      <span>Position now: pan <b id="pp">-</b> tilt <b id="pt">-</b> zoom <b id="pz">-</b></span>
+      <span class="muted">Go to</span>
+      <input id="gp" type="number" placeholder="pan" step="any"><input id="gt" type="number" placeholder="tilt" step="any"><input id="gz" type="number" placeholder="zoom" step="any">
+      <button id="gcopy">Use current</button><button id="ggo">Go</button>
+    </div>
+    <div class="tabs" id="advTabs"></div>
+    <div id="advBody"></div>
+    <div id="advMsg" style="min-height:20px;font-size:13px;margin-top:8px"></div>
+  </section>
+</main>
+<script>
+const $ = (id) => document.getElementById(id)
+let C = null
+let presetNames = {}
+async function post(path, body) {
+  const r = await fetch(path, { method: 'POST', body: JSON.stringify(body || {}) })
+  const j = await r.json().catch(() => ({ ok: false, reason: 'HTTP ' + r.status }))
+  if (r.status === 403) j.reason = 'Watch only: this device has no control'
+  return j
+}
+function say(r, okText) { const m = $('msg'); m.className = r.ok ? 'ok' : ''; m.textContent = r.ok ? (r.dryRun ? 'Dry run: not sent' : okText || '') : (r.reason || 'Refused') }
+
+function render(c) {
+  C = c
+  const cls = c.status === 'connected' ? 'ok' : c.status === 'connecting' ? 'warn' : 'bad'
+  $('pStatus').className = 'pill ' + cls
+  $('stat').textContent = c.label + ': ' + ({ connected: 'connected', connecting: 'connecting', down: 'not reachable', 'not-configured': 'not set up' }[c.status] || c.status)
+  $('tagDry').hidden = !c.dryRun
+  $('ctl').textContent = c.control ? 'CONTROL' : 'WATCH ONLY'
+  const box = $('presets')
+  if (box.childElementCount !== c.presets) box.innerHTML = Array.from({ length: c.presets }, (_, i) => `<button data-p="${i + 1}">${i + 1}</button>`).join('')
+  for (const b of box.children) b.classList.toggle('on', Number(b.dataset.p) === c.lastPreset)
+  document.querySelectorAll('button, #saveMode, #speed').forEach((e) => (e.disabled = !c.control))
+}
+function labelPresets() {
+  for (const b of $('presets').children) {
+    const n = Number(b.dataset.p), nm = presetNames[n]
+    const want = nm ? `${n}<small>${nm.replace(/[<>&]/g, '')}</small>` : String(n)
+    if (b.innerHTML !== want) b.innerHTML = want
+  }
+}
+async function loadNames() {
+  if (!C?.control) return
+  const r = await fetch('/api/camera/presets').then((x) => x.json()).catch(() => null)
+  if (!Array.isArray(r)) return
+  presetNames = {}
+  for (const p of r) if (p.name && !/^preset\s*0*\d+$/i.test(p.name)) presetNames[p.number] = p.name
+  labelPresets()
+}
+async function refresh() { render(await (await fetch('/api/camera')).json()); labelPresets(); loadNames(); initAdv() }
+
+// hold-to-move: send now, repeat every 500 ms (the server stops by itself if we go quiet), stop on release
+let holder = null
+function hold(btn, send, stop) {
+  const end = () => { if (holder?.btn !== btn) return; clearInterval(holder.t); holder = null; btn.classList.remove('held'); stop().then((r) => say(r)) }
+  btn.addEventListener('pointerdown', (e) => {
+    if (btn.disabled) return
+    btn.setPointerCapture(e.pointerId); btn.classList.add('held')
+    const go = () => send().then((r) => say(r))
+    go(); holder = { btn, t: setInterval(go, 500) }
+  })
+  for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) btn.addEventListener(ev, end)
+}
+const speed = () => Number($('speed').value)
+document.querySelectorAll('[data-m]').forEach((b) => { const [pan, tilt] = b.dataset.m.split(',').map(Number)
+  hold(b, () => post('/api/camera/move', { pan, tilt, speed: speed() }), () => post('/api/camera/move', { pan: 0, tilt: 0, speed: 1 })) })
+document.querySelectorAll('[data-z]').forEach((b) => { const dir = Number(b.dataset.z)
+  hold(b, () => post('/api/camera/zoom', { dir, speed: Math.min(7, speed()) }), () => post('/api/camera/zoom', { dir: 0, speed: 1 })) })
+document.querySelectorAll('[data-f]').forEach((b) => { const dir = Number(b.dataset.f)
+  hold(b, () => post('/api/camera/focus', { dir }), () => post('/api/camera/focus', { dir: 0 })) })
+for (const ev of ['blur', 'visibilitychange']) addEventListener(ev, () => { if (holder) holder.btn.dispatchEvent(new Event('pointercancel')) })
+$('homeBtn').onclick = async () => say(await post('/api/camera/home'), 'Home')
+$('af').onclick = async () => say(await post('/api/camera/autofocus/on'), 'Auto focus on')
+$('saveMode').onchange = () => { $('presets').classList.toggle('saving', $('saveMode').checked) }
+$('presets').addEventListener('click', async (e) => {
+  const n = Number(e.target.dataset?.p)
+  if (!n) return
+  if ($('saveMode').checked) {
+    if (!confirm(`Overwrite preset ${n} with the current camera view?`)) return
+    const name = prompt(`Name for preset ${n} (optional)`, presetNames[n] || '')
+    if (name === null) return
+    say(await post(`/api/camera/preset/${n}/save`, { confirm: true, name }), `Saved preset ${n}`)
+    $('saveMode').checked = false; $('presets').classList.remove('saving')
+  } else say(await post(`/api/camera/preset/${n}/recall`), `Preset ${n}`)
+  refresh()
+})
+// ---- advanced panel: drawn from whatever the camera driver says it can do ----
+let advReady = false, advCur = null, advGroups = []
+const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]))
+async function initAdv() {
+  if (advReady || !C?.control || C.status !== 'connected') return
+  const mode = await fetch('/api/mode').then((r) => r.json()).catch(() => ({}))
+  if (mode.mode !== 'advanced') return
+  const g = await fetch('/api/camera/groups').then((r) => r.json()).catch(() => null)
+  if (!g?.groups?.length) return
+  advReady = true; advGroups = g.groups; $('adv').hidden = false
+  let last = ''
+  $('advTabs').innerHTML = advGroups.map((x) => (x.section !== last ? `<span class="sec">${esc(last = x.section)}</span>` : '') + `<button data-g="${x.id}">${esc(x.label)}</button>`).join('')
+  openGroup(advGroups[0].id); pollPos(); setInterval(pollPos, 2000)
+}
+$('advTabs').addEventListener('click', (e) => { const g = e.target.dataset?.g; if (g) openGroup(g) })
+function amsg(t, ok) { const m = $('advMsg'); m.style.color = ok ? '#7ee2a8' : '#ffb4ae'; m.textContent = t }
+function fieldHtml(f, v, id) {
+  const dis = f.readonly ? 'disabled' : ''
+  if (f.type === 'enum') return `<select id="${id}" data-k="${f.key}" ${dis}>${(f.options || []).map((o) => `<option value="${esc(o.value)}" ${String(o.value) === String(v) ? 'selected' : ''}>${esc(o.label)}</option>`).join('')}</select>`
+  if (f.type === 'bool') return `<input type="checkbox" id="${id}" data-k="${f.key}" ${v ? 'checked' : ''} ${dis} style="width:auto;align-self:flex-start">`
+  if (f.type === 'range' && Number.isFinite(f.min) && Number.isFinite(f.max)) return `<div class="rv"><input type="range" id="${id}" data-k="${f.key}" min="${f.min}" max="${f.max}" value="${esc(v)}" ${dis} style="flex:1" oninput="this.nextElementSibling.textContent=this.value"><span>${esc(v)}</span></div>`
+  if (f.type === 'range') return `<input type="number" id="${id}" data-k="${f.key}" value="${esc(v)}" ${dis}>`
+  return `<input type="${/pass|key|secret/i.test(f.key) ? 'password' : 'text'}" id="${id}" data-k="${f.key}" value="${esc(v)}" ${dis}>`
+}
+function formHtml(fields, vals, prefix) {
+  return `<div class="fields">${fields.filter((f) => f.key !== 'Channel').map((f, i) => `<label>${esc(f.label)}${fieldHtml(f, vals[f.key], prefix + i)}</label>`).join('')}</div>`
+}
+async function openGroup(id, keepMsg) {
+  advCur = id
+  document.querySelectorAll('#advTabs button').forEach((b) => b.classList.toggle('on', b.dataset.g === id))
+  $('advBody').innerHTML = '<p class="muted">Reading from the camera…</p>'; if (!keepMsg) amsg('')
+  const r = await fetch('/api/camera/group/' + id).then((x) => x.json()).catch(() => ({ ok: false, reason: 'no answer' }))
+  if (advCur !== id) return
+  if (!r.fields) { $('advBody').innerHTML = ''; return amsg(r.reason || 'Could not read this group') }
+  const g = advGroups.find((x) => x.id === id)
+  const rows = g.list ? r.values : [r.values]
+  $('advBody').innerHTML = rows.map((vals, i) => `<div class="chan" data-row="${i}" data-ch="${esc(vals.Channel ?? '')}">${g.list ? `<h3>Channel ${esc(vals.Channel ?? i)}</h3>` : ''}${formHtml(r.fields, vals, `f${i}_`)}<div class="row" style="justify-content:flex-end"><button data-apply="${i}" style="flex:none">Apply${g.list ? ' channel ' + esc(vals.Channel ?? i) : ''}</button></div></div>`).join('')
+  advLoaded = { id, rows, fields: r.fields }
+}
+let advLoaded = null
+$('advBody').addEventListener('click', async (e) => {
+  const i = e.target.dataset?.apply; if (i === undefined || !advLoaded) return
+  const box = e.target.closest('.chan'), before = advLoaded.rows[Number(i)], g = advGroups.find((x) => x.id === advLoaded.id)
+  const values = {}
+  for (const f of advLoaded.fields) {
+    if (f.readonly || f.key === 'Channel') continue
+    const el = box.querySelector(`[data-k="${f.key}"]`); if (!el) continue
+    const v = f.type === 'bool' ? el.checked : f.type === 'range' ? Number(el.value) : f.type === 'enum' ? (typeof f.options?.[0]?.value === 'number' ? Number(el.value) : el.value) : el.value
+    if (v !== before[f.key]) values[f.key] = v
+  }
+  if (!Object.keys(values).length) return amsg('Nothing changed', true)
+  if (g.list) values.Channel = before.Channel
+  const r = await post('/api/camera/group/' + advLoaded.id, { values })
+  amsg(r.ok ? (r.dryRun ? 'Dry run: not sent' : 'Applied') : (r.reason || 'Refused'), r.ok)
+  if (r.ok && !r.dryRun) openGroup(advLoaded.id, true)
+})
+async function pollPos() {
+  if (document.hidden) return
+  const p = await fetch('/api/camera/position').then((r) => r.json()).catch(() => null)
+  if (!p || p.pan === undefined) return
+  const f = (v) => (Number.isFinite(v) ? Math.round(v * 10) / 10 : '-')
+  $('pp').textContent = f(p.pan); $('pt').textContent = f(p.tilt); $('pz').textContent = f(p.zoom); pollPos.last = p
+}
+$('gcopy').onclick = () => { const p = pollPos.last; if (p) { $('gp').value = p.pan; $('gt').value = p.tilt; $('gz').value = p.zoom } }
+$('ggo').onclick = async () => {
+  const r = await post('/api/camera/goto', { pan: $('gp').value, tilt: $('gt').value, zoom: $('gz').value })
+  amsg(r.ok ? (r.dryRun ? 'Dry run: not sent' : 'Going there') : (r.reason || 'Refused'), r.ok)
+}
+
+new EventSource('/api/events').addEventListener('room', (e) => { const r = JSON.parse(e.data); render({ ...r.camera, control: C ? C.control : false }) })
+refresh(); setInterval(refresh, 3000)
+</script>
+<script>
+// "Watch only" pages get an Unlock button when a PIN is set (the operator page has one too).
+fetch('/api/whoami').then((r) => r.json()).then((w) => {
+  if (w.control || !w.pinAvailable) return
+  const b = document.createElement('button'); b.className = 'pill'; b.textContent = 'Unlock'
+  b.onclick = async () => {
+    const pin = prompt('Control PIN'); if (!pin) return
+    const r = await fetch('/api/unlock', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ pin }) }).then((x) => x.json())
+    if (r.ok) location.reload(); else alert(r.reason || 'Wrong PIN')
+  }
+  ;(document.querySelector('header') || document.body).appendChild(b)
+}).catch(() => {})
+</script>
+</body>
+</html>

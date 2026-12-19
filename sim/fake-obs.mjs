@@ -40,6 +40,11 @@ ${bars.map((c, k) => `<rect x="${(k * w) / 7}" y="0" width="${w / 7 + 1}" height
 }
 
 const wss = new WebSocketServer({ port: PORT, handleProtocols: (p) => (p.has('obswebsocket.json') ? 'obswebsocket.json' : false) })
+wss.on('error', (e) => {
+  if (e.code === 'EADDRINUSE') console.error(`\nPort ${PORT} is already in use, so something else (probably real OBS or another fake) is answering there. Nothing to do: the app will talk to that. Close it first if you want the fake.\n`)
+  else console.error(e)
+  process.exit(1)
+})
 const sockets = new Set()
 const event = (eventType, eventData) => {
   for (const s of sockets) s.send(JSON.stringify({ op: 5, d: { eventType, eventIntent: 0, eventData } }))

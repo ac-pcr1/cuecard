@@ -10,6 +10,10 @@ import { Presenters } from './presenters.js'
 import { runCue } from './cues.js'
 import { MicCheck } from '../engine/miccheck.js'
 import { LoudnessMeter } from '../engine/loudness.js'
+import { DeviceRegistry } from './devices.js'
+import { ModeStore } from './mode.js'
+import { CameraControl, createDriver } from '../camera/camera.js'
+import { WirelessControl, createWirelessDrivers } from '../wireless/wireless.js'
 
 export class Room {
   readonly obs: Obs
@@ -18,6 +22,10 @@ export class Room {
   readonly presenters: Presenters
   version = ''
   readonly micCheck = new MicCheck()
+  readonly devices = new DeviceRegistry()
+  readonly mode: ModeStore
+  readonly camera: CameraControl
+  readonly wireless: WirelessControl
   readonly loudness: LoudnessMeter
   cameraActive: boolean | null = null
   private poll: NodeJS.Timeout
@@ -28,6 +36,47 @@ export class Room {
     this.companion = new Companion(config.companion.url, log)
     this.presenters = new Presenters(join(showsDir, '..', 'presenters'))
     this.loudness = new LoudnessMeter(config.loudness)
+    this.camera = new CameraControl(createDriver(config.camera, log), { presets: config.camera.presets, dryRun: config.camera.dryRun, log })
+    this.wireless = new WirelessControl(createWirelessDrivers(config.wireless, log), { dryRun: config.wireless.dryRun, log })
+    this.mode = new ModeStore(join(showsDir, '..', 'state', 'mode.json'))
+    this.devices.register({
+      id: 'mixer', kind: 'mixer', label: 'Mixer (Mackie DLZ Creator)', editable: true,
+      address: () => (config.dlz.host ? `${config.dlz.host}:${config.dlz.port}` : ''),
+      status: () => (app.dlz.status === 'ready' ? 'connected' : app.dlz.status === 'disconnected' ? 'down' : 'connecting'),
+      dryRun: () => app.dlz.dryRun,
+    })
+    this.devices.register({
+      id: 'obs', kind: 'obs', label: 'OBS (video core)', editable: true,
+      address: () => config.obs.url,
+      status: () => (this.obs.status === 'connected' ? 'connected' : this.obs.status === 'connecting' ? 'connecting' : 'down'),
+      error: () => (this.obs.status === 'connected' ? '' : this.obs.lastError),
+    })
+    this.devices.register({
+      id: 'companion', kind: 'companion', label: 'Companion (buttons)', editable: true,
+      address: () => config.companion.url,
+      status: () => 'connected',
+      error: () => 'Not checked: Companion is only called when a step presses a button.',
+    })
+    this.devices.register({
+      id: 'camera', kind: 'camera', label: `${config.camera.label} (camera)`, editable: true,
+      address: () => (config.camera.host ? `${config.camera.host}:${config.camera.port}` : ''),
+      status: () => (this.camera.status === 'not-configured' ? 'down' : this.camera.status),
+      dryRun: () => this.camera.dryRun,
+    })
+    if (!config.wireless.receivers.length) this.devices.register({ id: 'wireless', kind: 'wireless', label: 'Wireless receivers', address: () => '', status: () => 'down' })
+    for (const r of config.wireless.receivers)
+      this.devices.register({
+        id: `wireless-${r.id}`, kind: 'wireless', label: `${r.label} (wireless)`, editable: true,
+        address: () => (r.host ? `${r.host}:${r.port}` : ''),
+        status: () => this.wireless.drivers.find((d) => d.id === r.id)?.status ?? 'down',
+        dryRun: () => this.wireless.dryRun,
+      })
+    this.devices.register({
+      id: 'dante', kind: 'dante', label: 'Dante audio network', manual: true,
+      address: () => '',
+      status: () => (config.dante.routes.length ? 'manual' : 'not-configured'),
+      info: () => (config.dante.routes.length ? `${config.dante.routes.length} route${config.dante.routes.length === 1 ? '' : 's'} recorded. Set in Dante Controller; the app does not change them.` : 'No routing recorded. Dante is set in Dante Controller; list the routes under "dante" in room.json.'),
+    })
     // program level = master meter (before the master fader) + master fader
     app.dlz.on('meters', (f) => {
       const m = f.levels['m']?.post
@@ -57,11 +106,15 @@ export class Room {
           const r = this.presenters.load(n, ch, (k, v) => app.manualSet(k, v))
           return app.dlz.dryRun && r.ok ? { ok: true, reason: 'dry run: logged, not sent' } : r
         },
+        cameraStatus: () => this.camera.status,
+        cameraPresets: () => config.camera.presets,
         runCue: async (c) => {
+          if (c.kind === 'cam') return c.action === 'home' ? this.camera.home() : this.camera.recall(c.n)
           if (app.dlz.status !== 'ready') return { ok: false, reason: 'mixer not connected' }
           const r = await runCue(c, target)
           return app.dlz.dryRun && r.ok ? { ok: true, reason: 'dry run: logged, not sent' } : r
         },
+        startOutput: (id) => this.outputs(id, true),
         setScene: (n) => this.obs.setScene(n),
         loadProfile: async (n) => {
           if (app.dlz.status !== 'ready') return { ok: false, reason: 'mixer not connected' }
@@ -83,6 +136,8 @@ export class Room {
 
   start() {
     void this.obs.connect()
+    this.camera.driver?.connect()
+    this.wireless.connect()
   }
 
   state() {
@@ -100,9 +155,12 @@ export class Room {
       presenters: this.presenters.list(),
       mics: mic.map((m) => ({ ch: m.ch, label: m.label, muted: this.app.dlz.num(`${m.ch}.mute`) === 1, handsOff: m.handsOff })),
       obs: { status: this.obs.status, program: this.obs.program, scenes: this.obs.scenes, error: this.obs.status === 'connected' ? '' : this.obs.lastError },
-      camera: { label: this.config.camera.label, active: this.cameraActive },
+      camera: { label: this.config.camera.label, active: this.cameraActive, status: this.camera.status, lastPreset: this.camera.lastPreset, dryRun: this.camera.dryRun, presets: this.config.camera.presets },
       companion: { configured: this.companion.configured },
       outputs: this.config.outputs.map((o) => ({ id: o.id, label: o.label, kind: o.kind, note: o.note, state: this.obs.outputState(o) })),
+      wireless: { ...this.wireless.state(), dryRun: this.wireless.dryRun },
+      mode: this.mode.get(),
+      devices: this.devices.list(),
       show: this.show.state(),
     }
   }
@@ -140,6 +198,9 @@ export class Room {
   stop() {
     clearInterval(this.poll)
     clearInterval(this.checkTimer)
+    this.camera.stop()
+    this.camera.driver?.close()
+    this.wireless.close()
     this.obs.close()
   }
 }

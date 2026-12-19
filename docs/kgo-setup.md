@@ -1,0 +1,62 @@
+# KGO Event Presentation: setup checklist
+
+Run against the simulators first, then swap in real addresses on the Devices page. Nothing below needs real hardware until you reach "Going live".
+
+## 1. Start it
+```
+cd sim && npm install
+node fake-dlz.mjs --talkers 2 --zoom      # fake mixer, port 8089
+node fake-obs.mjs                         # fake OBS, port 4455
+node fake-bolin-http.mjs                  # fake Bolin PTZ (Bolin HTTP API), port 8081
+node fake-shure.mjs --port 2202 &         # two fake Shure receivers
+node fake-shure.mjs --port 2203
+cd ../app && npm install && npm run build
+ROOM_CONFIG=room.kgo.json DLZ_DRY_RUN=0 CAMERA_DRY_RUN=0 WIRELESS_DRY_RUN=0 npm start   # these only write to the fakes
+```
+Open http://localhost:8080/. With no mixer address it opens on **Devices**; tap **Operator page** (or `/?operator=1`) to skip. Load the **KGO presentation** template from the run-of-show editor.
+
+## 2. Simple and Advanced
+- **Simple** (default): the operator page only, with Next, Back and Panic.
+- **Advanced**: adds the Console and Devices links. Switch with the Mode button. It changes what is shown, never device state.
+
+## 3. Going live (real hardware)
+1. Devices page: enter the mixer IP, OBS address (`ws://host:4455`, password in `room.kgo.json`), Companion address. **Test**, then **Save addresses**, then restart the app. Keep `DLZ_DRY_RUN` at its default until the probe (`../probe`) has confirmed key names.
+2. OBS scenes to create: `Holding`, `Presenter`, `Slides`, `Wide`, `Safe`.
+3. Camera: enter the Bolin's IP on the Devices page (HTTP port 80 on the real camera; 8081 for the sim), put the camera password in `room.json` (`camera.password`) or `CAMERA_PASSWORD`, Save, restart, then try the `/camera` page in dry run before setting `CAMERA_DRY_RUN=0`. Save presets 1 = wide, 2 = host, 3 = presenter; the KGO steps recall them through each step's Camera preset setting (Edit on the operator page), right after the OBS scene. The `bolin-http` driver follows Bolin's published API (`docs/bolin-n2-api-notes.md`) but is unconfirmed on a real camera: the login hash is the first thing to check (a refusal shows as "login refused" in the log).
+3c. Wireless: put each Shure receiver's IP in `wireless.receivers` (room.json, or the Devices page for existing entries), Test, Save, restart. Watch `/wireless` in dry run first; commands are unconfirmed on real SLX-D: see `app/WIRELESS.md`.
+3b. Companion: buttons are optional; the KGO template presses none.
+4. Outputs: Zoom/Teams = OBS virtual camera; public stream = OBS stream; building screens (NDI) and in-house (SRT) stay manual until the SRT destination is known.
+
+## 4. Dante routing (recorded, not controlled by the app)
+The app has no way to change Dante routing (Dante has no open control API), so it records what you set. In Dante Controller: put each receiver channel's transmit flow on the routing grid, subscribe it on the device that feeds OBS or the mixer, and check clocking (one leader). Then list each route under `dante.routes` in room.json, e.g. `{ "from": "Receiver 1 ch 1 (Dana lav)", "to": "Dante-to-USB bridge ch 1", "note": "" }`; the Devices page shows them, so the next person can see how the room is wired. Restart to pick up changes.
+
+Same VLAN as the mixer. Shure SLX-D receivers with Dante (exact part numbers to confirm). Fill in from Dante Controller:
+
+| Shure receiver / channel | Dante name | Goes to |
+|---|---|---|
+| | | |
+
+## 5. Still simulated or not built
+Dante control, NDI/SRT lights, mix-minus. See `docs/superpowers/specs/2026-12-19-kgo-event-presentation-design.md`.
+
+## Show-level outputs and auto-start
+
+In the show editor, **Outputs for the whole show** (Zoom, Teams, streams) apply to every step. A step only needs its own boxes if it differs.
+
+- **Off (default):** outputs are only checked. A step's light goes amber if a needed output is not live.
+- **Start them automatically:** when a step begins, needed outputs that are not live are started. This runs after the scene and camera preset. It only starts, never stops, skips outputs already live and manual ones, and does nothing in Rehearse. It includes the public stream if ticked.
+
+## Running in Docker
+
+```bash
+docker compose up -d --build
+```
+
+Open `http://<host>:8080`. Config lives in `./config/room.json` and the saved show, presenters and mode in `./data/`, so rebuilding the image never loses them. First start seeds them from the KGO defaults.
+
+| Mode | When | How |
+|---|---|---|
+| Remote | Container on a server or any machine on the network | Set `OBS_URL` to the OBS machine's address (`ws://192.168.x.x:4455`) and the device addresses in `config/room.json`. In OBS, enable the WebSocket server for remote connections and set a password. |
+| Local | Linux host that also runs OBS | Uncomment `network_mode: host`; `127.0.0.1` addresses then work. On Windows/Mac Docker Desktop, run the app directly with Node instead, or use `host.docker.internal`. |
+
+Dry run stays on for mixer, camera and wireless until you set the `*_DRY_RUN=0` variables. Set `CONTROL_PIN` if the page is reachable beyond the room.

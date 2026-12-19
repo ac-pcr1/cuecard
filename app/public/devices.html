@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Devices</title>
+<style>
+  :root { --bg:#101214; --panel:#1a1d21; --panel2:#23272c; --line:#33383f; --text:#e8eaed; --muted:#8b939c;
+    --ok:#2ea85f; --warn:#e0a000; --bad:#d9443a; --accent:#3b82f6; }
+  * { box-sizing:border-box; }
+  html, body { margin:0; background:var(--bg); color:var(--text); font:15px/1.35 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  button, a.btn, input { font:inherit; color:inherit; background:var(--panel2); border:1px solid var(--line); border-radius:8px; padding:7px 11px; }
+  button { cursor:pointer; touch-action:manipulation; } button:disabled, input:disabled { opacity:.4; cursor:default; }
+  a { color:inherit; text-decoration:none; }
+  header { display:flex; gap:8px; align-items:center; flex-wrap:wrap; padding:10px; }
+  header h1 { font-size:18px; margin:0 8px 0 2px; }
+  .pill { display:inline-flex; align-items:center; gap:6px; padding:4px 10px; border-radius:999px; background:var(--panel2); border:1px solid var(--line); font-size:13px; }
+  .tag { font-size:12px; font-weight:700; padding:3px 8px; border-radius:6px; background:#3a3f46; color:#cfd6de; } .tag.dry { background:#5a4500; color:#ffd666; } .tag.sim { background:#1e3a8a; color:#cfe0ff; }
+  main { padding:0 10px 14px; max-width:980px; }
+  .dev { display:grid; grid-template-columns:28px 1fr; gap:4px 10px; padding:10px; margin-bottom:8px; background:var(--panel); border:1px solid var(--line); border-radius:10px; }
+  .dot { width:12px; height:12px; border-radius:50%; background:var(--muted); margin-top:5px; }
+  .connected .dot { background:var(--ok); } .connecting .dot { background:var(--warn); } .down .dot { background:var(--bad); }
+  .name { font-weight:600; } .muted { color:var(--muted); font-size:13px; }
+  .edit { display:flex; gap:6px; flex-wrap:wrap; margin-top:6px; align-items:center; }
+  .edit input { min-width:200px; flex:1; } .edit input.port { min-width:0; width:80px; flex:none; }
+  .res { font-size:13px; } .res.ok { color:#7ee2a8; } .res.no { color:#ff9a93; }
+  #bar { display:flex; gap:8px; align-items:center; margin:12px 0; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Devices</h1>
+  <a class="pill" href="/?operator=1">Operator page &#9654;</a>
+  <a class="pill" id="consoleLink" href="/console" hidden>Console &#9654;</a>
+  <button id="modeBtn" class="pill" title="Simple shows the operator page only. Advanced adds the full control pages.">Mode</button>
+  <span id="ctl" class="tag">WATCH ONLY</span>
+</header>
+<main>
+  <div id="list"></div>
+  <div id="bar"><button id="save" disabled>Save addresses</button><span id="saveRes" class="res"></span></div>
+</main>
+<script>
+const $ = (id) => document.getElementById(id)
+const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;' }[c]))
+let control = false, mode = 'simple', built = false
+const STATUS = { connected: 'Connected', connecting: 'Connecting', down: 'Not reachable', 'not-configured': 'Not set up yet', manual: 'Manual' }
+
+async function post(path, body) {
+  const r = await fetch(path, { method: 'POST', body: JSON.stringify(body || {}) })
+  return r.json().catch(() => ({ ok: false, reason: 'HTTP ' + r.status }))
+}
+const val = (id) => $('f_' + id)?.value ?? ''
+
+function build(devs) {
+  $('list').innerHTML = devs.map((d) => {
+    let edit = ''
+    const isRx = d.id.startsWith('wireless-')
+    if (d.editable && isRx) {
+      const [h, p] = [d.address.replace(/:\d+$/, ''), (d.address.match(/:(\d+)$/) || [])[1] || '2202']
+      edit = `<div class="edit"><input id="f_${d.id}" data-port="${esc(p)}" value="${esc(h)}" placeholder="Receiver IP"><button data-test="${d.id}">Test</button><span class="res" id="r_${d.id}"></span></div>`
+    } else if (d.editable) {
+      const hasPort = d.id === 'mixer' || d.id === 'camera'
+      const [h, p] = hasPort ? [d.address.replace(/:\d+$/, ''), (d.address.match(/:(\d+)$/) || [])[1] || (d.id === 'camera' ? '5678' : '80')] : [d.address, '']
+      edit = `<div class="edit">` +
+        (hasPort
+          ? `<input id="f_${d.id}" value="${esc(h)}" placeholder="${d.id === 'camera' ? 'Camera IP' : 'Mixer IP (Settings > Network on the mixer)'}"><input id="p_${d.id}" class="port" value="${esc(p)}" inputmode="numeric">`
+          : `<input id="f_${d.id}" value="${esc(h)}" placeholder="${d.id === 'obs' ? 'ws://host:4455' : 'http://host:8000'}">`) +
+        `<button data-test="${d.id}">Test</button><span class="res" id="r_${d.id}"></span></div>`
+    }
+    return `<div class="dev" id="d_${d.id}"><div class="dot"></div><div><div class="name">${esc(d.label)}
+      <span class="tag" id="s_${d.id}"></span> <span class="tag sim" id="m_${d.id}" hidden>LOCAL ADDRESS</span> <span class="tag dry" id="y_${d.id}" hidden>DRY RUN</span></div>
+      <div class="muted" id="a_${d.id}"></div><div class="muted" id="e_${d.id}"></div><div class="muted" id="i_${d.id}"></div>${d.id === 'dante' ? '<div id="routes"></div>' : ''}${edit}</div></div>`
+  }).join('')
+  built = true
+}
+
+function renderRoutes(dante) {
+  const el = $('routes')
+  if (!el || !dante) return
+  el.innerHTML = (dante.note ? `<div class="muted">${esc(dante.note)}</div>` : '') + (dante.routes.length ? '<table style="margin-top:6px;border-collapse:collapse;font-size:13px">' + dante.routes.map((r) => `<tr><td style="padding:2px 10px 2px 0">${esc(r.from)}</td><td style="padding:2px 10px">&rarr;</td><td style="padding:2px 10px 2px 0">${esc(r.to)}</td><td class="muted">${esc(r.note)}</td></tr>`).join('') + '</table>' : '')
+}
+
+function render(devs) {
+  if (!built) build(devs)
+  for (const d of devs) {
+    $('d_' + d.id).className = 'dev ' + d.status
+    $('s_' + d.id).textContent = STATUS[d.status]
+    $('m_' + d.id).hidden = !d.simulated
+    $('y_' + d.id).hidden = !d.dryRun
+    $('a_' + d.id).textContent = d.address || (d.editable || d.kind === 'dante' ? '' : 'Add receivers under "wireless" in room.json')
+    $('e_' + d.id).textContent = d.error
+    $('i_' + d.id).textContent = d.info
+  }
+  document.querySelectorAll('.edit input, .edit button, #save').forEach((e) => (e.disabled = !control))
+  $('ctl').textContent = control ? 'CONTROL' : 'WATCH ONLY'
+  $('modeBtn').textContent = 'Mode: ' + (mode === 'advanced' ? 'Advanced' : 'Simple')
+  $('consoleLink').hidden = mode !== 'advanced'
+}
+
+async function refresh() {
+  const j = await (await fetch('/api/devices')).json()
+  control = j.control
+  mode = (await (await fetch('/api/mode')).json()).mode
+  render(j.devices)
+  renderRoutes(j.dante)
+}
+
+document.addEventListener('click', async (e) => {
+  const id = e.target.dataset?.test
+  if (!id) return
+  const out = $('r_' + id)
+  out.className = 'res'; out.textContent = 'Testing...'
+  let host = val(id).trim(), port = Number($('p_' + id)?.value)
+  if (id.startsWith('wireless-')) port = Number($('f_' + id).dataset.port) || 2202
+  else if (id !== 'mixer' && id !== 'camera') {
+    try { const u = new URL(host.replace(/^ws/, 'http')); host = u.hostname; port = Number(u.port) || (host && u.protocol === 'https:' ? 443 : 80) } catch { host = ''; port = 0 }
+  }
+  const r = await post('/api/devices/test', { host, port })
+  out.className = 'res ' + (r.ok ? 'ok' : 'no')
+  out.textContent = r.ok ? 'Reachable' : (r.reason || 'Failed')
+})
+$('save').onclick = async () => {
+  const body = {}
+  if ($('f_mixer')) { body.dlzHost = val('mixer'); body.dlzPort = Number($('p_mixer').value) || 80 }
+  if ($('f_camera')) { body.cameraHost = val('camera'); body.cameraPort = Number($('p_camera').value) || 5678 }
+  const rx = [...document.querySelectorAll('input[id^="f_wireless-"]')]
+  if (rx.length) body.wirelessHosts = Object.fromEntries(rx.map((e) => [e.id.slice('f_wireless-'.length), e.value]))
+  if ($('f_obs')) body.obsUrl = val('obs')
+  if ($('f_companion')) body.companionUrl = val('companion')
+  const r = await post('/api/devices/save', body)
+  $('saveRes').className = 'res ' + (r.ok ? 'ok' : 'no')
+  $('saveRes').textContent = r.ok ? 'Saved. Restart the app to apply.' : (r.reason || 'Not saved')
+}
+$('modeBtn').onclick = async () => { await post('/api/mode/' + (mode === 'advanced' ? 'simple' : 'advanced')); refresh() }
+new EventSource('/api/events').addEventListener('room', (e) => { const r = JSON.parse(e.data); mode = r.mode; render(r.devices) })
+refresh(); setInterval(refresh, 3000)
+</script>
+<script>
+// "Watch only" pages get an Unlock button when a PIN is set (the operator page has one too).
+fetch('/api/whoami').then((r) => r.json()).then((w) => {
+  if (w.control || !w.pinAvailable) return
+  const b = document.createElement('button'); b.className = 'pill'; b.textContent = 'Unlock'
+  b.onclick = async () => {
+    const pin = prompt('Control PIN'); if (!pin) return
+    const r = await fetch('/api/unlock', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ pin }) }).then((x) => x.json())
+    if (r.ok) location.reload(); else alert(r.reason || 'Wrong PIN')
+  }
+  ;(document.querySelector('header') || document.body).appendChild(b)
+}).catch(() => {})
+</script>
+</body>
+</html>

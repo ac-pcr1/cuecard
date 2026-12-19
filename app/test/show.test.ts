@@ -31,6 +31,9 @@ function setup(over: Partial<ShowDeps> = {}) {
     loadPresenter: (n, ch) => (calls.push(`presenter ${n} ${ch}`), { ok: true }),
     runCue: async (c) => (calls.push(`cue ${JSON.stringify(c)}`), { ok: true }),
     companionConfigured: () => true,
+    cameraStatus: () => 'connected',
+    startOutput: async (id) => (calls.push(`start ${id}`), { ok: true }),
+    cameraPresets: () => 16,
     setScene: async (n) => (calls.push(`scene ${n}`), { ok: true }),
     loadProfile: async (n) => (calls.push(`profile ${n}`), { ok: true }),
     press: async (p) => (calls.push(`press ${p.page}/${p.row}/${p.col}`), { ok: true }),
@@ -97,4 +100,142 @@ test('presenters and mixer cues: preflight checks them, Next fires them in order
   assert.equal(runner.preflight(runner.show.steps[2]).light, 'red')
   await runner.next()
   assert.deepEqual(calls, ['scene Presenter', 'presenter Dana i.0', 'cue {"kind":"cmd","cmd":"MEDIA_STOP"}', 'cue {"kind":"pad","bank":1,"idx":0}'])
+})
+
+function camShow(over: Partial<ShowDeps> = {}) {
+  const r = setup(over)
+  r.runner.setShow({ name: 'Cam', steps: [{ id: 'a', title: 'A', cues: ['cam preset 3'] }, { id: 'b', title: 'B', cues: ['cam preset 99'] }] })
+  return r
+}
+
+test('cam cues: preflight ok when the camera is up and the preset exists', () => {
+  const { runner } = camShow()
+  assert.equal(runner.preflight(runner.show.steps[0]).light, 'green')
+})
+
+test('cam cues: preflight red when the camera is down or not configured', () => {
+  for (const st of ['down', 'not-configured']) {
+    const { runner } = camShow({ cameraStatus: () => st })
+    const pf = runner.preflight(runner.show.steps[0])
+    assert.equal(pf.light, 'red', st)
+    assert.ok(pf.checks.some((c) => c.result === 'fail' && /camera not connected/.test(c.detail ?? '')))
+  }
+})
+
+test('cam cues: a preset beyond the camera is red, not a silent no-op', () => {
+  const { runner } = camShow()
+  const pf = runner.preflight(runner.show.steps[1])
+  assert.equal(pf.light, 'red')
+  assert.ok(pf.checks.some((c) => /16 presets/.test(c.detail ?? '')))
+})
+
+test('cam cues: fire through runCue, and not at all in rehearsal', async () => {
+  const a = camShow()
+  await a.runner.goTo(0)
+  assert.ok(a.calls.some((c) => c.includes('"kind":"cam"')))
+  const b = camShow()
+  b.runner.setRehearsal(true)
+  await b.runner.goTo(0)
+  assert.deepEqual(b.calls, [])
+})
+
+// ---- per-step camera preset
+import { validateShow } from '../src/show/show.js'
+
+test('validateShow keeps a whole camera preset 1-255 and drops anything else', () => {
+  const s = (camera: unknown) => validateShow({ steps: [{ id: 'a', title: 'A', camera }] }).steps[0].camera
+  assert.equal(s(3), 3)
+  assert.equal(s('4'), 4)
+  for (const bad of [0, 256, -1, 2.5, 'x', null, undefined]) assert.equal(s(bad), undefined, String(bad))
+})
+
+function camStep(over: Partial<ShowDeps> = {}) {
+  const r = setup(over)
+  r.runner.setShow({ name: 'C', steps: [{ id: 'a', title: 'A', scene: 'Presenter', camera: 3 }, { id: 'b', title: 'B', scene: 'Presenter', camera: 99 }, { id: 'c', title: 'C', scene: 'Presenter' }] })
+  return r
+}
+
+test('a step with a camera preset fires the scene first, then the preset', async () => {
+  const { runner, calls } = camStep()
+  await runner.goTo(0)
+  assert.equal(calls[0], 'scene Presenter')
+  assert.match(calls[1], /"kind":"cam".*"n":3/)
+  assert.equal(calls.length, 2)
+})
+
+test('camera preset: nothing fires in rehearsal; preflight green, red when down, red when beyond the presets', async () => {
+  const a = camStep()
+  a.runner.setRehearsal(true)
+  await a.runner.goTo(0)
+  assert.deepEqual(a.calls, [])
+  const ok = camStep()
+  assert.equal(ok.runner.preflight(ok.runner.show.steps[0]).light, 'green')
+  const down = camStep({ cameraStatus: () => 'down' })
+  const pf = down.runner.preflight(down.runner.show.steps[0])
+  assert.equal(pf.light, 'red')
+  assert.ok(pf.checks.some((c) => /camera not connected/.test(c.detail ?? '')))
+  const far = ok.runner.preflight(ok.runner.show.steps[1])
+  assert.equal(far.light, 'red')
+  assert.ok(far.checks.some((c) => /16 presets/.test(c.detail ?? '')))
+  assert.equal(ok.runner.preflight(ok.runner.show.steps[2]).checks.some((c) => c.label.startsWith('Camera')), false, 'no camera check without a preset')
+})
+
+// ---- show-level outputs, optionally started automatically
+function outShow(show: Record<string, unknown>, over: Partial<ShowDeps> = {}, outputs = [
+  { id: 'zoom', label: 'Zoom', kind: 'virtualcam' as const },
+  { id: 'public', label: 'Public stream', kind: 'stream' as const },
+  { id: 'screens', label: 'Screens', kind: 'manual' as const },
+]) {
+  const r = setup({ ...over })
+  ;(r.runner as any).deps.room = { ...DEFAULT_ROOM, outputs }
+  r.runner.setShow(show as any)
+  return r
+}
+const step = (extra: Record<string, unknown> = {}) => ({ id: 'a', title: 'A', scene: 'Presenter', ...extra })
+
+test('validateShow keeps show outputs (cleaned) and autoStart only when exactly true', () => {
+  const v = validateShow({ outputs: ['zoom', 'public', 5, ''], autoStart: true, steps: [] })
+  assert.deepEqual(v.outputs, ['zoom', 'public', '5'])
+  assert.equal(v.autoStart, true)
+  assert.equal(validateShow({ autoStart: 'yes', steps: [] }).autoStart, false)
+  assert.equal(validateShow({ steps: [] }).autoStart, false)
+  assert.deepEqual(validateShow({ steps: [] }).outputs, [])
+})
+
+test('a step without its own needs inherits the show outputs; its own list overrides, even an empty one', () => {
+  const r = outShow({ name: 'S', outputs: ['zoom'], steps: [step(), step({ id: 'b', needs: [] }), step({ id: 'c', needs: ['public'] })] }, { outputLive: () => false })
+  const labels = (i: number) => r.runner.preflight(r.runner.show.steps[i]).checks.filter((c) => c.result === 'warn').map((c) => c.label)
+  assert.deepEqual(labels(0), ['Zoom'])
+  assert.deepEqual(labels(1), [])
+  assert.deepEqual(labels(2), ['Public stream'])
+})
+
+test('autoStart: needed outputs that are not live start after the scene; live and manual ones do not', async () => {
+  const live = new Set(['zoom'])
+  const r = outShow({ name: 'S', autoStart: true, outputs: ['zoom', 'public', 'screens'], steps: [step({ camera: 2 })] }, { outputLive: (id) => live.has(id) })
+  await r.runner.goTo(0)
+  assert.equal(r.calls[0], 'scene Presenter')
+  assert.ok(r.calls[1].includes('"kind":"cam"'))
+  assert.deepEqual(r.calls.slice(2), ['start public'])
+})
+
+test('autoStart off: nothing is started; rehearsal: nothing is started even with it on', async () => {
+  const off = outShow({ name: 'S', outputs: ['zoom', 'public'], steps: [step()] }, { outputLive: () => false })
+  await off.runner.goTo(0)
+  assert.deepEqual(off.calls, ['scene Presenter'])
+  const reh = outShow({ name: 'S', autoStart: true, outputs: ['zoom'], steps: [step()] }, { outputLive: () => false })
+  reh.runner.setRehearsal(true)
+  await reh.runner.goTo(0)
+  assert.deepEqual(reh.calls, [])
+})
+
+test('autoStart skips unknown output ids, never stops anything, and reports a failed start', async () => {
+  const r = outShow({ name: 'S', autoStart: true, outputs: ['nope', 'zoom'], steps: [step({ id: 'a' }), step({ id: 'b', needs: [] })] }, { outputLive: () => false, startOutput: async () => ({ ok: false, reason: 'OBS refused' }) })
+  const res = await r.runner.goTo(0)
+  const f = res.fired!.find((x) => x.what.startsWith('Start'))!
+  assert.equal(f.ok, false)
+  assert.equal(f.reason, 'OBS refused')
+  assert.equal(res.fired!.filter((x) => x.what.startsWith('Start')).length, 1, 'unknown id is skipped')
+  const none = await r.runner.goTo(1)
+  assert.equal(none.fired!.some((x) => x.what.startsWith('Start') || x.what.startsWith('Stop')), false, 'a step with needs [] starts nothing')
 })

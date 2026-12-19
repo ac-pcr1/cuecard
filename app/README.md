@@ -13,6 +13,21 @@ Landscape tablet layout:
 - **Mics** (right): meters, current talker, per-mic mute, auto-mix on/off. **/mix** keeps the engineer page with faders, holds and the auto-mix log.
 - **Bottom**: wide **Next** bar (asks first if the next step's check is red), Back, and **Panic** (tap twice within 3 s): auto-mix off, mute the mics, OBS to the `Safe` scene, optional Companion presses; set in `room.json`.
 
+## Devices page (`/devices`) and modes
+
+- **Devices** lists everything the room talks to (mixer, OBS, Companion, and placeholders for the camera, Shure wireless and Dante) with state, address, SIMULATED / DRY RUN tags and last error. Mixer, OBS and Companion addresses are editable there: **Test** does a one-off TCP connect, **Save addresses** writes `room.json` and applies on restart. With no mixer address set, `/` opens on Devices (`/?operator=1` skips it). `DLZ_HOST` is optional now; `dlz.host` / `dlz.port` in `room.json` work too.
+- **Simple / Advanced** (Mode button): Simple shows the operator page only; Advanced adds the Console and Devices links. `/console` redirects to `/` in Simple. The choice is kept in `state/mode.json` and never changes device state.
+- **Dante** shows as a manual row: the app can't change Dante routing, so the routes you set in Dante Controller are recorded under `dante.routes` in `room.json` and listed on the Devices page.
+- **KGO**: `ROOM_CONFIG=room.kgo.json` and the `kgo-presentation` show template; see `../docs/kgo-setup.md`.
+
+## Camera (`/camera`, Advanced mode)
+
+Pan/tilt/zoom (hold a button to move), focus, auto focus, home, and a preset grid with a confirmed Save. Starts in dry run: `CAMERA_DRY_RUN=0` to send. Each run-of-show step has a Camera preset picker (Edit): the preset is recalled right after the step's OBS scene, and preflight is red if the camera is down or the preset doesn't exist. The cues `cam preset N` and `cam home` still work. Movement stops by itself if the page goes quiet. Driver, commands and how to add another make: [CAMERA.md](CAMERA.md).
+
+## Wireless (`/wireless`, Advanced mode)
+
+Per-receiver, per-channel battery, RF level, audio level and a Mute button, for Shure receivers configured under `wireless` in room.json. Reading is live; Mute starts in dry run (`WIRELESS_DRY_RUN=0` to send). A Wireless pill on the operator page turns amber at 2 battery bars and red at 1 or when a receiver is unreachable. Details and the command strings (unconfirmed on real hardware): [WIRELESS.md](WIRELESS.md).
+
 ## Console page (`/console`): advanced DLZ control
 
 Open it from **Console ▶** in the status strip. Same control rule as the operator page: watch-only devices see it but can't change anything, and dry run still holds (the MIXER DRY RUN tag shows, and changes are logged, not sent).
@@ -88,7 +103,7 @@ npm test   # meters, guard, engine, run of show, access, end-to-end against a fa
 | `DLZ_PORT` | 80 | |
 | `DLZ_DRY_RUN` | 1 | `0` sends writes to the mixer |
 | `DLZ_PROFILE` | default | Loaded once the mixer syncs |
-| `HTTP_PORT` | 8080 | Web page and API. If busy, the app tries the next ports up (to +19) and prints the URL it actually got |
+| `HTTP_PORT` | 8080 | Web page and API |
 | `HTTP_HOST` | 0.0.0.0 | All interfaces so LAN devices can watch; set the control-VLAN address to narrow it |
 | `ROOM_CONFIG` | room.json | OBS, Companion, outputs, panic, control |
 | `OBS_URL`, `OBS_PASSWORD` | from room.json | obs-websocket 5 (OBS → Tools → WebSocket Server Settings) |
@@ -108,7 +123,7 @@ npm test   # meters, guard, engine, run of show, access, end-to-end against a fa
 ## What's stubbed in this rough-in
 
 - **Building screens (NDI)** and **In-house platform (SRT)** are `manual` outputs: shown with a note, no light or Start/Stop yet. NDI out is a DistroAV setting that's on whenever OBS runs; the SRT push goes through the Multiple RTMP Outputs plugin, which has no websocket control I can rely on, and the destination isn't known yet. If the public stream moves to that plugin instead, the SRT push can take OBS's main stream output and get a real light.
-- **Camera** light only says whether the `Camera` source is on program in OBS. No PTZ status or presets from the app; presets go through Companion presses on each step.
+- **Camera** light says whether the `Camera` source is on program in OBS; the camera's own link state and presets are on `/camera` (see CAMERA.md; unconfirmed on a real Bolin).
 - **Zoom/Teams** light is OBS's Virtual Camera. Whether the meeting is actually joined, and the mix-minus, aren't checked.
 - **Previews** are OBS screenshots about once a second, not live video.
 - Mix-minus, NDI audio to OBS and Stream Deck page layouts are not built.
@@ -164,3 +179,6 @@ DLZ_APP_URL=http://<app-box>:8080 node dist/index.js   # stdio MCP server for Cl
 
 - Bitfocus Companion DLZ module: https://github.com/bitfocus/companion-module-mackie-dlzcreator
 - DLZ Creator Modded notes: https://github.com/Oulsen/DLZ-Creator-Modded
+
+### Show-level outputs
+The show editor has "Outputs for the whole show" plus an optional "Start them automatically" box (off by default). Steps inherit the show outputs unless their own boxes differ. Auto-start only starts outputs, never stops them, and does not run in Rehearse.

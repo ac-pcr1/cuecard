@@ -1,0 +1,95 @@
+{
+  "room": "KGO Event Presentation",
+  "dlz": {
+    "host": "127.0.0.1",
+    "port": 8089
+  },
+  "obs": {
+    "url": "ws://127.0.0.1:4455",
+    "password": ""
+  },
+  "companion": {
+    "url": ""
+  },
+  "camera": {
+    "obsSource": "Camera",
+    "label": "Bolin PTZ",
+    "driver": "bolin-http",
+    "host": "127.0.0.1",
+    "port": 8081,
+    "username": "admin",
+    "password": "secret",
+    "presets": 16,
+    "dryRun": true
+  },
+  "outputs": [
+    {
+      "id": "zoom",
+      "label": "Zoom / Teams",
+      "kind": "virtualcam"
+    },
+    {
+      "id": "screens",
+      "label": "Building screens (NDI)",
+      "kind": "manual",
+      "note": "OBS NDI output (DistroAV). On whenever OBS is running with NDI output enabled."
+    },
+    {
+      "id": "public",
+      "label": "Public stream",
+      "kind": "stream"
+    },
+    {
+      "id": "inhouse",
+      "label": "In-house platform (SRT)",
+      "kind": "manual",
+      "note": "SRT push via Multiple RTMP Outputs plugin. Destination not set yet."
+    }
+  ],
+  "loudness": {
+    "targetLufs": -16,
+    "toleranceLu": 2,
+    "offsetDb": 0,
+    "warnAfterSec": 10
+  },
+  "panic": {
+    "obsScene": "Safe",
+    "muteMics": [
+      "i.0",
+      "i.1",
+      "i.2",
+      "i.3"
+    ],
+    "autoMixOff": true,
+    "companion": []
+  },
+  "control": {
+    "remote": false,
+    "pin": "",
+    "allowFrom": []
+  },
+  "wireless": {
+    "driver": "shure-cmd",
+    "dryRun": true,
+    "receivers": [
+      {
+        "id": "rx1",
+        "label": "Receiver 1",
+        "host": "127.0.0.1",
+        "port": 2202,
+        "channels": 2
+      },
+      {
+        "id": "rx2",
+        "label": "Receiver 2",
+        "host": "127.0.0.1",
+        "port": 2203,
+        "channels": 2
+      }
+    ]
+  },
+  "dante": {
+    "note": "Same VLAN as the mixer. Routing is set in Dante Controller; record it here.",
+    "routes": []
+  }
+}

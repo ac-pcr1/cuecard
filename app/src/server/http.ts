@@ -8,10 +8,25 @@
  *
  *   GET  /                      operator page (run of show)
  *   GET  /mix                   engineer page (auto-mix detail)
+ *   GET  /devices               what the room talks to: state, addresses, test, save (always served)
+ *   GET  /                      goes to /devices while no mixer address is set (/?operator=1 skips that)
+ *   GET  /wireless              wireless receivers page (Advanced mode only)
+ *   GET  /camera                camera control page (Advanced mode only)
  *   GET  /console               advanced console: strips, sends, FX, pads, player, recorder
  *   GET  /api/console           what the console page shows
  *   GET  /api/status            mixer, engine and fader summary
  *   GET  /api/room              everything the operator page shows
+ *   GET  /api/camera            camera status, last preset, presets, control
+ *   POST /api/camera/move {pan,tilt,speed} | zoom {dir,speed} | focus {dir} | autofocus/(on|off) | home
+ *   POST /api/camera/preset/:n/recall | /save {confirm:true, name?}
+ *   GET  /api/camera/groups | /api/camera/group/:id | /api/camera/position | /api/camera/presets   advanced (needs control: they show stream keys)
+ *   POST /api/camera/group/:id {values} | /api/camera/goto {pan,tilt,zoom}
+ *   GET  /api/wireless          receivers and channels (battery, RF, level, mute)
+ *   POST /api/wireless/:rx/:ch/mute/(on|off)
+ *   GET  /api/mode, POST /api/mode/(simple|advanced)   Simple hides the advanced pages (/console)
+ *   GET  /api/devices           everything the room talks to, with state and address
+ *   POST /api/devices/test      {host, port}  one-off TCP connect
+ *   POST /api/devices/save      {dlzHost?, dlzPort?, obsUrl?, companionUrl?} into room.json (applies on restart)
  *   GET  /api/whoami            {control, pinAvailable}
  *   POST /api/assist/(duck|zoom)/(on|off)   music ducking, Zoom guest leveling
  *   POST /api/loudness/reset
@@ -40,10 +55,15 @@ import type { App } from '../app.js'
 import type { Room } from '../room/room.js'
 import type { Access } from './access.js'
 import { consoleState } from '../dlz/console.js'
+import { testConnect } from '../room/devices.js'
+import { saveAddresses } from '../room/config.js'
 
-const PAGES: Record<string, string> = { '/': 'index.html', '/index.html': 'index.html', '/mix': 'mix.html', '/mix.html': 'mix.html', '/console': 'console.html', '/console.html': 'console.html' }
+const PAGES: Record<string, string> = { '/': 'index.html', '/index.html': 'index.html', '/mix': 'mix.html', '/mix.html': 'mix.html', '/console': 'console.html', '/console.html': 'console.html', '/devices': 'devices.html', '/devices.html': 'devices.html', '/camera': 'camera.html', '/camera.html': 'camera.html', '/wireless': 'wireless.html', '/wireless.html': 'wireless.html' }
 
-export function startHttp(app: App, room: Room, access: Access, port: number, host: string, publicDir: string, onListening?: (boundPort: number) => void) {
+/** Pages only served in Advanced mode. */
+const ADVANCED_PAGES = new Set(['/console', '/console.html', '/camera', '/camera.html', '/wireless', '/wireless.html'])
+
+export function startHttp(app: App, room: Room, access: Access, port: number, host: string, publicDir: string, roomPath = '') {
   const clients = new Set<ServerResponse>()
 
   const sse = (event: string, data: unknown) => {
@@ -78,6 +98,7 @@ export function startHttp(app: App, room: Room, access: Access, port: number, ho
   room.show.on('changed', pushRoom)
   room.obs.on('changed', pushRoom)
   room.obs.on('status', pushRoom)
+  for (const d of room.wireless.drivers) d.on('change', pushRoom)
   // mic check countdown: push room 4x a second while it runs
   const checkTimer = setInterval(() => { if (clients.size && room.micCheck.active) sse('room', room.state()) }, 250)
   // previews and the slower state (camera, meters-arriving) once a second while someone watches
@@ -112,6 +133,14 @@ export function startHttp(app: App, room: Room, access: Access, port: number, ho
     const url = new URL(req.url ?? '/', 'http://x')
     const path = url.pathname
     try {
+      if (req.method === 'GET' && ADVANCED_PAGES.has(path) && room.mode.get() === 'simple') {
+        res.writeHead(302, { location: '/' })
+        return res.end()
+      }
+      if (req.method === 'GET' && path === '/' && !room.config.dlz.host && url.searchParams.get('operator') !== '1') {
+        res.writeHead(302, { location: '/devices' })
+        return res.end()
+      }
       if (req.method === 'GET' && PAGES[path]) {
         res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' })
         return res.end(await readFile(join(publicDir, PAGES[path])))
@@ -119,6 +148,18 @@ export function startHttp(app: App, room: Room, access: Access, port: number, ho
       if (req.method === 'GET' && path === '/api/status') return json(res, 200, app.status())
       if (req.method === 'GET' && path === '/api/room') return json(res, 200, { ...room.state(), control: access.canControl(req) })
       if (req.method === 'GET' && path === '/api/console') return json(res, 200, { ...consoleState(app.dlz), control: access.canControl(req) })
+      if (req.method === 'GET' && path === '/api/devices') return json(res, 200, { devices: room.devices.list(), dante: room.config.dante, control: access.canControl(req) })
+      if (req.method === 'GET' && path.startsWith('/api/camera/')) {
+        if (!access.canControl(req)) return json(res, 403, { ok: false, reason: 'camera settings need control' })
+        let gm: RegExpExecArray | null
+        if (path === '/api/camera/groups') return json(res, 200, { groups: room.camera.groups() })
+        if (path === '/api/camera/position') return json(res, 200, await room.camera.position())
+        if (path === '/api/camera/presets') return json(res, 200, await room.camera.presetNames())
+        if ((gm = /^\/api\/camera\/group\/([a-z0-9]{1,20})$/.exec(path))) return json(res, 200, await room.camera.readGroup(gm[1]))
+      }
+      if (req.method === 'GET' && path === '/api/camera') return json(res, 200, { ...room.state().camera, control: access.canControl(req) })
+      if (req.method === 'GET' && path === '/api/wireless') return json(res, 200, { ...room.state().wireless, control: access.canControl(req) })
+      if (req.method === 'GET' && path === '/api/mode') return json(res, 200, { mode: room.mode.get() })
       if (req.method === 'GET' && path === '/api/whoami') return json(res, 200, { control: access.canControl(req), pinAvailable: access.pinAvailable() })
       if (req.method === 'GET' && path === '/api/events') {
         res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-cache', connection: 'keep-alive' })
@@ -133,7 +174,7 @@ export function startHttp(app: App, room: Room, access: Access, port: number, ho
       if (path === '/api/unlock') {
         const r = access.unlock(req, String((await body(req)).pin ?? ''))
         if (!r.ok) return json(res, 403, r)
-        return json(res, 200, { ok: true }, { 'set-cookie': `dlz_ctl=${r.token}; HttpOnly; SameSite=Strict; Path=/` })
+        return json(res, 200, { ok: true }, { 'set-cookie': `dlz_ctl=${r.token}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${Math.round(access.ttlMs / 1000)}` })
       }
       if (path === '/api/lock') {
         access.lock(req)
@@ -141,7 +182,52 @@ export function startHttp(app: App, room: Room, access: Access, port: number, ho
       }
       if (!access.canControl(req)) return json(res, 403, { ok: false, reason: 'watch only: this device has no control' })
 
+      if (path === '/api/devices/test') {
+        const b = await body(req)
+        return json(res, 200, await testConnect(String(b.host ?? '').trim(), Number(b.port)))
+      }
+      if (path === '/api/devices/save') {
+        if (!roomPath) return json(res, 200, { ok: false, reason: 'no room config file to save to' })
+        const b = await body(req)
+        const r = saveAddresses(roomPath, {
+          dlzHost: typeof b.dlzHost === 'string' ? b.dlzHost : undefined,
+          dlzPort: b.dlzPort === undefined ? undefined : Number(b.dlzPort),
+          obsUrl: typeof b.obsUrl === 'string' ? b.obsUrl : undefined,
+          companionUrl: typeof b.companionUrl === 'string' ? b.companionUrl : undefined,
+          cameraHost: typeof b.cameraHost === 'string' ? b.cameraHost : undefined,
+          wirelessHosts: b.wirelessHosts && typeof b.wirelessHosts === 'object' && !Array.isArray(b.wirelessHosts) ? b.wirelessHosts : undefined,
+          cameraPort: b.cameraPort === undefined ? undefined : Number(b.cameraPort),
+        })
+        return json(res, 200, r.ok ? { ok: true, restartNeeded: true } : r)
+      }
+
+      if (path.startsWith('/api/camera/')) {
+        const cam = room.camera
+        const dir = (v: unknown) => (v === -1 || v === 0 || v === 1 ? v : null)
+        const bad = { ok: false, reason: 'direction must be -1, 0 or 1' }
+        let cm: RegExpExecArray | null
+        if (path === '/api/camera/move') { const b = await body(req); const p = dir(b.pan), t = dir(b.tilt); return json(res, 200, p === null || t === null ? bad : cam.move(p, t, b.speed)) }
+        if (path === '/api/camera/zoom') { const b = await body(req); const d = dir(b.dir); return json(res, 200, d === null ? bad : cam.zoom(d, b.speed)) }
+        if (path === '/api/camera/focus') { const d = dir((await body(req)).dir); return json(res, 200, d === null ? bad : cam.focus(d)) }
+        if ((cm = /^\/api\/camera\/autofocus\/(on|off)$/.exec(path))) return json(res, 200, cam.autoFocus(cm[1] === 'on'))
+        if (path === '/api/camera/home') return json(res, 200, cam.home())
+        if (path === '/api/camera/goto') { const b = await body(req); return json(res, 200, await cam.goto({ pan: Number(b.pan), tilt: Number(b.tilt), zoom: Number(b.zoom) })) }
+        if ((cm = /^\/api\/camera\/group\/([a-z0-9]{1,20})$/.exec(path))) {
+          const b = await body(req)
+          if (!b.values || typeof b.values !== 'object' || Array.isArray(b.values)) return json(res, 200, { ok: false, reason: 'values must be an object' })
+          return json(res, 200, await cam.writeGroup(cm[1], b.values))
+        }
+        if ((cm = /^\/api\/camera\/preset\/(\d{1,3})\/(recall|save)$/.exec(path))) {
+          const n = Number(cm[1])
+          const r = cm[2] === 'recall' ? cam.recall(n) : await (async () => { const b = await body(req); return cam.save(n, b.confirm === true, b.name) })()
+          pushRoom()
+          return json(res, 200, r)
+        }
+      }
+
       let m: RegExpExecArray | null
+      if ((m = /^\/api\/wireless\/([a-z0-9_-]{1,20})\/(\d{1,3})\/mute\/(on|off)$/i.exec(path))) { const r = room.wireless.mute(m[1], Number(m[2]), m[3] === 'on'); pushRoom(); return json(res, 200, r) }
+      if ((m = /^\/api\/mode\/(simple|advanced)$/.exec(path))) { room.mode.set(m[1] as 'simple' | 'advanced'); pushRoom(); return json(res, 200, { ok: true, mode: room.mode.get() }) }
       if ((m = /^\/api\/auto\/(on|off)$/.exec(path))) return json(res, 200, app.setAuto(m[1] === 'on'))
       if ((m = /^\/api\/profile\/([a-z0-9_-]{1,40})$/i.exec(path))) return json(res, 200, await app.loadProfile(m[1]))
       if ((m = /^\/api\/release\/([a-z](?:\.\d)?)$/.exec(path))) {
@@ -215,24 +301,14 @@ export function startHttp(app: App, room: Room, access: Access, port: number, ho
     }
   })
   server.on('close', () => { clearInterval(previewTimer); clearInterval(checkTimer) })
-  // Port busy (an old copy, Docker, anything else): try the next port up, up to MAX_PORT_TRIES, then give up.
-  const MAX_PORT_TRIES = 20
-  let tryPort = port
   server.on('error', (e: NodeJS.ErrnoException) => {
     if (e.code === 'EADDRINUSE') {
-      if (tryPort - port < MAX_PORT_TRIES - 1) {
-        console.warn(`Port ${tryPort} is in use, trying ${tryPort + 1}...`)
-        tryPort++
-        server.listen(tryPort, host)
-        return
-      }
-      console.error(`\nPorts ${port}-${tryPort} are all in use: is an older copy of the app still running?`)
-      console.error(`Close its "Room control app" window, or set HTTP_PORT to a free port, then start this again.\n`)
+      console.error(`\nPort ${port} is already in use: another copy of the app (an older one?) is probably still running.`)
+      console.error(`Close its "Room control app" window, or set HTTP_PORT to another port, then start this again.\n`)
       process.exit(1)
     }
     throw e
   })
-  server.on('listening', () => onListening?.(tryPort))
-  server.listen(tryPort, host)
+  server.listen(port, host)
   return server
 }

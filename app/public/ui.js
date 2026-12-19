@@ -18,6 +18,8 @@
   button:active:not(:disabled) { transform:scale(.97); }
   button[aria-busy=true] { opacity:.7; cursor:progress; pointer-events:none; }
   button[aria-busy=true]::after { content:''; display:inline-block; width:.8em; height:.8em; margin-left:.5em; border:2px solid currentColor; border-right-color:transparent; border-radius:50%; animation:uiSpin .8s linear infinite; vertical-align:-.1em; }
+  /* header badges keep their place when hidden, so neighbours do not bounce (not on the operator page, where space is tighter) */
+  body:not(:has(#layout)) .tag[hidden] { display:inline-block !important; visibility:hidden; }
   @keyframes uiSpin { to { transform:rotate(360deg); } }
   @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation:none !important; transition:none !important; scroll-behavior:auto !important; } }
   .uiBack { position:fixed; inset:0; background:#000a; z-index:1000; display:flex; align-items:center; justify-content:center; padding:16px; }

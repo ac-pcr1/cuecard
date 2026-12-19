@@ -238,6 +238,16 @@
   body.cjoy .kcol [data-cz="1"] { grid-area:1/1; } body.cjoy .kcol [data-cf="1"] { grid-area:1/2; } body.cjoy .kcol [data-cz="-1"] { grid-area:2/1; } body.cjoy .kcol [data-cf="-1"] { grid-area:2/2; }
   body.cjoy .kcol .keys .kc:nth-of-type(2) { grid-area:3/1; } body.cjoy .kcol .keys .kc:nth-of-type(3) { grid-area:3/2; }
   body.cjoy .kcol #cAf { grid-area:4/1; } body.cjoy .kcol #cHome { grid-area:4/2; }
+  /* nothing jumps when a badge, banner or label appears or changes */
+  #previews { position:relative; }
+  #cdSlot { min-height:40px; }
+  #tod { min-width:7.4em; text-align:right; font-variant-numeric:tabular-nums; }
+  @media (min-width:1100px) { #status { flex-wrap:nowrap; } #status > *, #pillRow > * { flex:none; } #status #pTalker { flex:0 1 172px; min-width:56px; } #status #pTalker #talker { min-width:0; } }
+  #pTalker { width:auto; } #pTalker #talker { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  #health { min-width:132px; } #health #healthTxt { white-space:nowrap; }
+  .mic button, .ms button { min-width:4.6em; }
+  .tab, #cdBig, #inStep { font-variant-numeric:tabular-nums; }
+  @media (min-width:1100px) { #tagDry[hidden], #tagReh[hidden] { display:inline-block !important; visibility:hidden; } }
 </style>
 </head>
 <body class="watch">
@@ -287,8 +297,8 @@
   </section>
 
   <main id="center">
-    <div id="obsBanner" class="panel" hidden style="padding:8px 12px;border-color:var(--bad,#c0392b)">OBS is not connected, so there are no pictures and scenes will not switch. <a href="/devices" style="color:var(--accent)">Open Devices</a></div>
     <div id="previews">
+      <div id="obsBanner" class="panel" hidden style="position:absolute;left:0;right:0;top:0;z-index:3;padding:8px 12px;border-color:var(--bad,#c0392b);background:#2a1514ee">OBS is not connected, so there are no pictures and scenes will not switch. <a href="/devices" style="color:var(--accent)">Open Devices</a></div>
       <div class="pv prog"><img id="imgProg" alt=""><div class="none" id="noProg">No picture</div><div class="lbl" id="lblProg">PROGRAM</div></div>
       <div class="pv next"><img id="imgNext" alt=""><div class="none" id="noNext">No next scene</div><div class="lbl" id="lblNext">NEXT</div></div>
     </div>
@@ -305,8 +315,10 @@
         <div id="cdBig" class="tab">--:--</div>
         <div id="cdBar"><i></i></div>
         <div id="cdSub" class="muted"></div>
-        <div id="clockLine" style="display:none"><button class="ctl" id="clockStart" style="min-height:44px;width:100%;background:var(--ok);border-color:var(--ok);color:#fff;font-weight:700">Start clock</button></div>
-        <div id="stopLine" style="display:none"><span id="stopTxt"></span> <button class="ctl" id="stopCancel" style="min-height:36px">Cancel</button></div>
+        <div id="cdSlot">
+          <div id="clockLine" style="display:none"><button class="ctl" id="clockStart" style="min-height:44px;width:100%;background:var(--ok);border-color:var(--ok);color:#fff;font-weight:700">Start clock</button></div>
+          <div id="stopLine" style="display:none"><span id="stopTxt"></span> <button class="ctl" id="stopCancel" style="min-height:36px">Cancel</button></div>
+        </div>
       </div>
       <div id="whenNext" class="panel"></div>
     </div>

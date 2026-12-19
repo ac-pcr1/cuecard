@@ -3,6 +3,8 @@
  * the rest of the app (cues, preflight, API, page) only knows this interface.
  */
 import type { EventEmitter } from 'node:events'
+import type { RoomConfig } from '../room/config.js'
+import { ViscaIpCamera } from './visca.js'
 
 export type Result = { ok: boolean; reason?: string }
 export type CameraStatus = 'connected' | 'connecting' | 'down'
@@ -20,4 +22,103 @@ export interface CameraDriver extends EventEmitter<{ status: [CameraStatus] }> {
   /** Preset numbers are 1-based. */
   recallPreset(n: number): Result
   savePreset(n: number): Result
+}
+
+export type CameraOptions = { presets: number; dryRun: boolean; log: (m: string) => void; deadmanMs?: number }
+export type CamResult = Result & { dryRun?: boolean }
+
+/** Picks the driver named in room.json. Add new makes and models here. */
+export function createDriver(cfg: RoomConfig['camera'], log: (m: string) => void): CameraDriver | null {
+  if (!cfg.host) return null
+  switch (cfg.driver) {
+    case 'visca-ip': return new ViscaIpCamera(cfg.host, cfg.port, log)
+    default: return null
+  }
+}
+
+/** Guard, dry-run and a dead-man stop in front of any CameraDriver. */
+export class CameraControl {
+  lastPreset: number | null = null
+  private timer: NodeJS.Timeout | null = null
+
+  constructor(readonly driver: CameraDriver | null, private opts: CameraOptions) {}
+
+  get status(): CameraStatus | 'not-configured' {
+    return this.driver ? this.driver.status : 'not-configured'
+  }
+
+  get dryRun() {
+    return this.opts.dryRun
+  }
+
+  private run(what: string, send: (d: CameraDriver) => Result): CamResult {
+    if (!this.driver) return { ok: false, reason: 'camera not configured' }
+    if (this.opts.dryRun) {
+      this.opts.log(`[dry-run] camera would ${what}`)
+      return { ok: true, dryRun: true }
+    }
+    if (this.driver.status !== 'connected') return { ok: false, reason: 'camera not connected' }
+    return send(this.driver)
+  }
+
+  private speedOk(s: number): CamResult | null {
+    return Number.isFinite(s) && s > 0 ? null : { ok: false, reason: 'speed must be a number above 0' }
+  }
+
+  private presetOk(n: number): CamResult | null {
+    return Number.isInteger(n) && n >= 1 && n <= this.opts.presets ? null : { ok: false, reason: `preset must be a whole number from 1 to ${this.opts.presets}` }
+  }
+
+  /** Any non-zero movement must keep being asked for, or the camera is told to stop. */
+  private arm(active: boolean) {
+    if (this.timer) clearTimeout(this.timer)
+    this.timer = null
+    if (!active || this.opts.dryRun || !this.driver) return
+    this.timer = setTimeout(() => {
+      this.timer = null
+      this.driver?.move(0, 0, 1)
+      this.driver?.zoom(0, 1)
+      this.opts.log('camera: no movement command for a while, stopped')
+    }, this.opts.deadmanMs ?? 1500)
+  }
+
+  move(pan: -1 | 0 | 1, tilt: -1 | 0 | 1, speed: number): CamResult {
+    const bad = this.speedOk(speed)
+    if (bad) return bad
+    const r = this.run(`move ${pan},${tilt} at ${speed}`, (d) => d.move(pan, tilt, speed))
+    if (r.ok) this.arm(pan !== 0 || tilt !== 0)
+    return r
+  }
+
+  zoom(dir: -1 | 0 | 1, speed: number): CamResult {
+    const bad = this.speedOk(speed)
+    if (bad) return bad
+    const r = this.run(`zoom ${dir} at ${speed}`, (d) => d.zoom(dir, speed))
+    if (r.ok) this.arm(dir !== 0)
+    return r
+  }
+
+  focus(dir: -1 | 0 | 1): CamResult { return this.run(`focus ${dir}`, (d) => d.focus(dir)) }
+  autoFocus(on: boolean): CamResult { return this.run(`auto focus ${on ? 'on' : 'off'}`, (d) => d.autoFocus(on)) }
+  home(): CamResult { return this.run('go home', (d) => d.home()) }
+
+  recall(n: number): CamResult {
+    const bad = this.presetOk(n)
+    if (bad) return bad
+    const r = this.run(`recall preset ${n}`, (d) => d.recallPreset(n))
+    if (r.ok && !r.dryRun) this.lastPreset = n
+    return r
+  }
+
+  save(n: number, confirm: boolean): CamResult {
+    const bad = this.presetOk(n)
+    if (bad) return bad
+    if (!confirm) return { ok: false, reason: 'saving a preset overwrites it: needs confirm' }
+    return this.run(`save preset ${n}`, (d) => d.savePreset(n))
+  }
+
+  stop() {
+    if (this.timer) clearTimeout(this.timer)
+    this.timer = null
+  }
 }

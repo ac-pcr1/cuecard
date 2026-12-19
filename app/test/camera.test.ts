@@ -40,3 +40,110 @@ test('visca-ip driver: connects, sends frames, refuses before connect, notices a
   assert.notEqual(cam.status, 'connected')
   cam.close()
 })
+
+// ---- Task 2: CameraControl and config
+import { EventEmitter } from 'node:events'
+import { mkdtempSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { CameraControl, createDriver, type CameraDriver, type CameraStatus } from '../src/camera/camera.js'
+import { loadRoom } from '../src/room/config.js'
+
+function stub(status: CameraStatus = 'connected') {
+  const calls: string[] = []
+  const d = Object.assign(new EventEmitter(), {
+    status,
+    connect() {}, close() {},
+    move: (p: number, t: number, s: number) => (calls.push(`move ${p} ${t} ${s}`), { ok: true }),
+    zoom: (dir: number, s: number) => (calls.push(`zoom ${dir} ${s}`), { ok: true }),
+    focus: (dir: number) => (calls.push(`focus ${dir}`), { ok: true }),
+    autoFocus: (on: boolean) => (calls.push(`af ${on}`), { ok: true }),
+    home: () => (calls.push('home'), { ok: true }),
+    recallPreset: (n: number) => (calls.push(`recall ${n}`), { ok: true }),
+    savePreset: (n: number) => (calls.push(`save ${n}`), { ok: true }),
+  }) as unknown as CameraDriver & { status: CameraStatus }
+  return { d, calls }
+}
+const ctl = (d: CameraDriver | null, over: Partial<ConstructorParameters<typeof CameraControl>[1]> = {}) =>
+  new CameraControl(d, { presets: 16, dryRun: false, log: () => {}, ...over })
+
+test('presets outside 1..N or not whole numbers are refused and nothing is sent', () => {
+  const { d, calls } = stub()
+  const c = ctl(d)
+  for (const n of [0, 17, -1, 2.5, NaN]) {
+    const r = c.recall(n)
+    assert.equal(r.ok, false, String(n))
+    assert.ok(r.reason)
+  }
+  assert.deepEqual(calls, [])
+  assert.equal(c.recall(3).ok, true)
+  assert.equal(c.lastPreset, 3)
+})
+
+test('saving a preset needs confirm', () => {
+  const { d, calls } = stub()
+  const c = ctl(d)
+  assert.equal(c.save(3, false).ok, false)
+  assert.deepEqual(calls, [])
+  assert.equal(c.save(3, true).ok, true)
+  assert.deepEqual(calls, ['save 3'])
+})
+
+test('dry run reports ok + dryRun, sends nothing, keeps lastPreset', () => {
+  const { d, calls } = stub()
+  const c = ctl(d, { dryRun: true })
+  assert.deepEqual(c.recall(3), { ok: true, dryRun: true })
+  assert.deepEqual(calls, [])
+  assert.equal(c.lastPreset, null)
+})
+
+test('no driver: not-configured and every command refused; down camera refused with a reason', () => {
+  const none = ctl(null)
+  assert.equal(none.status, 'not-configured')
+  assert.equal(none.recall(1).ok, false)
+  assert.equal(none.move(1, 0, 8).ok, false)
+  const { d } = stub('down')
+  const r = ctl(d).recall(1)
+  assert.equal(r.ok, false)
+  assert.match(r.reason ?? '', /not connected/)
+})
+
+test('bad speeds are refused', () => {
+  const { d, calls } = stub()
+  const c = ctl(d)
+  assert.equal(c.move(1, 0, 0).ok, false)
+  assert.equal(c.move(1, 0, NaN).ok, false)
+  assert.deepEqual(calls, [])
+})
+
+test('dead-man: movement stops by itself unless it keeps being asked for', async () => {
+  const { d, calls } = stub()
+  const c = ctl(d, { deadmanMs: 50 })
+  c.move(1, 0, 8)
+  await wait(120)
+  assert.ok(calls.includes('move 0 0 1'), 'stopped pan/tilt')
+  assert.ok(calls.includes('zoom 0 1'), 'stopped zoom')
+  calls.length = 0
+  for (let i = 0; i < 4; i++) { c.move(1, 0, 8); await wait(25) }
+  assert.ok(!calls.includes('move 0 0 1'), 'kept moving while refreshed')
+  c.move(0, 0, 1)
+  calls.length = 0
+  await wait(120)
+  assert.deepEqual(calls, [], 'explicit stop cancels the timer')
+  c.stop()
+})
+
+test('camera config defaults and CAMERA_DRY_RUN=0', () => {
+  const p = join(mkdtempSync(join(tmpdir(), 'cam-')), 'room.json')
+  writeFileSync(p, '{}')
+  const c = loadRoom(p)
+  assert.equal(c.camera.port, 5678)
+  assert.equal(c.camera.presets, 16)
+  assert.equal(c.camera.dryRun, true)
+  assert.equal(c.camera.driver, 'visca-ip')
+  process.env.CAMERA_DRY_RUN = '0'
+  try { assert.equal(loadRoom(p).camera.dryRun, false) } finally { delete process.env.CAMERA_DRY_RUN }
+  assert.equal(createDriver(c.camera, () => {}), null, 'no host: no driver')
+  assert.equal(createDriver({ ...c.camera, host: '127.0.0.1', driver: 'nope' }, () => {}), null)
+  assert.ok(createDriver({ ...c.camera, host: '127.0.0.1' }, () => {}))
+})

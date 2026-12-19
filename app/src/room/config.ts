@@ -15,7 +15,8 @@ export type RoomConfig = {
   dlz: { host: string; port: number }
   obs: { url: string; password?: string }
   companion: { url: string }
-  camera: { obsSource: string; label: string }
+  /** Camera: obsSource drives the on-air light; the rest picks and addresses the control driver. */
+  camera: { obsSource: string; label: string; driver: string; host: string; port: number; presets: number; dryRun: boolean }
   outputs: OutputDef[]
   panic: { obsScene?: string; muteMics: string[]; autoMixOff: boolean; companion: CompanionPress[] }
   /** Approximate stream loudness from the mixer's master meter (see engine/loudness.ts). */
@@ -35,7 +36,7 @@ export const DEFAULT_ROOM: RoomConfig = {
   dlz: { host: '', port: 80 },
   obs: { url: 'ws://127.0.0.1:4455', password: '' },
   companion: { url: '' },
-  camera: { obsSource: 'Camera', label: 'Camera' },
+  camera: { obsSource: 'Camera', label: 'Camera', driver: 'visca-ip', host: '', port: 5678, presets: 16, dryRun: true },
   outputs: [],
   panic: { obsScene: 'Safe', muteMics: [], autoMixOff: true, companion: [] },
   loudness: DEFAULT_LOUDNESS,
@@ -62,6 +63,9 @@ export function loadRoom(path: string): RoomConfig {
   }
   if (process.env.DLZ_HOST) c.dlz.host = process.env.DLZ_HOST
   if (process.env.DLZ_PORT) c.dlz.port = Number(process.env.DLZ_PORT)
+  if (process.env.CAMERA_HOST) c.camera.host = process.env.CAMERA_HOST
+  if (process.env.CAMERA_PORT) c.camera.port = Number(process.env.CAMERA_PORT)
+  if (process.env.CAMERA_DRY_RUN === '0') c.camera.dryRun = false
   if (process.env.OBS_URL) c.obs.url = process.env.OBS_URL
   if (process.env.OBS_PASSWORD) c.obs.password = process.env.OBS_PASSWORD
   if (process.env.COMPANION_URL) c.companion.url = process.env.COMPANION_URL

@@ -119,7 +119,10 @@
   #dockTabs button { flex:1; border:0; border-radius:0; background:transparent; color:var(--muted); padding:10px 4px; font-weight:600; border-bottom:2px solid transparent; }
   #dockTabs button.on { color:var(--text); border-bottom-color:var(--accent); }
   .clive { position:relative; background:#000; border-radius:8px; overflow:hidden; aspect-ratio:16/9; flex:none; border:1px solid var(--line); } .clive img { width:100%; height:100%; object-fit:contain; display:block; } .clive img:not([src]) { display:none; } #cLiveMsg { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; text-align:center; padding:6px; font-size:11px; } #cLiveMsg[hidden] { display:none; }
-  #cJoy { display:none; } body.cjoy #cJoy { display:block; } body.cjoy .cpad button[data-cm], body.cjoy .cpad span { display:none; } body.cjoy .cpad { display:block; }
+  @media (max-height:900px) { body.tabcam #micStrip { display:none; } }
+  @media (max-height:850px) { .clive { width:min(100%,36vh); margin:0 auto; } }
+  @media (max-height:700px) { .clive { width:min(100%,28vh); } }
+  #tabCamera { overflow:auto; user-select:none; -webkit-user-select:none; } #cJoy { display:none; } body.cjoy #cJoy { display:block; } body.cjoy .cpad button[data-cm], body.cjoy .cpad span { display:none; } body.cjoy .cpad { display:block; }
   .cpad { display:grid; grid-template-columns:repeat(3, 1fr); grid-auto-rows:52px; gap:6px; } .cpad button { font-size:20px; padding:0; }
   .crow { display:flex; gap:6px; align-items:center; } .crow button { flex:1; min-width:0; padding:8px 4px; font-size:13px; }
   .crow .pmode { flex:none; } .crow .pmode button { flex:none; min-width:auto; padding:6px 10px; white-space:nowrap; }
@@ -386,6 +389,7 @@ function setTab(t) {
   for (const n of ['mics', 'camera', 'wireless']) $('tab' + n[0].toUpperCase() + n.slice(1)).hidden = n !== t
   document.querySelectorAll('#dockTabs button').forEach((b) => b.classList.toggle('on', b.dataset.tab === t))
   $('micStrip').hidden = t === 'mics'
+  document.body.classList.toggle('tabcam', t === 'camera')
   if (t === 'camera') loadCamNames()
 }
 $('dockTabs').addEventListener('click', (e) => { const t = e.target.dataset?.tab; if (t) setTab(t) })

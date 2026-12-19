@@ -218,6 +218,7 @@
     <select id="tplSel" style="width:auto"></select><button id="tplLoad">Start from template</button>
   </div>
   <label class="muted" style="font-size:12px">Show name <input id="edName"></label>
+  <div id="edOuts" style="margin:8px 0 2px; font-size:13px"></div>
   <div class="edScroll">
   <table><tbody id="edRows"></tbody></table>
   <p><button id="edAdd">+ Add step</button></p>
@@ -455,6 +456,10 @@ function edRender() {
   const scenes = R.obs.scenes
   const outs = R.outputs
   $('edName').value = draft.name
+  $('edOuts').innerHTML = `<b>Outputs for the whole show</b> <span class="muted">(each step uses these unless its own boxes differ)</span><br>` +
+    outs.map((o) => `<label style="margin-right:12px"><input type="checkbox" data-showout="${esc(o.id)}" ${(draft.outputs || []).includes(o.id) ? 'checked' : ''} style="width:auto"> ${esc(o.label)}</label>`).join('') +
+    `<br><label><input type="checkbox" id="edAuto" ${draft.autoStart ? 'checked' : ''} style="width:auto"> Start them automatically when a step begins (only starts, never stops; skips ones already live and manual ones)</label>` +
+    `<div class="muted" style="font-size:12px">Off: they are only checked, and the step's light goes amber if one is not live. On: includes the public stream, which goes live when the first step that needs it begins.</div>`
   $('edRows').innerHTML = draft.steps.map((s, i) => `<tr class="step" data-i="${i}">
     <td style="width:28px" class="muted">${i + 1}</td>
     <td><input data-f="title" value="${esc(s.title)}" placeholder="Title">
@@ -466,7 +471,7 @@ function edRender() {
       <input data-f="companion" value="${esc((s.companion || []).map((p) => `${p.page}/${p.row}/${p.col}`).join(', '))}" placeholder="Companion 1/0/1" style="margin-top:4px"></td>
     <td style="width:190px; font-size:12px">${R.mics.map((m) => `<label style="display:block">${esc(m.label)} <select data-pres="${m.ch}" style="width:auto"><option value="">(as is)</option>${[...new Set([...R.presenters, ...(s.presenters?.[m.ch] ? [s.presenters[m.ch]] : [])])].map((n) => `<option ${s.presenters?.[m.ch] === n ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></label>`).join('')}
       <textarea data-f="cues" rows="3" placeholder="Mixer cues, one per line" style="margin-top:4px; font-family:ui-monospace,monospace; font-size:12px">${esc((s.cues || []).join('\n'))}</textarea></td>
-    <td style="width:130px; font-size:12px">${outs.map((o) => `<label style="display:block"><input type="checkbox" data-need="${esc(o.id)}" ${s.needs?.includes(o.id) ? 'checked' : ''} style="width:auto"> ${esc(o.label)}</label>`).join('')}</td>
+    <td style="width:130px; font-size:12px">${outs.map((o) => `<label style="display:block"><input type="checkbox" data-need="${esc(o.id)}" ${(s.needs ?? draft.outputs ?? []).includes(o.id) ? 'checked' : ''} style="width:auto"> ${esc(o.label)}</label>`).join('')}</td>
     <td class="tools" style="width:110px"><button data-act="up">↑</button><button data-act="down">↓</button><button data-act="del">✕</button></td></tr>`).join('')
 }
 function edRead() {
@@ -477,13 +482,19 @@ function edRead() {
     s.title = v('title'); s.notes = v('notes') || undefined; s.scene = v('scene') || undefined; s.camera = v('camera') ? Number(v('camera')) : undefined; s.profile = v('profile') || undefined
     s.durationMin = v('durationMin') ? Number(v('durationMin')) : undefined
     s.companion = v('companion').split(/[,\s]+/).filter(Boolean).map((t) => t.split('/').map(Number)).filter((a) => a.length === 3 && a.every((n) => Number.isInteger(n) && n >= 0)).map(([page, row, col]) => ({ page, row, col }))
-    s.needs = [...tr.querySelectorAll('[data-need]:checked')].map((c) => c.dataset.need)
+    const own = [...tr.querySelectorAll('[data-need]:checked')].map((c) => c.dataset.need)
+    const base = draft.outputs || []
+    s.needs = own.length === base.length && own.every((n) => base.includes(n)) ? undefined : own // same as the show: inherit
     const pres = {}; tr.querySelectorAll('[data-pres]').forEach((x) => { if (x.value) pres[x.dataset.pres] = x.value }); s.presenters = Object.keys(pres).length ? pres : undefined
     const cues = v('cues').split('\n').map((c) => c.trim()).filter(Boolean); s.cues = cues.length ? cues : undefined
   })
+  // show-level last: the steps above were compared against the previous show outputs
+  draft.outputs = [...document.querySelectorAll('[data-showout]:checked')].map((c) => c.dataset.showout)
+  draft.autoStart = !!$('edAuto')?.checked
 }
+$('edOuts').onchange = () => { edRead(); edRender() }
 $('editBtn').onclick = () => {
-  draft = JSON.parse(JSON.stringify({ name: R.show.name, steps: R.show.steps }))
+  draft = JSON.parse(JSON.stringify({ name: R.show.name, steps: R.show.steps, outputs: R.show.outputs, autoStart: R.show.autoStart }))
   $('tplSel').innerHTML = R.show.templates.map((t) => `<option>${esc(t)}</option>`).join('')
   edRender(); $('editor').classList.add('open')
 }

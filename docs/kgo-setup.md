@@ -38,3 +38,10 @@ Same VLAN as the mixer. Shure SLX-D receivers with Dante (exact part numbers to 
 
 ## 5. Still simulated or not built
 Dante control, NDI/SRT lights, mix-minus. See `docs/superpowers/specs/2026-12-19-kgo-event-presentation-design.md`.
+
+## Show-level outputs and auto-start
+
+In the show editor, **Outputs for the whole show** (Zoom, Teams, streams) apply to every step. A step only needs its own boxes if it differs.
+
+- **Off (default):** outputs are only checked. A step's light goes amber if a needed output is not live.
+- **Start them automatically:** when a step begins, needed outputs that are not live are started. This runs after the scene and camera preset. It only starts, never stops, skips outputs already live and manual ones, and does nothing in Rehearse. It includes the public stream if ticked.

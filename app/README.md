@@ -179,3 +179,6 @@ DLZ_APP_URL=http://<app-box>:8080 node dist/index.js   # stdio MCP server for Cl
 
 - Bitfocus Companion DLZ module: https://github.com/bitfocus/companion-module-mackie-dlzcreator
 - DLZ Creator Modded notes: https://github.com/Oulsen/DLZ-Creator-Modded
+
+### Show-level outputs
+The show editor has "Outputs for the whole show" plus an optional "Start them automatically" box (off by default). Steps inherit the show outputs unless their own boxes differ. Auto-start only starts outputs, never stops them, and does not run in Rehearse.

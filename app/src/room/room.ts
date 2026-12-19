@@ -114,6 +114,7 @@ export class Room {
           const r = await runCue(c, target)
           return app.dlz.dryRun && r.ok ? { ok: true, reason: 'dry run: logged, not sent' } : r
         },
+        startOutput: (id) => this.outputs(id, true),
         setScene: (n) => this.obs.setScene(n),
         loadProfile: async (n) => {
           if (app.dlz.status !== 'ready') return { ok: false, reason: 'mixer not connected' }

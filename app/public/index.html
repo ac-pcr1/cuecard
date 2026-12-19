@@ -448,7 +448,7 @@ function render(r) {
   const sh = r.show
   $('showName').textContent = sh.name
   $('steps').innerHTML = sh.steps.map((s, i) => `<li data-i="${i}" class="${!sh.started ? (i === 0 ? 'nxt' : '') : i < sh.index ? 'done' : i === sh.index ? 'cur' : i === sh.index + 1 ? 'nxt' : ''}">
-      <span class="n">${i + 1}</span><span class="t">${esc(s.title)}<div class="s">${[s.scene, s.camera ? 'cam ' + s.camera : '', s.durationMin ? s.durationMin + ' min' : '', s.profile ? 'mix: ' + s.profile : '', ...Object.values(s.presenters || {}), s.cues?.length ? s.cues.length + ' cue' + (s.cues.length > 1 ? 's' : '') : ''].filter(Boolean).map(esc).join(' · ')}</div></span>
+      <span class="n">${i + 1}</span><span class="t">${esc(s.title)}<div class="s">${[s.scene, s.camera ? 'cam ' + (camNames[s.camera] || s.camera) : '', s.durationMin ? s.durationMin + ' min' : '', s.profile ? 'mix: ' + s.profile : '', ...Object.values(s.presenters || {}), s.cues?.length ? s.cues.length + ' cue' + (s.cues.length > 1 ? 's' : '') : ''].filter(Boolean).map(esc).join(' · ')}</div></span>
       <span class="light ${sh.lights[i]}" title="preflight"></span></li>`).join('')
   const nxtI = sh.started ? sh.index + 1 : sh.index
   const cur = sh.steps[sh.index], nxt = sh.steps[nxtI]
@@ -683,7 +683,7 @@ function edRender() {
     <td><input data-f="title" value="${esc(s.title)}" placeholder="Title">
       <textarea data-f="notes" rows="2" placeholder="Notes for the operator" style="margin-top:4px">${esc(s.notes || '')}</textarea></td>
     <td style="width:170px"><select data-f="scene"><option value="">(no scene change)</option>${[...new Set([...scenes, ...(s.scene ? [s.scene] : [])])].map((n) => `<option ${n === s.scene ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select>
-      <select data-f="camera" title="Camera preset recalled right after the scene" style="margin-top:4px"><option value="">(camera as is)</option>${Array.from({ length: R.camera?.presets || 16 }, (_, k) => k + 1).map((n) => `<option value="${n}" ${n === s.camera ? 'selected' : ''}>Camera preset ${n}</option>`).join('')}</select>
+      <select data-f="camera" title="Camera preset recalled right after the scene" style="margin-top:4px"><option value="">(camera as is)</option>${Array.from({ length: R.camera?.presets || 16 }, (_, k) => k + 1).map((n) => `<option value="${n}" ${n === s.camera ? 'selected' : ''}>${n}${camNames[n] ? ': ' + esc(camNames[n]) : ''}</option>`).join('')}</select>
       <input data-f="profile" value="${esc(s.profile || '')}" placeholder="mix profile" style="margin-top:4px"></td>
     <td style="width:150px"><input data-f="durationMin" type="number" min="0" step="0.5" value="${s.durationMin ?? ''}" placeholder="minutes">
       <input data-f="message" value="${esc(s.message || '')}" placeholder="Message on the stream countdown" title="Shown to viewers on the /countdown page" style="margin-top:4px">
@@ -713,7 +713,8 @@ function edRead() {
   draft.autoStart = !!$('edAuto')?.checked
 }
 $('edOuts').onchange = () => { edRead(); edRender() }
-$('editBtn').onclick = () => {
+$('editBtn').onclick = async () => {
+  await loadCamNames()
   draft = JSON.parse(JSON.stringify({ name: R.show.name, steps: R.show.steps, outputs: R.show.outputs, autoStart: R.show.autoStart }))
   $('tplSel').innerHTML = `<optgroup label="Templates">${R.show.templates.map((t) => `<option value="t:${esc(t)}">${esc(t)}</option>`).join('')}</optgroup>` +
     (R.show.savedShows?.length ? `<optgroup label="My shows">${R.show.savedShows.map((t) => `<option value="s:${esc(t)}">${esc(t)}</option>`).join('')}</optgroup>` : '')
@@ -757,7 +758,7 @@ es.addEventListener('room', (e) => render({ ...JSON.parse(e.data), control }))
 es.addEventListener('meters', (e) => meters(JSON.parse(e.data)))
 es.addEventListener('preview', (e) => previews(JSON.parse(e.data)))
 es.onerror = () => pill('pMixer', 'bad', 'App not reachable')
-refresh()
+refresh().then(() => loadCamNames())
 </script>
 </body>
 </html>

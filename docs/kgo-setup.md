@@ -82,3 +82,5 @@ Templates are never changed. **Save as…** in the editor asks for a name, refus
 **Changing how the countdown looks:** Pages menu, "Countdown look" (`/countdown-look`). Colours, title/timer/message sizes, alignment, font, show name on/off and a logo (PNG, JPG or SVG; big pictures are shrunk). Save updates OBS's browser source within a few seconds. Saved in `state/countdown-style.json`.
 
 **Starting the show:** the first step is shown as ready, not running. Its clock, its scene and its auto-started outputs begin only when you press **START SHOW** (the Next button before the show starts). Loading, editing or saving a show never starts a clock.
+
+**Starting a step's clock yourself:** tick "I start this step's clock myself" on a step. Pressing START SHOW (or Next) still runs the step (scene, outputs), but its time waits at the full length, and the viewer countdown shows no timer, until you press **Start clock** on the operator page. Use it for a pre-show holding step when the streams are up before you want the countdown to begin.

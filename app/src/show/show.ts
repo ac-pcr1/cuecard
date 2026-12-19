@@ -32,6 +32,8 @@ export type Step = {
   message?: string
   /** When this step's time runs out, stop all live outputs cleanly (a closing step). Needs durationMin. Can be cancelled by the operator. */
   stopAfter?: boolean
+  /** The step runs (scene, outputs) but its clock waits until the operator presses Start clock. */
+  holdClock?: boolean
 }
 export type Show = {
   name: string
@@ -100,6 +102,7 @@ export function validateShow(raw: any): Show {
       durationMin: Number.isFinite(+s.durationMin) && +s.durationMin > 0 ? Math.min(600, +s.durationMin) : undefined,
       message: clean(s.message, 200).trim() || undefined,
       stopAfter: s.stopAfter === true ? true : undefined,
+      holdClock: s.holdClock === true ? true : undefined,
     })),
   }
 }
@@ -112,6 +115,8 @@ export class ShowRunner extends EventEmitter<{ changed: [] }> {
   safeAt: number | null = null
   /** False until a step has been run: the first step is shown as ready, its clock not running, nothing fired. */
   started = false
+  /** False while a hold-clock step waits for Start clock. */
+  clockRunning = true
   lastFired: Fired[] = []
   /** The step run (index:start time) whose automatic stop has fired or was cancelled. */
   private stopHandled = ''
@@ -132,8 +137,17 @@ export class ShowRunner extends EventEmitter<{ changed: [] }> {
   /** When the current step will stop the outputs by itself, or null. */
   stopAt(): number | null {
     const s = this.show.steps[this.index]
-    if (!this.started || !s?.stopAfter || !s.durationMin || this.rehearsal || this.stopHandled === this.stopKey()) return null
+    if (!this.started || !this.clockRunning || !s?.stopAfter || !s.durationMin || this.rehearsal || this.stopHandled === this.stopKey()) return null
     return this.stepStartedAt + s.durationMin * 60000
+  }
+
+  /** Starts the current step's clock (for steps set to wait for the operator). */
+  startClock() {
+    if (!this.started || this.clockRunning) return
+    this.clockRunning = true
+    this.stepStartedAt = Date.now()
+    this.deps.log('step clock started')
+    this.emit('changed')
   }
 
   cancelStop() { this.stopHandled = this.stopKey(); this.deps.log('automatic stop cancelled'); this.emit('changed') }
@@ -188,7 +202,7 @@ export class ShowRunner extends EventEmitter<{ changed: [] }> {
     this.show = validateShow(show)
     const i = this.show.steps.findIndex((s) => s.id === keepId)
     if (i >= 0) this.index = i
-    else { this.index = 0; this.stepStartedAt = Date.now(); this.started = false }
+    else { this.index = 0; this.stepStartedAt = Date.now(); this.started = false; this.clockRunning = true }
     writeFileSync(join(this.dir, 'current.json'), JSON.stringify(this.show, null, 2))
     this.emit('changed')
   }
@@ -264,6 +278,7 @@ export class ShowRunner extends EventEmitter<{ changed: [] }> {
     if (!step) return { ok: false, reason: 'no such step' }
     this.index = i
     this.started = true
+    this.clockRunning = !step.holdClock
     this.stepStartedAt = Date.now()
     this.safeAt = null
     this.lastFired = await this.fire(step)
@@ -329,6 +344,7 @@ export class ShowRunner extends EventEmitter<{ changed: [] }> {
       steps: this.show.steps,
       index: this.index,
       started: this.started,
+      clockRunning: this.clockRunning,
       stepStartedAt: this.stepStartedAt,
       stopAt: this.stopAt(),
       rehearsal: this.rehearsal,

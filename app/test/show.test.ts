@@ -285,3 +285,15 @@ test('the show is not started until the first step is run: Next starts step 1, i
   assert.equal(runner.index, 1)
   assert.ok(calls.length >= 0)
 })
+
+test('a hold-clock step runs but its clock waits for Start clock', async () => {
+  const { runner } = setup()
+  runner.setShow({ name: 'T', steps: [{ id: 'a', title: 'Holding', durationMin: 20, holdClock: true, stopAfter: true }] } as never)
+  await runner.goTo(0)
+  assert.equal(runner.started, true)
+  assert.equal(runner.clockRunning, false)
+  assert.equal(runner.stopAt(), null)
+  runner.startClock()
+  assert.equal(runner.clockRunning, true)
+  assert.ok(runner.stopAt())
+})

@@ -259,6 +259,7 @@
         <div id="cdBig" class="tab">--:--</div>
         <div id="cdBar"><i></i></div>
         <div id="cdSub" class="muted"></div>
+        <div id="clockLine" style="display:none"><button class="ctl" id="clockStart" style="min-height:44px;width:100%;background:var(--ok);border-color:var(--ok);color:#fff;font-weight:700">Start clock</button></div>
         <div id="stopLine" style="display:none"><span id="stopTxt"></span> <button class="ctl" id="stopCancel" style="min-height:36px">Cancel</button></div>
       </div>
       <div id="whenNext" class="panel"></div>
@@ -531,7 +532,8 @@ function tick() {
   $('tod').textContent = new Date().toLocaleTimeString([], { hour:'2-digit', minute:'2-digit', second:'2-digit' })
   if (!R) return
   const sh = R.show, cur = sh.steps[sh.index]
-  const el = sh.started ? (Date.now() - sh.stepStartedAt) / 1000 : 0
+  const el = sh.started && sh.clockRunning ? (Date.now() - sh.stepStartedAt) / 1000 : 0
+  $('clockLine').style.display = sh.started && !sh.clockRunning ? '' : 'none'
   $('inStep').textContent = mmss(el)
   const cd = $('countdown')
   { const sl = $('stopLine')
@@ -552,7 +554,7 @@ function tick() {
     const cls = left < 0 ? 'over' : left < 60 ? 'close' : ''
     big.className = 'tab ' + cls; bar.className = cls
     bar.firstElementChild.style.width = Math.min(100, Math.max(0, el / dur * 100)) + '%'
-    $('cdLab').textContent = !sh.started ? 'Not started: press Start show' : left < 0 ? 'Over time' : 'Step time left'
+    $('cdLab').textContent = !sh.started ? 'Not started: press Start show' : !sh.clockRunning ? 'Clock waiting: press Start clock' : left < 0 ? 'Over time' : 'Step time left'
   } else { big.textContent = mmss(el); big.className = 'tab'; bar.className = ''; bar.firstElementChild.style.width = '0'; $('cdLab').textContent = 'In this step (no time set)' }
   const remain = Math.max(0, total - before - el)
   const ends = total ? new Date(Date.now() + remain * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : ''
@@ -618,6 +620,7 @@ $('rehBtn').onclick = () => post('/api/show/rehearsal/' + (R.show.rehearsal ? 'o
 $('autoBtn').onclick = () => post('/api/auto/' + (R.autoMix ? 'off' : 'on'))
 $('duckBtn').onclick = () => post('/api/assist/duck/' + (R.assist?.duck ? 'off' : 'on'))
 $('zoomLvBtn').onclick = () => post('/api/assist/zoom/' + (R.assist?.zoom ? 'off' : 'on'))
+$('clockStart').onclick = () => post('/api/show/start-clock')
 $('stopCancel').onclick = () => post('/api/show/cancel-stop')
 $('endShow').onclick = async () => {
   if (!control) return
@@ -684,6 +687,7 @@ function edRender() {
       <input data-f="profile" value="${esc(s.profile || '')}" placeholder="mix profile" style="margin-top:4px"></td>
     <td style="width:150px"><input data-f="durationMin" type="number" min="0" step="0.5" value="${s.durationMin ?? ''}" placeholder="minutes">
       <input data-f="message" value="${esc(s.message || '')}" placeholder="Message on the stream countdown" title="Shown to viewers on the /countdown page" style="margin-top:4px">
+      <label style="display:block;font-size:12px;margin-top:4px"><input type="checkbox" data-f="holdClock" ${s.holdClock ? 'checked' : ''} style="width:auto"> I start this step's clock myself</label>
       <label style="display:block;font-size:12px;margin-top:4px"><input type="checkbox" data-f="stopAfter" ${s.stopAfter ? 'checked' : ''} style="width:auto"> Stop all outputs when time is up</label>
       <input data-f="companion" value="${esc((s.companion || []).map((p) => `${p.page}/${p.row}/${p.col}`).join(', '))}" placeholder="Companion 1/0/1" style="margin-top:4px"></td>
     <td style="width:190px; font-size:12px">${R.mics.map((m) => `<label style="display:block">${esc(m.label)} <select data-pres="${m.ch}" style="width:auto"><option value="">(as is)</option>${[...new Set([...R.presenters, ...(s.presenters?.[m.ch] ? [s.presenters[m.ch]] : [])])].map((n) => `<option ${s.presenters?.[m.ch] === n ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></label>`).join('')}
@@ -698,6 +702,7 @@ function edRead() {
     s.title = v('title'); s.notes = v('notes') || undefined; s.scene = v('scene') || undefined; s.camera = v('camera') ? Number(v('camera')) : undefined; s.profile = v('profile') || undefined
     s.durationMin = v('durationMin') ? Number(v('durationMin')) : undefined
     s.message = v('message') || undefined; s.stopAfter = tr.querySelector('[data-f="stopAfter"]').checked || undefined
+    s.holdClock = tr.querySelector('[data-f="holdClock"]').checked || undefined
     s.companion = v('companion').split(/[,\s]+/).filter(Boolean).map((t) => t.split('/').map(Number)).filter((a) => a.length === 3 && a.every((n) => Number.isInteger(n) && n >= 0)).map(([page, row, col]) => ({ page, row, col }))
     s.needs = undefined // outputs are set for the whole show, not per step
     const pres = {}; tr.querySelectorAll('[data-pres]').forEach((x) => { if (x.value) pres[x.dataset.pres] = x.value }); s.presenters = Object.keys(pres).length ? pres : undefined

@@ -227,6 +227,15 @@
     #ros { max-height:none; }
   }
   body.cjoy #cHome { width:52px; height:48px; padding:0; font-size:14px; font-weight:700; } body.cjoy .cpad { text-align:center; margin:6px 0; }
+  .cmrow { display:block; } body.cjoy .cmrow { display:flex; gap:10px; align-items:flex-start; justify-content:center; }
+  body.cjoy .jcol { flex:none; } body.cjoy .kcol { display:grid; grid-template-columns:52px 52px; gap:6px 8px; align-content:start; margin-top:18px; }
+  body.cjoy .kcol .cpad, body.cjoy .kcol .keys { display:contents; }
+  body.cjoy .kcol .cpad button[data-cm], body.cjoy .kcol .cpad span { display:none; }
+  body.cjoy .kcol .keys > *:not(button):not(.kc) { display:none; }
+  body.cjoy .kcol .keys .kc:nth-of-type(4) { display:none; }
+  body.cjoy .kcol [data-cz="1"] { grid-area:1/1; } body.cjoy .kcol [data-cf="1"] { grid-area:1/2; } body.cjoy .kcol [data-cz="-1"] { grid-area:2/1; } body.cjoy .kcol [data-cf="-1"] { grid-area:2/2; }
+  body.cjoy .kcol .keys .kc:nth-of-type(2) { grid-area:3/1; } body.cjoy .kcol .keys .kc:nth-of-type(3) { grid-area:3/2; }
+  body.cjoy .kcol #cAf { grid-area:4/1; } body.cjoy .kcol #cHome { grid-area:4/2; }
 </style>
 </head>
 <body class="watch">
@@ -313,13 +322,13 @@
     <div id="tabCamera" class="pane" hidden>
       <div class="clive"><img id="cLive" alt=""><div id="cLiveMsg" class="muted">Live picture loads here</div></div>
       <div class="crow"><span class="pmode" id="cCtl" role="group" aria-label="Move control"><button data-ct="joy" class="on">Joystick</button><button data-ct="btn">Buttons</button></span></div>
-      <div id="cJoy"></div>
+      <div class="cmrow"><div class="jcol"><div id="cJoy"></div></div><div class="kcol">
       <div class="cpad">
         <span></span><button data-cm="0,1">&#9650;</button><span></span>
         <button data-cm="-1,0">&#9664;</button><button id="cHome">Home</button><button data-cm="1,0">&#9654;</button>
         <span></span><button data-cm="0,-1">&#9660;</button><span></span>
       </div>
-      <div class="keys"><button data-cz="1" title="Tele: zoom in" aria-label="Lens tele (zoom in)">T</button><button data-cf="1" title="Focus far" aria-label="Focus far">F</button><button id="cAf" title="Auto focus" aria-label="Auto focus" style="touch-action:manipulation;font-size:14px">AF</button><button data-cz="-1" title="Wide: zoom out" aria-label="Lens wide (zoom out)">W</button><button data-cf="-1" title="Focus near" aria-label="Focus near">N</button><span></span><span class="kc">lens</span><span class="kc">focus</span><span class="kc">auto</span></div>
+      <div class="keys"><button data-cz="1" title="Tele: zoom in" aria-label="Lens tele (zoom in)">T</button><button data-cf="1" title="Focus far" aria-label="Focus far">F</button><button id="cAf" title="Auto focus" aria-label="Auto focus" style="touch-action:manipulation;font-size:14px">AF</button><button data-cz="-1" title="Wide: zoom out" aria-label="Lens wide (zoom out)">W</button><button data-cf="-1" title="Focus near" aria-label="Focus near">N</button><span></span><span class="kc">lens</span><span class="kc">focus</span><span class="kc">auto</span></div></div></div>
       <div class="crow"><span class="muted" style="font-size:12px">Speed</span><input id="cSpeed" type="range" min="1" max="12" value="6" style="flex:1"></div>
       <div class="crow" style="justify-content:space-between"><span class="muted" style="font-size:12px">Presets</span><span class="pmode" id="cPm" role="group" aria-label="Preset action"><button data-pm="recall" class="on" aria-pressed="true">Recall</button><button data-pm="edit">Rename</button><button data-pm="save">Save</button><button data-pm="delete">Delete</button></span><input type="checkbox" id="cEdit" hidden><input type="checkbox" id="cDel" hidden><input type="checkbox" id="cSave" hidden></div>
       <div id="cPresets"></div>

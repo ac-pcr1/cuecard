@@ -54,6 +54,15 @@
   .posbar input { width:80px; }
   @media (max-width:700px) { main { grid-template-columns:1fr; } }
   body.joyOn #homeBtn { width:52px; height:48px; padding:0; font-size:14px; font-weight:700; } body.joyOn #pad { text-align:center; margin:6px 0; }
+  .cmrow { display:block; } body.joyOn .cmrow { display:flex; gap:10px; align-items:flex-start; justify-content:center; }
+  body.joyOn .jcol { flex:none; } body.joyOn .kcol { display:grid; grid-template-columns:52px 52px; gap:6px 8px; align-content:start; margin-top:18px; }
+  body.joyOn .kcol #pad, body.joyOn .kcol .keys { display:contents; }
+  body.joyOn .kcol #pad button[data-m], body.joyOn .kcol #pad span { display:none; }
+  body.joyOn .kcol .keys > *:not(button):not(.kc) { display:none; }
+  body.joyOn .kcol .keys .kc:nth-of-type(4) { display:none; }
+  body.joyOn .kcol [data-z="1"] { grid-area:1/1; } body.joyOn .kcol [data-f="1"] { grid-area:1/2; } body.joyOn .kcol [data-z="-1"] { grid-area:2/1; } body.joyOn .kcol [data-f="-1"] { grid-area:2/2; }
+  body.joyOn .kcol .keys .kc:nth-of-type(2) { grid-area:3/1; } body.joyOn .kcol .keys .kc:nth-of-type(3) { grid-area:3/2; }
+  body.joyOn .kcol #af { grid-area:4/1; } body.joyOn .kcol #homeBtn { grid-area:4/2; }
 </style>
 </head>
 <body>
@@ -70,13 +79,13 @@
     <h2>Move</h2>
     <div class="live"><img id="live" alt=""><div id="liveMsg" class="muted">Live picture from OBS loads here</div></div>
     <div class="row"><span class="pmode" role="group" aria-label="Move control"><button id="joyBtn" data-ct="joy" class="on">Joystick</button><button id="btnBtn" data-ct="btn">Buttons</button></span></div>
-    <div id="joy"></div>
+    <div class="cmrow"><div class="jcol"><div id="joy"></div></div><div class="kcol">
     <div class="pad" id="pad">
       <span></span><button data-m="0,1">&#9650;</button><span></span>
       <button data-m="-1,0">&#9664;</button><button id="homeBtn" style="touch-action:manipulation">Home</button><button data-m="1,0">&#9654;</button>
       <span></span><button data-m="0,-1">&#9660;</button><span></span>
     </div>
-    <div class="keys"><button data-z="1" title="Tele: zoom in" aria-label="Lens tele (zoom in)">T</button><button data-f="1" title="Focus far" aria-label="Focus far">F</button><button id="af" title="Auto focus" aria-label="Auto focus" style="touch-action:manipulation;font-size:14px">AF</button><button data-z="-1" title="Wide: zoom out" aria-label="Lens wide (zoom out)">W</button><button data-f="-1" title="Focus near" aria-label="Focus near">N</button><span></span><span class="kc">lens</span><span class="kc">focus</span><span class="kc">auto</span></div>
+    <div class="keys"><button data-z="1" title="Tele: zoom in" aria-label="Lens tele (zoom in)">T</button><button data-f="1" title="Focus far" aria-label="Focus far">F</button><button id="af" title="Auto focus" aria-label="Auto focus" style="touch-action:manipulation;font-size:14px">AF</button><button data-z="-1" title="Wide: zoom out" aria-label="Lens wide (zoom out)">W</button><button data-f="-1" title="Focus near" aria-label="Focus near">N</button><span></span><span class="kc">lens</span><span class="kc">focus</span><span class="kc">auto</span></div></div></div>
     <div class="row"><label for="speed" class="muted">Speed</label><input id="speed" type="range" min="1" max="12" value="6" style="flex:1"></div>
     <div id="msg"></div>
   </section>

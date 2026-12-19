@@ -67,3 +67,70 @@ test('ShureReceiver against the fake: connect, read, meters, mute, junk, drop', 
   assert.notEqual(rx.status, 'connected')
   } finally { rx.close(); fake.close() }
 })
+
+// ---- Task 2
+import { EventEmitter } from 'node:events'
+import { mkdtempSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { WirelessControl, createWirelessDrivers, type WirelessDriver, type WirelessChannel, type WirelessStatus } from '../src/wireless/wireless.js'
+import { loadRoom } from '../src/room/config.js'
+
+function stubRx(id: string, status: WirelessStatus = 'connected', batt: (number | null)[] = [4, 4]) {
+  const calls: string[] = []
+  const d = Object.assign(new EventEmitter(), {
+    id, status, channelCount: batt.length,
+    channels: (): WirelessChannel[] => batt.map((b, i) => ({ rx: id, ch: i + 1, name: `C${i + 1}`, muted: false, battBars: b, rfDbm: -40, audioDb: -30, antenna: 'A' })),
+    connect() { calls.push('connect') }, close() { calls.push('close') },
+    setMute: (ch: number, on: boolean) => (calls.push(`mute ${ch} ${on}`), { ok: true }),
+  }) as unknown as WirelessDriver
+  return { d, calls }
+}
+const wc = (drivers: WirelessDriver[], dryRun = false) => new WirelessControl(drivers, { dryRun, log: () => {} })
+
+test('mute: unknown receiver and bad channels refused; dry run sends nothing; live sends', () => {
+  const a = stubRx('rx1')
+  const c = wc([a.d])
+  assert.equal(c.mute('rx9', 1, true).ok, false)
+  assert.equal(c.mute('rx1', 1.5, true).ok, false)
+  assert.equal(c.mute('rx1', 'x' as any, true).ok, false)
+  assert.equal(c.mute('rx1', 0, true).ok, false)
+  assert.equal(c.mute('rx1', 3, true).ok, false)
+  assert.deepEqual(a.calls, [])
+  assert.deepEqual(wc([a.d], true).mute('rx1', 1, true), { ok: true, dryRun: true })
+  assert.deepEqual(a.calls, [])
+  assert.equal(c.mute('rx1', 2, true).ok, true)
+  assert.deepEqual(a.calls, ['mute 2 true'])
+})
+
+test('state().worst: none / ok / warn / bad', () => {
+  assert.equal(wc([]).state().worst, 'none')
+  assert.equal(wc([stubRx('a').d]).state().worst, 'ok')
+  assert.equal(wc([stubRx('a', 'connected', [4, 2]).d]).state().worst, 'warn')
+  assert.equal(wc([stubRx('a', 'connected', [4, 1]).d]).state().worst, 'bad')
+  assert.equal(wc([stubRx('a', 'down').d]).state().worst, 'bad')
+  assert.equal(wc([stubRx('a', 'connected', [null, 4]).d]).state().worst, 'ok', 'unknown battery is not alarming')
+  const s = wc([stubRx('a').d]).state()
+  assert.equal(s.receivers[0].id, 'a')
+  assert.equal(s.receivers[0].channels.length, 2)
+})
+
+test('wireless config defaults, env, bad ids dropped, unknown driver gives no drivers', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'wl-'))
+  const p = join(dir, 'room.json')
+  writeFileSync(p, '{}')
+  const d = loadRoom(p)
+  assert.deepEqual(d.wireless.receivers, [])
+  assert.equal(d.wireless.dryRun, true)
+  assert.equal(d.wireless.driver, 'shure-cmd')
+  process.env.WIRELESS_DRY_RUN = '0'
+  try { assert.equal(loadRoom(p).wireless.dryRun, false) } finally { delete process.env.WIRELESS_DRY_RUN }
+  writeFileSync(p, JSON.stringify({ wireless: { receivers: [{ id: 'rx1', label: 'Rack', host: '10.0.0.2' }, { id: 'a b', label: 'Bad', host: '10.0.0.3' }] } }))
+  const c = loadRoom(p)
+  assert.deepEqual(c.wireless.receivers.map((r) => r.id), ['rx1'])
+  assert.equal(c.wireless.receivers[0].port, 2202)
+  assert.equal(c.wireless.receivers[0].channels, 2)
+  assert.equal(createWirelessDrivers(c.wireless, () => {}).length, 1)
+  assert.deepEqual(createWirelessDrivers({ ...c.wireless, driver: 'nope' }, () => {}), [])
+  assert.equal(createWirelessDrivers({ ...c.wireless, receivers: [{ ...c.wireless.receivers[0], host: '' }] }, () => {}).length, 0)
+})

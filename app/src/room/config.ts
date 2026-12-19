@@ -5,6 +5,7 @@
 import { readFileSync, writeFileSync, renameSync } from 'node:fs'
 import { DEFAULT_LOUDNESS, type LoudnessConfig } from '../engine/loudness.js'
 
+export type ReceiverDef = { id: string; label: string; host: string; port: number; channels: number }
 export type OutputKind = 'virtualcam' | 'stream' | 'record' | 'manual'
 export type OutputDef = { id: string; label: string; kind: OutputKind; note?: string }
 export type CompanionPress = { page: number; row: number; col: number }
@@ -17,6 +18,8 @@ export type RoomConfig = {
   companion: { url: string }
   /** Camera: obsSource drives the on-air light; the rest picks and addresses the control driver. */
   camera: { obsSource: string; label: string; driver: string; host: string; port: number; presets: number; dryRun: boolean }
+  /** Wireless-mic receivers, one entry each. driver picks the implementation. */
+  wireless: { driver: string; dryRun: boolean; receivers: ReceiverDef[] }
   outputs: OutputDef[]
   panic: { obsScene?: string; muteMics: string[]; autoMixOff: boolean; companion: CompanionPress[] }
   /** Approximate stream loudness from the mixer's master meter (see engine/loudness.ts). */
@@ -37,10 +40,21 @@ export const DEFAULT_ROOM: RoomConfig = {
   obs: { url: 'ws://127.0.0.1:4455', password: '' },
   companion: { url: '' },
   camera: { obsSource: 'Camera', label: 'Camera', driver: 'visca-ip', host: '', port: 5678, presets: 16, dryRun: true },
+  wireless: { driver: 'shure-cmd', dryRun: true, receivers: [] },
   outputs: [],
   panic: { obsScene: 'Safe', muteMics: [], autoMixOff: true, companion: [] },
   loudness: DEFAULT_LOUDNESS,
   control: { remote: false, pin: '', allowFrom: [] },
+}
+
+function normalizeWireless(raw: Partial<RoomConfig['wireless']> | undefined): RoomConfig['wireless'] {
+  const d = DEFAULT_ROOM.wireless
+  const receivers: ReceiverDef[] = []
+  for (const r of Array.isArray(raw?.receivers) ? raw!.receivers : []) {
+    if (!r || typeof r.id !== 'string' || !/^[a-z0-9_-]{1,20}$/i.test(r.id)) { console.error(`room config: wireless receiver id ${JSON.stringify(r?.id)} is not allowed (letters, digits, - and _); skipped`); continue }
+    receivers.push({ id: r.id, label: String(r.label ?? r.id).slice(0, 60), host: String(r.host ?? '').trim(), port: Number(r.port) || 2202, channels: Math.min(8, Math.max(1, Number(r.channels) || 2)) })
+  }
+  return { driver: raw?.driver ?? d.driver, dryRun: raw?.dryRun ?? d.dryRun, receivers }
 }
 
 export function loadRoom(path: string): RoomConfig {
@@ -57,12 +71,14 @@ export function loadRoom(path: string): RoomConfig {
     obs: { ...DEFAULT_ROOM.obs, ...raw.obs },
     companion: { ...DEFAULT_ROOM.companion, ...raw.companion },
     camera: { ...DEFAULT_ROOM.camera, ...raw.camera },
+    wireless: normalizeWireless(raw.wireless),
     panic: { ...DEFAULT_ROOM.panic, ...raw.panic },
     loudness: { ...DEFAULT_ROOM.loudness, ...raw.loudness },
     control: { ...DEFAULT_ROOM.control, ...raw.control },
   }
   if (process.env.DLZ_HOST) c.dlz.host = process.env.DLZ_HOST
   if (process.env.DLZ_PORT) c.dlz.port = Number(process.env.DLZ_PORT)
+  if (process.env.WIRELESS_DRY_RUN === '0') c.wireless.dryRun = false
   if (process.env.CAMERA_HOST) c.camera.host = process.env.CAMERA_HOST
   if (process.env.CAMERA_PORT) c.camera.port = Number(process.env.CAMERA_PORT)
   if (process.env.CAMERA_DRY_RUN === '0') c.camera.dryRun = false

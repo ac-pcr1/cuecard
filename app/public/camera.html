@@ -5,6 +5,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Camera</title>
 <style>
+  .pmode { display:inline-flex; border:1px solid var(--line); border-radius:999px; overflow:hidden; text-transform:none; letter-spacing:0; }
+  .pmode button { border:0; border-radius:0; background:var(--panel2); color:var(--muted); padding:4px 12px; font-size:13px; }
+  .pmode button.on { background:var(--accent); color:#fff; font-weight:700; }
+  .pmode button[data-pm=delete].on { background:var(--bad,#c0392b); }
+
   :root { --bg:#101214; --panel:#1a1d21; --panel2:#23272c; --line:#33383f; --text:#e8eaed; --muted:#8b939c;
     --ok:#2ea85f; --warn:#e0a000; --bad:#d9443a; --accent:#3b82f6; }
   * { box-sizing:border-box; }
@@ -69,7 +74,7 @@
     <div id="msg"></div>
   </section>
   <section class="panel">
-    <h2 style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px 12px">Presets <span style="display:flex;flex-wrap:wrap;gap:0 12px;text-transform:none;letter-spacing:0"><label><input type="checkbox" id="editMode"> Rename / new picture</label> &nbsp; <label><input type="checkbox" id="delMode"> Delete</label> &nbsp; <label><input type="checkbox" id="saveMode"> Save mode</label></span></h2>
+    <h2 style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px 12px">Presets <span class="pmode" role="group" aria-label="Preset action"><button data-pm="recall" class="on" aria-pressed="true">Recall</button><button data-pm="edit">Rename</button><button data-pm="save">Save</button><button data-pm="delete">Delete</button></span><input type="checkbox" id="editMode" hidden><input type="checkbox" id="delMode" hidden><input type="checkbox" id="saveMode" hidden></h2>
     <div class="presets" id="presets"></div>
     <p class="muted" id="hint" style="font-size:13px">Tap a preset to recall it. Turn on Save mode to store the current view into a preset (it asks first).</p>
   </section>
@@ -160,9 +165,13 @@ document.querySelectorAll('[data-f]').forEach((b) => { const dir = Number(b.data
 for (const ev of ['blur', 'visibilitychange']) addEventListener(ev, () => { if (holder) holder.btn.dispatchEvent(new Event('pointercancel')) })
 $('homeBtn').onclick = async () => say(await post('/api/camera/home'), 'Home')
 $('af').onclick = async () => say(await post('/api/camera/autofocus/on'), 'Auto focus on')
-$('delMode').onchange = () => { if ($('delMode').checked) { $('saveMode').checked = false; $('editMode').checked = false; $('presets').classList.remove('saving') } }
-$('saveMode').onchange = () => { if ($('saveMode').checked) { $('editMode').checked = false; $('delMode').checked = false }; $('presets').classList.toggle('saving', $('saveMode').checked) }
-$('editMode').onchange = () => { if ($('editMode').checked) { $('saveMode').checked = false; $('delMode').checked = false; $('presets').classList.remove('saving') } }
+function setPM(m) {
+  $('editMode').checked = m === 'edit'; $('delMode').checked = m === 'delete'; $('saveMode').checked = m === 'save'
+  $('presets').classList.toggle('saving', m === 'save')
+  document.querySelectorAll('.pmode button').forEach((b) => { const on = b.dataset.pm === m; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on) })
+}
+document.querySelectorAll('.pmode button').forEach((b) => b.onclick = () => setPM(b.dataset.pm))
+$('presets').addEventListener('click', (e) => { if (e.target.closest('[data-p]')) setTimeout(() => setPM('recall'), 0) })
 $('presets').addEventListener('click', async (e) => {
   const n = Number(e.target.dataset?.p)
   if (!n) return

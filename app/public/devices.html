@@ -134,9 +134,13 @@ $('save').onclick = async () => {
   if ($('f_obs')) body.obsUrl = val('obs')
   if ($('f_companion')) body.companionUrl = val('companion')
   const r = await post('/api/devices/save', body)
-  $('saveRes').className = 'res ' + (r.ok ? 'ok' : 'no')
-  $('saveRes').textContent = r.ok ? 'Saved. Restart the app to apply.' : (r.reason || 'Not saved')
+  $('saveRes').className = 'res ' + (r.ok ? 'ok' : 'no'); $('saveRes').style.color = ''
+  if (r.ok) { dirty = false; $('saveRes').innerHTML = 'Saved, <b>not applied yet</b>. Restart the app: <code style="user-select:all">docker compose up -d --force-recreate</code>' }
+  else $('saveRes').textContent = r.reason || 'Not saved'
 }
+let dirty = false
+document.addEventListener('input', (e) => { if (!e.target.closest('.edit')) return; dirty = true; $('saveRes').className = 'res'; $('saveRes').style.color = '#f0c36d'; $('saveRes').textContent = 'Unsaved changes' })
+addEventListener('beforeunload', (e) => { if (dirty) e.preventDefault() })
 $('modeBtn').onclick = async () => { await post('/api/mode/' + (mode === 'advanced' ? 'simple' : 'advanced')); refresh() }
 new EventSource('/api/events').addEventListener('room', (e) => { const r = JSON.parse(e.data); mode = r.mode; render(r.devices) })
 refresh(); setInterval(refresh, 3000)

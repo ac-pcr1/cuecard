@@ -6,6 +6,11 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <title>Room control</title>
 <style>
+  .pmode { display:inline-flex; border:1px solid var(--line); border-radius:999px; overflow:hidden; text-transform:none; letter-spacing:0; }
+  .pmode button { border:0; border-radius:0; background:var(--panel2); color:var(--muted); padding:4px 12px; font-size:13px; }
+  .pmode button.on { background:var(--accent); color:#fff; font-weight:700; }
+  .pmode button[data-pm=delete].on { background:var(--bad,#c0392b); }
+
   :root {
     --bg:#101214; --panel:#1a1d21; --panel2:#23272c; --line:#33383f; --text:#e8eaed; --muted:#8b939c;
     --ok:#2ea85f; --warn:#e0a000; --bad:#d9443a; --accent:#3b82f6; --live:#e5322d;
@@ -27,6 +32,9 @@
 
   /* status strip */
   #status { grid-area:status; display:flex; gap:4px; align-items:center; flex-wrap:wrap; padding:5px 8px; }
+  #pillRow { display:contents; }
+  #pillRow.min .pill:not(.warn):not(.bad):not(.live) { display:none; }
+  #health { cursor:pointer; color:inherit; }
   .pill { display:inline-flex; align-items:center; gap:6px; padding:3px 8px; border-radius:999px; background:var(--panel2); border:1px solid var(--line); font-size:12px; white-space:nowrap; }
   .dot { width:9px; height:9px; border-radius:50%; background:var(--muted); flex:none; }
   .ok .dot { background:var(--ok); } .warn .dot { background:var(--warn); } .bad .dot { background:var(--bad); } .live .dot { background:var(--live); box-shadow:0 0 6px var(--live); }
@@ -215,12 +223,15 @@
 <body class="watch">
 <div id="layout">
   <header id="status" class="panel">
+    <button id="health" class="pill" aria-expanded="false" title="Tap to show or hide the detail"><span class="dot"></span><span id="healthTxt">Checking…</span></button>
+    <span id="pillRow" class="min">
     <span id="pMixer" class="pill"><span class="dot"></span><span>Mixer</span></span>
     <span id="pObs" class="pill"><span class="dot"></span><span>OBS</span></span>
     <span id="pWl" class="pill" hidden><span class="dot"></span><span>Wireless</span></span>
     <span id="pCam" class="pill"><span class="dot"></span><span>Camera</span></span>
     <span id="pZoom" class="pill"><span class="dot"></span><span>Zoom</span></span>
     <span id="pLoud" class="pill advOnly" title="Approximate program loudness from the mixer's master meter (no K-weighting). Tap to reset the integrated value."><span class="dot"></span><span>Loudness --</span></span>
+    </span>
     <span id="tagDry" class="tag dry" hidden>MIXER DRY RUN</span>
     <span id="tagReh" class="tag reh" hidden>REHEARSAL</span>
     <span id="tagMode" class="tag watch">WATCH ONLY</span>
@@ -254,8 +265,9 @@
   </section>
 
   <main id="center">
+    <div id="obsBanner" class="panel" hidden style="padding:8px 12px;border-color:var(--bad,#c0392b)">OBS is not connected, so there are no pictures and scenes will not switch. <a href="/devices" style="color:var(--accent)">Open Devices</a></div>
     <div id="previews">
-      <div class="pv prog"><img id="imgProg" alt=""><div class="none" id="noProg">OBS not connected</div><div class="lbl" id="lblProg">PROGRAM</div></div>
+      <div class="pv prog"><img id="imgProg" alt=""><div class="none" id="noProg">No picture</div><div class="lbl" id="lblProg">PROGRAM</div></div>
       <div class="pv next"><img id="imgNext" alt=""><div class="none" id="noNext">No next scene</div><div class="lbl" id="lblNext">NEXT</div></div>
     </div>
     <div id="info">
@@ -264,14 +276,7 @@
         <div id="notes" class="muted"></div>
         <div id="fired"></div>
       </div>
-      <div id="clocks" class="panel">
-        <span class="k">In step</span><span class="v tab" id="inStep">0:00</span>
-        <span class="k">Presenter</span><span class="v tab" id="countdown">--</span>
-      </div>
     </div>
-    <div id="checks" class="panel"></div>
-    <div id="outputs"></div>
-    <div id="endRow" style="display:none"><button class="ctl" id="endShow" style="width:100%">End show: stop all live outputs</button></div>
     <div id="upnext">
       <div id="cdCard" class="panel">
         <div class="k" id="cdLab">Step time left</div>
@@ -283,6 +288,9 @@
       </div>
       <div id="whenNext" class="panel"></div>
     </div>
+    <div id="checks" class="panel"></div>
+    <div id="outputs"></div>
+    <div id="endRow" style="display:none"><button class="ctl" id="endShow" style="width:100%">End show: stop all live outputs</button></div>
   </main>
 
   <aside id="mics" class="panel">
@@ -290,8 +298,8 @@
     <div id="tabMics" class="pane">
     <div class="head"><h2>Mics</h2><button id="micChkBtn" class="ctl linkBtn advOnly" title="Guided level check, one mic at a time, before the show">Mic check…</button></div>
     <div id="micList"></div>
-    <div id="autoRow" class="advOnly"><button id="autoBtn" class="ctl" style="flex:1">Auto-mix off</button><a href="/mix" class="muted" style="font-size:12px">detail</a></div>
-    <div class="assistRow advOnly"><button id="duckBtn" class="ctl" title="Walk-in music dips while any mic is open, comes back after">Duck music</button><button id="zoomLvBtn" class="ctl" title="Keeps the far-end guests at a steady level">Level Zoom</button></div>
+    <div id="autoRow" class="advOnly"><button id="autoBtn" class="ctl" style="flex:1">Turn on auto-mix</button><a href="/mix" class="muted" style="font-size:12px">detail</a></div>
+    <div class="assistRow advOnly"><button id="duckBtn" class="ctl" title="Walk-in music dips while any mic is open, comes back after">Turn on music ducking</button><button id="zoomLvBtn" class="ctl" title="Keeps the far-end guests at a steady level">Level Zoom</button></div>
       </div>
     <div id="tabCamera" class="pane" hidden>
       <div class="clive"><img id="cLive" alt=""><div id="cLiveMsg" class="muted">Live picture loads here</div></div>
@@ -303,7 +311,7 @@
       <div class="crow"><button data-cz="1">Zoom +</button><button data-cz="-1">Zoom &minus;</button></div>
       <div class="crow"><button data-cf="-1">Focus near</button><button data-cf="1">Focus far</button><button id="cAf">Auto</button></div>
       <div class="crow"><span class="muted" style="font-size:12px">Speed</span><input id="cSpeed" type="range" min="1" max="12" value="6" style="flex:1"></div>
-      <div class="crow" style="justify-content:space-between"><span class="muted" style="font-size:12px">Presets</span><span style="font-size:12px"><label><input type="checkbox" id="cEdit" style="width:auto"> Rename</label> &nbsp; <label><input type="checkbox" id="cDel" style="width:auto"> Delete</label> &nbsp; <label><input type="checkbox" id="cSave" style="width:auto"> Save mode</label></span></div>
+      <div class="crow" style="justify-content:space-between"><span class="muted" style="font-size:12px">Presets</span><span class="pmode" role="group" aria-label="Preset action"><button data-pm="recall" class="on" aria-pressed="true">Recall</button><button data-pm="edit">Rename</button><button data-pm="save">Save</button><button data-pm="delete">Delete</button></span><input type="checkbox" id="cEdit" hidden><input type="checkbox" id="cDel" hidden><input type="checkbox" id="cSave" hidden></div>
       <div id="cPresets"></div>
       <div class="crow"><span id="cMsg" class="muted" style="font-size:12px;flex:1"></span><a href="/camera" class="muted" style="font-size:12px">all camera settings &#9654;</a></div>
     </div>
@@ -315,7 +323,7 @@
     <button id="backBtn" class="ctl">◀ Back</button>
     <button id="nextBtn"><span class="light" id="nextLight"></span><span><span class="lt" id="nextLt">NEXT</span><br><span id="nextTitle">-</span></span></button>
   </div>
-  <button id="safeBtn">SAFE</button>
+  <button id="safeBtn" title="Mutes the mics and switches to the safe scene">SAFE</button>
 </div>
 
 <div id="editor"><div class="box">
@@ -404,9 +412,13 @@ document.querySelectorAll('[data-cf]').forEach((b) => { const dir = Number(b.dat
   camHold(b, () => post('/api/camera/focus', { dir }), () => post('/api/camera/focus', { dir: 0 })) })
 $('cHome').onclick = async () => csay(await post('/api/camera/home'), 'Home')
 $('cAf').onclick = async () => csay(await post('/api/camera/autofocus/on'), 'Auto focus on')
-$('cDel').onchange = () => { if ($('cDel').checked) { $('cSave').checked = false; $('cEdit').checked = false; $('cPresets').classList.remove('saving') } }
-$('cSave').onchange = () => { if ($('cSave').checked) { $('cEdit').checked = false; $('cDel').checked = false }; $('cPresets').classList.toggle('saving', $('cSave').checked) }
-$('cEdit').onchange = () => { if ($('cEdit').checked) { $('cSave').checked = false; $('cDel').checked = false; $('cPresets').classList.remove('saving') } }
+function setPM(m) {
+  $('cEdit').checked = m === 'edit'; $('cDel').checked = m === 'delete'; $('cSave').checked = m === 'save'
+  $('cPresets').classList.toggle('saving', m === 'save')
+  document.querySelectorAll('.pmode button').forEach((b) => { const on = b.dataset.pm === m; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on) })
+}
+document.querySelectorAll('.pmode button').forEach((b) => b.onclick = () => setPM(b.dataset.pm))
+$('cPresets').addEventListener('click', (e) => { if (e.target.closest('button[data-cp]')) setTimeout(() => setPM('recall'), 0) })
 $('cPresets').addEventListener('click', async (e) => {
   const n = Number(e.target.closest('button')?.dataset.cp); if (!n) return
   if ($('cDel').checked) {
@@ -441,6 +453,7 @@ $('wlList').addEventListener('click', async (e) => {
   await post(`/api/wireless/${b.dataset.wrx}/${b.dataset.wch}/mute/${b.dataset.wm === 'true' ? 'off' : 'on'}`)
 })
 document.querySelectorAll('#modeSeg button').forEach((b) => b.onclick = () => post('/api/mode/' + b.dataset.mode))
+$('health').onclick = () => { const h = $('health'); if (h.dataset.open) delete h.dataset.open; else h.dataset.open = '1'; h.setAttribute('aria-expanded', !!h.dataset.open); $('pillRow').classList.toggle('min', !h.dataset.open) }
 $('menuBtn').onclick = (e) => { e.stopPropagation(); $('menu').hidden = !$('menu').hidden }
 document.addEventListener('click', () => { $('menu').hidden = true })
 function pill(id, cls, text) { const e = $(id); e.className = 'pill ' + cls; e.lastElementChild.textContent = text }
@@ -464,6 +477,11 @@ function render(r) {
   const zoom = r.outputs.find((o) => o.id === 'zoom')
   if (zoom) pill('pZoom', zoom.state === 'live' ? 'live' : zoom.state === 'off' ? '' : 'bad', 'Zoom ' + (zoom.state === 'live' ? 'LIVE' : zoom.state))
   $('pZoom').hidden = !zoom
+  { const ps = ['pMixer','pObs','pWl','pCam','pZoom'].map($).filter((e) => !e.hidden)
+    const bad = ps.filter((e) => e.classList.contains('bad')).length, warn = ps.filter((e) => e.classList.contains('warn')).length
+    const h = $('health'); h.className = 'pill ' + (bad ? 'bad' : warn ? 'warn' : 'ok')
+    $('healthTxt').textContent = bad ? bad + ' problem' + (bad > 1 ? 's' : '') : warn ? warn + ' to check' : 'All systems OK'
+    $('pillRow').classList.toggle('min', !$('health').dataset.open) }
   $('tagDry').hidden = !r.mixer.dryRun
   $('tagReh').hidden = !r.show.rehearsal
   $('rehBtn').textContent = r.show.rehearsal ? 'End rehearsal' : 'Rehearse'
@@ -526,9 +544,9 @@ function render(r) {
     if (b) { b.classList.toggle('muted', m.muted); b.textContent = m.muted ? 'MUTED' : 'Mute'; b.dataset.on = m.muted ? 0 : 1 }
   }
   // assists
-  $('duckBtn').classList.toggle('on', !!r.assist?.duck); $('duckBtn').textContent = 'Duck music ' + (r.assist?.duck ? 'ON' : 'off')
+  $('duckBtn').classList.toggle('on', !!r.assist?.duck); $('duckBtn').textContent = r.assist?.duck ? 'Duck music: ON (tap to stop)' : 'Turn on music ducking'
   $('duckBtn').disabled = !r.assist?.beds?.length; if (!r.assist?.beds?.length) $('duckBtn').title = 'No music channel set in the mix profile (beds)'
-  $('zoomLvBtn').classList.toggle('on', !!r.assist?.zoom); $('zoomLvBtn').textContent = 'Level Zoom ' + (r.assist?.zoom ? 'ON' : 'off')
+  $('zoomLvBtn').classList.toggle('on', !!r.assist?.zoom); $('zoomLvBtn').textContent = r.assist?.zoom ? 'Level Zoom: ON (tap to stop)' : 'Turn on Zoom levelling'
   $('zoomLvBtn').title = 'Keeps the far-end guests (channel ' + (r.assist?.zoomCh || '?') + ') at a steady level'
   // loudness
   const L = r.loudness
@@ -538,7 +556,7 @@ function render(r) {
     $('pLoud').title = `Approximate, from the mixer's master meter (no K-weighting).\nShort-term ${fmt(L.shortTerm)}, integrated ${fmt(L.integrated)}, target ${L.target} ±${L.tolerance}.\nTap to reset the integrated value.`
   }
   renderMicCheck(r.micCheck)
-  $('autoBtn').textContent = 'Auto-mix ' + (r.autoMix ? 'ON' : 'off')
+  $('autoBtn').textContent = r.autoMix ? 'Auto-mix: ON (tap to stop)' : 'Turn on auto-mix'
   $('autoBtn').classList.toggle('on', r.autoMix)
   $('ver').textContent = r.version ? 'v' + r.version : ''
   setControl(r.control ?? control)
@@ -559,16 +577,9 @@ function tick() {
   const sh = R.show, cur = sh.steps[sh.index]
   const el = sh.started && sh.clockRunning ? (Date.now() - sh.stepStartedAt) / 1000 : 0
   $('clockLine').style.display = sh.started && !sh.clockRunning ? '' : 'none'
-  $('inStep').textContent = mmss(el)
-  const cd = $('countdown')
   { const sl = $('stopLine')
     if (sh.stopAt) { sl.style.display = ''; $('stopTxt').textContent = 'Live outputs stop automatically in ' + mmss(Math.max(0, (sh.stopAt - Date.now()) / 1000)) }
     else sl.style.display = 'none' }
-  if (cur?.durationMin) {
-    const left = cur.durationMin * 60 - el
-    cd.textContent = (left < 0 ? '+' : '') + mmss(left)
-    cd.className = 'v tab ' + (left < 0 ? 'over' : left < 60 ? 'close' : '')
-  } else { cd.textContent = '--'; cd.className = 'v tab' }
   // big countdown card
   const big = $('cdBig'), bar = $('cdBar')
   const total = sh.steps.reduce((a, s) => a + (s.durationMin || 0) * 60, 0)
@@ -607,11 +618,12 @@ function previews(p) {
   const show = (img, none, lbl, part, tag, empty) => {
     $(lbl).textContent = tag + (part.scene ? ' · ' + part.scene : '')
     if (part.image) { $(img).src = part.image; $(img).hidden = false; $(none).hidden = true }
-    else { $(img).hidden = true; $(none).hidden = false; $(none).innerHTML = '<span>' + esc(empty) + (empty === 'OBS not connected' ? '<br><a href="/devices" style="color:var(--accent)">Open Devices</a>' : '') + '</span>' }
+    else { $(img).hidden = true; $(none).hidden = false; $(none).innerHTML = '<span>' + esc(empty) + '' + '</span>' }
   }
   const obsUp = R?.obs.status === 'connected'
-  show('imgProg', 'noProg', 'lblProg', p.program, 'PROGRAM', obsUp ? 'No picture' : 'OBS not connected')
-  show('imgNext', 'noNext', 'lblNext', p.next, 'NEXT', !obsUp ? 'OBS not connected' : p.next.scene ? 'No picture' : 'Next step has no scene')
+  $('obsBanner').hidden = obsUp
+  show('imgProg', 'noProg', 'lblProg', p.program, 'PROGRAM', obsUp ? 'No picture' : 'No picture')
+  show('imgNext', 'noNext', 'lblNext', p.next, 'NEXT', !obsUp ? 'No picture' : p.next.scene ? 'No picture' : 'Next step has no scene')
 }
 
 // ---- actions --------------------------------------------------------------

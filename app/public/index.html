@@ -26,14 +26,15 @@
   .panel { background:var(--panel); border:1px solid var(--line); border-radius:10px; min-height:0; }
 
   /* status strip */
-  #status { grid-area:status; display:flex; gap:6px; align-items:center; flex-wrap:wrap; padding:6px 8px; }
-  .pill { display:inline-flex; align-items:center; gap:6px; padding:4px 10px; border-radius:999px; background:var(--panel2); border:1px solid var(--line); font-size:13px; white-space:nowrap; }
+  #status { grid-area:status; display:flex; gap:4px; align-items:center; flex-wrap:wrap; padding:5px 8px; }
+  .pill { display:inline-flex; align-items:center; gap:6px; padding:3px 8px; border-radius:999px; background:var(--panel2); border:1px solid var(--line); font-size:12px; white-space:nowrap; }
   .dot { width:9px; height:9px; border-radius:50%; background:var(--muted); flex:none; }
   .ok .dot { background:var(--ok); } .warn .dot { background:var(--warn); } .bad .dot { background:var(--bad); } .live .dot { background:var(--live); box-shadow:0 0 6px var(--live); }
-  .tag { font-size:12px; font-weight:700; letter-spacing:.04em; padding:3px 8px; border-radius:6px; }
+  .tag { font-size:11px; font-weight:700; letter-spacing:.03em; padding:3px 6px; border-radius:6px; }
   .tag.dry { background:#5a4500; color:#ffd666; } .tag.reh { background:#1e3a8a; color:#bfd4ff; } .tag.watch { background:#3a3f46; color:#cfd6de; } .tag.ctl { background:#14532d; color:#a7f3c6; }
   #talker { font-weight:600; }
   body:not(.adv) .advOnly { display:none !important; }
+  @media (max-width:1500px) { #ver { display:none; } #status .pill { padding:3px 7px; } #tod { font-size:15px; } }
   body.adv #layout { grid-template-columns: minmax(200px, 19%) 1fr minmax(280px, 25%); }
   .seg { display:inline-flex; border:1px solid var(--line); border-radius:999px; overflow:hidden; margin-left:auto; }
   .seg button { border:0; border-radius:0; background:var(--panel2); color:var(--muted); padding:4px 12px; font-size:13px; min-height:0; }
@@ -43,7 +44,7 @@
   #menu a { display:flex; justify-content:space-between; gap:12px; padding:8px 10px; border-radius:6px; color:inherit; text-decoration:none; }
   #menu a:hover { background:var(--panel2); }
   #menu small { color:var(--muted); }
-  #tod { margin-left:4px; font-size:20px; font-weight:600; }
+  #tod { margin-left:4px; font-size:17px; font-weight:600; }
 
   /* run of show */
   #ros { grid-area:ros; display:flex; flex-direction:column; overflow:hidden; }
@@ -78,6 +79,16 @@
   #clocks .k { color:var(--muted); font-size:12px; text-transform:uppercase; letter-spacing:.05em; }
   #clocks .v { font-size:22px; font-weight:700; text-align:right; }
   #countdown.over { color:var(--bad); } #countdown.close { color:var(--warn); }
+  #upnext { display:grid; grid-template-columns: minmax(180px, 1fr) 2fr; gap:8px; }
+  #cdCard { padding:12px; display:flex; flex-direction:column; gap:6px; }
+  #cdCard .k { color:var(--muted); font-size:12px; text-transform:uppercase; letter-spacing:.05em; }
+  #cdBig { font-size:44px; font-weight:800; line-height:1; } #cdBig.over { color:var(--bad); } #cdBig.close { color:var(--warn); }
+  #cdBar { height:6px; background:#0006; border-radius:3px; overflow:hidden; } #cdBar i { display:block; height:100%; width:0; background:var(--ok); transition:width .5s linear; }
+  #cdBar.close i { background:var(--warn); } #cdBar.over i { background:var(--bad); }
+  #whenNext { padding:12px; }
+  #whenNext h3 { margin:0 0 8px; font-size:12px; text-transform:uppercase; letter-spacing:.05em; color:var(--muted); font-weight:600; }
+  #whenNext ul { list-style:none; margin:0; padding:0; display:grid; grid-template-columns:repeat(auto-fill, minmax(200px, 1fr)); gap:6px 14px; font-size:14px; }
+  #whenNext li .t { display:block; font-size:11px; color:var(--muted); text-transform:uppercase; letter-spacing:.04em; }
   #checks { padding:8px 10px; font-size:13px; }
   #checks span { margin-right:12px; white-space:nowrap; }
   #outputs { display:grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap:8px; }
@@ -100,6 +111,10 @@
   #cPresets { display:grid; grid-template-columns:repeat(4, 1fr); gap:6px; } #cPresets button { height:46px; font-size:15px; padding:0; }
   #cPresets button.on { background:#1e3a8a; border-color:var(--accent); } #cPresets.saving button { border-color:var(--warn); }
   #cPresets small { display:block; font-size:10px; color:var(--muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; padding:0 2px; }
+  #micStrip { flex:none; border-top:1px solid var(--line); padding:6px 8px; display:grid; gap:4px; } #micStrip[hidden] { display:none; }
+  .ms { display:grid; grid-template-columns:70px 1fr 54px; gap:6px; align-items:center; font-size:12px; }
+  .ms .mt { height:8px; background:#0006; border:1px solid var(--line); border-radius:4px; overflow:hidden; } .ms .bar { height:100%; width:0; background:linear-gradient(to right, var(--ok) 70%, var(--warn) 88%, var(--bad)); transition:width 80ms linear; }
+  .ms.talk .lb { color:#7ee2a6; font-weight:700; } .ms button { padding:2px 0; font-size:11px; } .ms button.muted { background:var(--bad); border-color:var(--bad); color:#fff; }
   .wch { display:grid; grid-template-columns:1fr auto auto; gap:4px 10px; align-items:center; padding:8px 0; border-bottom:1px solid var(--line); font-size:13px; }
   .wch .b { letter-spacing:2px; } .wch .b.low { color:var(--bad); } .wch .b.mid { color:var(--warn); }
   #micList { flex:1; display:flex; gap:8px; padding:8px; justify-content:space-around; min-height:0; }
@@ -183,7 +198,7 @@
     <button id="unlockBtn" hidden>Unlock</button>
     <span class="pill" id="pTalker"><span class="dot"></span><span id="talker">No one talking</span></span>
     <span id="tod" class="tab">--:--:--</span>
-    <span id="ver" class="muted advOnly" style="font-size:11px"></span>
+    <span id="ver" class="muted advOnly" style="font-size:10px"></span>
     <span id="modeSeg" class="seg" title="Simple: just run the show. Advanced: adds the control pages and setup tools.">
       <button id="mSimple" data-mode="simple">Simple</button><button id="mAdv" data-mode="advanced">Advanced</button>
     </span>
@@ -226,6 +241,15 @@
     </div>
     <div id="checks" class="panel"></div>
     <div id="outputs"></div>
+    <div id="upnext">
+      <div id="cdCard" class="panel">
+        <div class="k" id="cdLab">Step time left</div>
+        <div id="cdBig" class="tab">--:--</div>
+        <div id="cdBar"><i></i></div>
+        <div id="cdSub" class="muted"></div>
+      </div>
+      <div id="whenNext" class="panel"></div>
+    </div>
   </main>
 
   <aside id="mics" class="panel">
@@ -249,6 +273,7 @@
       <div id="cPresets"></div>
       <div class="crow"><span id="cMsg" class="muted" style="font-size:12px;flex:1"></span><a href="/camera" class="muted" style="font-size:12px">all camera settings &#9654;</a></div>
     </div>
+    <div id="micStrip" class="advOnly" hidden></div>
     <div id="tabWireless" class="pane" hidden><div id="wlList"></div><div class="crow"><a href="/wireless" class="muted" style="font-size:12px;margin-left:auto">wireless page &#9654;</a></div></div>
   </aside>
 
@@ -306,6 +331,7 @@ function setTab(t) {
   localStorage.setItem('dockTab', t)
   for (const n of ['mics', 'camera', 'wireless']) $('tab' + n[0].toUpperCase() + n.slice(1)).hidden = n !== t
   document.querySelectorAll('#dockTabs button').forEach((b) => b.classList.toggle('on', b.dataset.tab === t))
+  $('micStrip').hidden = t === 'mics'
   if (t === 'camera') loadCamNames()
 }
 $('dockTabs').addEventListener('click', (e) => { const t = e.target.dataset?.tab; if (t) setTab(t) })
@@ -402,6 +428,18 @@ function render(r) {
   const pf = sh.preflight.next
   $('checks').innerHTML = pf ? '<span class="muted">Next step check:</span>' + pf.checks.map((c) => `<span><span class="light ${c.result === 'ok' ? 'green' : c.result === 'warn' ? 'amber' : 'red'}" style="display:inline-block;margin:0 4px 0 0"></span>${esc(c.label)}${c.detail ? ' <span class="muted">' + esc(c.detail) + '</span>' : ''}</span>`).join('') : '<span class="muted">Last step</span>'
 
+  // what pressing Next will do
+  { const nx = sh.steps[sh.index + 1]
+    const needs = nx ? (nx.needs ?? sh.outputs ?? []) : []
+    const items = nx ? [
+      nx.scene && ['Scene', nx.scene], nx.camera && ['Camera preset', '#' + nx.camera + (camNames[nx.camera] ? ' ' + camNames[nx.camera] : '')],
+      nx.profile && ['Mix profile', nx.profile], Object.keys(nx.presenters || {}).length && ['Presenters', Object.values(nx.presenters).join(', ')],
+      nx.cues?.length && ['Mixer cues', nx.cues.length + ''], nx.companion?.length && ['Companion', nx.companion.length + ' press' + (nx.companion.length > 1 ? 'es' : '')],
+      needs.length && [sh.autoStart ? 'Starts outputs' : 'Needs live', needs.map((id) => r.outputs.find((o) => o.id === id)?.label || id).join(', ')],
+      nx.durationMin && ['Planned', nx.durationMin + ' min'],
+    ].filter(Boolean) : []
+    $('whenNext').innerHTML = nx ? `<h3>When you press Next: ${esc(nx.title)}</h3><ul>${items.map(([k, v]) => `<li><span class="t">${esc(k)}</span>${esc(v)}</li>`).join('') || '<li class="muted">Nothing set for this step</li>'}</ul>` : '<h3>This is the last step</h3>' }
+
   // outputs
   $('outputs').innerHTML = r.outputs.map((o) => `<div class="out panel ${o.state === 'live' ? 'live' : ''}">
       <div class="row"><span class="dot" style="background:${o.state === 'live' ? 'var(--live)' : o.state === 'off' ? 'var(--muted)' : 'transparent'};${o.state === 'unknown' ? 'border:1px dashed var(--muted)' : ''}"></span>
@@ -414,6 +452,9 @@ function render(r) {
     $('micList').dataset.k = r.mics.map((m) => m.ch + m.label).join()
     $('micList').innerHTML = r.mics.map((m) => `<div class="mic" id="mic-${m.ch.replace('.', '_')}"><div class="meter"><div class="bar"></div></div><div class="lab">${esc(m.label)}</div><button class="ctl" data-mute="${m.ch}">Mute</button></div>`).join('')
   }
+  { const key = r.mics.map((m) => m.ch + m.label).join()
+    if ($('micStrip').dataset.k !== key) { $('micStrip').dataset.k = key; $('micStrip').innerHTML = r.mics.map((m) => `<div class="ms" id="ms-${m.ch.replace('.', '_')}"><span class="lb" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(m.label)}</span><div class="mt"><div class="bar"></div></div><button class="ctl" data-mute="${m.ch}">Mute</button></div>`).join('') }
+    for (const m of r.mics) { const b = document.querySelector(`#ms-${m.ch.replace('.', '_')} button`); if (b) { b.classList.toggle('muted', m.muted); b.textContent = m.muted ? 'MUTED' : 'Mute'; b.dataset.on = m.muted ? 0 : 1 } } }
   for (const m of r.mics) {
     const b = document.querySelector(`#mic-${m.ch.replace('.', '_')} button`)
     if (b) { b.classList.toggle('muted', m.muted); b.textContent = m.muted ? 'MUTED' : 'Mute'; b.dataset.on = m.muted ? 0 : 1 }
@@ -458,6 +499,21 @@ function tick() {
     cd.textContent = (left < 0 ? '+' : '') + mmss(left)
     cd.className = 'v tab ' + (left < 0 ? 'over' : left < 60 ? 'close' : '')
   } else { cd.textContent = '--'; cd.className = 'v tab' }
+  // big countdown card
+  const big = $('cdBig'), bar = $('cdBar')
+  const total = sh.steps.reduce((a, s) => a + (s.durationMin || 0) * 60, 0)
+  const before = sh.steps.slice(0, sh.index).reduce((a, s) => a + (s.durationMin || 0) * 60, 0)
+  if (cur?.durationMin) {
+    const dur = cur.durationMin * 60, left = dur - el
+    big.textContent = (left < 0 ? '+' : '') + mmss(left)
+    const cls = left < 0 ? 'over' : left < 60 ? 'close' : ''
+    big.className = 'tab ' + cls; bar.className = cls
+    bar.firstElementChild.style.width = Math.min(100, Math.max(0, el / dur * 100)) + '%'
+    $('cdLab').textContent = left < 0 ? 'Over time' : 'Step time left'
+  } else { big.textContent = mmss(el); big.className = 'tab'; bar.className = ''; bar.firstElementChild.style.width = '0'; $('cdLab').textContent = 'In this step (no time set)' }
+  const remain = Math.max(0, total - before - el)
+  const ends = total ? new Date(Date.now() + remain * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : ''
+  $('cdSub').textContent = `Step ${sh.index + 1} of ${sh.steps.length}` + (total ? ` · show ends about ${ends}` : '')
 }
 setInterval(tick, 500)
 
@@ -469,10 +525,11 @@ function meters(lv) {
     const el = document.querySelector(`#mic-${m.ch.replace('.', '_')}`)
     if (!el || db === undefined) continue
     el.querySelector('.bar').style.height = Math.max(0, Math.min(100, (db + 60) / 60 * 100)) + '%'
+    const ms = document.querySelector(`#ms-${m.ch.replace('.', '_')} .bar`); if (ms) ms.style.width = Math.max(0, Math.min(100, (db + 60) / 60 * 100)) + '%'
     const live = !m.muted && db > bestDb
     if (live) { bestDb = db; best = m }
   }
-  for (const m of R?.mics ?? []) document.querySelector(`#mic-${m.ch.replace('.', '_')}`)?.classList.toggle('talk', best === m)
+  for (const m of R?.mics ?? []) { document.querySelector(`#mic-${m.ch.replace('.', '_')}`)?.classList.toggle('talk', best === m); document.querySelector(`#ms-${m.ch.replace('.', '_')}`)?.classList.toggle('talk', best === m) }
   pill('pTalker', best ? 'ok' : '', best ? 'Talking: ' + best.label : 'No one talking')
 }
 

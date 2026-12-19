@@ -51,7 +51,8 @@
   .head { display:flex; flex-wrap:wrap; align-items:center; gap:6px; padding:8px 10px; border-bottom:1px solid var(--line); }
   .head h2 { font-size:14px; margin:0; flex:1; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); }
   #steps { list-style:none; margin:0; padding:6px; overflow:auto; flex:1; }
-  #steps li { display:flex; gap:8px; align-items:flex-start; padding:8px; border-radius:8px; border:1px solid transparent; cursor:pointer; }
+  #steps li { border-radius:8px; border:1px solid transparent; }
+  #steps li .stepBtn { display:flex; gap:8px; align-items:flex-start; width:100%; padding:8px; background:none; border:0; border-radius:8px; color:inherit; font:inherit; text-align:left; cursor:pointer; }
   #steps li .n { color:var(--muted); min-width:1.4em; text-align:right; }
   #steps li .t { flex:1; }
   #steps li .s { font-size:12px; color:var(--muted); }
@@ -151,14 +152,14 @@
   #nextBtn { flex:1; font-size:22px; font-weight:700; text-align:left; display:flex; align-items:center; gap:12px; background:#1e3a8a; border-color:var(--accent); padding:0 18px; }
   #nextBtn .lt { font-size:13px; font-weight:600; opacity:.75; }
   #backBtn { width:90px; }
-  #safeBtn { grid-area:safe; background:#5c1512; border-color:var(--bad); color:#fff; font-size:20px; font-weight:800; letter-spacing:.06em; }
-  #safeBtn.arm { background:var(--bad); animation:blink .5s infinite alternate; }
+  #safeBtn { grid-area:safe; background:transparent; border:2px solid var(--bad); color:#ff8a84; font-size:20px; font-weight:800; letter-spacing:.06em; margin-left:14px; }
+  #safeBtn.arm { background:var(--bad); color:#fff; animation:blink .5s infinite alternate; }
   @keyframes blink { to { filter:brightness(1.4); } }
 
   /* watch only */
   body.watch .ctl { display:none !important; }
   body.watch #safeBtn, body.watch #next { opacity:.35; pointer-events:none; }
-  body.watch #steps li { cursor:default; }
+  body.watch #steps li .stepBtn { cursor:default; }
 
   /* editor */
   #editor { display:none; position:fixed; inset:0; background:#000c; z-index:10; padding:12px; overflow:hidden; }
@@ -170,9 +171,9 @@
   #edRows { display:flex; flex-direction:column; gap:8px; position:relative; }
   .stc { background:var(--panel2); border:1px solid var(--line); border-radius:10px; }
   .stc.drag { position:relative; z-index:5; box-shadow:0 8px 24px #000a; border-color:var(--accent); opacity:.95; }
-  .stc.shift { transition:transform .12s; }
+  .stc.shift { transition:transform var(--dur-ui); }
   .stc .hd { display:flex; align-items:center; gap:8px; padding:8px; }
-  .stc .handle { cursor:grab; touch-action:none; user-select:none; font-size:20px; line-height:1; padding:6px 8px; color:var(--muted); border-radius:6px; }
+  .stc .handle { cursor:grab; touch-action:none; user-select:none; font-size:20px; line-height:1; padding:6px 8px; color:var(--muted); border-radius:6px; background:none; border:0; }
   .stc .handle:active { cursor:grabbing; }
   .stc .num { color:var(--muted); width:22px; text-align:right; flex:none; }
   .stc .hd input[data-f=title] { flex:1 1 140px; min-width:0; font-weight:600; }
@@ -180,7 +181,7 @@
   .stc .sum span { background:#0003; border:1px solid var(--line); border-radius:999px; padding:2px 8px; white-space:nowrap; }
   .stc .body { display:none; padding:0 10px 10px; gap:8px; }
   .stc.open .body { display:grid; }
-  .stc { transition:margin .12s, opacity .12s; }
+  .stc { transition:opacity var(--dur-ui); }
   .stc.open { margin-left:18px; border-color:var(--accent); border-left-width:4px; background:#1b2a44; box-shadow:0 4px 18px #0008; }
   #edRows.hasOpen .stc:not(.open) { opacity:.5; } #edRows.hasOpen .stc:not(.open):hover { opacity:.9; }
   #edRows.dragging .body { display:none !important; }
@@ -320,7 +321,7 @@
 <div id="editor"><div class="box">
   <div class="head" style="border:0; padding:0 0 8px">
     <h2>Edit run of show</h2>
-    <select id="tplSel" style="width:auto"></select><button id="tplLoad">Load</button>
+    <select id="tplSel" style="width:auto" aria-label="Template or saved show"></select><button id="tplLoad">Load</button><button id="edX" aria-label="Close editor" style="min-width:var(--touch); font-size:22px; padding:0">&times;</button>
   </div>
   <label class="muted" style="font-size:12px">Show name <input id="edName"></label>
   <div id="edOuts" style="margin:8px 0 2px; font-size:13px"></div>
@@ -352,7 +353,12 @@ const levels = {}       // ch -> dBFS
 
 function toast(msg, ms = 2500) { const t = $('toast'); t.textContent = msg; t.style.display = 'block'; clearTimeout(toast.t); toast.t = setTimeout(() => t.style.display = 'none', ms) }
 async function post(path, body) {
-  const r = await fetch(path, { method:'POST', headers:{ 'content-type':'application/json' }, body: body === undefined ? undefined : JSON.stringify(body) })
+  let r
+  try { r = await fetch(path, { method:'POST', headers:{ 'content-type':'application/json' }, body: body === undefined ? undefined : JSON.stringify(body) }) }
+  catch {
+    if (await uiConfirm("Can't reach the app. Check that it is running and this device is on the network.", { ok: 'Try again', cancel: 'Give up' })) return post(path, body)
+    return { ok: false, reason: "Can't reach the app" }
+  }
   const j = await r.json().catch(() => ({}))
   if (r.status === 403) toast(j.reason || 'Watch only')
   else if (j && j.ok === false) toast(j.reason || 'Refused')
@@ -409,11 +415,11 @@ $('cPresets').addEventListener('click', async (e) => {
   }
   if ($('cEdit').checked) {
     const name = await uiPrompt(`Name for preset ${n} (leave empty to clear)`, camNames[n] || ''); if (name !== null) csay(await post(`/api/camera/preset/${n}/name`, { name }), 'Renamed')
-    if (await uiConfirm(`Take a new preview picture for preset ${n} from the camera as it is now?`)) csay(await post(`/api/camera/preset/${n}/snapshot`), 'New picture saved')
+    if (await uiConfirm(`Take a new preview picture for preset ${n} from the camera as it is now?`, { ok: 'Take new picture' })) csay(await post(`/api/camera/preset/${n}/snapshot`), 'New picture saved')
     return loadCamNames()
   }
   if ($('cSave').checked) {
-    if (!await uiConfirm(`Overwrite preset ${n} with the current camera view?`)) return
+    if (!await uiConfirm(`Overwrite preset ${n} with the current camera view?`, { ok: `Overwrite preset ${n}`, danger: true })) return
     const name = await uiPrompt(`Name for preset ${n} (optional)`, camNames[n] || ''); if (name === null) return
     csay(await post(`/api/camera/preset/${n}/save`, { confirm: true, name }), `Saved preset ${n}`)
     $('cSave').checked = false; $('cPresets').classList.remove('saving'); loadCamNames()
@@ -446,6 +452,7 @@ function render(r) {
   if (!render.tabInit || render.mode !== r.mode) { render.tabInit = true; render.mode = r.mode; setTab(localStorage.getItem('dockTab') || 'mics') }
   renderCamPresets(); renderWl(r.wireless)
   $('mSimple').classList.toggle('on', r.mode !== 'advanced'); $('mAdv').classList.toggle('on', r.mode === 'advanced')
+  $('mSimple').setAttribute('aria-pressed', r.mode !== 'advanced'); $('mAdv').setAttribute('aria-pressed', r.mode === 'advanced')
   // status strip
   { const w = r.wireless; $('pWl').hidden = !w || w.worst === 'none'; if (w && w.worst !== 'none') pill('pWl', w.worst, 'Wireless ' + (w.worst === 'ok' ? 'OK' : w.worst === 'warn' ? 'battery low' : 'check')) }
   const mx = r.mixer.status
@@ -465,9 +472,9 @@ function render(r) {
   // run of show
   const sh = r.show
   $('showName').textContent = sh.name
-  $('steps').innerHTML = sh.steps.map((s, i) => `<li data-i="${i}" class="${!sh.started ? (i === 0 ? 'nxt' : '') : i < sh.index ? 'done' : i === sh.index ? 'cur' : i === sh.index + 1 ? 'nxt' : ''}">
-      <span class="n">${i + 1}</span><span class="t">${esc(s.title)}<div class="s">${[s.scene, s.camera ? 'cam ' + (camNames[s.camera] || s.camera) : '', s.durationMin ? s.durationMin + ' min' : '', s.profile ? 'mix: ' + s.profile : '', ...Object.values(s.presenters || {}), s.cues?.length ? s.cues.length + ' cue' + (s.cues.length > 1 ? 's' : '') : ''].filter(Boolean).map(esc).join(' · ')}</div></span>
-      <span class="light ${sh.lights[i]}" title="preflight"></span></li>`).join('')
+  $('steps').innerHTML = sh.steps.map((s, i) => `<li data-i="${i}" class="${!sh.started ? (i === 0 ? 'nxt' : '') : i < sh.index ? 'done' : i === sh.index ? 'cur' : i === sh.index + 1 ? 'nxt' : ''}"><button type="button" class="stepBtn" aria-label="Step ${i + 1}: ${esc(s.title)}" ${sh.started && i === sh.index ? 'aria-current="step"' : ''}>
+      <span class="n">${i + 1}</span><span class="t">${esc(s.title)}<div class="s">${[s.scene, s.camera ? 'cam ' + (camNames[s.camera] || s.camera) : '', s.durationMin ? s.durationMin + ' min' : '', ...Object.values(s.presenters || {}), s.cues?.length ? s.cues.length + ' cue' + (s.cues.length > 1 ? 's' : '') : ''].filter(Boolean).map(esc).join(' · ')}</div></span>
+      <span class="light ${sh.lights[i]}" title="preflight"></span></button></li>`).join('')
   const nxtI = sh.started ? sh.index + 1 : sh.index
   const cur = sh.steps[sh.index], nxt = sh.steps[nxtI]
   $('curTitle').textContent = cur ? `${sh.index + 1}. ${cur.title}` : 'No steps'
@@ -600,7 +607,7 @@ function previews(p) {
   const show = (img, none, lbl, part, tag, empty) => {
     $(lbl).textContent = tag + (part.scene ? ' · ' + part.scene : '')
     if (part.image) { $(img).src = part.image; $(img).hidden = false; $(none).hidden = true }
-    else { $(img).hidden = true; $(none).hidden = false; $(none).textContent = empty }
+    else { $(img).hidden = true; $(none).hidden = false; $(none).innerHTML = '<span>' + esc(empty) + (empty === 'OBS not connected' ? '<br><a href="/devices" style="color:var(--accent)">Open Devices</a>' : '') + '</span>' }
   }
   const obsUp = R?.obs.status === 'connected'
   show('imgProg', 'noProg', 'lblProg', p.program, 'PROGRAM', obsUp ? 'No picture' : 'OBS not connected')
@@ -612,16 +619,16 @@ let busy = false
 $('nextBtn').onclick = async () => {
   if (busy || !R) return
   const pf = R.show.preflight.next
-  if (pf?.light === 'red' && !R.show.rehearsal && !await uiConfirm('Next step check is red:\n' + pf.checks.filter((c) => c.result === 'fail').map((c) => c.label + ': ' + c.detail).join('\n') + '\n\nGo anyway?')) return
+  if (pf?.light === 'red' && !R.show.rehearsal && !await uiConfirm('Next step check is red:\n' + pf.checks.filter((c) => c.result === 'fail').map((c) => c.label + ': ' + c.detail).join('\n') + '\n\nGo anyway?', { ok: 'Go to next step', danger: true })) return
   busy = true
-  try { await post('/api/show/next') } finally { busy = false }
+  try { await uiBusy($('nextBtn'), '', () => post('/api/show/next')) } finally { busy = false }
 }
 $('backBtn').onclick = () => post('/api/show/back')
 $('steps').onclick = async (e) => {
   const li = e.target.closest('li'); if (!li || !control) return
   const i = Number(li.dataset.i)
   if (R.show.started && i === R.show.index) return
-  if (await uiConfirm(`Jump to step ${i + 1}, "${R.show.steps[i].title}"? It fires that step${R.show.rehearsal ? ' (rehearsal: nothing goes out)' : ''}.`)) post('/api/show/goto/' + i)
+  if (await uiConfirm(`Jump to step ${i + 1}, "${R.show.steps[i].title}"? It fires that step${R.show.rehearsal ? ' (rehearsal: nothing goes out)' : ''}.`, { ok: `Jump to step ${i + 1}` })) post('/api/show/goto/' + i)
 }
 let safeArmed = 0
 $('safeBtn').onclick = async () => {
@@ -638,15 +645,15 @@ $('rehBtn').onclick = () => post('/api/show/rehearsal/' + (R.show.rehearsal ? 'o
 $('autoBtn').onclick = () => post('/api/auto/' + (R.autoMix ? 'off' : 'on'))
 $('duckBtn').onclick = () => post('/api/assist/duck/' + (R.assist?.duck ? 'off' : 'on'))
 $('zoomLvBtn').onclick = () => post('/api/assist/zoom/' + (R.assist?.zoom ? 'off' : 'on'))
-$('clockStart').onclick = () => post('/api/show/start-clock')
+$('clockStart').onclick = () => uiBusy($('clockStart'), 'Starting', () => post('/api/show/start-clock'))
 $('stopCancel').onclick = () => post('/api/show/cancel-stop')
 $('endShow').onclick = async () => {
   if (!control) return
-  if (!await uiConfirm(`Stop these now?\n${$('endShow').dataset.live}\n\nNDI and SRT can't be stopped from here; turn those off in OBS.`, { ok: 'Stop them', danger: true })) return
-  const r = await post('/api/outputs/stop-all')
+  if (!await uiConfirm(`Stop these now?\n${$('endShow').dataset.live}\n\nNDI and SRT can't be stopped from here; turn those off in OBS.`, { ok: 'Stop live outputs', danger: true })) return
+  const r = await uiBusy($('endShow'), 'Stopping outputs', () => post('/api/outputs/stop-all'))
   if (!r.ok) await uiAlert(r.note || 'Some did not stop: ' + (r.stopped || []).filter((s) => !s.ok).map((s) => `${s.label} (${s.reason})`).join(', '))
 }
-$('pLoud').onclick = async () => { if (control && await uiConfirm('Reset the integrated loudness reading?')) post('/api/loudness/reset') }
+$('pLoud').onclick = async () => { if (control && await uiConfirm('Reset the integrated loudness reading?', { ok: 'Reset loudness' })) post('/api/loudness/reset') }
 let mcOpen = false
 $('micChkBtn').onclick = async () => { const r = await post('/api/miccheck/start'); if (r.ok) { mcOpen = true; $('micCheck').classList.add('open') } }
 $('mcListen').onclick = () => post('/api/miccheck/listen')
@@ -676,8 +683,8 @@ document.addEventListener('click', async (e) => {
   if (o) {
     const out = R.outputs.find((x) => x.id === o.dataset.out)
     const on = o.dataset.on === '1'
-    if (!await uiConfirm(`${on ? 'Start' : 'Stop'} ${out.label}?`)) return
-    post(`/api/output/${o.dataset.out}/${on ? 'start' : 'stop'}`)
+    if (!await uiConfirm(`${on ? 'Start' : 'Stop'} ${out.label}?`, { ok: `${on ? 'Start' : 'Stop'} ${out.label}`, danger: !on })) return
+    await uiBusy(o, on ? 'Starting' : 'Stopping', () => post(`/api/output/${o.dataset.out}/${on ? 'start' : 'stop'}`))
   }
 })
 $('unlockBtn').onclick = async () => {
@@ -706,7 +713,7 @@ function edRender() {
     const sum = [s.scene, camTxt && '\u{1F4F7} ' + camTxt, s.durationMin && s.durationMin + ' min', i === 0 && s.holdClock && 'manual clock', i === last && s.stopAfter && 'stops outputs'].filter(Boolean).map((t) => `<span>${esc(t)}</span>`).join('')
     const hasAudio = false || Object.keys(s.presenters || {}).length || (s.cues || []).length
     return `<div class="stc ${edOpen.has(s.id) ? 'open' : ''}" data-i="${i}" data-id="${esc(s.id)}">
-    <div class="hd"><span class="handle" title="Drag to reorder">&#8942;&#8942;</span><span class="num">${i + 1}</span>
+    <div class="hd"><button type="button" class="handle" aria-label="Move step ${i + 1}: drag, or press the up and down arrow keys" title="Drag to reorder">&#8942;&#8942;</button><span class="num">${i + 1}</span>
       <input data-f="title" value="${esc(s.title)}" placeholder="Title"><span class="sum">${sum}</span>
       <button data-act="toggle">${edOpen.has(s.id) ? 'Done' : 'Edit'}</button></div>
     <div class="body">
@@ -758,7 +765,7 @@ $('editBtn').onclick = async () => {
   draft = JSON.parse(JSON.stringify({ name: R.show.name, steps: R.show.steps, outputs: R.show.outputs, autoStart: R.show.autoStart, profile: R.show.profile || undefined, countdownStep: R.show.countdownStep || undefined }))
   $('tplSel').innerHTML = `<optgroup label="Templates">${R.show.templates.map((t) => `<option value="t:${esc(t)}">${esc(t)}</option>`).join('')}</optgroup>` +
     (R.show.savedShows?.length ? `<optgroup label="My shows">${R.show.savedShows.map((t) => `<option value="s:${esc(t)}">${esc(t)}</option>`).join('')}</optgroup>` : '')
-  edRender(); $('editor').classList.add('open')
+  edRender(); edRead(); edSnap = JSON.stringify(draft); $('editor').classList.add('open')
 }
 $('edRows').onclick = async (e) => {
   const chip = e.target.closest('[data-cam]')
@@ -805,10 +812,27 @@ const edDrop = () => {
   if (d.to !== d.idx) { const [m] = draft.steps.splice(d.idx, 1); draft.steps.splice(d.to, 0, m) }
   edRender()
 }
+$('edRows').addEventListener('keydown', (e) => {
+  const h = e.target.closest('.handle'); if (!h || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown')) return
+  e.preventDefault(); edRead()
+  const i = Number(h.closest('.stc').dataset.i), j = e.key === 'ArrowUp' ? i - 1 : i + 1, st = draft.steps
+  if (j < 0 || j >= st.length) return
+  ;[st[i], st[j]] = [st[j], st[i]]; edRender()
+  $('edRows').children[j]?.querySelector('.handle')?.focus()
+})
 $('edRows').addEventListener('pointerup', edDrop)
 $('edRows').addEventListener('pointercancel', edDrop)
 $('edAdd').onclick = () => { edRead(); const id = 's' + Date.now().toString(36); draft.steps.push({ id, title: 'New step' }); edOpen.add(id); edRender(); $('edRows').lastElementChild?.scrollIntoView({ block: 'nearest' }) }
-$('edCancel').onclick = () => $('editor').classList.remove('open')
+let edSnap = ''
+async function edClose() {
+  edRead()
+  if (JSON.stringify(draft) !== edSnap && !await uiConfirm('Discard your changes to this show?', { ok: 'Discard changes', cancel: 'Keep editing', danger: true })) return
+  $('editor').classList.remove('open')
+}
+$('edCancel').onclick = edClose
+$('edX').onclick = edClose
+$('editor').addEventListener('mousedown', (e) => { if (e.target === $('editor')) edClose() })
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && $('editor').classList.contains('open') && !document.querySelector('.uiBack')) edClose() })
 $('edSave').onclick = async () => {
   edRead()
   let name = draft.name
@@ -821,7 +845,7 @@ $('edSave').onclick = async () => {
 }
 $('tplLoad').onclick = async () => {
   const [kind, nm] = [$('tplSel').value.slice(0, 1), $('tplSel').value.slice(2)]
-  if (!await uiConfirm(`Replace the whole run of show with ${kind === 't' ? 'the template' : 'your show'} "${nm}"?`)) return
+  if (!await uiConfirm(`Replace the whole run of show with ${kind === 't' ? 'the template' : 'your show'} "${nm}"?`, { ok: 'Replace the show', danger: true })) return
   const r = await post(kind === 't' ? '/api/show/template/' + nm : '/api/show/saved/' + nm)
   if (r.ok) { await refresh(); $('editor').classList.remove('open') }
 }

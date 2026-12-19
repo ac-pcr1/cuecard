@@ -168,7 +168,8 @@ const sentAt = new Map()
 
 function toast(msg, ms = 2500) { const t = $('toast'); t.textContent = msg; t.style.display = 'block'; clearTimeout(toast.t); toast.t = setTimeout(() => t.style.display = 'none', ms) }
 async function post(path, body) {
-  const r = await fetch(path, { method:'POST', headers:{ 'content-type':'application/json' }, body: body === undefined ? undefined : JSON.stringify(body) })
+  let r
+  try { r = await fetch(path, { method:'POST', headers:{ 'content-type':'application/json' }, body: body === undefined ? undefined : JSON.stringify(body) }) } catch { toast("Can't reach the app", 3000); return { ok: false, reason: "Can't reach the app" } }
   const j = await r.json().catch(() => ({}))
   if (r.status === 403) toast(j.reason || 'Watch only')
   else if (j && j.ok === false) toast(j.reason || 'Refused')
@@ -275,7 +276,7 @@ $('strips').addEventListener('click', async (e) => {
   }
   if (act === 'solo') set(`${s.id}.solo`, s.solo ? 0 : 1)
   if (act === 'phantom') {
-    if (!s.phantom && !await uiConfirm(`Turn on 48 V phantom power on ${s.label}? Only for condenser mics.`)) return
+    if (!s.phantom && !await uiConfirm(`Turn on 48 V phantom power on ${s.label}? Only for condenser mics.`, { ok: 'Turn on 48 V', danger: true })) return
     set(`${s.id}.phantom`, s.phantom ? 0 : 1)
   }
   if (act.startsWith('bp-')) { const p = act.slice(3); set(`${s.id}.${p}.bypass`, s.bypass[p] ? 0 : 1) }
@@ -303,11 +304,11 @@ $('fxReturns').onclick = (e) => {
 document.querySelectorAll('[data-cmd]').forEach((b) => b.onclick = () => cmd(b.dataset.cmd))
 $('recStart').onclick = () => cmd(C?.recorder.state === 'paused' ? 'REC_CONT' : 'REC_START')
 $('recPause').onclick = () => cmd('REC_PAUSE')
-$('recStop').onclick = async () => { if (await uiConfirm('Stop and save the recording?')) cmd('REC_STOP') }
+$('recStop').onclick = async () => { if (await uiConfirm('Stop and save the recording?', { ok: 'Stop recording' })) cmd('REC_STOP') }
 $('snapList').onclick = () => cmd('SNAP_LIST')
 $('snaps').onclick = async (e) => {
   const b = e.target.closest('[data-snap]'); if (!b) return
-  if (await uiConfirm(`Load snapshot "${b.dataset.snap}"? This changes the whole mixer.`)) cmd('SNAP_LOAD', { name: b.dataset.snap })
+  if (await uiConfirm(`Load snapshot "${b.dataset.snap}"? This changes the whole mixer.`, { ok: 'Load snapshot', danger: true })) cmd('SNAP_LOAD', { name: b.dataset.snap })
 }
 $('unlockBtn').onclick = async () => {
   const pin = await uiPrompt('Control PIN', '', { password: true }); if (!pin) return
@@ -367,14 +368,14 @@ function renderPresenters() {
 async function loadPresenters() { try { presenters = (await fetch('/api/room').then((r) => r.json())).presenters || []; renderPresenters() } catch {} }
 $('presSave').onclick = async () => {
   const name = $('presName').value.trim(); if (!name) return toast('Type a name first')
-  if (presenters.includes(name) && !await uiConfirm(`Replace the saved settings for "${name}"?`)) return
+  if (presenters.includes(name) && !await uiConfirm(`Replace the saved settings for "${name}"?`, { ok: `Replace ${name}`, danger: true })) return
   const r = await post('/api/presenters/save', { name, ch: $('presMic').value })
   if (r.ok) { toast(`Saved ${name}`); loadPresenters() }
 }
 $('presList').onclick = async (e) => {
   const b = e.target.closest('[data-pres]'); if (!b) return
   const mic = $('presMic').selectedOptions[0].textContent
-  if (!await uiConfirm(`Load "${b.dataset.pres}" onto ${mic}?`)) return
+  if (!await uiConfirm(`Load "${b.dataset.pres}" onto ${mic}?`, { ok: `Load ${b.dataset.pres}` })) return
   const r = await post('/api/presenters/load', { name: b.dataset.pres, ch: $('presMic').value })
   if (r.ok) toast(r.dryRun ? 'Dry run: logged, not sent to the mixer' : `Loaded ${b.dataset.pres} on ${mic}`)
 }

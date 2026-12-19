@@ -69,7 +69,7 @@
     <div id="msg"></div>
   </section>
   <section class="panel">
-    <h2>Presets <span style="float:right;text-transform:none;letter-spacing:0"><label><input type="checkbox" id="editMode"> Rename / new picture</label> &nbsp; <label><input type="checkbox" id="delMode"> Delete</label> &nbsp; <label><input type="checkbox" id="saveMode"> Save mode</label></span></h2>
+    <h2 style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px 12px">Presets <span style="display:flex;flex-wrap:wrap;gap:0 12px;text-transform:none;letter-spacing:0"><label><input type="checkbox" id="editMode"> Rename / new picture</label> &nbsp; <label><input type="checkbox" id="delMode"> Delete</label> &nbsp; <label><input type="checkbox" id="saveMode"> Save mode</label></span></h2>
     <div class="presets" id="presets"></div>
     <p class="muted" id="hint" style="font-size:13px">Tap a preset to recall it. Turn on Save mode to store the current view into a preset (it asks first).</p>
   </section>
@@ -92,7 +92,8 @@ const $ = (id) => document.getElementById(id)
 let C = null
 let presetNames = {}, presetInfo = {}
 async function post(path, body) {
-  const r = await fetch(path, { method: 'POST', body: JSON.stringify(body || {}) })
+  let r
+  try { r = await fetch(path, { method: 'POST', body: JSON.stringify(body || {}) }) } catch { return { ok: false, reason: "Can't reach the app: check it is running, then tap again" } }
   const j = await r.json().catch(() => ({ ok: false, reason: 'HTTP ' + r.status }))
   if (r.status === 403) j.reason = 'Watch only: this device has no control'
   return j
@@ -171,11 +172,11 @@ $('presets').addEventListener('click', async (e) => {
   }
   if ($('editMode').checked) {
     const name = await uiPrompt(`Name for preset ${n} (leave empty to clear)`, presetNames[n] || ''); if (name !== null) say(await post(`/api/camera/preset/${n}/name`, { name }), 'Renamed')
-    if (await uiConfirm(`Take a new preview picture for preset ${n} from the camera as it is now?`)) { const r = await post(`/api/camera/preset/${n}/snapshot`); say(r, 'New picture saved') }
+    if (await uiConfirm(`Take a new preview picture for preset ${n} from the camera as it is now?`, { ok: 'Take new picture' })) { const r = await post(`/api/camera/preset/${n}/snapshot`); say(r, 'New picture saved') }
     await loadNames(); return
   }
   if ($('saveMode').checked) {
-    if (!await uiConfirm(`Overwrite preset ${n} with the current camera view?`)) return
+    if (!await uiConfirm(`Overwrite preset ${n} with the current camera view?`, { ok: `Overwrite preset ${n}`, danger: true })) return
     const name = await uiPrompt(`Name for preset ${n} (optional)`, presetNames[n] || '')
     if (name === null) return
     say(await post(`/api/camera/preset/${n}/save`, { confirm: true, name }), `Saved preset ${n}`)

@@ -47,7 +47,12 @@ let control = false, mode = 'simple', built = false
 const STATUS = { connected: 'Connected', connecting: 'Connecting', down: 'Not reachable', 'not-configured': 'Not set up yet', manual: 'Manual' }
 
 async function post(path, body) {
-  const r = await fetch(path, { method: 'POST', body: JSON.stringify(body || {}) })
+  let r
+  try { r = await fetch(path, { method: 'POST', body: JSON.stringify(body || {}) }) }
+  catch {
+    if (await uiConfirm("Can't reach the app. Check that it is running and this device is on the network.", { ok: 'Try again', cancel: 'Give up' })) return post(path, body)
+    return { ok: false, reason: "Can't reach the app" }
+  }
   return r.json().catch(() => ({ ok: false, reason: 'HTTP ' + r.status }))
 }
 const val = (id) => $('f_' + id)?.value ?? ''

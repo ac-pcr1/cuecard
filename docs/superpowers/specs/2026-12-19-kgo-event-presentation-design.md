@@ -54,3 +54,6 @@ Build order (separate pieces, each shippable): 1. Foundation (devices page, mode
 - **Dante**: Dante routing has no open control API, so v1 does not route. It records the intended routing (which Shure channel goes to which DLZ/OBS input) in room.json, shows it on the Devices page, and the checklist lists the Dante Controller steps. Levels for wireless mics come from the Shure receivers. Revisit if Dante Domain Manager or a Dante-capable interface with its own API is in play.
 - **Generic starting show**: `shows/templates/kgo-presentation.json` uses the devices that exist (DLZ mics, Bolin presets, Shure channels as mic sources) and loads with every device simulated until addresses are entered.
 - **Open items added**: exact Shure model and Dante network layout (one network with the mixer, or separate).
+
+## Update: Shure model
+Receivers are Shure SLX-D4 (two channels each) with Dante, per the user ("SLX D4 QDAN plus"; exact part number to confirm). The Shure piece targets SLX-D command strings over TCP 2202, two channels per receiver, one registry row per receiver. Dante audio stays as in v2 (routing recorded, not controlled). To confirm on real hardware: that the SLX-D command strings match the simulator, and the receivers' Dante names for the routing table.

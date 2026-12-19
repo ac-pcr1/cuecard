@@ -45,3 +45,18 @@ In the show editor, **Outputs for the whole show** (Zoom, Teams, streams) apply 
 
 - **Off (default):** outputs are only checked. A step's light goes amber if a needed output is not live.
 - **Start them automatically:** when a step begins, needed outputs that are not live are started. This runs after the scene and camera preset. It only starts, never stops, skips outputs already live and manual ones, and does nothing in Rehearse. It includes the public stream if ticked.
+
+## Running in Docker
+
+```bash
+docker compose up -d --build
+```
+
+Open `http://<host>:8080`. Config lives in `./config/room.json` and the saved show, presenters and mode in `./data/`, so rebuilding the image never loses them. First start seeds them from the KGO defaults.
+
+| Mode | When | How |
+|---|---|---|
+| Remote | Container on a server or any machine on the network | Set `OBS_URL` to the OBS machine's address (`ws://192.168.x.x:4455`) and the device addresses in `config/room.json`. In OBS, enable the WebSocket server for remote connections and set a password. |
+| Local | Linux host that also runs OBS | Uncomment `network_mode: host`; `127.0.0.1` addresses then work. On Windows/Mac Docker Desktop, run the app directly with Node instead, or use `host.docker.internal`. |
+
+Dry run stays on for mixer, camera and wireless until you set the `*_DRY_RUN=0` variables. Set `CONTROL_PIN` if the page is reachable beyond the room.

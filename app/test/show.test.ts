@@ -18,7 +18,7 @@ function setup(over: Partial<ShowDeps> = {}) {
     ],
   }))
   const calls: string[] = []
-  const room = { ...DEFAULT_ROOM, outputs: [{ id: 'zoom', label: 'Zoom', kind: 'virtualcam' as const }], panic: { obsScene: 'Safe', muteMics: ['i.0', 'i.1'], autoMixOff: true, companion: [] } }
+  const room = { ...DEFAULT_ROOM, outputs: [{ id: 'zoom', label: 'Zoom', kind: 'virtualcam' as const }], safe: { obsScene: 'Safe', muteMics: ['i.0', 'i.1'], autoMixOff: true, companion: [] } }
   const deps: ShowDeps = {
     room,
     mixerReady: () => true,
@@ -54,21 +54,21 @@ test('first template loads, Next fires scene, profile and Companion', async () =
   assert.deepEqual(calls, ['scene Presenter', 'profile default', 'press 1/0/2'])
 })
 
-test('rehearsal walks the steps and fires nothing, panic included', async () => {
+test('rehearsal walks the steps and fires nothing, safe included', async () => {
   const { runner, calls } = setup()
   runner.setRehearsal(true)
   await runner.next()
-  await runner.panic()
+  await runner.safe()
   assert.equal(runner.index, 1)
   assert.deepEqual(calls, [])
   assert.ok(runner.lastFired.every((f) => f.reason?.startsWith('rehearsal')))
 })
 
-test('panic: auto-mix off, mutes, safe scene', async () => {
+test('safe: auto-mix off, mutes, safe scene', async () => {
   const { runner, calls } = setup()
-  await runner.panic()
+  await runner.safe()
   assert.deepEqual(calls, ['auto off', 'mute i.0', 'mute i.1', 'scene Safe'])
-  assert.ok(runner.panicAt)
+  assert.ok(runner.safeAt)
 })
 
 test('preflight lights: green, amber, red', () => {

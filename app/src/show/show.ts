@@ -99,7 +99,7 @@ export class ShowRunner extends EventEmitter<{ changed: [] }> {
   index = 0
   stepStartedAt = Date.now()
   rehearsal = false
-  panicAt: number | null = null
+  safeAt: number | null = null
   lastFired: Fired[] = []
 
   constructor(private deps: ShowDeps, private dir: string) {
@@ -199,7 +199,7 @@ export class ShowRunner extends EventEmitter<{ changed: [] }> {
     if (!step) return { ok: false, reason: 'no such step' }
     this.index = i
     this.stepStartedAt = Date.now()
-    this.panicAt = null
+    this.safeAt = null
     this.lastFired = await this.fire(step)
     this.deps.log(`step ${i + 1} "${step.title}"${this.rehearsal ? ' (rehearsal)' : ''}`)
     this.emit('changed')
@@ -234,20 +234,20 @@ export class ShowRunner extends EventEmitter<{ changed: [] }> {
     return out
   }
 
-  async panic(): Promise<Fired[]> {
+  async safe(): Promise<Fired[]> {
     const d = this.deps
-    const p = d.room.panic
-    this.panicAt = Date.now()
+    const p = d.room.safe
+    this.safeAt = Date.now()
     const out: Fired[] = []
     if (this.rehearsal) {
-      out.push({ what: 'Panic', ok: true, reason: 'rehearsal: not sent' })
+      out.push({ what: 'Safe', ok: true, reason: 'rehearsal: not sent' })
     } else {
       if (p.autoMixOff) { d.autoMixOff(); out.push({ what: 'Auto-mix off', ok: true }) }
       for (const ch of p.muteMics) { const r = d.muteMic(ch); out.push({ what: `Mute ${ch}`, ...r }) }
       if (p.obsScene) out.push({ what: `OBS scene ${p.obsScene}`, ...(await d.setScene(p.obsScene)) })
       for (const c of p.companion) out.push({ what: `Companion ${c.page}/${c.row}/${c.col}`, ...(await d.press(c)) })
     }
-    d.log(`PANIC: ${out.map((f) => `${f.what} ${f.ok ? 'ok' : 'FAILED ' + f.reason}`).join('; ')}`)
+    d.log(`SAFE: ${out.map((f) => `${f.what} ${f.ok ? 'ok' : 'FAILED ' + f.reason}`).join('; ')}`)
     this.lastFired = out
     this.emit('changed')
     return out
@@ -264,7 +264,7 @@ export class ShowRunner extends EventEmitter<{ changed: [] }> {
       index: this.index,
       stepStartedAt: this.stepStartedAt,
       rehearsal: this.rehearsal,
-      panicAt: this.panicAt,
+      safeAt: this.safeAt,
       lastFired: this.lastFired,
       templates: this.templates(),
       preflight: { current: this.preflight(cur), next: nxt ? this.preflight(nxt) : null },

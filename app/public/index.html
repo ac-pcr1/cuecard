@@ -22,7 +22,7 @@
   #layout { display:grid; height:100vh; height:100dvh; gap:8px; padding:8px;
     grid-template-columns: minmax(200px, 19%) 1fr minmax(190px, 20%);
     grid-template-rows: auto 1fr 76px;
-    grid-template-areas: "status status status" "ros center mics" "next next panic"; }
+    grid-template-areas: "status status status" "ros center mics" "next next safe"; }
   .panel { background:var(--panel); border:1px solid var(--line); border-radius:10px; min-height:0; }
 
   /* status strip */
@@ -151,13 +151,13 @@
   #nextBtn { flex:1; font-size:22px; font-weight:700; text-align:left; display:flex; align-items:center; gap:12px; background:#1e3a8a; border-color:var(--accent); padding:0 18px; }
   #nextBtn .lt { font-size:13px; font-weight:600; opacity:.75; }
   #backBtn { width:90px; }
-  #panicBtn { grid-area:panic; background:#5c1512; border-color:var(--bad); color:#fff; font-size:20px; font-weight:800; letter-spacing:.06em; }
-  #panicBtn.arm { background:var(--bad); animation:blink .5s infinite alternate; }
+  #safeBtn { grid-area:safe; background:#5c1512; border-color:var(--bad); color:#fff; font-size:20px; font-weight:800; letter-spacing:.06em; }
+  #safeBtn.arm { background:var(--bad); animation:blink .5s infinite alternate; }
   @keyframes blink { to { filter:brightness(1.4); } }
 
   /* watch only */
   body.watch .ctl { display:none !important; }
-  body.watch #panicBtn, body.watch #next { opacity:.35; pointer-events:none; }
+  body.watch #safeBtn, body.watch #next { opacity:.35; pointer-events:none; }
   body.watch #steps li { cursor:default; }
 
   /* editor */
@@ -183,7 +183,7 @@
     #info { grid-template-columns:1fr; }
     #upnext { grid-template-columns:1fr; }
     #next { position:fixed; left:8px; right:96px; bottom:8px; height:70px; z-index:5; }
-    #panicBtn { position:fixed; right:8px; bottom:8px; width:80px; height:70px; z-index:5; font-size:14px; }
+    #safeBtn { position:fixed; right:8px; bottom:8px; width:80px; height:70px; z-index:5; font-size:14px; }
     #tod { margin-left:0; }
   }
   /* tall tablets (iPad Pro portrait): rundown beside the show, dock full width underneath */
@@ -292,7 +292,7 @@
     <button id="backBtn" class="ctl">◀ Back</button>
     <button id="nextBtn"><span class="light" id="nextLight"></span><span><span class="lt">NEXT</span><br><span id="nextTitle">-</span></span></button>
   </div>
-  <button id="panicBtn">PANIC</button>
+  <button id="safeBtn">SAFE</button>
 </div>
 
 <div id="editor"><div class="box">
@@ -583,16 +583,16 @@ $('steps').onclick = (e) => {
   if (i === R.show.index) return
   if (confirm(`Jump to step ${i + 1}, "${R.show.steps[i].title}"? It fires that step${R.show.rehearsal ? ' (rehearsal: nothing goes out)' : ''}.`)) post('/api/show/goto/' + i)
 }
-let panicArmed = 0
-$('panicBtn').onclick = async () => {
-  if (Date.now() - panicArmed < 3000) {
-    panicArmed = 0; $('panicBtn').classList.remove('arm'); $('panicBtn').textContent = 'PANIC'
-    const r = await post('/api/panic')
+let safeArmed = 0
+$('safeBtn').onclick = async () => {
+  if (Date.now() - safeArmed < 3000) {
+    safeArmed = 0; $('safeBtn').classList.remove('arm'); $('safeBtn').textContent = 'SAFE'
+    const r = await post('/api/safe')
     if (r.fired) toast('Safe state: ' + r.fired.map((f) => `${f.what} ${f.ok ? '✓' : '✗'}`).join(', '), 5000)
     return
   }
-  panicArmed = Date.now(); $('panicBtn').classList.add('arm'); $('panicBtn').textContent = 'TAP AGAIN'
-  setTimeout(() => { if (panicArmed && Date.now() - panicArmed >= 3000) { $('panicBtn').classList.remove('arm'); $('panicBtn').textContent = 'PANIC' } }, 3100)
+  safeArmed = Date.now(); $('safeBtn').classList.add('arm'); $('safeBtn').textContent = 'TAP AGAIN'
+  setTimeout(() => { if (safeArmed && Date.now() - safeArmed >= 3000) { $('safeBtn').classList.remove('arm'); $('safeBtn').textContent = 'SAFE' } }, 3100)
 }
 $('rehBtn').onclick = () => post('/api/show/rehearsal/' + (R.show.rehearsal ? 'off' : 'on'))
 $('autoBtn').onclick = () => post('/api/auto/' + (R.autoMix ? 'off' : 'on'))

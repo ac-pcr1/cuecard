@@ -52,7 +52,7 @@
     "offsetDb": 0,
     "warnAfterSec": 10
   },
-  "panic": {
+  "safe": {
     "obsScene": "Safe",
     "muteMics": [
       "i.0",

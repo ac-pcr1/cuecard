@@ -46,7 +46,7 @@
  *   POST /api/show/rehearsal/on|off
  *   POST /api/show/template/:name   replace the current show with a template
  *   POST /api/show/save         body: the whole show {name, steps}
- *   POST /api/panic             drop to the safe state in room.json
+ *   POST /api/safe             drop to the safe state in room.json
  *   POST /api/output/:id/start|stop
  */
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http'
@@ -313,7 +313,7 @@ export function startHttp(app: App, room: Room, access: Access, port: number, ho
         if (app.dlz.status !== 'ready') return json(res, 200, { ok: false, reason: 'mixer not connected' })
         return json(res, 200, { ...room.presenters.load(name, ch, (k, v) => app.manualSet(k, v)), dryRun: app.dlz.dryRun })
       }
-      if (path === '/api/panic') return json(res, 200, { ok: true, fired: await room.show.panic() })
+      if (path === '/api/safe' || path === '/api/panic') return json(res, 200, { ok: true, fired: await room.show.safe() })
       if ((m = /^\/api\/output\/([a-z0-9_-]{1,40})\/(start|stop)$/i.exec(path))) {
         const r = await room.outputs(m[1], m[2] === 'start')
         pushRoom()

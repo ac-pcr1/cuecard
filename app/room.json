@@ -10,7 +10,7 @@
     { "id": "inhouse", "label": "In-house platform (SRT)", "kind": "manual", "note": "SRT push via Multiple RTMP Outputs plugin. Destination not set yet." }
   ],
   "loudness": { "targetLufs": -16, "toleranceLu": 2, "offsetDb": 0, "warnAfterSec": 10 },
-  "panic": { "obsScene": "Safe", "muteMics": ["i.0", "i.1", "i.2", "i.3"], "autoMixOff": true, "companion": [] },
+  "safe": { "obsScene": "Safe", "muteMics": ["i.0", "i.1", "i.2", "i.3"], "autoMixOff": true, "companion": [] },
   "control": {
     "remote": false,
     "pin": "",

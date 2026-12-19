@@ -16,7 +16,7 @@ ROOM_CONFIG=room.kgo.json DLZ_DRY_RUN=0 CAMERA_DRY_RUN=0 WIRELESS_DRY_RUN=0 npm 
 Open http://localhost:8080/. With no mixer address it opens on **Devices**; tap **Operator page** (or `/?operator=1`) to skip. Load the **KGO presentation** template from the run-of-show editor.
 
 ## 2. Simple and Advanced
-- **Simple** (default): the operator page only, with Next, Back and Panic.
+- **Simple** (default): the operator page only, with Next, Back and Safe.
 - **Advanced**: adds the Console and Devices links. Switch with the Mode button. It changes what is shown, never device state.
 
 ## 3. Going live (real hardware)

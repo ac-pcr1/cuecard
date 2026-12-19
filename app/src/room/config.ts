@@ -1,6 +1,6 @@
 /**
  * Room config (room.json, or the file named by ROOM_CONFIG). Everything here is
- * site-specific: OBS address, Companion address, outputs, panic state, who may control.
+ * site-specific: OBS address, Companion address, outputs, safe state, who may control.
  */
 import { readFileSync, writeFileSync, renameSync } from 'node:fs'
 import { DEFAULT_LOUDNESS, type LoudnessConfig } from '../engine/loudness.js'
@@ -24,7 +24,7 @@ export type RoomConfig = {
   /** Dante routing is set in Dante Controller; this records it so the room documents itself. */
   dante: { note: string; routes: DanteRoute[] }
   outputs: OutputDef[]
-  panic: { obsScene?: string; muteMics: string[]; autoMixOff: boolean; companion: CompanionPress[] }
+  safe: { obsScene?: string; muteMics: string[]; autoMixOff: boolean; companion: CompanionPress[] }
   /** Approximate stream loudness from the mixer's master meter (see engine/loudness.ts). */
   loudness: LoudnessConfig
   control: {
@@ -46,7 +46,7 @@ export const DEFAULT_ROOM: RoomConfig = {
   wireless: { driver: 'shure-cmd', dryRun: true, receivers: [] },
   dante: { note: '', routes: [] },
   outputs: [],
-  panic: { obsScene: 'Safe', muteMics: [], autoMixOff: true, companion: [] },
+  safe: { obsScene: 'Safe', muteMics: [], autoMixOff: true, companion: [] },
   loudness: DEFAULT_LOUDNESS,
   control: { remote: false, pin: '', allowFrom: [] },
 }
@@ -87,7 +87,7 @@ export function loadRoom(path: string): RoomConfig {
     camera: { ...DEFAULT_ROOM.camera, ...raw.camera },
     wireless: normalizeWireless(raw.wireless),
     dante: normalizeDante(raw.dante),
-    panic: { ...DEFAULT_ROOM.panic, ...raw.panic },
+    safe: { ...DEFAULT_ROOM.safe, ...(raw as { panic?: object }).panic, ...raw.safe }, // "panic" = old name, still read
     loudness: { ...DEFAULT_ROOM.loudness, ...raw.loudness },
     control: { ...DEFAULT_ROOM.control, ...raw.control },
   }

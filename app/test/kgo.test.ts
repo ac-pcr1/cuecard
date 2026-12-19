@@ -12,7 +12,7 @@ test('KGO room config points at the simulators and lists the four outputs', () =
   assert.equal(c.dlz.port, 8089)
   assert.equal(c.obs.url, 'ws://127.0.0.1:4455')
   assert.deepEqual(c.outputs.map((o) => o.id), ['zoom', 'screens', 'public', 'inhouse'])
-  assert.equal(c.panic.obsScene, 'Safe')
+  assert.equal(c.safe.obsScene, 'Safe')
 })
 
 test('KGO show template is valid, uses the five scenes, and presses only page 1', () => {

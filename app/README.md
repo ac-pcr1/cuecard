@@ -8,10 +8,10 @@ Room control for the lunchroom / event space: auto-mix for the Mackie DLZ Creato
 
 Landscape tablet layout:
 - **Status strip**: Mixer, OBS, Camera, Zoom lights; MIXER DRY RUN and REHEARSAL tags; CONTROL or WATCH ONLY; who's talking; time of day.
-- **Run of show** (left): steps with a preflight light each; current step highlighted, next one dashed. Tap a step to jump to it (asks first). **Edit** opens the editor: title, notes, OBS scene, mix profile, length, Companion presses, outputs the step needs; add, delete, reorder; start from a template (one presenter, two presenters, presenter plus Zoom guest). **Rehearse** walks the steps with nothing going out (no scene changes, profiles, Companion presses, output starts or panic).
+- **Run of show** (left): steps with a preflight light each; current step highlighted, next one dashed. Tap a step to jump to it (asks first). **Edit** opens the editor: title, notes, OBS scene, mix profile, length, Companion presses, outputs the step needs; add, delete, reorder; start from a template (one presenter, two presenters, presenter plus Zoom guest). **Rehearse** walks the steps with nothing going out (no scene changes, profiles, Companion presses, output starts or the safe state).
 - **Middle**: Program preview and the next step's scene preview (OBS screenshots, about once a second), current step notes, what the last step fired, time in step and presenter countdown, the next step's preflight checks, and the four outputs with live/off lights and Start/Stop.
 - **Mics** (right): meters, current talker, per-mic mute, auto-mix on/off. **/mix** keeps the engineer page with faders, holds and the auto-mix log.
-- **Bottom**: wide **Next** bar (asks first if the next step's check is red), Back, and **Panic** (tap twice within 3 s): auto-mix off, mute the mics, OBS to the `Safe` scene, optional Companion presses; set in `room.json`.
+- **Bottom**: wide **Next** bar (asks first if the next step's check is red), Back, and **Safe** (tap twice within 3 s): auto-mix off, mute the mics, OBS to the `Safe` scene, optional Companion presses; set in `room.json`.
 
 ## Devices page (`/devices`) and modes
 
@@ -105,7 +105,7 @@ npm test   # meters, guard, engine, run of show, access, end-to-end against a fa
 | `DLZ_PROFILE` | default | Loaded once the mixer syncs |
 | `HTTP_PORT` | 8080 | Web page and API |
 | `HTTP_HOST` | 0.0.0.0 | All interfaces so LAN devices can watch; set the control-VLAN address to narrow it |
-| `ROOM_CONFIG` | room.json | OBS, Companion, outputs, panic, control |
+| `ROOM_CONFIG` | room.json | OBS, Companion, outputs, safe, control |
 | `OBS_URL`, `OBS_PASSWORD` | from room.json | obs-websocket 5 (OBS → Tools → WebSocket Server Settings) |
 | `COMPANION_URL` | from room.json | e.g. http://192.168.10.20:8000; empty means presses are skipped and logged |
 | `CONTROL_PIN` | none | Turns on control from other devices with this PIN |
@@ -116,7 +116,7 @@ npm test   # meters, guard, engine, run of show, access, end-to-end against a fa
 - `companion`: Companion's HTTP address. Steps press buttons by page/row/column (Companion 3 and later: `POST /api/location/<page>/<row>/<col>/press`).
 - `camera.obsSource`: the OBS source whose on-air state drives the Camera light.
 - `outputs`: `virtualcam` (Zoom/Teams), `stream` (OBS main stream output), `record`, or `manual` (shown with a note, not controlled). OBS does all encoding.
-- `panic`: the safe state.
+- `safe`: the safe state (older configs may call it `panic`; still read).
 - `loudness`: `targetLufs` (-16), `toleranceLu` (2), `offsetDb` (0), `warnAfterSec` (10).
 - `control`: `remote`, `pin`, `allowFrom`.
 
@@ -139,7 +139,7 @@ GETs are open to the LAN. Every POST needs control (this machine, `control.allow
 | GET | `/api/events` | Server-sent events: meters (~10 Hz), previews and room state (~1 Hz), changes |
 | POST | `/api/show/next`, `/api/show/back`, `/api/show/goto/<n>` | Run of show (`n` from 0) |
 | POST | `/api/show/rehearsal/on`, `/off` | Rehearsal |
-| POST | `/api/panic` | Safe state |
+| POST | `/api/safe` | Safe state |
 | POST | `/api/output/<id>/start`, `/stop` | e.g. `zoom`, `public` |
 | POST | `/api/mute/i.0/on`, `/off` | Mic mute |
 | POST | `/api/auto/on`, `/api/auto/off` | Auto-mix loop on/off |

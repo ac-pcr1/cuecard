@@ -76,9 +76,12 @@ const clean = (s: unknown, max: number) => String(s ?? '').slice(0, max)
 export function validateShow(raw: any): Show {
   if (!raw || typeof raw !== 'object' || !Array.isArray(raw.steps)) throw new Error('show needs a steps list')
   if (raw.steps.length > 200) throw new Error('too many steps')
+  // Outputs are a whole-show setting. Older shows had per-step lists: fold them into the show's list and drop them.
+  const showOutputs: string[] = Array.isArray(raw.outputs) ? raw.outputs.map((n: unknown) => clean(n, 40)).filter(Boolean) : []
+  for (const st of raw.steps) if (Array.isArray(st?.needs)) for (const n of st.needs) { const id = clean(n, 40); if (id && !showOutputs.includes(id)) showOutputs.push(id) }
   return {
     name: clean(raw.name || 'Show', 80),
-    outputs: Array.isArray(raw.outputs) ? raw.outputs.map((n: unknown) => clean(n, 40)).filter(Boolean).slice(0, 8) : [],
+    outputs: showOutputs.slice(0, 8),
     autoStart: raw.autoStart === true,
     steps: raw.steps.map((s: any, i: number) => ({
       id: clean(s.id || `s${Date.now().toString(36)}${i}`, 40),
@@ -95,7 +98,6 @@ export function validateShow(raw: any): Show {
         ? s.companion.filter((p: any) => [p?.page, p?.row, p?.col].every((n) => Number.isInteger(n) && n >= 0)).slice(0, 16).map((p: any) => ({ page: p.page, row: p.row, col: p.col }))
         : undefined,
       durationMin: Number.isFinite(+s.durationMin) && +s.durationMin > 0 ? Math.min(600, +s.durationMin) : undefined,
-      needs: Array.isArray(s.needs) ? s.needs.map((n: unknown) => clean(n, 40)).slice(0, 8) : undefined,
       message: clean(s.message, 200).trim() || undefined,
       stopAfter: s.stopAfter === true ? true : undefined,
     })),

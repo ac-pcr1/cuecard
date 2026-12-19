@@ -308,7 +308,7 @@
   <div class="edScroll">
   <table><tbody id="edRows"></tbody></table>
   <p><button id="edAdd">+ Add step</button></p>
-  <p class="muted" style="font-size:12px">Companion presses: page/row/column, comma separated (e.g. 1/0/1, 1/0/2). Needs: outputs that should be live during the step.<br>
+  <p class="muted" style="font-size:12px">Companion presses: page/row/column, comma separated (e.g. 1/0/1, 1/0/2).<br>
     Presenters: saved on the Console page; loaded onto that mic when the step starts.<br>
     Mixer cues, one per line: <code>pad 2 3</code> · <code>stop pads</code> · <code>snapshot Panel</code> · <code>mute mic2</code> / <code>unmute player1</code> · <code>fx reverb on</code> · <code>player play</code> · <code>rec start</code> · <code>set i.0.mix -10</code></p>
   </div>
@@ -464,7 +464,7 @@ function render(r) {
 
   // what pressing Next will do
   { const nx = sh.steps[nxtI]
-    const needs = nx ? (nx.needs ?? sh.outputs ?? []) : []
+    const needs = nx ? (sh.outputs ?? []) : []
     const items = nx ? [
       nx.scene && ['Scene', nx.scene], nx.camera && ['Camera preset', '#' + nx.camera + (camNames[nx.camera] ? ' ' + camNames[nx.camera] : '')],
       nx.profile && ['Mix profile', nx.profile], Object.keys(nx.presenters || {}).length && ['Presenters', Object.values(nx.presenters).join(', ')],
@@ -475,7 +475,7 @@ function render(r) {
     $('whenNext').innerHTML = nx ? `<h3>When you press Next: ${esc(nx.title)}</h3><ul>${items.map(([k, v]) => `<li><span class="t">${esc(k)}</span>${esc(v)}</li>`).join('') || '<li class="muted">Nothing set for this step</li>'}</ul>` : '<h3>This is the last step</h3>' }
 
   // outputs
-  const inShow = new Set([...(sh.outputs ?? []), ...sh.steps.flatMap((st) => st.needs ?? [])])
+  const inShow = new Set(sh.outputs ?? [])
   $('outputs').innerHTML = r.outputs.map((o) => `<div class="out panel ${o.state === 'live' ? 'live' : ''}">
       <div class="row"><span class="dot" style="background:${o.state === 'live' ? 'var(--live)' : o.state === 'off' ? 'var(--muted)' : 'transparent'};${o.state === 'unknown' ? 'border:1px dashed var(--muted)' : ''}"></span>
       <span class="name">${esc(o.label)}</span><span class="st" style="color:${o.state === 'live' ? 'var(--live)' : 'var(--muted)'}">${o.state === 'live' ? 'LIVE' : o.state === 'off' ? 'OFF' : o.kind === 'manual' ? 'NOT MONITORED' : 'NO OBS'}</span></div>
@@ -671,7 +671,7 @@ function edRender() {
   const scenes = R.obs.scenes
   const outs = R.outputs
   $('edName').value = draft.name
-  $('edOuts').innerHTML = `<b>Outputs for the whole show</b> <span class="muted">(each step uses these unless its own boxes differ)</span><br>` +
+  $('edOuts').innerHTML = `<b>Streams and outputs for this show</b> <span class="muted">(set once for the whole show, not per step)</span><br>` +
     outs.map((o) => `<label style="margin-right:12px"><input type="checkbox" data-showout="${esc(o.id)}" ${(draft.outputs || []).includes(o.id) ? 'checked' : ''} style="width:auto"> ${esc(o.label)}</label>`).join('') +
     `<br><label><input type="checkbox" id="edAuto" ${draft.autoStart ? 'checked' : ''} style="width:auto"> Start them automatically when a step begins (only starts, never stops; skips ones already live and manual ones)</label>` +
     `<div class="muted" style="font-size:12px">Off: they are only checked, and the step's light goes amber if one is not live. On: includes the public stream, which goes live when the first step that needs it begins.</div>`
@@ -688,7 +688,6 @@ function edRender() {
       <input data-f="companion" value="${esc((s.companion || []).map((p) => `${p.page}/${p.row}/${p.col}`).join(', '))}" placeholder="Companion 1/0/1" style="margin-top:4px"></td>
     <td style="width:190px; font-size:12px">${R.mics.map((m) => `<label style="display:block">${esc(m.label)} <select data-pres="${m.ch}" style="width:auto"><option value="">(as is)</option>${[...new Set([...R.presenters, ...(s.presenters?.[m.ch] ? [s.presenters[m.ch]] : [])])].map((n) => `<option ${s.presenters?.[m.ch] === n ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></label>`).join('')}
       <textarea data-f="cues" rows="3" placeholder="Mixer cues, one per line" style="margin-top:4px; font-family:ui-monospace,monospace; font-size:12px">${esc((s.cues || []).join('\n'))}</textarea></td>
-    <td style="width:130px; font-size:12px">${outs.map((o) => `<label style="display:block"><input type="checkbox" data-need="${esc(o.id)}" ${(s.needs ?? draft.outputs ?? []).includes(o.id) ? 'checked' : ''} style="width:auto"> ${esc(o.label)}</label>`).join('')}</td>
     <td class="tools" style="width:110px"><button data-act="up">↑</button><button data-act="down">↓</button><button data-act="del">✕</button></td></tr>`).join('')
 }
 function edRead() {
@@ -700,9 +699,7 @@ function edRead() {
     s.durationMin = v('durationMin') ? Number(v('durationMin')) : undefined
     s.message = v('message') || undefined; s.stopAfter = tr.querySelector('[data-f="stopAfter"]').checked || undefined
     s.companion = v('companion').split(/[,\s]+/).filter(Boolean).map((t) => t.split('/').map(Number)).filter((a) => a.length === 3 && a.every((n) => Number.isInteger(n) && n >= 0)).map(([page, row, col]) => ({ page, row, col }))
-    const own = [...tr.querySelectorAll('[data-need]:checked')].map((c) => c.dataset.need)
-    const base = draft.outputs || []
-    s.needs = own.length === base.length && own.every((n) => base.includes(n)) ? undefined : own // same as the show: inherit
+    s.needs = undefined // outputs are set for the whole show, not per step
     const pres = {}; tr.querySelectorAll('[data-pres]').forEach((x) => { if (x.value) pres[x.dataset.pres] = x.value }); s.presenters = Object.keys(pres).length ? pres : undefined
     const cues = v('cues').split('\n').map((c) => c.trim()).filter(Boolean); s.cues = cues.length ? cues : undefined
   })

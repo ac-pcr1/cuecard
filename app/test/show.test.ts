@@ -13,7 +13,7 @@ function setup(over: Partial<ShowDeps> = {}) {
     name: 'Basic',
     steps: [
       { id: 'a', title: 'Holding', scene: 'Holding' },
-      { id: 'b', title: 'Talk', scene: 'Presenter', profile: 'default', companion: [{ page: 1, row: 0, col: 2 }], needs: ['zoom'], durationMin: 10 },
+      { id: 'b', title: 'Talk', scene: 'Presenter', profile: 'default', companion: [{ page: 1, row: 0, col: 2 }], durationMin: 10 },
       { id: 'c', title: 'Missing scene', scene: 'Nope' },
     ],
   }))
@@ -79,8 +79,10 @@ test('preflight lights: green, amber, red', () => {
   const { runner } = setup({ outputLive: () => false })
   const [a, b, c] = runner.show.steps.map((s) => runner.preflight(s).light)
   assert.equal(a, 'green')
-  assert.equal(b, 'amber') // zoom not live
+  assert.equal(b, 'green')
   assert.equal(c, 'red') // scene missing in OBS
+  runner.setShow({ ...runner.show, outputs: ['zoom'] })
+  assert.equal(runner.preflight(runner.show.steps[1]).light, 'amber') // zoom is part of the show and not live
   const off = setup({ obsConnected: () => false }).runner
   assert.equal(off.preflight(off.show.steps[0]).light, 'red')
 })
@@ -208,12 +210,12 @@ test('validateShow keeps show outputs (cleaned) and autoStart only when exactly 
   assert.deepEqual(validateShow({ steps: [] }).outputs, [])
 })
 
-test('a step without its own needs inherits the show outputs; its own list overrides, even an empty one', () => {
-  const r = outShow({ name: 'S', outputs: ['zoom'], steps: [step(), step({ id: 'b', needs: [] }), step({ id: 'c', needs: ['public'] })] }, { outputLive: () => false })
-  const labels = (i: number) => r.runner.preflight(r.runner.show.steps[i]).checks.filter((c) => c.result === 'warn').map((c) => c.label)
-  assert.deepEqual(labels(0), ['Zoom'])
-  assert.deepEqual(labels(1), [])
-  assert.deepEqual(labels(2), ['Public stream'])
+test('outputs are a whole-show setting; old per-step lists fold into the show and are dropped', () => {
+  const v = validateShow({ name: 'S', outputs: ['zoom'], steps: [{ id: 'a', title: 'A' }, { id: 'b', title: 'B', needs: ['public', 'zoom'] }] })
+  assert.deepEqual(v.outputs, ['zoom', 'public'])
+  assert.equal((v.steps[1] as { needs?: unknown }).needs, undefined)
+  const r = outShow({ name: 'S', outputs: ['zoom'], steps: [step(), step({ id: 'b' })] }, { outputLive: () => false })
+  for (const i of [0, 1]) assert.deepEqual(r.runner.preflight(r.runner.show.steps[i]).checks.filter((c) => c.result === 'warn').map((c) => c.label), ['Zoom'])
 })
 
 test('autoStart: needed outputs that are not live start after the scene; live and manual ones do not', async () => {
@@ -236,14 +238,12 @@ test('autoStart off: nothing is started; rehearsal: nothing is started even with
 })
 
 test('autoStart skips unknown output ids, never stops anything, and reports a failed start', async () => {
-  const r = outShow({ name: 'S', autoStart: true, outputs: ['nope', 'zoom'], steps: [step({ id: 'a' }), step({ id: 'b', needs: [] })] }, { outputLive: () => false, startOutput: async () => ({ ok: false, reason: 'OBS refused' }) })
+  const r = outShow({ name: 'S', autoStart: true, outputs: ['nope', 'zoom'], steps: [step({ id: 'a' })] }, { outputLive: () => false, startOutput: async () => ({ ok: false, reason: 'OBS refused' }) })
   const res = await r.runner.goTo(0)
   const f = res.fired!.find((x) => x.what.startsWith('Start'))!
   assert.equal(f.ok, false)
   assert.equal(f.reason, 'OBS refused')
   assert.equal(res.fired!.filter((x) => x.what.startsWith('Start')).length, 1, 'unknown id is skipped')
-  const none = await r.runner.goTo(1)
-  assert.equal(none.fired!.some((x) => x.what.startsWith('Start') || x.what.startsWith('Stop')), false, 'a step with needs [] starts nothing')
 })
 
 test('saveAs keeps templates untouched and refuses their names', async () => {

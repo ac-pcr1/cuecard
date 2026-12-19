@@ -48,6 +48,8 @@
  *   POST /api/show/rehearsal/on|off
  *   POST /api/show/template/:name   replace the current show with a template
  *   POST /api/show/saveas {name, show}  save a copy under its own name (never a template's); /api/show/saved/:slug loads one
+ *   GET  /api/show/export, /api/show/export/all   download the current show / every saved show as a JSON file to archive
+ *   POST /api/show/import       an exported file (one show or a bundle): saved under My shows, templates untouched
  *   POST /api/show/save         body: the whole show {name, steps}
  *   POST /api/safe             drop to the safe state in room.json
  *   POST /api/output/:id/start|stop   POST /api/outputs/stop-all   stop everything OBS is sending (the end-of-show cleanup)
@@ -124,16 +126,16 @@ export function startHttp(app: App, room: Room, access: Access, port: number, ho
     res.writeHead(code, { 'content-type': 'application/json', 'cache-control': 'no-store', ...headers })
     res.end(JSON.stringify(body))
   }
-  const readBody = (req: IncomingMessage) =>
+  const readBody = (req: IncomingMessage, max = 200_000) =>
     new Promise<string>((resolve, reject) => {
       let b = ''
       req.on('data', (c) => {
         b += c
-        if (b.length > 200_000) reject(new Error('body too large'))
+        if (b.length > max) reject(new Error('body too large'))
       })
       req.on('end', () => resolve(b))
     })
-  const body = async (req: IncomingMessage) => JSON.parse((await readBody(req)) || '{}')
+  const body = async (req: IncomingMessage, max = 200_000) => JSON.parse((await readBody(req, max)) || '{}')
 
   const server = createServer(async (req, res) => {
     const url = new URL(req.url ?? '/', 'http://x')
@@ -190,6 +192,12 @@ export function startHttp(app: App, room: Room, access: Access, port: number, ho
       if (req.method === 'GET' && path === '/api/camera') return json(res, 200, { ...room.state().camera, control: access.canControl(req) })
       if (req.method === 'GET' && path === '/api/wireless') return json(res, 200, { ...room.state().wireless, control: access.canControl(req) })
       if (req.method === 'GET' && path === '/api/mode') return json(res, 200, { mode: room.mode.get() })
+      if (req.method === 'GET' && (path === '/api/show/export' || path === '/api/show/export/all')) {
+        const all = path.endsWith('/all'), data = all ? room.show.exportAll() : room.show.exportCurrent()
+        const base = (all ? 'cue-card-all-shows' : 'cue-card-' + (room.show.show.name || 'show')).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60) || 'cue-card-show'
+        res.writeHead(200, { 'content-type': 'application/json; charset=utf-8', 'content-disposition': `attachment; filename="${base}-${new Date().toISOString().slice(0, 10)}.json"`, 'cache-control': 'no-store' })
+        return res.end(JSON.stringify(data, null, 2))
+      }
       if (req.method === 'GET' && path === '/api/about') {
         const lan = Object.values(networkInterfaces()).flat().filter((i) => i && i.family === 'IPv4' && !i.internal).map((i) => i!.address)
         return json(res, 200, {
@@ -317,6 +325,10 @@ export function startHttp(app: App, room: Room, access: Access, port: number, ho
       if ((m = /^\/api\/show\/template\/([a-z0-9_-]{1,40})$/i.exec(path))) {
         room.show.loadTemplate(m[1])
         return json(res, 200, { ok: true })
+      }
+      if (req.method === 'POST' && path === '/api/show/import') {
+        let b: unknown; try { b = await body(req, 3_000_000) } catch (e) { return json(res, 200, { ok: false, reason: (e as Error).message, imported: [], replaced: [], skipped: [] }) }
+        const r = room.show.importShows(b); pushRoom(); return json(res, 200, r)
       }
       if (path === '/api/show/saveas') {
         const b = await body(req)

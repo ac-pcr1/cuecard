@@ -298,3 +298,20 @@ test('a hold-clock step runs but its clock waits for Start clock', async () => {
   assert.equal(runner.clockRunning, true)
   assert.ok(runner.stopAt())
 })
+
+test('export and import: a bundle round-trips, templates are never overwritten', () => {
+  const r = setup().runner
+  r.saveAs({ name: 'Keep me', steps: [{ id: 'x', title: 'Hello' }] } as never, 'Keep me')
+  const bundle = r.exportAll()
+  assert.equal(bundle.format, 'cue-card-shows')
+  assert.equal(bundle.shows.length, 1)
+  assert.equal(r.exportCurrent().format, 'cue-card-show')
+  const r2 = setup().runner
+  const res = r2.importShows({ ...bundle, shows: [...bundle.shows, { name: 'Basic', steps: [{ id: 'z', title: 'Nope' }] }] })
+  assert.equal(res.ok, true)
+  assert.deepEqual(res.imported, ['Keep me'])
+  assert.equal(res.skipped.length, 1)
+  assert.deepEqual(r2.saved(), ['keep-me'])
+  assert.deepEqual(r2.importShows(bundle).replaced, ['Keep me'])
+  assert.equal(r2.importShows({ nothing: 1 }).ok, false)
+})

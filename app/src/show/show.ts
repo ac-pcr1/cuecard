@@ -205,6 +205,44 @@ export class ShowRunner extends EventEmitter<{ changed: [] }> {
     return { ok: true, slug }
   }
 
+  /** A file to keep: the current show, or every saved show in one bundle. Plain JSON, safe to archive and re-import. */
+  exportCurrent() { return { format: 'cue-card-show', version: 1, exportedAt: new Date().toISOString(), show: this.show } }
+  exportAll() {
+    const shows = this.saved().map((s) => { try { return validateShow(JSON.parse(readFileSync(join(this.dir, 'saved', `${s}.json`), 'utf8'))) } catch { return null } }).filter((x): x is Show => !!x)
+    if (!shows.length) shows.push(this.show)
+    return { format: 'cue-card-shows', version: 1, exportedAt: new Date().toISOString(), shows }
+  }
+
+  /**
+   * Read an exported file (one show, a bundle, or a bare show) and save each show under My shows.
+   * Templates are never overwritten (a clash is skipped with a reason). Existing saved shows with the same name ARE replaced.
+   * A single show also becomes the current show.
+   */
+  importShows(data: unknown): { ok: boolean; reason?: string; imported: string[]; replaced: string[]; skipped: Array<{ name: string; reason: string }> } {
+    const out: { ok: boolean; reason?: string; imported: string[]; replaced: string[]; skipped: Array<{ name: string; reason: string }> } = { ok: true, imported: [] as string[], replaced: [] as string[], skipped: [] as Array<{ name: string; reason: string }> }
+    const d = data as { format?: string; shows?: unknown[]; show?: unknown; name?: unknown; steps?: unknown }
+    const list: unknown[] = Array.isArray(d?.shows) ? d.shows : d?.show ? [d.show] : d?.steps ? [d] : []
+    if (!list.length) return { ...out, ok: false, reason: 'that file does not look like an exported show' }
+    if (list.length > 100) return { ...out, ok: false, reason: 'too many shows in one file (limit 100)' }
+    const exists = new Set(this.saved())
+    let last: Show | null = null
+    for (const raw of list) {
+      const nm = String((raw as { name?: unknown })?.name ?? 'Untitled').replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, 60)
+      try {
+        const slug = this.slug(nm)
+        if (!slug) { out.skipped.push({ name: nm, reason: 'no name' }); continue }
+        if (this.templates().map((t) => t.toLowerCase()).includes(slug)) { out.skipped.push({ name: nm, reason: 'same name as a template' }); continue }
+        const v = validateShow({ ...(raw as object), name: nm })
+        mkdirSync(join(this.dir, 'saved'), { recursive: true })
+        writeFileSync(join(this.dir, 'saved', `${slug}.json`), JSON.stringify(v, null, 2))
+        ;(exists.has(slug) ? out.replaced : out.imported).push(nm); last = v
+      } catch (e) { out.skipped.push({ name: nm, reason: (e as Error).message }) }
+    }
+    if (list.length === 1 && last) this.setShow(last)
+    if (!out.imported.length && !out.replaced.length) out.ok = false, out.reason = out.skipped[0]?.reason ?? 'nothing to import'
+    return out
+  }
+
   setShow(show: Show) {
     const keepId = this.show.steps[this.index]?.id
     this.show = validateShow(show)

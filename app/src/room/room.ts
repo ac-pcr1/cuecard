@@ -13,6 +13,7 @@ import { LoudnessMeter } from '../engine/loudness.js'
 import { DeviceRegistry } from './devices.js'
 import { ModeStore } from './mode.js'
 import { CameraControl, createDriver } from '../camera/camera.js'
+import { PresetBook } from '../camera/presets.js'
 import { WirelessControl, createWirelessDrivers } from '../wireless/wireless.js'
 
 export class Room {
@@ -25,6 +26,7 @@ export class Room {
   readonly devices = new DeviceRegistry()
   readonly mode: ModeStore
   readonly camera: CameraControl
+  readonly presetBook: PresetBook
   readonly wireless: WirelessControl
   readonly loudness: LoudnessMeter
   cameraActive: boolean | null = null
@@ -37,6 +39,7 @@ export class Room {
     this.presenters = new Presenters(join(showsDir, '..', 'presenters'))
     this.loudness = new LoudnessMeter(config.loudness)
     this.camera = new CameraControl(createDriver(config.camera, log), { presets: config.camera.presets, dryRun: config.camera.dryRun, log })
+    this.presetBook = new PresetBook(join(showsDir, '..', 'state', 'camera-presets'))
     this.wireless = new WirelessControl(createWirelessDrivers(config.wireless, log), { dryRun: config.wireless.dryRun, log })
     this.mode = new ModeStore(join(showsDir, '..', 'state', 'mode.json'))
     this.devices.register({
@@ -185,6 +188,12 @@ export class Room {
     if (!o) return { ok: false, reason: 'no such output' }
     if (on && this.show.rehearsal) return { ok: false, reason: 'rehearsal is on: outputs stay off' }
     return this.obs.setOutput(o, on)
+  }
+
+  /** Takes a small picture of the camera's OBS source and keeps it as the preview for a preset. */
+  async snapshotPreset(n: number): Promise<{ ok: boolean; reason?: string }> {
+    const img = await this.obs.screenshot(this.config.camera.obsSource, 320)
+    return this.presetBook.saveSnapshot(n, img) ? { ok: true } : { ok: false, reason: `no picture from OBS source "${this.config.camera.obsSource}"` }
   }
 
   /** Program (what's on now) and the next step's scene, as small screenshots. */

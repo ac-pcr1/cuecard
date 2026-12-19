@@ -25,10 +25,10 @@
   .row { display:flex; gap:6px; flex-wrap:wrap; margin-top:8px; align-items:center; }
   .row button { flex:1; min-width:70px; }
   .presets { display:grid; grid-template-columns:repeat(auto-fill, minmax(64px, 1fr)); gap:6px; }
-  .presets button { height:56px; font-size:18px; touch-action:manipulation; } .presets button.on { background:#1e3a8a; border-color:var(--accent); }
+  .presets button { height:72px; font-size:18px; background-size:cover; background-position:center; text-shadow:0 1px 3px #000; position:relative; touch-action:manipulation; } .presets button.on { background:#1e3a8a; border-color:var(--accent); }
   .presets.saving button { border-color:var(--warn); }
   #msg { min-height:20px; color:#ffb4ae; font-size:13px; margin-top:8px; } #msg.ok { color:#7ee2a8; }
-  .presets button small { display:block; font-size:11px; color:var(--muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .presets button small { display:block; font-size:11px; color:#e8edf3; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   #adv { grid-column:1 / -1; } #adv[hidden] { display:none; }
   .tabs { display:flex; gap:6px; flex-wrap:wrap; margin-bottom:10px; align-items:center; }
   .tabs .sec { color:var(--muted); font-size:12px; text-transform:uppercase; letter-spacing:.06em; margin:0 2px 0 8px; }
@@ -67,7 +67,7 @@
     <div id="msg"></div>
   </section>
   <section class="panel">
-    <h2>Presets <label style="float:right;text-transform:none;letter-spacing:0"><input type="checkbox" id="saveMode"> Save mode</label></h2>
+    <h2>Presets <span style="float:right;text-transform:none;letter-spacing:0"><label><input type="checkbox" id="editMode"> Rename / new picture</label> &nbsp; <label><input type="checkbox" id="saveMode"> Save mode</label></span></h2>
     <div class="presets" id="presets"></div>
     <p class="muted" id="hint" style="font-size:13px">Tap a preset to recall it. Turn on Save mode to store the current view into a preset (it asks first).</p>
   </section>
@@ -87,7 +87,7 @@
 <script>
 const $ = (id) => document.getElementById(id)
 let C = null
-let presetNames = {}
+let presetNames = {}, presetInfo = {}
 async function post(path, body) {
   const r = await fetch(path, { method: 'POST', body: JSON.stringify(body || {}) })
   const j = await r.json().catch(() => ({ ok: false, reason: 'HTTP ' + r.status }))
@@ -110,17 +110,19 @@ function render(c) {
 }
 function labelPresets() {
   for (const b of $('presets').children) {
-    const n = Number(b.dataset.p), nm = presetNames[n]
+    const n = Number(b.dataset.p), nm = presetNames[n], snap = presetInfo[n]?.snapshot
     const want = nm ? `${n}<small>${nm.replace(/[<>&]/g, '')}</small>` : String(n)
     if (b.innerHTML !== want) b.innerHTML = want
+    const bg = snap ? `linear-gradient(#0008,#0008), url(/api/camera/preset/${n}.jpg?v=${snap})` : ''
+    if (b.dataset.bg !== bg) { b.dataset.bg = bg; b.style.backgroundImage = bg }
   }
 }
 async function loadNames() {
   if (!C?.control) return
   const r = await fetch('/api/camera/presets').then((x) => x.json()).catch(() => null)
   if (!Array.isArray(r)) return
-  presetNames = {}
-  for (const p of r) if (p.name && !/^preset\s*0*\d+$/i.test(p.name)) presetNames[p.number] = p.name
+  presetNames = {}; presetInfo = {}
+  for (const p of r) { presetInfo[p.number] = p; if (p.name) presetNames[p.number] = p.name }
   labelPresets()
 }
 async function refresh() { render(await (await fetch('/api/camera')).json()); labelPresets(); loadNames(); initAdv() }
@@ -147,16 +149,22 @@ document.querySelectorAll('[data-f]').forEach((b) => { const dir = Number(b.data
 for (const ev of ['blur', 'visibilitychange']) addEventListener(ev, () => { if (holder) holder.btn.dispatchEvent(new Event('pointercancel')) })
 $('homeBtn').onclick = async () => say(await post('/api/camera/home'), 'Home')
 $('af').onclick = async () => say(await post('/api/camera/autofocus/on'), 'Auto focus on')
-$('saveMode').onchange = () => { $('presets').classList.toggle('saving', $('saveMode').checked) }
+$('saveMode').onchange = () => { if ($('saveMode').checked) $('editMode').checked = false; $('presets').classList.toggle('saving', $('saveMode').checked) }
+$('editMode').onchange = () => { if ($('editMode').checked) { $('saveMode').checked = false; $('presets').classList.remove('saving') } }
 $('presets').addEventListener('click', async (e) => {
   const n = Number(e.target.dataset?.p)
   if (!n) return
+  if ($('editMode').checked) {
+    const name = prompt(`Name for preset ${n} (leave empty to clear)`, presetNames[n] || ''); if (name !== null) say(await post(`/api/camera/preset/${n}/name`, { name }), 'Renamed')
+    if (confirm(`Take a new preview picture for preset ${n} from the camera as it is now?`)) { const r = await post(`/api/camera/preset/${n}/snapshot`); say(r, 'New picture saved') }
+    await loadNames(); return
+  }
   if ($('saveMode').checked) {
     if (!confirm(`Overwrite preset ${n} with the current camera view?`)) return
     const name = prompt(`Name for preset ${n} (optional)`, presetNames[n] || '')
     if (name === null) return
     say(await post(`/api/camera/preset/${n}/save`, { confirm: true, name }), `Saved preset ${n}`)
-    $('saveMode').checked = false; $('presets').classList.remove('saving')
+    $('saveMode').checked = false; $('presets').classList.remove('saving'); await loadNames()
   } else say(await post(`/api/camera/preset/${n}/recall`), `Preset ${n}`)
   refresh()
 })

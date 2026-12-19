@@ -19,6 +19,7 @@
  *   GET  /api/camera            camera status, last preset, presets, control
  *   POST /api/camera/move {pan,tilt,speed} | zoom {dir,speed} | focus {dir} | autofocus/(on|off) | home
  *   POST /api/camera/preset/:n/recall | /save {confirm:true, name?}
+ *   GET  /api/camera/preset/:n.jpg   preview picture   POST /api/camera/preset/:n/name {name} | /snapshot
  *   GET  /api/camera/groups | /api/camera/group/:id | /api/camera/position | /api/camera/presets   advanced (needs control: they show stream keys)
  *   POST /api/camera/group/:id {values} | /api/camera/goto {pan,tilt,zoom}
  *   GET  /api/wireless          receivers and channels (battery, RF, level, mute)
@@ -154,7 +155,13 @@ export function startHttp(app: App, room: Room, access: Access, port: number, ho
         let gm: RegExpExecArray | null
         if (path === '/api/camera/groups') return json(res, 200, { groups: room.camera.groups() })
         if (path === '/api/camera/position') return json(res, 200, await room.camera.position())
-        if (path === '/api/camera/presets') return json(res, 200, await room.camera.presetNames())
+        if (path === '/api/camera/presets') { const c = await room.camera.presetNames(); return json(res, 200, room.presetBook.list(room.state().camera.presets, Array.isArray(c) ? c : [])) }
+        if ((gm = /^\/api\/camera\/preset\/(\d{1,3})\.jpg$/.exec(path))) {
+          const img = room.presetBook.snapshot(Number(gm[1]))
+          if (!img) { res.statusCode = 404; return res.end() }
+          res.setHeader('content-type', img.type); res.setHeader('cache-control', 'private, max-age=3600')
+          return res.end(img.data)
+        }
         if ((gm = /^\/api\/camera\/group\/([a-z0-9]{1,20})$/.exec(path))) return json(res, 200, await room.camera.readGroup(gm[1]))
       }
       if (req.method === 'GET' && path === '/api/camera') return json(res, 200, { ...room.state().camera, control: access.canControl(req) })
@@ -211,6 +218,12 @@ export function startHttp(app: App, room: Room, access: Access, port: number, ho
         if (path === '/api/camera/focus') { const d = dir((await body(req)).dir); return json(res, 200, d === null ? bad : cam.focus(d)) }
         if ((cm = /^\/api\/camera\/autofocus\/(on|off)$/.exec(path))) return json(res, 200, cam.autoFocus(cm[1] === 'on'))
         if (path === '/api/camera/home') return json(res, 200, cam.home())
+        if ((cm = /^\/api\/camera\/preset\/(\d{1,3})\/(name|snapshot)$/.exec(path))) {
+          const n = Number(cm[1])
+          if (!Number.isInteger(n) || n < 1 || n > room.state().camera.presets) return json(res, 200, { ok: false, reason: 'no such preset' })
+          if (cm[2] === 'name') { const b = await body(req); return json(res, 200, room.presetBook.setName(n, String(b.name ?? '')) ? { ok: true } : { ok: false, reason: 'could not save the name' }) }
+          return json(res, 200, await room.snapshotPreset(n))
+        }
         if (path === '/api/camera/goto') { const b = await body(req); return json(res, 200, await cam.goto({ pan: Number(b.pan), tilt: Number(b.tilt), zoom: Number(b.zoom) })) }
         if ((cm = /^\/api\/camera\/group\/([a-z0-9]{1,20})$/.exec(path))) {
           const b = await body(req)
@@ -219,7 +232,17 @@ export function startHttp(app: App, room: Room, access: Access, port: number, ho
         }
         if ((cm = /^\/api\/camera\/preset\/(\d{1,3})\/(recall|save)$/.exec(path))) {
           const n = Number(cm[1])
-          const r = cm[2] === 'recall' ? cam.recall(n) : await (async () => { const b = await body(req); return cam.save(n, b.confirm === true, b.name) })()
+          let r: { ok: boolean; reason?: string; dryRun?: boolean } & Record<string, unknown>
+          if (cm[2] === 'recall') r = cam.recall(n)
+          else {
+            const b = await body(req)
+            r = cam.save(n, b.confirm === true, b.name)
+            if (r.ok) {
+              if (typeof b.name === 'string') room.presetBook.setName(n, b.name)
+              const snap = await room.snapshotPreset(n)
+              if (!snap.ok) r = { ...r, note: snap.reason }
+            }
+          }
           pushRoom()
           return json(res, 200, r)
         }

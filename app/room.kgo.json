@@ -19,7 +19,7 @@
     "port": 8081,
     "username": "admin",
     "password": "secret",
-    "presets": 16,
+    "presets": 6,
     "dryRun": true
   },
   "outputs": [

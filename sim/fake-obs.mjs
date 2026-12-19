@@ -39,7 +39,21 @@ ${bars.map((c, k) => `<rect x="${(k * w) / 7}" y="0" width="${w / 7 + 1}" height
   return 'data:image/svg+xml;base64,' + Buffer.from(svg).toString('base64')
 }
 
+// ---- a busy port: say what holds it and stop cleanly (no stack trace) ----------------------
+async function portBusy(port, e) {
+  if (e.code !== 'EADDRINUSE' && e.code !== 'EACCES') throw e
+  let holder = 'another program'
+  try { holder = (await import(new URL('../app/tools/ports.mjs', import.meta.url).href)).describeHolder(port) } catch {}
+  console.error('')
+  console.error(e.code === 'EACCES' ? `Can't open port ${port}: not allowed for this account.` : `Can't start: port ${port} is already in use by ${holder}.`)
+  console.error('  Free it: run sim\\stop-home.cmd, or in the app folder: npm run ports:clean')
+  console.error(`  Or another port: node ${process.argv[1].split(/[\\/]/).pop()} --port <n>`)
+  console.error('')
+  process.exit(1)
+}
+
 const wss = new WebSocketServer({ port: PORT, handleProtocols: (p) => (p.has('obswebsocket.json') ? 'obswebsocket.json' : false) })
+wss.on('error', (e) => portBusy(PORT, e))
 const sockets = new Set()
 const event = (eventType, eventData) => {
   for (const s of sockets) s.send(JSON.stringify({ op: 5, d: { eventType, eventIntent: 0, eventData } }))
@@ -112,5 +126,7 @@ wss.on('connection', (ws) => {
   })
 })
 
-console.log(`Fake OBS (obs-websocket 5, no password) on ws://127.0.0.1:${PORT}`)
-console.log(`Scenes: ${scenes.join(', ')}`)
+wss.on('listening', () => {
+  console.log(`Fake OBS (obs-websocket 5, no password) on ws://127.0.0.1:${PORT}`)
+  console.log(`Scenes: ${scenes.join(', ')}`)
+})

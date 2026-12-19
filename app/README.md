@@ -79,8 +79,19 @@ DLZ_HOST=<mixer-ip> npm start
 # Live, only after the probe has confirmed meters and key names
 DLZ_HOST=<mixer-ip> DLZ_DRY_RUN=0 npm start
 
-npm test   # meters, guard, engine, run of show, access, end-to-end against a fake mixer
+npm test   # meters, guard, engine, run of show, access, ports, end-to-end against a fake mixer
 ```
+
+### "Port already in use"
+
+If 8080 (or the sim's 8089 / 4455) is taken, the app and the sim stop with one line saying what holds the port, no stack trace. Leftovers from an earlier run are the usual cause.
+
+```
+npm run ports          # what holds 8080, 8089 and 4455
+npm run ports:clean    # stop leftovers of this app, the fake DLZ, the fake OBS and the probe
+```
+
+`ports:clean` only stops Node.js processes whose command line is one of ours. Anything else (real OBS, another web server) is listed and left alone. For other test servers of your own: `node tools/ports.mjs --clean --any-node --port 3000` also stops any Node.js process on the ports you list. It never stops a program that isn't Node.js.
 
 | Env | Default | |
 |---|---|---|
@@ -88,7 +99,7 @@ npm test   # meters, guard, engine, run of show, access, end-to-end against a fa
 | `DLZ_PORT` | 80 | |
 | `DLZ_DRY_RUN` | 1 | `0` sends writes to the mixer |
 | `DLZ_PROFILE` | default | Loaded once the mixer syncs |
-| `HTTP_PORT` | 8080 | Web page and API |
+| `HTTP_PORT` | 8080 | Web page and API (PowerShell: `$env:HTTP_PORT="8081"`) |
 | `HTTP_HOST` | 0.0.0.0 | All interfaces so LAN devices can watch; set the control-VLAN address to narrow it |
 | `ROOM_CONFIG` | room.json | OBS, Companion, outputs, panic, control |
 | `OBS_URL`, `OBS_PASSWORD` | from room.json | obs-websocket 5 (OBS → Tools → WebSocket Server Settings) |

@@ -215,13 +215,21 @@ export function startHttp(app: App, room: Room, access: Access, port: number, ho
     }
   })
   server.on('close', () => { clearInterval(previewTimer); clearInterval(checkTimer) })
-  server.on('error', (e: NodeJS.ErrnoException) => {
-    if (e.code === 'EADDRINUSE') {
-      console.error(`\nPort ${port} is already in use: another copy of the app (an older one?) is probably still running.`)
-      console.error(`Close its "Room control app" window, or set HTTP_PORT to another port, then start this again.\n`)
-      process.exit(1)
-    }
-    throw e
+  server.on('error', async (e: NodeJS.ErrnoException) => {
+    if (e.code !== 'EADDRINUSE' && e.code !== 'EACCES') throw e
+    let holder = 'another program'
+    try {
+      // tools/ports.mjs is plain JS beside src/, not compiled: dist/src/server -> ../../../tools
+      const ports = await import(new URL('../../../tools/ports.mjs', import.meta.url).href)
+      holder = ports.describeHolder(port)
+    } catch { /* tools folder missing: generic message */ }
+    console.error('')
+    if (e.code === 'EACCES') console.error(`Can't open port ${port}: this account isn't allowed to (on Windows, another program may have reserved it).`)
+    else console.error(`Can't start: port ${port} is already in use by ${holder}.`)
+    console.error(`  Free it:        npm run ports:clean   (stops only leftovers of this app and the sim)`)
+    console.error(`  Or another port: set HTTP_PORT=8081   (PowerShell: $env:HTTP_PORT="8081")`)
+    console.error('')
+    process.exit(1)
   })
   server.listen(port, host)
   return server

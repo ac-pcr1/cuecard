@@ -8,9 +8,10 @@ const wait = (ms: number) => new Promise((r) => setTimeout(r, ms))
 const profilesDir = join(process.cwd(), 'profiles')
 
 test('end to end against the fake mixer: sync, profile, ducking, dry-run safety', async () => {
-  const sim = startFakeDlz(18089, { vuIntervalMs: 50 })
-  const live = new App({ host: '127.0.0.1', port: 18089, dryRun: false, profilesDir, tickMs: 100 })
-  const dry = new App({ host: '127.0.0.1', port: 18089, dryRun: true, profilesDir, tickMs: 100 })
+  const sim = startFakeDlz(0, { vuIntervalMs: 50 })
+  const port = await sim.ready
+  const live = new App({ host: '127.0.0.1', port, dryRun: false, profilesDir, tickMs: 100 })
+  const dry = new App({ host: '127.0.0.1', port, dryRun: true, profilesDir, tickMs: 100 })
   try {
     live.start()
     dry.start()

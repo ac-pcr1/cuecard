@@ -14,9 +14,9 @@ Needs Node 22 or newer (`node -v`).
 1. Unzip so `app` and `sim` sit side by side.
 2. Double-click `sim\start-home.cmd`. First run installs packages and builds the app (a minute).
 3. Three windows open (Fake DLZ, Fake OBS, Room control app) and the operator page opens at http://localhost:8080/
-4. Close the three windows to stop.
+4. To stop, double-click `sim\stop-home.cmd` (or close the three windows).
 
-Updating to a newer zip: close all three windows from the old copy first. If the old app is still running, the new one can't take port 8080 and says so, and the browser keeps showing the old page. The version shows at the top right of the operator page (0.3.0 has Duck music and Level Zoom).
+`start-home.cmd` first stops any leftover app, fake DLZ or fake OBS from an earlier run, so a new start doesn't trip over a busy port. It never stops real OBS or any other program. If a port is still busy, the window that can't start says which program holds it. The version shows at the top right of the operator page.
 
 In the Fake DLZ window: `1`-`4` makes that mic talk, `0` silence, `a` back to automatic, `c` a clip burst.
 

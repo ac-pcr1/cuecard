@@ -220,6 +220,20 @@ setInterval(() => {
   })
 }, 50)
 
+// ---- a busy port: say what holds it and stop cleanly (no stack trace) ----------------------
+async function portBusy(port, e) {
+  if (e.code !== 'EADDRINUSE' && e.code !== 'EACCES') throw e
+  let holder = 'another program'
+  try { holder = (await import(new URL('../app/tools/ports.mjs', import.meta.url).href)).describeHolder(port) } catch {}
+  console.error('')
+  console.error(e.code === 'EACCES' ? `Can't open port ${port}: not allowed for this account.` : `Can't start: port ${port} is already in use by ${holder}.`)
+  console.error('  Free it: run sim\\stop-home.cmd, or in the app folder: npm run ports:clean')
+  console.error(`  Or another port: node ${process.argv[1].split(/[\\/]/).pop()} --port <n>`)
+  console.error('')
+  process.exit(1)
+}
+
+http.on('error', (e) => portBusy(PORT, e))
 http.listen(PORT, () => {
   console.log(`Fake DLZ Creator listening on port ${PORT} (${TALKERS} talker${TALKERS > 1 ? 's' : ''}${ZOOM ? ' + Zoom far end on Player 2' : ''}${DEAD >= 0 ? `, mic ${DEAD + 1} dead` : ''}${HOT >= 0 ? `, mic ${HOT + 1} hot` : ''})`)
   console.log('Point the app at it: DLZ_HOST=127.0.0.1 DLZ_PORT=' + PORT)

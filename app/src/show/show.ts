@@ -108,6 +108,8 @@ export class ShowRunner extends EventEmitter<{ changed: [] }> {
   stepStartedAt = Date.now()
   rehearsal = false
   safeAt: number | null = null
+  /** False until a step has been run: the first step is shown as ready, its clock not running, nothing fired. */
+  started = false
   lastFired: Fired[] = []
   /** The step run (index:start time) whose automatic stop has fired or was cancelled. */
   private stopHandled = ''
@@ -128,7 +130,7 @@ export class ShowRunner extends EventEmitter<{ changed: [] }> {
   /** When the current step will stop the outputs by itself, or null. */
   stopAt(): number | null {
     const s = this.show.steps[this.index]
-    if (!s?.stopAfter || !s.durationMin || this.rehearsal || this.stopHandled === this.stopKey()) return null
+    if (!this.started || !s?.stopAfter || !s.durationMin || this.rehearsal || this.stopHandled === this.stopKey()) return null
     return this.stepStartedAt + s.durationMin * 60000
   }
 
@@ -184,7 +186,7 @@ export class ShowRunner extends EventEmitter<{ changed: [] }> {
     this.show = validateShow(show)
     const i = this.show.steps.findIndex((s) => s.id === keepId)
     if (i >= 0) this.index = i
-    else { this.index = 0; this.stepStartedAt = Date.now() }
+    else { this.index = 0; this.stepStartedAt = Date.now(); this.started = false }
     writeFileSync(join(this.dir, 'current.json'), JSON.stringify(this.show, null, 2))
     this.emit('changed')
   }
@@ -247,10 +249,11 @@ export class ShowRunner extends EventEmitter<{ changed: [] }> {
   }
 
   async next() {
-    return this.goTo(this.index + 1)
+    return this.goTo(this.started ? this.index + 1 : this.index)
   }
 
   async back() {
+    if (!this.started) return { ok: false, reason: 'the show has not started' }
     return this.goTo(this.index - 1)
   }
 
@@ -258,6 +261,7 @@ export class ShowRunner extends EventEmitter<{ changed: [] }> {
     const step = this.show.steps[i]
     if (!step) return { ok: false, reason: 'no such step' }
     this.index = i
+    this.started = true
     this.stepStartedAt = Date.now()
     this.safeAt = null
     this.lastFired = await this.fire(step)
@@ -315,13 +319,14 @@ export class ShowRunner extends EventEmitter<{ changed: [] }> {
 
   state() {
     const cur = this.show.steps[this.index]
-    const nxt = this.show.steps[this.index + 1]
+    const nxt = this.show.steps[this.started ? this.index + 1 : this.index]
     return {
       name: this.show.name,
       outputs: this.show.outputs ?? [],
       autoStart: !!this.show.autoStart,
       steps: this.show.steps,
       index: this.index,
+      started: this.started,
       stepStartedAt: this.stepStartedAt,
       stopAt: this.stopAt(),
       rehearsal: this.rehearsal,

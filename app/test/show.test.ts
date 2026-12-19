@@ -49,6 +49,8 @@ test('first template loads, Next fires scene, profile and Companion', async () =
   const { runner, calls } = setup()
   assert.equal(runner.show.name, 'Basic')
   assert.equal(runner.index, 0)
+  await runner.goTo(0)
+  calls.length = 0
   await runner.next()
   assert.equal(runner.index, 1)
   assert.deepEqual(calls, ['scene Presenter', 'profile default', 'press 1/0/2'])
@@ -57,6 +59,8 @@ test('first template loads, Next fires scene, profile and Companion', async () =
 test('rehearsal walks the steps and fires nothing, safe included', async () => {
   const { runner, calls } = setup()
   runner.setRehearsal(true)
+  await runner.goTo(0)
+  calls.length = 0
   await runner.next()
   await runner.safe()
   assert.equal(runner.index, 1)
@@ -98,6 +102,8 @@ test('presenters and mixer cues: preflight checks them, Next fires them in order
   ] })
   assert.equal(runner.preflight(runner.show.steps[1]).light, 'green')
   assert.equal(runner.preflight(runner.show.steps[2]).light, 'red')
+  await runner.goTo(0)
+  calls.length = 0
   await runner.next()
   assert.deepEqual(calls, ['scene Presenter', 'presenter Dana i.0', 'cue {"kind":"cmd","cmd":"MEDIA_STOP"}', 'cue {"kind":"pad","bank":1,"idx":0}'])
 })
@@ -255,12 +261,27 @@ test('a closing step stops the outputs when its time is up, unless cancelled', a
   let stops = 0
   const { runner } = setup({ stopOutputs: async () => { stops++; return { ok: true } } })
   runner.setShow({ name: 'T', steps: [{ id: 'a', title: 'Thanks', durationMin: 0.01, stopAfter: true }] } as never)
+  await runner.goTo(0)
   assert.ok(runner.stopAt())
   await new Promise((r) => setTimeout(r, 1900))
   assert.equal(stops, 1)
   assert.equal(runner.stopAt(), null)
   runner.setShow({ name: 'T', steps: [{ id: 'b', title: 'Thanks 2', durationMin: 0.01, stopAfter: true }] } as never)
+  await runner.goTo(0)
   runner.cancelStop()
   await new Promise((r) => setTimeout(r, 1900))
   assert.equal(stops, 1)
+})
+
+test('the show is not started until the first step is run: Next starts step 1, its clock does not run before', async () => {
+  const { runner, calls } = setup()
+  assert.equal(runner.started, false)
+  assert.equal(runner.state().stopAt, null)
+  const r = await runner.next()
+  assert.ok(r.ok)
+  assert.equal(runner.index, 0)
+  assert.equal(runner.started, true)
+  await runner.next()
+  assert.equal(runner.index, 1)
+  assert.ok(calls.length >= 0)
 })

@@ -80,3 +80,5 @@ Templates are never changed. **Save as…** in the editor asks for a name, refus
 - **Close:** make the last step the Thank-you scene with a length (for example 10 minutes), a message, and **Stop all outputs when time is up**. The operator page shows "Live outputs stop automatically in mm:ss" with a Cancel button. At zero it stops everything cleanly (Zoom camera, recording, then the public stream). Rehearsal never stops anything. NDI and SRT still need turning off in OBS.
 
 **Changing how the countdown looks:** Pages menu, "Countdown look" (`/countdown-look`). Colours, title/timer/message sizes, alignment, font, show name on/off and a logo (PNG, JPG or SVG; big pictures are shrunk). Save updates OBS's browser source within a few seconds. Saved in `state/countdown-style.json`.
+
+**Starting the show:** the first step is shown as ready, not running. Its clock, its scene and its auto-started outputs begin only when you press **START SHOW** (the Next button before the show starts). Loading, editing or saving a show never starts a clock.

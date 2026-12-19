@@ -156,7 +156,7 @@ export function startHttp(app: App, room: Room, access: Access, port: number, ho
       if (req.method === 'GET' && path === '/api/countdown') {
         const sh = room.show.state(), st = sh.steps[sh.index]
         const dur = st?.durationMin ? st.durationMin * 60000 : 0
-        return json(res, 200, { now: Date.now(), show: sh.name, title: st?.title ?? '', message: st?.message ?? '', endsAt: dur ? sh.stepStartedAt + dur : null, closing: !!st?.stopAfter, style: room.countdownStyle.style })
+        return json(res, 200, { now: Date.now(), show: sh.name, title: st?.title ?? '', message: st?.message ?? '', endsAt: dur && sh.started ? sh.stepStartedAt + dur : null, closing: !!st?.stopAfter, style: room.countdownStyle.style })
       }
       if (req.method === 'GET' && path === '/api/status') return json(res, 200, app.status())
       if (req.method === 'GET' && path === '/api/room') return json(res, 200, { ...room.state(), control: access.canControl(req) })

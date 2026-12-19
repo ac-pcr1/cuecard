@@ -287,7 +287,7 @@ export function startHttp(app: App, room: Room, access: Access, port: number, ho
       if ((m = /^\/api\/mute\/(i\.[0-3])\/(on|off)$/.exec(path))) {
         const r = app.manualSet(`${m[1]}.mute`, m[2] === 'on' ? 1 : 0)
         pushRoom()
-        return json(res, 200, r)
+        return json(res, 200, { ...r, dryRun: app.dlz.dryRun })
       }
       if (path === '/api/show/next') return json(res, 200, await room.show.next())
       if (path === '/api/show/back') return json(res, 200, await room.show.back())

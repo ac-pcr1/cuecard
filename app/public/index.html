@@ -474,6 +474,20 @@ document.addEventListener('click', () => { $('menu').hidden = true })
 function pill(id, cls, text) { const e = $(id); e.className = 'pill ' + cls; e.lastElementChild.textContent = text }
 const mmss = (sec) => { const s = Math.abs(Math.round(sec)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` }
 
+// mic mute buttons show what the mixer reports; after a press they show "..." until the mixer confirms (or say so if it does not)
+const muteWant = {}
+function muteBtn(b, m) {
+  if (!b) return
+  const w = muteWant[m.ch]
+  if (w) {
+    if (m.muted === w.want) delete muteWant[m.ch]
+    else if (Date.now() < w.until) { b.classList.toggle('muted', w.want); b.textContent = w.want ? 'Muting…' : 'Unmuting…'; b.dataset.on = w.want ? 0 : 1; b.setAttribute('aria-busy', 'true'); return }
+    else { delete muteWant[m.ch]; toast('The mixer did not confirm the change for ' + m.label) }
+  }
+  b.removeAttribute('aria-busy')
+  b.classList.toggle('muted', m.muted); b.textContent = m.muted ? 'MUTED' : 'Mute'; b.dataset.on = m.muted ? 0 : 1
+  b.setAttribute('aria-pressed', m.muted)
+}
 function render(r) {
   R = r
   document.body.classList.toggle('adv', r.mode === 'advanced')
@@ -554,10 +568,10 @@ function render(r) {
   }
   { const key = r.mics.map((m) => m.ch + m.label).join()
     if ($('micStrip').dataset.k !== key) { $('micStrip').dataset.k = key; $('micStrip').innerHTML = r.mics.map((m) => `<div class="ms" id="ms-${m.ch.replace('.', '_')}"><span class="lb" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(m.label)}</span><div class="mt"><div class="bar"></div></div><button class="ctl" data-mute="${m.ch}">Mute</button></div>`).join('') }
-    for (const m of r.mics) { const b = document.querySelector(`#ms-${m.ch.replace('.', '_')} button`); if (b) { b.classList.toggle('muted', m.muted); b.textContent = m.muted ? 'MUTED' : 'Mute'; b.dataset.on = m.muted ? 0 : 1 } } }
+    for (const m of r.mics) muteBtn(document.querySelector(`#ms-${m.ch.replace('.', '_')} button`), m) }
   for (const m of r.mics) {
     const b = document.querySelector(`#mic-${m.ch.replace('.', '_')} button`)
-    if (b) { b.classList.toggle('muted', m.muted); b.textContent = m.muted ? 'MUTED' : 'Mute'; b.dataset.on = m.muted ? 0 : 1 }
+    muteBtn(b, m)
   }
   // assists
   $('duckBtn').classList.toggle('on', !!r.assist?.duck); $('duckBtn').textContent = r.assist?.duck ? 'Duck music: ON (tap to stop)' : 'Turn on music ducking'
@@ -706,7 +720,13 @@ function renderMicCheck(mc) {
 }
 document.addEventListener('click', async (e) => {
   const m = e.target.closest('[data-mute]')
-  if (m) return post(`/api/mute/${m.dataset.mute}/${m.dataset.on === '1' ? 'on' : 'off'}`)
+  if (m) {
+    const want = m.dataset.on === '1', ch = m.dataset.mute
+    const j = await post(`/api/mute/${ch}/${want ? 'on' : 'off'}`)
+    if (j?.ok && j.dryRun) return toast('Dry run: the mute was not sent to the mixer')
+    if (j?.ok) { muteWant[ch] = { want, until: Date.now() + 2500 }; if (R) render(R) }
+    return
+  }
   const o = e.target.closest('[data-out]')
   if (o) {
     const out = R.outputs.find((x) => x.id === o.dataset.out)

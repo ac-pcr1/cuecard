@@ -1,0 +1,166 @@
+# DLZ room control
+
+Room control for the lunchroom / event space: auto-mix for the Mackie DLZ Creator, OBS outputs and previews, a run of show, and an operator page on the LAN. Runs on any box on the mixer's network. No AI, no cloud, no accounts. A Claude layer is available as a separate, optional module (`optional/mcp`).
+
+**Status: rough-in, tested against a fake mixer and a fake OBS only.** It has not touched a real DLZ yet. Mixer writes start in dry-run mode: it connects, reads state and meters, and logs the writes it *would* make without sending them. There is no demo mode: for home testing, run the separate simulator in `../sim` and point the app at it by address.
+
+## Operator page (`/`)
+
+Landscape tablet layout:
+- **Status strip**: Mixer, OBS, Camera, Zoom lights; MIXER DRY RUN and REHEARSAL tags; CONTROL or WATCH ONLY; who's talking; time of day.
+- **Run of show** (left): steps with a preflight light each; current step highlighted, next one dashed. Tap a step to jump to it (asks first). **Edit** opens the editor: title, notes, OBS scene, mix profile, length, Companion presses, outputs the step needs; add, delete, reorder; start from a template (one presenter, two presenters, presenter plus Zoom guest). **Rehearse** walks the steps with nothing going out (no scene changes, profiles, Companion presses, output starts or panic).
+- **Middle**: Program preview and the next step's scene preview (OBS screenshots, about once a second), current step notes, what the last step fired, time in step and presenter countdown, the next step's preflight checks, and the four outputs with live/off lights and Start/Stop.
+- **Mics** (right): meters, current talker, per-mic mute, auto-mix on/off. **/mix** keeps the engineer page with faders, holds and the auto-mix log.
+- **Bottom**: wide **Next** bar (asks first if the next step's check is red), Back, and **Panic** (tap twice within 3 s): auto-mix off, mute the mics, OBS to the `Safe` scene, optional Companion presses; set in `room.json`.
+
+## Console page (`/console`): advanced DLZ control
+
+Open it from **Console ▶** in the status strip. Same control rule as the operator page: watch-only devices see it but can't change anything, and dry run still holds (the MIXER DRY RUN tag shows, and changes are logged, not sent).
+
+- **Channel strips**: Mic 1-4, Player 1-3, Samples, Phones 1-4, FX 1-2, Main. Fader, meter, mute, solo, pan; on mics also gain, 48 V (asks first) and EQ / COMP / GATE / DS (lit = in circuit, tap to bypass).
+- **Faders layer**: switch the faders to Phones 1-4 sends or FX 1-2 sends (sends on faders).
+- **Sample pads**: banks 1-8, six pads with names and colours, lit while playing. A pad press goes on touch-down and the release on lift, so FX pads (FX hits) last while held and sample pads play out. Stop all pads, Censor, Ducking, Fade.
+- **FX**: Reverb, Delay, Telephone, Voice on/off, voice mode (pitch, disguise, robot), FX return bypass with its type.
+- **Player**: track, state, position, previous / play / pause / stop / next.
+- **Recorder**: time, state, file; Rec, Pause, Stop (asks first).
+- **Snapshots**: current one, list from the mixer, load (asks first).
+
+Which key and command names are confirmed and which are guessed: [KEYS.md](KEYS.md).
+
+Who can control: the machine running the app always can. Other devices watch only, unless `control.remote` is on and they unlock with the PIN, or their address is in `control.allowFrom` (put the Companion box here so its HTTP buttons work).
+
+## Show features
+
+All six follow the same rules as everything else: only a device with control can use them, and in dry run their mixer changes are logged, not sent.
+
+- **Presenter profiles**: on the Console page, under Presenters, pick a mic, type a name and tap Save this mic. It keeps that mic's gain, pan, EQ / comp / gate / de-ess on-off, comp threshold, ratio and makeup, and gate threshold, in `presenters/<name>.json`. Tap a name to load it onto the picked mic. A run-of-show step can load presenters too (below).
+- **Run-of-show cues**: in Edit, each step has a presenter picker per mic and a Mixer cues box, one cue per line. They fire with the step, after the OBS scene and before Companion presses. Preflight turns the step red for a presenter that isn't saved or a cue that won't parse, and the step list shows the presenter names and the cue count.
+
+  | Cue | Does |
+  |---|---|
+  | `pad 2 3` | sample pad 3 in bank 2 (picks the bank, presses, releases) |
+  | `stop pads` | stops every playing pad |
+  | `snapshot Lunch talk` | recalls a mixer snapshot |
+  | `mute mic2`, `unmute player1` | mic1-4, player1-3, samples, main |
+  | `fx reverb on`, `fx voice off` | reverb, delay, phone, voice |
+  | `player play` | play, pause, stop, next, prev |
+  | `rec start` | start, pause, stop |
+  | `set i.0.comp.thresh -18` | any key the write guard allows (KEYS.md) |
+
+- **Music ducking**: Duck music, under Auto-mix in the Mics panel (right side). The music channels (`beds` in the mix profile, Player 1 by default) dip by `duck.depthDb` while any unmuted mic or the Zoom return is talking, and come back after `duck.holdSec`. Works with auto-mix off. Auto-mix on also ducks, as before.
+- **Mic check**: the small Mic check… link in the Mics panel header opens a list of the profile's mics. Have the person talk, tap Listen, and after 6 s the mic gets a verdict: OK, Low, Hot, Clipping, Dead or Muted, read from the mic's pre-fader meter. An OK mic moves on to the next; a problem mic stays so you can fix it and listen again. For Low, Hot or Clipping it offers Set gain with a suggested preamp gain (aiming at -20 dBFS speech); nothing changes until you tap it.
+- **Stream loudness**: the Loudness pill in the status strip shows short-term loudness of the program feed, and turns amber with LOUD or QUIET once it has been more than `loudness.toleranceLu` off `loudness.targetLufs` for `loudness.warnAfterSec` seconds. Tap it to reset the integrated value. It is approximate: it's worked out from the mixer's master meter plus the master fader, without the K-weighting a real LUFS meter uses, and we don't yet know what kind of meter the DLZ sends. Use `loudness.offsetDb` to line it up with a real meter (OBS or the stream's own). It's a drift warning, not a compliance meter.
+- **Zoom leveling**: Level Zoom, next to Duck music. While the far end is talking, the app rides that channel's fader 0.5 dB at a time toward a steady level (`farEnd` in the mix profile: channel `p.1`, target -22 dBFS, at most ±10 dB from `baseDb`). It holds still while they're silent, and backs off for a minute if you move that fader. Which channel the Zoom/Teams audio comes back on depends on how the PC is wired to the DLZ; set `farEnd.ch` to match.
+
+## Auto-mix: what it does
+
+- **Mixer layer** (`src/dlz/`): Socket.IO client to the mixer's own hub on port 80, full state mirror (INIT snapshot plus live changes), meter decoder, and a write guard that every write goes through: allow-list of keys (faders, mutes, mic preamp gain, AutoMix only), clamps (faders ≤ +6 dB), per-key rate limit with coalescing. Dangerous commands (format, factory reset, firmware, deletes) can't be sent at all.
+- **Auto-mix loop** (`src/engine/`): pure, deterministic logic.
+  - Leaves fast mic gain-sharing to the mixer's own AutoMix (turns it on and assigns mics from the profile).
+  - Ducks the music bed under voice (attack/release/hold).
+  - Balances voices: nudges each mic's fader 0.5 dB at a time, at most every 2 s, toward a long-term speech target, within ±6 dB.
+  - Clip guard: drops a mic's preamp gain 3 dB if it keeps hitting −1 dBFS, then waits.
+  - Optional master loudness trim (off by default).
+  - Backs off for 60 s on any channel an operator touches; stops moving if meters stop arriving.
+- **Show profiles** (`profiles/*.json`): who's on which mic, bed channel and level, duck depth, targets.
+- **Web page and API** (`src/server/`, `public/`): live meters, Auto on/off, profile picker, hands-off holds, a log of every change. The HTTP API is what Companion / Stream Deck buttons call.
+
+## Run
+
+```bash
+npm install
+npm run build
+
+# Home, against the simulator: see ../sim/README.md (Windows: double-click sim\start-home.cmd)
+
+# Against the real mixer, read-only (default)
+DLZ_HOST=<mixer-ip> npm start
+
+# Live, only after the probe has confirmed meters and key names
+DLZ_HOST=<mixer-ip> DLZ_DRY_RUN=0 npm start
+
+npm test   # meters, guard, engine, run of show, access, end-to-end against a fake mixer
+```
+
+| Env | Default | |
+|---|---|---|
+| `DLZ_HOST` | (required) | Mixer IP, Settings → Network |
+| `DLZ_PORT` | 80 | |
+| `DLZ_DRY_RUN` | 1 | `0` sends writes to the mixer |
+| `DLZ_PROFILE` | default | Loaded once the mixer syncs |
+| `HTTP_PORT` | 8080 | Web page and API |
+| `HTTP_HOST` | 0.0.0.0 | All interfaces so LAN devices can watch; set the control-VLAN address to narrow it |
+| `ROOM_CONFIG` | room.json | OBS, Companion, outputs, panic, control |
+| `OBS_URL`, `OBS_PASSWORD` | from room.json | obs-websocket 5 (OBS → Tools → WebSocket Server Settings) |
+| `COMPANION_URL` | from room.json | e.g. http://192.168.10.20:8000; empty means presses are skipped and logged |
+| `CONTROL_PIN` | none | Turns on control from other devices with this PIN |
+
+## room.json
+
+- `obs`: address and password of OBS's websocket server.
+- `companion`: Companion's HTTP address. Steps press buttons by page/row/column (Companion 3 and later: `POST /api/location/<page>/<row>/<col>/press`).
+- `camera.obsSource`: the OBS source whose on-air state drives the Camera light.
+- `outputs`: `virtualcam` (Zoom/Teams), `stream` (OBS main stream output), `record`, or `manual` (shown with a note, not controlled). OBS does all encoding.
+- `panic`: the safe state.
+- `loudness`: `targetLufs` (-16), `toleranceLu` (2), `offsetDb` (0), `warnAfterSec` (10).
+- `control`: `remote`, `pin`, `allowFrom`.
+
+## What's stubbed in this rough-in
+
+- **Building screens (NDI)** and **In-house platform (SRT)** are `manual` outputs: shown with a note, no light or Start/Stop yet. NDI out is a DistroAV setting that's on whenever OBS runs; the SRT push goes through the Multiple RTMP Outputs plugin, which has no websocket control I can rely on, and the destination isn't known yet. If the public stream moves to that plugin instead, the SRT push can take OBS's main stream output and get a real light.
+- **Camera** light only says whether the `Camera` source is on program in OBS. No PTZ status or presets from the app; presets go through Companion presses on each step.
+- **Zoom/Teams** light is OBS's Virtual Camera. Whether the meeting is actually joined, and the mix-minus, aren't checked.
+- **Previews** are OBS screenshots about once a second, not live video.
+- Mix-minus, NDI audio to OBS and Stream Deck page layouts are not built.
+
+## HTTP API (for Companion's Generic HTTP module)
+
+GETs are open to the LAN. Every POST needs control (this machine, `control.allowFrom`, or a PIN-unlocked device).
+
+| Method | Path | |
+|---|---|---|
+| GET | `/api/status` | Mixer, faders, engine state, recent changes |
+| GET | `/api/room` | Everything the operator page shows |
+| GET | `/api/events` | Server-sent events: meters (~10 Hz), previews and room state (~1 Hz), changes |
+| POST | `/api/show/next`, `/api/show/back`, `/api/show/goto/<n>` | Run of show (`n` from 0) |
+| POST | `/api/show/rehearsal/on`, `/off` | Rehearsal |
+| POST | `/api/panic` | Safe state |
+| POST | `/api/output/<id>/start`, `/stop` | e.g. `zoom`, `public` |
+| POST | `/api/mute/i.0/on`, `/off` | Mic mute |
+| POST | `/api/auto/on`, `/api/auto/off` | Auto-mix loop on/off |
+| POST | `/api/profile/<name>` | Load `profiles/<name>.json` |
+| POST | `/api/release/<ch>` | End a hands-off hold, e.g. `i.1` |
+| POST | `/api/set` | `{"key":"i.1.mix","value":-3}` through the guard; counts as an operator move |
+| POST | `/api/snapshot/<name>` | Recall a mixer snapshot |
+| GET | `/api/console` | Everything the console page shows |
+| POST | `/api/cmd` | `{"cmd":"PADPRSD","args":{"idx":0,"val":1}}`, `{"cmd":"MEDIA_PLAY"}` and the other commands in KEYS.md |
+| POST | `/api/assist/duck/on`, `/off`, `/api/assist/zoom/on`, `/off` | Music ducking, Zoom leveling |
+| POST | `/api/loudness/reset` | Reset the integrated loudness |
+| POST | `/api/miccheck/start`, `/listen`, `/next`, `/goto/<n>`, `/stop`, `/apply/<ch>` | Mic check; apply sets the suggested gain |
+| POST | `/api/presenters/save`, `/api/presenters/load` | `{"name":"Dana","ch":"i.0"}` |
+| POST | `/api/unlock` `{"pin":"..."}`, `/api/lock` | PIN control on another device |
+
+No login beyond the PIN: keep the app and the mixer on an isolated VLAN.
+
+## Optional Claude layer
+
+`optional/mcp` is a separate package: an MCP server with tools `get_mixer_status`, `set_auto_mix`, `load_profile`, `nudge_fader`, `set_mute`, `release_hold`, `recall_snapshot`. It only calls the app's HTTP API, so the guard, dry-run and holds apply to it too. Run it on the app box, or add its box to `control.allowFrom`. Delete the folder and nothing else changes.
+
+```bash
+cd optional/mcp && npm install && npm run build
+DLZ_APP_URL=http://<app-box>:8080 node dist/index.js   # stdio MCP server for Claude Desktop / Claude Code
+```
+
+## Assumptions to confirm with the probe
+
+1. **Meters reach a LAN client** and their envelope is `{cmd:"VU", args:{"i.gain": base64, ...}}`. The decoder also accepts `data` or a bare map, and any Socket.IO event name. If no meters arrive, the loop holds still and the page shows "no meters".
+2. **Meter scale**: byte/254, 1/80 per dB (from the reverse-engineering notes).
+3. **`i.N.amixweight` scale** is unknown, so profiles don't write weights until `writeAutomixWeights: true` is set.
+4. **Fader writes**: `i.N.mix` in dB, −96…+10 (from the Companion module).
+5. **Console keys and commands** (pads, player, recorder, FX, sends, processing): see KEYS.md for each one's source and what the probe checks.
+6. **Show features**: presenter profiles depend on the comp and gate keys, mic check on per-mic pre-fader meters, loudness on the master meter, Zoom leveling on the far-end channel's meter. KEYS.md lists each with its probe check.
+
+## Where the protocol details come from
+
+- Bitfocus Companion DLZ module: https://github.com/bitfocus/companion-module-mackie-dlzcreator
+- DLZ Creator Modded notes: https://github.com/Oulsen/DLZ-Creator-Modded

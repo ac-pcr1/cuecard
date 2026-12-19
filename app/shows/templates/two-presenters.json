@@ -1,0 +1,11 @@
+{
+  "name": "Two presenters",
+  "steps": [
+    { "id": "pre", "title": "Pre-show holding", "scene": "Holding", "profile": "two-person", "notes": "Holding slide up. Check both mics." },
+    { "id": "welcome", "title": "Welcome", "scene": "Two-shot", "durationMin": 3, "notes": "Both on camera for the intro." },
+    { "id": "p1", "title": "Presenter 1", "scene": "Presenter", "durationMin": 15 },
+    { "id": "p2", "title": "Presenter 2", "scene": "Presenter", "durationMin": 15, "notes": "Camera preset 2 via Companion once it's set." },
+    { "id": "qa", "title": "Q&A", "scene": "Two-shot", "durationMin": 10 },
+    { "id": "close", "title": "Close and holding", "scene": "Holding" }
+  ]
+}

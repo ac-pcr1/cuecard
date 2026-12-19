@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DLZ auto-mix</title>
+<style>
+  :root { color-scheme: light dark; --ok:#2e9e5b; --warn:#d08a00; --bad:#c0392b; --muted:#888; }
+  body { font: 15px/1.4 system-ui, sans-serif; margin: 16px; max-width: 900px; }
+  header { display:flex; gap:12px; align-items:center; flex-wrap:wrap; }
+  .pill { padding:2px 10px; border-radius:999px; border:1px solid var(--muted); font-size:13px; }
+  .ok { border-color:var(--ok); color:var(--ok); } .bad { border-color:var(--bad); color:var(--bad); } .warn { border-color:var(--warn); color:var(--warn); }
+  button { font-size:16px; padding:10px 16px; border-radius:8px; border:1px solid var(--muted); background:transparent; cursor:pointer; }
+  button.big { font-size:20px; padding:14px 22px; }
+  #autoBtn.on { background:var(--ok); color:white; border-color:var(--ok); }
+  .strips { display:grid; grid-template-columns: repeat(auto-fill, minmax(90px,1fr)); gap:10px; margin:16px 0; }
+  .strip { border:1px solid var(--muted); border-radius:8px; padding:8px; text-align:center; }
+  .meter { height:140px; width:18px; margin:6px auto; background:#8883; position:relative; border-radius:3px; overflow:hidden; }
+  .bar { position:absolute; bottom:0; left:0; right:0; background:linear-gradient(to top, var(--ok) 70%, var(--warn) 88%, var(--bad)); }
+  .db { font-variant-numeric: tabular-nums; font-size:13px; color:var(--muted); }
+  .hold { color:var(--warn); font-size:12px; cursor:pointer; }
+  ol { padding-left:20px; font-size:13px; font-variant-numeric: tabular-nums; max-height:260px; overflow:auto; }
+</style>
+</head>
+<body>
+<header>
+  <strong>DLZ auto-mix</strong>
+  <span id="conn" class="pill">connecting</span>
+  <span id="dry" class="pill"></span>
+  <span id="meters" class="pill"></span>
+</header>
+<p>
+  <button id="autoBtn" class="big">Auto: off</button>
+  <select id="profile"><option>default</option><option>two-person</option></select>
+  <button id="loadProfile">Load profile</button>
+</p>
+<div class="strips" id="strips"></div>
+<h3>What the loop changed</h3>
+<ol id="actions" reversed></ol>
+<script>
+const STRIPS = [['i.0','Mic 1'],['i.1','Mic 2'],['i.2','Mic 3'],['i.3','Mic 4'],['p.0','Player 1'],['p.1','Player 2'],['p.2','Player 3'],['m','Master']]
+const stripsEl = document.getElementById('strips')
+for (const [ch, label] of STRIPS) {
+  stripsEl.insertAdjacentHTML('beforeend', `<div class="strip" id="s-${ch}"><div>${label}</div><div class="meter"><div class="bar"></div></div><div class="db lvl">-</div><div class="db fader">fader -</div><div class="hold" hidden title="Release hold">hands off ✕</div></div>`)
+  document.querySelector(`#s-${CSS.escape(ch)} .hold`).onclick = () => post('/api/release/' + ch).then(refresh)
+}
+const post = (p, body) => fetch(p, { method:'POST', headers:{'content-type':'application/json'}, body: body ? JSON.stringify(body) : undefined }).then(r => r.json())
+let autoOn = false
+document.getElementById('autoBtn').onclick = () => post('/api/auto/' + (autoOn ? 'off' : 'on')).then(refresh)
+document.getElementById('loadProfile').onclick = () => post('/api/profile/' + document.getElementById('profile').value).then(refresh)
+
+function setPill(id, text, cls) { const e = document.getElementById(id); e.textContent = text; e.className = 'pill ' + (cls||'') }
+async function refresh() {
+  const s = await fetch('/api/status').then(r => r.json())
+  setPill('conn', s.mixer.status + (s.mixer.model !== 'unknown' ? ' · ' + s.mixer.model : ''), s.mixer.status === 'ready' ? 'ok' : 'bad')
+  setPill('dry', s.mixer.dryRun ? 'dry run (no writes)' : 'live', s.mixer.dryRun ? 'warn' : 'ok')
+  setPill('meters', s.metersArriving ? 'meters OK' : 'no meters', s.metersArriving ? 'ok' : 'bad')
+  autoOn = s.engine.enabled
+  const b = document.getElementById('autoBtn'); b.textContent = 'Auto: ' + (autoOn ? 'ON' : 'off'); b.classList.toggle('on', autoOn)
+  for (const [ch] of STRIPS) {
+    const el = document.getElementById('s-' + ch); if (!el) continue
+    el.querySelector('.fader').textContent = ch in s.faders ? `fader ${s.faders[ch].toFixed(1)} dB` : 'fader -'
+    el.querySelector('.hold').hidden = !s.engine.handsOff.includes(ch)
+  }
+  const ol = document.getElementById('actions')
+  ol.innerHTML = s.recentActions.slice().reverse().map(a => `<li>${new Date(a.at).toLocaleTimeString()} ${a.key} → ${a.value} <span class="db">${a.reason}</span></li>`).join('')
+}
+const es = new EventSource('/api/events')
+es.addEventListener('meters', (e) => {
+  const lv = JSON.parse(e.data)
+  for (const [ch] of STRIPS) {
+    const el = document.getElementById('s-' + ch); const l = lv[ch]; if (!el || !l) continue
+    const db = ch === 'm' ? l.post : (l.gain ?? l.post ?? l.pre)
+    if (db === undefined) continue
+    el.querySelector('.bar').style.height = Math.max(0, Math.min(100, (db + 80) / 80 * 100)) + '%'
+    el.querySelector('.lvl').textContent = db.toFixed(0) + ' dBFS'
+  }
+})
+es.addEventListener('actions', refresh)
+es.addEventListener('status', refresh)
+refresh(); setInterval(refresh, 2000)
+</script>
+</body>
+</html>

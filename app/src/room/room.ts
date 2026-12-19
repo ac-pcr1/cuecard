@@ -1,0 +1,145 @@
+/** Ties the mixer app, OBS, Companion and the run of show together for the operator page. */
+import { existsSync } from 'node:fs'
+import { join } from 'node:path'
+import type { App } from '../app.js'
+import { Obs } from '../obs/obs.js'
+import { ShowRunner } from '../show/show.js'
+import { Companion } from './companion.js'
+import type { RoomConfig } from './config.js'
+import { Presenters } from './presenters.js'
+import { runCue } from './cues.js'
+import { MicCheck } from '../engine/miccheck.js'
+import { LoudnessMeter } from '../engine/loudness.js'
+
+export class Room {
+  readonly obs: Obs
+  readonly companion: Companion
+  readonly show: ShowRunner
+  readonly presenters: Presenters
+  version = ''
+  readonly micCheck = new MicCheck()
+  readonly loudness: LoudnessMeter
+  cameraActive: boolean | null = null
+  private poll: NodeJS.Timeout
+  private checkTimer: NodeJS.Timeout
+
+  constructor(readonly app: App, readonly config: RoomConfig, profilesDir: string, showsDir: string, readonly log: (m: string) => void) {
+    this.obs = new Obs(config.obs.url, config.obs.password, log)
+    this.companion = new Companion(config.companion.url, log)
+    this.presenters = new Presenters(join(showsDir, '..', 'presenters'))
+    this.loudness = new LoudnessMeter(config.loudness)
+    // program level = master meter (before the master fader) + master fader
+    app.dlz.on('meters', (f) => {
+      const m = f.levels['m']?.post
+      if (m !== undefined) this.loudness.add(m + app.dlz.num('m.mix'), f.at)
+      for (const [ch, lv] of Object.entries(f.levels)) {
+        const db = lv.gain ?? lv.pre
+        if (db !== undefined) this.micCheck.feed(ch, db, f.at, (k) => app.dlz.num(k))
+      }
+    })
+    const target = { set: (k: string, v: number | string) => app.manualSet(k, v), command: (c: string, a?: Record<string, unknown>) => app.dlz.command(c, a) }
+    this.show = new ShowRunner(
+      {
+        room: config,
+        mixerReady: () => app.dlz.status === 'ready',
+        metersArriving: () => Date.now() - app.dlz.lastMeterAt < 3000,
+        obsConnected: () => this.obs.status === 'connected',
+        obsScenes: () => this.obs.scenes,
+        outputLive: (id) => {
+          const o = config.outputs.find((x) => x.id === id)
+          return !!o && this.obs.outputState(o) === 'live'
+        },
+        profileExists: (n) => /^[a-z0-9_-]{1,40}$/i.test(n) && existsSync(join(profilesDir, `${n}.json`)),
+        companionConfigured: () => this.companion.configured,
+        presenterExists: (n) => this.presenters.exists(n),
+        loadPresenter: (n, ch) => {
+          if (app.dlz.status !== 'ready') return { ok: false, reason: 'mixer not connected' }
+          const r = this.presenters.load(n, ch, (k, v) => app.manualSet(k, v))
+          return app.dlz.dryRun && r.ok ? { ok: true, reason: 'dry run: logged, not sent' } : r
+        },
+        runCue: async (c) => {
+          if (app.dlz.status !== 'ready') return { ok: false, reason: 'mixer not connected' }
+          const r = await runCue(c, target)
+          return app.dlz.dryRun && r.ok ? { ok: true, reason: 'dry run: logged, not sent' } : r
+        },
+        setScene: (n) => this.obs.setScene(n),
+        loadProfile: async (n) => {
+          if (app.dlz.status !== 'ready') return { ok: false, reason: 'mixer not connected' }
+          const r = await app.loadProfile(n)
+          return r.refused.length ? { ok: false, reason: r.refused.join('; ') } : { ok: true }
+        },
+        press: (p) => this.companion.press(p),
+        muteMic: (ch) => app.manualSet(`${ch}.mute`, 1),
+        autoMixOff: () => void app.setAuto(false),
+        log,
+      },
+      showsDir,
+    )
+    this.poll = setInterval(async () => {
+      this.cameraActive = await this.obs.sourceActive(config.camera.obsSource)
+    }, 2000)
+    this.checkTimer = setInterval(() => this.micCheck.tick(Date.now(), (k) => app.dlz.num(k)), 250)
+  }
+
+  start() {
+    void this.obs.connect()
+  }
+
+  state() {
+    const mic = this.app.engine.status(Date.now()).mics
+    return {
+      room: this.config.room,
+      mixer: { status: this.app.dlz.status, dryRun: this.app.dlz.dryRun, model: this.app.dlz.model },
+      metersArriving: Date.now() - this.app.dlz.lastMeterAt < 3000,
+      version: this.version,
+      autoMix: this.app.engine.enabled,
+      assist: { duck: this.app.engine.duckOn, zoom: this.app.engine.farEndOn, zoomCh: this.app.engine.profile.farEnd.ch,
+        beds: this.app.engine.profile.beds.map((b) => b.ch) },
+      loudness: this.loudness.status(Date.now()),
+      micCheck: this.micCheck.state(Date.now()),
+      presenters: this.presenters.list(),
+      mics: mic.map((m) => ({ ch: m.ch, label: m.label, muted: this.app.dlz.num(`${m.ch}.mute`) === 1, handsOff: m.handsOff })),
+      obs: { status: this.obs.status, program: this.obs.program, scenes: this.obs.scenes, error: this.obs.status === 'connected' ? '' : this.obs.lastError },
+      camera: { label: this.config.camera.label, active: this.cameraActive },
+      companion: { configured: this.companion.configured },
+      outputs: this.config.outputs.map((o) => ({ id: o.id, label: o.label, kind: o.kind, note: o.note, state: this.obs.outputState(o) })),
+      show: this.show.state(),
+    }
+  }
+
+  startMicCheck() {
+    if (this.app.dlz.status !== 'ready') return { ok: false, reason: 'mixer not connected' }
+    this.micCheck.start(this.app.engine.profile.mics.map((m) => ({ ch: m.ch, label: m.label })))
+    return { ok: true }
+  }
+
+  /** Apply the mic check's suggested gain for one mic. */
+  applyMicGain(ch: string) {
+    const r = this.micCheck.results.find((x) => x.ch === ch)
+    if (!r || r.suggestGain === null) return { ok: false, reason: 'no suggestion for that mic' }
+    const w = this.app.manualSet(`${ch}.gain`, r.suggestGain)
+    if (w.ok) { r.note = `Gain set to ${r.suggestGain} dB: listen again to confirm.`; r.suggestGain = null }
+    return w
+  }
+
+  async outputs(id: string, on: boolean) {
+    const o = this.config.outputs.find((x) => x.id === id)
+    if (!o) return { ok: false, reason: 'no such output' }
+    if (on && this.show.rehearsal) return { ok: false, reason: 'rehearsal is on: outputs stay off' }
+    return this.obs.setOutput(o, on)
+  }
+
+  /** Program (what's on now) and the next step's scene, as small screenshots. */
+  async previews() {
+    const next = this.show.show.steps[this.show.index + 1]
+    const program = this.obs.program
+    const [p, n] = await Promise.all([this.obs.screenshot(program), next?.scene ? this.obs.screenshot(next.scene) : Promise.resolve(null)])
+    return { program: { scene: program, image: p }, next: { scene: next?.scene ?? '', image: n } }
+  }
+
+  stop() {
+    clearInterval(this.poll)
+    clearInterval(this.checkTimer)
+    this.obs.close()
+  }
+}

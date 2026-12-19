@@ -1,0 +1,116 @@
+/**
+ * Fake OBS (obs-websocket v5, JSON) for home testing. NOT part of the app.
+ * Use it when you don't want to run real OBS at home. With real OBS, skip this and
+ * build the same scene names from OBS test sources instead (see README).
+ *
+ *   node fake-obs.mjs [--port 4455]
+ *
+ * No password. Scenes match the run-of-show templates. Program and preview screenshots
+ * are generated test patterns (colour bars, scene name, running clock). Stream, virtual
+ * camera and recording start and stop, and their state changes are announced like OBS does.
+ */
+import { WebSocketServer } from 'ws'
+
+const i = process.argv.indexOf('--port')
+const PORT = Number(i >= 0 ? process.argv[i + 1] : 4455)
+
+const scenes = ['Holding', 'Presenter', 'Two-shot', 'Wide', 'Slides', 'Presenter + Zoom', 'Safe']
+const inputs = ['Camera', 'Slides PC', 'Zoom window', 'DLZ audio (NDI)']
+let program = 'Holding'
+let preview = 'Presenter'
+const outputs = { stream: false, virtualcam: false, record: false }
+const startedAt = { stream: 0, virtualcam: 0, record: 0 }
+
+const hue = (name) => [...name].reduce((a, c) => (a * 31 + c.charCodeAt(0)) % 360, 7)
+function pattern(name, w = 480) {
+  const h = Math.round((w * 9) / 16)
+  const bars = ['#c0c0c0', '#c0c000', '#00c0c0', '#00c000', '#c000c0', '#c00000', '#0000c0']
+  const t = new Date()
+  const clock = t.toLocaleTimeString('en-US', { hour12: false })
+  const x = ((t.getTime() / 20) % (w + 60)) - 60
+  const cam = /presenter|two|wide/i.test(name) ? 'CAM 1 (sim)' : /slides/i.test(name) ? 'SLIDES (sim)' : /zoom/i.test(name) ? 'CAM 1 + ZOOM (sim)' : 'GRAPHIC (sim)'
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">
+${bars.map((c, k) => `<rect x="${(k * w) / 7}" y="0" width="${w / 7 + 1}" height="${h * 0.62}" fill="${c}"/>`).join('')}
+<rect x="0" y="${h * 0.62}" width="${w}" height="${h * 0.38}" fill="hsl(${hue(name)},45%,22%)"/>
+<rect x="${x}" y="${h * 0.62}" width="60" height="6" fill="#fff" opacity=".7"/>
+<text x="${w / 2}" y="${h * 0.78}" font-family="Arial,sans-serif" font-size="${w / 16}" font-weight="bold" fill="#fff" text-anchor="middle">${name.replace(/&/g, '&amp;').replace(/</g, '&lt;')}</text>
+<text x="${w / 2}" y="${h * 0.92}" font-family="monospace" font-size="${w / 28}" fill="#ddd" text-anchor="middle">${cam}  ${clock}</text>
+</svg>`
+  return 'data:image/svg+xml;base64,' + Buffer.from(svg).toString('base64')
+}
+
+const wss = new WebSocketServer({ port: PORT, handleProtocols: (p) => (p.has('obswebsocket.json') ? 'obswebsocket.json' : false) })
+const sockets = new Set()
+const event = (eventType, eventData) => {
+  for (const s of sockets) s.send(JSON.stringify({ op: 5, d: { eventType, eventIntent: 0, eventData } }))
+}
+const outState = (k) => ({ outputActive: outputs[k], outputDuration: outputs[k] ? Date.now() - startedAt[k] : 0, outputTimecode: '00:00:00.000', outputReconnecting: false, outputBytes: 0, outputSkippedFrames: 0, outputTotalFrames: 0 })
+const setOut = (k, on) => {
+  if (outputs[k] === on) return false
+  outputs[k] = on
+  startedAt[k] = Date.now()
+  const ev = { stream: 'StreamStateChanged', virtualcam: 'VirtualcamStateChanged', record: 'RecordStateChanged' }[k]
+  event(ev, { outputActive: on, outputState: on ? 'OBS_WEBSOCKET_OUTPUT_STARTED' : 'OBS_WEBSOCKET_OUTPUT_STOPPED' })
+  console.log(`${k} ${on ? 'STARTED' : 'stopped'}`)
+  return true
+}
+
+const handlers = {
+  GetVersion: () => ({ obsVersion: '31.0.0 (fake)', obsWebSocketVersion: '5.5.0', rpcVersion: 1, availableRequests: Object.keys(handlers), platform: 'sim' }),
+  GetSceneList: () => ({ currentProgramSceneName: program, currentPreviewSceneName: preview, scenes: scenes.map((sceneName, sceneIndex) => ({ sceneName, sceneIndex })).reverse() }),
+  GetCurrentProgramScene: () => ({ currentProgramSceneName: program, sceneName: program }),
+  GetCurrentPreviewScene: () => ({ currentPreviewSceneName: preview, sceneName: preview }),
+  SetCurrentProgramScene: (d) => {
+    if (!scenes.includes(d.sceneName)) throw 600
+    program = d.sceneName
+    event('CurrentProgramSceneChanged', { sceneName: program })
+    console.log(`program scene -> ${program}`)
+  },
+  SetCurrentPreviewScene: (d) => { if (!scenes.includes(d.sceneName)) throw 600; preview = d.sceneName },
+  GetInputList: () => ({ inputs: inputs.map((inputName) => ({ inputName, inputKind: 'sim', unversionedInputKind: 'sim' })) }),
+  GetSourceActive: (d) => {
+    if (!inputs.includes(d.sourceName) && !scenes.includes(d.sourceName)) throw 600
+    const onAir = d.sourceName === 'Camera' ? /presenter|two|wide/i.test(program) : d.sourceName === program
+    return { videoActive: onAir, videoShowing: true }
+  },
+  GetSourceScreenshot: (d) => {
+    if (!inputs.includes(d.sourceName) && !scenes.includes(d.sourceName)) throw 600
+    return { imageData: pattern(d.sourceName, Math.min(960, Number(d.imageWidth) || 480)) }
+  },
+  GetStreamStatus: () => outState('stream'),
+  StartStream: () => { if (!setOut('stream', true)) throw 500 },
+  StopStream: () => { if (!setOut('stream', false)) throw 501 },
+  GetVirtualCamStatus: () => ({ outputActive: outputs.virtualcam }),
+  StartVirtualCam: () => { if (!setOut('virtualcam', true)) throw 500 },
+  StopVirtualCam: () => { if (!setOut('virtualcam', false)) throw 501 },
+  GetRecordStatus: () => ({ ...outState('record'), outputPaused: false }),
+  StartRecord: () => { if (!setOut('record', true)) throw 500 },
+  StopRecord: () => { if (!setOut('record', false)) throw 501 },
+}
+
+wss.on('connection', (ws) => {
+  sockets.add(ws)
+  console.log(`client connected (${sockets.size})`)
+  ws.on('close', () => { sockets.delete(ws); console.log(`client left (${sockets.size})`) })
+  ws.send(JSON.stringify({ op: 0, d: { obsWebSocketVersion: '5.5.0', rpcVersion: 1 } }))
+  ws.on('message', (raw) => {
+    let m
+    try { m = JSON.parse(String(raw)) } catch { return }
+    if (m.op === 1) return ws.send(JSON.stringify({ op: 2, d: { negotiatedRpcVersion: 1 } }))
+    if (m.op === 3) return
+    if (m.op !== 6) return
+    const { requestType, requestId, requestData = {} } = m.d
+    const reply = (requestStatus, responseData) => ws.send(JSON.stringify({ op: 7, d: { requestType, requestId, requestStatus, ...(responseData ? { responseData } : {}) } }))
+    const h = handlers[requestType]
+    if (!h) return reply({ result: false, code: 204, comment: 'not in fake OBS' })
+    try {
+      const data = h(requestData)
+      reply({ result: true, code: 100 }, data)
+    } catch (code) {
+      reply({ result: false, code: typeof code === 'number' ? code : 0, comment: String(code) })
+    }
+  })
+})
+
+console.log(`Fake OBS (obs-websocket 5, no password) on ws://127.0.0.1:${PORT}`)
+console.log(`Scenes: ${scenes.join(', ')}`)

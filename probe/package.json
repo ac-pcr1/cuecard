@@ -1,0 +1,7 @@
+{
+  "name": "dlz-probe",
+  "private": true,
+  "type": "module",
+  "description": "Read-only probe for a Mackie DLZ Creator: snapshot + meter capture",
+  "dependencies": { "socket.io-client": "^4.8.1" }
+}

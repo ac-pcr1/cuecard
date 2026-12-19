@@ -1,0 +1,100 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { mkdtempSync, mkdirSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { ShowRunner, type ShowDeps } from '../src/show/show.js'
+import { DEFAULT_ROOM } from '../src/room/config.js'
+
+function setup(over: Partial<ShowDeps> = {}) {
+  const dir = mkdtempSync(join(tmpdir(), 'show-'))
+  mkdirSync(join(dir, 'templates'))
+  writeFileSync(join(dir, 'templates', 'basic.json'), JSON.stringify({
+    name: 'Basic',
+    steps: [
+      { id: 'a', title: 'Holding', scene: 'Holding' },
+      { id: 'b', title: 'Talk', scene: 'Presenter', profile: 'default', companion: [{ page: 1, row: 0, col: 2 }], needs: ['zoom'], durationMin: 10 },
+      { id: 'c', title: 'Missing scene', scene: 'Nope' },
+    ],
+  }))
+  const calls: string[] = []
+  const room = { ...DEFAULT_ROOM, outputs: [{ id: 'zoom', label: 'Zoom', kind: 'virtualcam' as const }], panic: { obsScene: 'Safe', muteMics: ['i.0', 'i.1'], autoMixOff: true, companion: [] } }
+  const deps: ShowDeps = {
+    room,
+    mixerReady: () => true,
+    metersArriving: () => true,
+    obsConnected: () => true,
+    obsScenes: () => ['Holding', 'Presenter', 'Safe'],
+    outputLive: () => true,
+    profileExists: (n) => n === 'default',
+    presenterExists: (n) => n === 'Dana',
+    loadPresenter: (n, ch) => (calls.push(`presenter ${n} ${ch}`), { ok: true }),
+    runCue: async (c) => (calls.push(`cue ${JSON.stringify(c)}`), { ok: true }),
+    companionConfigured: () => true,
+    setScene: async (n) => (calls.push(`scene ${n}`), { ok: true }),
+    loadProfile: async (n) => (calls.push(`profile ${n}`), { ok: true }),
+    press: async (p) => (calls.push(`press ${p.page}/${p.row}/${p.col}`), { ok: true }),
+    muteMic: (ch) => (calls.push(`mute ${ch}`), { ok: true }),
+    autoMixOff: () => void calls.push('auto off'),
+    log: () => {},
+    ...over,
+  }
+  return { runner: new ShowRunner(deps, dir), calls }
+}
+
+test('first template loads, Next fires scene, profile and Companion', async () => {
+  const { runner, calls } = setup()
+  assert.equal(runner.show.name, 'Basic')
+  assert.equal(runner.index, 0)
+  await runner.next()
+  assert.equal(runner.index, 1)
+  assert.deepEqual(calls, ['scene Presenter', 'profile default', 'press 1/0/2'])
+})
+
+test('rehearsal walks the steps and fires nothing, panic included', async () => {
+  const { runner, calls } = setup()
+  runner.setRehearsal(true)
+  await runner.next()
+  await runner.panic()
+  assert.equal(runner.index, 1)
+  assert.deepEqual(calls, [])
+  assert.ok(runner.lastFired.every((f) => f.reason?.startsWith('rehearsal')))
+})
+
+test('panic: auto-mix off, mutes, safe scene', async () => {
+  const { runner, calls } = setup()
+  await runner.panic()
+  assert.deepEqual(calls, ['auto off', 'mute i.0', 'mute i.1', 'scene Safe'])
+  assert.ok(runner.panicAt)
+})
+
+test('preflight lights: green, amber, red', () => {
+  const { runner } = setup({ outputLive: () => false })
+  const [a, b, c] = runner.show.steps.map((s) => runner.preflight(s).light)
+  assert.equal(a, 'green')
+  assert.equal(b, 'amber') // zoom not live
+  assert.equal(c, 'red') // scene missing in OBS
+  const off = setup({ obsConnected: () => false }).runner
+  assert.equal(off.preflight(off.show.steps[0]).light, 'red')
+})
+
+test('saved shows are cleaned up', () => {
+  const { runner } = setup()
+  runner.setShow({ name: 'x'.repeat(500), steps: [{ id: 'z', title: '<b>t</b>', profile: '../../etc', companion: [{ page: -1, row: 0, col: 0 } as any] }] } as any)
+  assert.equal(runner.show.name.length, 80)
+  assert.equal(runner.show.steps[0].profile, undefined)
+  assert.deepEqual(runner.show.steps[0].companion, [])
+})
+
+test('presenters and mixer cues: preflight checks them, Next fires them in order', async () => {
+  const { runner, calls } = setup()
+  runner.setShow({ name: 'Cues', steps: [
+    { id: 'a', title: 'Doors', scene: 'Holding' },
+    { id: 'b', title: 'Dana', scene: 'Presenter', presenters: { 'i.0': 'Dana' }, cues: ['player stop', 'pad 2 1'] },
+    { id: 'c', title: 'Bad', presenters: { 'i.1': 'Nobody' }, cues: ['pad 9 9'] },
+  ] })
+  assert.equal(runner.preflight(runner.show.steps[1]).light, 'green')
+  assert.equal(runner.preflight(runner.show.steps[2]).light, 'red')
+  await runner.next()
+  assert.deepEqual(calls, ['scene Presenter', 'presenter Dana i.0', 'cue {"kind":"cmd","cmd":"MEDIA_STOP"}', 'cue {"kind":"pad","bank":1,"idx":0}'])
+})

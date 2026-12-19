@@ -1,0 +1,231 @@
+/**
+ * Run of show: an ordered list of steps the operator walks through with Next.
+ * Each step can switch the OBS program scene, load presenter settings onto mics, load an
+ * auto-mix profile, fire mixer cues (pads, snapshots, FX, mutes, player, recorder) and press
+ * Companion buttons (Companion modes set camera presets and so on).
+ * Rehearsal walks the same steps and fires nothing.
+ */
+import { EventEmitter } from 'node:events'
+import { existsSync, readdirSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs'
+import { join } from 'node:path'
+import type { CompanionPress, RoomConfig } from '../room/config.js'
+import { parseCue, describeCue, type Cue } from '../room/cues.js'
+
+export type Step = {
+  id: string
+  title: string
+  notes?: string
+  scene?: string
+  profile?: string
+  /** Presenter profile per mic, e.g. {"i.0": "Dana"}. */
+  presenters?: Record<string, string>
+  /** Mixer cues, one per line (see room/cues.ts). */
+  cues?: string[]
+  companion?: CompanionPress[]
+  /** Planned length; drives the presenter countdown. */
+  durationMin?: number
+  /** Output ids expected live during this step (preflight warns if not). */
+  needs?: string[]
+}
+export type Show = { name: string; steps: Step[] }
+export type Check = { label: string; result: 'ok' | 'warn' | 'fail'; detail?: string }
+export type Preflight = { light: 'green' | 'amber' | 'red'; checks: Check[] }
+export type Fired = { what: string; ok: boolean; reason?: string }
+
+/** What the runner needs from the rest of the app. Kept small so it can be tested alone. */
+export interface ShowDeps {
+  room: RoomConfig
+  mixerReady(): boolean
+  metersArriving(): boolean
+  obsConnected(): boolean
+  obsScenes(): string[]
+  outputLive(id: string): boolean
+  profileExists(name: string): boolean
+  presenterExists(name: string): boolean
+  loadPresenter(name: string, ch: string): { ok: boolean; reason?: string }
+  runCue(cue: Cue): Promise<{ ok: boolean; reason?: string }>
+  companionConfigured(): boolean
+  setScene(name: string): Promise<{ ok: boolean; reason?: string }>
+  loadProfile(name: string): Promise<{ ok: boolean; reason?: string }>
+  press(p: CompanionPress): Promise<{ ok: boolean; reason?: string }>
+  muteMic(ch: string): { ok: boolean; reason?: string }
+  autoMixOff(): void
+  log(m: string): void
+}
+
+const clean = (s: unknown, max: number) => String(s ?? '').slice(0, max)
+
+export function validateShow(raw: any): Show {
+  if (!raw || typeof raw !== 'object' || !Array.isArray(raw.steps)) throw new Error('show needs a steps list')
+  if (raw.steps.length > 200) throw new Error('too many steps')
+  return {
+    name: clean(raw.name || 'Show', 80),
+    steps: raw.steps.map((s: any, i: number) => ({
+      id: clean(s.id || `s${Date.now().toString(36)}${i}`, 40),
+      title: clean(s.title || `Step ${i + 1}`, 80),
+      notes: clean(s.notes, 2000) || undefined,
+      scene: clean(s.scene, 80) || undefined,
+      profile: /^[a-z0-9_-]{1,40}$/i.test(s.profile ?? '') ? s.profile : undefined,
+      presenters: s.presenters && typeof s.presenters === 'object' && !Array.isArray(s.presenters)
+        ? Object.fromEntries(Object.entries(s.presenters).filter(([ch, n]) => /^i\.[0-3]$/.test(ch) && typeof n === 'string' && n.trim()).map(([ch, n]) => [ch, clean(n, 40)]))
+        : undefined,
+      cues: Array.isArray(s.cues) ? s.cues.map((c: unknown) => clean(c, 120).trim()).filter(Boolean).slice(0, 30) : undefined,
+      companion: Array.isArray(s.companion)
+        ? s.companion.filter((p: any) => [p?.page, p?.row, p?.col].every((n) => Number.isInteger(n) && n >= 0)).slice(0, 16).map((p: any) => ({ page: p.page, row: p.row, col: p.col }))
+        : undefined,
+      durationMin: Number.isFinite(+s.durationMin) && +s.durationMin > 0 ? Math.min(600, +s.durationMin) : undefined,
+      needs: Array.isArray(s.needs) ? s.needs.map((n: unknown) => clean(n, 40)).slice(0, 8) : undefined,
+    })),
+  }
+}
+
+export class ShowRunner extends EventEmitter<{ changed: [] }> {
+  show: Show = { name: 'Empty', steps: [] }
+  index = 0
+  stepStartedAt = Date.now()
+  rehearsal = false
+  panicAt: number | null = null
+  lastFired: Fired[] = []
+
+  constructor(private deps: ShowDeps, private dir: string) {
+    super()
+    mkdirSync(join(dir, 'templates'), { recursive: true })
+    const cur = join(dir, 'current.json')
+    if (existsSync(cur)) this.show = validateShow(JSON.parse(readFileSync(cur, 'utf8')))
+    else if (this.templates().length) this.loadTemplate(this.templates()[0])
+  }
+
+  templates(): string[] {
+    return readdirSync(join(this.dir, 'templates')).filter((f) => f.endsWith('.json')).map((f) => f.slice(0, -5)).sort()
+  }
+
+  loadTemplate(name: string) {
+    if (!/^[a-z0-9_-]{1,40}$/i.test(name)) throw new Error('bad template name')
+    this.setShow(validateShow(JSON.parse(readFileSync(join(this.dir, 'templates', `${name}.json`), 'utf8'))))
+  }
+
+  setShow(show: Show) {
+    const keepId = this.show.steps[this.index]?.id
+    this.show = validateShow(show)
+    const i = this.show.steps.findIndex((s) => s.id === keepId)
+    if (i >= 0) this.index = i
+    else { this.index = 0; this.stepStartedAt = Date.now() }
+    writeFileSync(join(this.dir, 'current.json'), JSON.stringify(this.show, null, 2))
+    this.emit('changed')
+  }
+
+  setRehearsal(on: boolean) {
+    this.rehearsal = on
+    this.deps.log(`rehearsal ${on ? 'ON: steps fire nothing' : 'off'}`)
+    this.emit('changed')
+  }
+
+  preflight(step: Step | undefined): Preflight {
+    const d = this.deps
+    const checks: Check[] = []
+    if (!step) return { light: 'red', checks: [{ label: 'No step', result: 'fail' }] }
+    checks.push(d.mixerReady() ? { label: 'Mixer', result: 'ok' } : { label: 'Mixer', result: 'fail', detail: 'not connected' })
+    checks.push(d.metersArriving() ? { label: 'Mic meters', result: 'ok' } : { label: 'Mic meters', result: 'warn', detail: 'no meters arriving' })
+    if (step.scene) {
+      if (!d.obsConnected()) checks.push({ label: `Scene "${step.scene}"`, result: 'fail', detail: 'OBS not connected' })
+      else if (!d.obsScenes().includes(step.scene)) checks.push({ label: `Scene "${step.scene}"`, result: 'fail', detail: 'not in OBS' })
+      else checks.push({ label: `Scene "${step.scene}"`, result: 'ok' })
+    }
+    if (step.profile)
+      checks.push(d.profileExists(step.profile) ? { label: `Mix profile "${step.profile}"`, result: 'ok' } : { label: `Mix profile "${step.profile}"`, result: 'fail', detail: 'file missing' })
+    for (const [ch, name] of Object.entries(step.presenters ?? {}))
+      checks.push(d.presenterExists(name) ? { label: `${name} on ${ch}`, result: 'ok' } : { label: `${name} on ${ch}`, result: 'fail', detail: 'no saved presenter by that name' })
+    ;(step.cues ?? []).forEach((line, i) => {
+      const c = parseCue(line)
+      checks.push(typeof c === 'string' ? { label: `Cue ${i + 1} "${line}"`, result: 'fail', detail: c } : { label: `Cue: ${describeCue(c)}`, result: 'ok' })
+    })
+    if (step.companion?.length)
+      checks.push(d.companionConfigured() ? { label: 'Companion', result: 'ok' } : { label: 'Companion', result: 'warn', detail: 'not set: button presses will be skipped' })
+    for (const id of step.needs ?? []) {
+      const o = d.room.outputs.find((x) => x.id === id)
+      const label = o?.label ?? id
+      if (!o) checks.push({ label, result: 'warn', detail: 'unknown output' })
+      else if (o.kind === 'manual') checks.push({ label, result: 'warn', detail: 'check by eye: not monitored here' })
+      else checks.push(d.outputLive(id) ? { label, result: 'ok' } : { label, result: 'warn', detail: 'not live' })
+    }
+    const light = checks.some((c) => c.result === 'fail') ? 'red' : checks.some((c) => c.result === 'warn') ? 'amber' : 'green'
+    return { light, checks }
+  }
+
+  async next() {
+    return this.goTo(this.index + 1)
+  }
+
+  async back() {
+    return this.goTo(this.index - 1)
+  }
+
+  async goTo(i: number): Promise<{ ok: boolean; reason?: string; fired?: Fired[] }> {
+    const step = this.show.steps[i]
+    if (!step) return { ok: false, reason: 'no such step' }
+    this.index = i
+    this.stepStartedAt = Date.now()
+    this.panicAt = null
+    this.lastFired = await this.fire(step)
+    this.deps.log(`step ${i + 1} "${step.title}"${this.rehearsal ? ' (rehearsal)' : ''}`)
+    this.emit('changed')
+    return { ok: true, fired: this.lastFired }
+  }
+
+  private async fire(step: Step): Promise<Fired[]> {
+    const d = this.deps
+    const out: Fired[] = []
+    const plan: Array<[string, () => Promise<{ ok: boolean; reason?: string }>]> = []
+    if (step.scene) plan.push([`OBS scene ${step.scene}`, () => d.setScene(step.scene!)])
+    for (const [ch, name] of Object.entries(step.presenters ?? {})) plan.push([`Presenter ${name} on ${ch}`, async () => d.loadPresenter(name, ch)])
+    if (step.profile) plan.push([`Mix profile ${step.profile}`, () => d.loadProfile(step.profile!)])
+    for (const line of step.cues ?? []) {
+      const c = parseCue(line)
+      if (typeof c === 'string') plan.push([`Cue "${line}"`, async () => ({ ok: false, reason: c })])
+      else plan.push([`Cue: ${describeCue(c)}`, () => d.runCue(c)])
+    }
+    for (const p of step.companion ?? []) plan.push([`Companion ${p.page}/${p.row}/${p.col}`, () => d.press(p)])
+    for (const [what, run] of plan) {
+      if (this.rehearsal) { out.push({ what, ok: true, reason: 'rehearsal: not sent' }); continue }
+      const r = await run().catch((e) => ({ ok: false, reason: (e as Error).message }))
+      out.push({ what, ok: r.ok, reason: r.reason })
+    }
+    return out
+  }
+
+  async panic(): Promise<Fired[]> {
+    const d = this.deps
+    const p = d.room.panic
+    this.panicAt = Date.now()
+    const out: Fired[] = []
+    if (this.rehearsal) {
+      out.push({ what: 'Panic', ok: true, reason: 'rehearsal: not sent' })
+    } else {
+      if (p.autoMixOff) { d.autoMixOff(); out.push({ what: 'Auto-mix off', ok: true }) }
+      for (const ch of p.muteMics) { const r = d.muteMic(ch); out.push({ what: `Mute ${ch}`, ...r }) }
+      if (p.obsScene) out.push({ what: `OBS scene ${p.obsScene}`, ...(await d.setScene(p.obsScene)) })
+      for (const c of p.companion) out.push({ what: `Companion ${c.page}/${c.row}/${c.col}`, ...(await d.press(c)) })
+    }
+    d.log(`PANIC: ${out.map((f) => `${f.what} ${f.ok ? 'ok' : 'FAILED ' + f.reason}`).join('; ')}`)
+    this.lastFired = out
+    this.emit('changed')
+    return out
+  }
+
+  state() {
+    const cur = this.show.steps[this.index]
+    const nxt = this.show.steps[this.index + 1]
+    return {
+      name: this.show.name,
+      steps: this.show.steps,
+      index: this.index,
+      stepStartedAt: this.stepStartedAt,
+      rehearsal: this.rehearsal,
+      panicAt: this.panicAt,
+      lastFired: this.lastFired,
+      templates: this.templates(),
+      preflight: { current: this.preflight(cur), next: nxt ? this.preflight(nxt) : null },
+      lights: this.show.steps.map((s) => this.preflight(s).light),
+    }
+  }
+}

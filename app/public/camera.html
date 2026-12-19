@@ -5,6 +5,12 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Camera</title>
 <style>
+  #joy { display:none; width:200px; height:200px; border-radius:50%; background:var(--panel2); border:2px solid var(--line); position:relative; touch-action:none; user-select:none; margin:4px 0 8px; }
+  #joy i { position:absolute; left:50%; top:50%; width:64px; height:64px; margin:-32px 0 0 -32px; border-radius:50%; background:var(--accent); box-shadow:0 2px 8px #0008; pointer-events:none; }
+  #joy.held { border-color:var(--accent); }
+  #joy span { position:absolute; color:var(--muted); font-size:14px; pointer-events:none; } #joy .u { top:6px; left:calc(50% - 5px); } #joy .d { bottom:6px; left:calc(50% - 5px); } #joy .l { left:8px; top:calc(50% - 9px); } #joy .r { right:8px; top:calc(50% - 9px); }
+  body.joyOn #joy { display:block; } body.joyOn #pad > button[data-m], body.joyOn #pad > span { display:none; } body.joyOn #pad { display:block; } body.joyOn #pad #homeBtn { display:inline-block; }
+
   .pmode { display:inline-flex; border:1px solid var(--line); border-radius:999px; overflow:hidden; text-transform:none; letter-spacing:0; }
   .pmode button { border:0; border-radius:0; background:var(--panel2); color:var(--muted); padding:4px 12px; font-size:13px; }
   .pmode button.on { background:var(--accent); color:#fff; font-weight:700; }
@@ -52,8 +58,8 @@
 </head>
 <body>
 <header>
+  <a class="pill" href="/?operator=1">&#9664; Operator page</a>
   <h1>Camera</h1>
-  <a class="pill" href="/?operator=1">Operator page &#9654;</a>
   <a class="pill" href="/devices">Devices &#9654;</a>
   <span id="pStatus" class="pill"><span class="dot"></span><span id="stat">Camera</span></span>
   <span id="tagDry" class="tag dry" hidden>DRY RUN: nothing is sent</span>
@@ -63,6 +69,8 @@
   <section class="panel">
     <h2>Move</h2>
     <div class="live"><img id="live" alt=""><div id="liveMsg" class="muted">Live picture from OBS loads here</div></div>
+    <div class="row"><span class="pmode" role="group" aria-label="Move control"><button id="joyBtn" data-ct="joy" class="on">Joystick</button><button id="btnBtn" data-ct="btn">Buttons</button></span></div>
+    <div id="joy" role="application" aria-label="Camera joystick. Drag to move; arrow keys also work."><span class="u">&#9650;</span><span class="d">&#9660;</span><span class="l">&#9664;</span><span class="r">&#9654;</span><i></i></div>
     <div class="pad" id="pad">
       <span></span><button data-m="0,1">&#9650;</button><span></span>
       <button data-m="-1,0">&#9664;</button><button id="homeBtn" style="touch-action:manipulation">Home</button><button data-m="1,0">&#9654;</button>
@@ -74,7 +82,7 @@
     <div id="msg"></div>
   </section>
   <section class="panel">
-    <h2 style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px 12px">Presets <span class="pmode" role="group" aria-label="Preset action"><button data-pm="recall" class="on" aria-pressed="true">Recall</button><button data-pm="edit">Rename</button><button data-pm="save">Save</button><button data-pm="delete">Delete</button></span><input type="checkbox" id="editMode" hidden><input type="checkbox" id="delMode" hidden><input type="checkbox" id="saveMode" hidden></h2>
+    <h2 style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px 12px">Presets <span class="pmode" id="pmPreset" role="group" aria-label="Preset action"><button data-pm="recall" class="on" aria-pressed="true">Recall</button><button data-pm="edit">Rename</button><button data-pm="save">Save</button><button data-pm="delete">Delete</button></span><input type="checkbox" id="editMode" hidden><input type="checkbox" id="delMode" hidden><input type="checkbox" id="saveMode" hidden></h2>
     <div class="presets" id="presets"></div>
     <p class="muted" id="hint" style="font-size:13px">Tap a preset to recall it. Turn on Save mode to store the current view into a preset (it asks first).</p>
   </section>
@@ -163,14 +171,39 @@ document.querySelectorAll('[data-z]').forEach((b) => { const dir = Number(b.data
 document.querySelectorAll('[data-f]').forEach((b) => { const dir = Number(b.dataset.f)
   hold(b, () => post('/api/camera/focus', { dir }), () => post('/api/camera/focus', { dir: 0 })) })
 for (const ev of ['blur', 'visibilitychange']) addEventListener(ev, () => { if (holder) holder.btn.dispatchEvent(new Event('pointercancel')) })
+// joystick: drag the knob; 8 directions, speed grows with how far you push and ramps up the longer you hold
+{ const joy = $('joy'), knob = joy.querySelector('i'); let st = null
+  const send = () => { if (!st) return
+    const held = (Date.now() - st.t0) / 1000, ramp = Math.min(1, 0.35 + held / 1.5) // ~35% at first, full after ~1 s
+    const sp = Math.max(1, Math.round(speed() * st.mag * ramp))
+    const key = st.pan + ',' + st.tilt + ',' + sp
+    if (key === st.last && Date.now() - st.at < 300) return
+    st.last = key; st.at = Date.now(); post('/api/camera/move', { pan: st.pan, tilt: st.tilt, speed: sp }).then((r) => say(r)) }
+  const upd = (e) => { const r = joy.getBoundingClientRect(), R = r.width / 2
+    let dx = e.clientX - (r.left + R), dy = e.clientY - (r.top + R); const d = Math.hypot(dx, dy)
+    if (d > R - 32) { dx *= (R - 32) / d; dy *= (R - 32) / d }
+    knob.style.transform = `translate(${dx}px,${dy}px)`
+    const mag = Math.min(1, d / (R - 32))
+    if (mag < 0.2) { st.pan = 0; st.tilt = 0; st.mag = 0; st.t0 = Date.now(); return }  // dead zone in the middle
+    const a = Math.atan2(-dy, dx) * 180 / Math.PI
+    st.pan = Math.abs(a) < 67.5 ? 1 : Math.abs(a) > 112.5 ? -1 : 0
+    st.tilt = a > 22.5 && a < 157.5 ? 1 : a < -22.5 && a > -157.5 ? -1 : 0
+    st.mag = mag }
+  const end = () => { if (!st) return; clearInterval(st.timer); st = null; joy.classList.remove('held'); knob.style.transform = ''; post('/api/camera/move', { pan: 0, tilt: 0, speed: 1 }).then((r) => say(r)) }
+  joy.addEventListener('pointerdown', (e) => { if (!C?.control) return; joy.setPointerCapture(e.pointerId); joy.classList.add('held'); st = { pan: 0, tilt: 0, mag: 0, t0: Date.now(), last: '', at: 0 }; upd(e); send(); st.timer = setInterval(send, 150) })
+  joy.addEventListener('pointermove', (e) => { if (st) { upd(e); send() } })
+  for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) joy.addEventListener(ev, end)
+  addEventListener('blur', end); document.addEventListener('visibilitychange', end)
+  const setCt = (m) => { document.body.classList.toggle('joyOn', m === 'joy'); $('joyBtn').classList.toggle('on', m === 'joy'); $('btnBtn').classList.toggle('on', m === 'btn'); $('joyBtn').setAttribute('aria-pressed', m === 'joy'); $('btnBtn').setAttribute('aria-pressed', m === 'btn'); localStorage.setItem('camCtl', m) }
+  $('joyBtn').onclick = () => setCt('joy'); $('btnBtn').onclick = () => setCt('btn'); setCt(localStorage.getItem('camCtl') || 'joy') }
 $('homeBtn').onclick = async () => say(await post('/api/camera/home'), 'Home')
 $('af').onclick = async () => say(await post('/api/camera/autofocus/on'), 'Auto focus on')
 function setPM(m) {
   $('editMode').checked = m === 'edit'; $('delMode').checked = m === 'delete'; $('saveMode').checked = m === 'save'
   $('presets').classList.toggle('saving', m === 'save')
-  document.querySelectorAll('.pmode button').forEach((b) => { const on = b.dataset.pm === m; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on) })
+  document.querySelectorAll('#pmPreset button').forEach((b) => { const on = b.dataset.pm === m; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on) })
 }
-document.querySelectorAll('.pmode button').forEach((b) => b.onclick = () => setPM(b.dataset.pm))
+document.querySelectorAll('#pmPreset button').forEach((b) => b.onclick = () => setPM(b.dataset.pm))
 $('presets').addEventListener('click', (e) => { if (e.target.closest('[data-p]')) setTimeout(() => setPM('recall'), 0) })
 $('presets').addEventListener('click', async (e) => {
   const n = Number(e.target.dataset?.p)

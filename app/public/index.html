@@ -107,6 +107,7 @@
   .out .row { display:flex; align-items:center; gap:8px; }
   .out .name { flex:1; font-weight:600; font-size:14px; }
   .out .st { font-size:12px; font-weight:700; }
+  .out.idle { opacity:.55; } .out.idle .note { display:none; } .out .st { white-space:nowrap; }
   .out.live { border-color:var(--live); }
   .out .note { font-size:11px; color:var(--muted); }
 
@@ -340,7 +341,7 @@
     Presenters: saved on the Console page; loaded onto that mic when the step starts.<br>
     Mixer cues, one per line: <code>pad 2 3</code> · <code>stop pads</code> · <code>snapshot Panel</code> · <code>mute mic2</code> / <code>unmute player1</code> · <code>fx reverb on</code> · <code>player play</code> · <code>rec start</code> · <code>set i.0.mix -10</code></p>
   </div>
-  <div class="edFoot"><button id="edCancel">Cancel</button><button id="edSave" style="background:var(--ok); border-color:var(--ok); color:#fff">Save as…</button></div>
+  <div class="edFoot"><button id="edCancel">Cancel</button><button id="edQuick" hidden>Save</button><button id="edSave" style="background:var(--ok); border-color:var(--ok); color:#fff">Save as…</button></div>
 </div></div>
 <div id="micCheck" class="overlay"><div class="box" id="mcBox">
   <div class="head" style="border:0; padding:0 0 8px"><h2>Mic check</h2><span class="muted" id="mcHint" style="font-size:13px"></span></div>
@@ -492,7 +493,7 @@ function render(r) {
   $('showName').textContent = sh.name
   $('steps').innerHTML = sh.steps.map((s, i) => `<li data-i="${i}" class="${!sh.started ? (i === 0 ? 'nxt' : '') : i < sh.index ? 'done' : i === sh.index ? 'cur' : i === sh.index + 1 ? 'nxt' : ''}"><button type="button" class="stepBtn" aria-label="Step ${i + 1}: ${esc(s.title)}" ${sh.started && i === sh.index ? 'aria-current="step"' : ''}>
       <span class="n">${i + 1}</span><span class="t">${esc(s.title)}<div class="s">${[s.scene, s.camera ? 'cam ' + (camNames[s.camera] || s.camera) : '', s.durationMin ? s.durationMin + ' min' : '', ...Object.values(s.presenters || {}), s.cues?.length ? s.cues.length + ' cue' + (s.cues.length > 1 ? 's' : '') : ''].filter(Boolean).map(esc).join(' · ')}</div></span>
-      <span class="light ${sh.lights[i]}" title="preflight"></span></button></li>`).join('')
+      <span class="light ${i === (sh.started ? sh.index : 0) || i === (sh.started ? sh.index : 0) + 1 ? sh.lights[i] : ''}" title="preflight"></span></button></li>`).join('')
   const nxtI = sh.started ? sh.index + 1 : sh.index
   const cur = sh.steps[sh.index], nxt = sh.steps[nxtI]
   $('curTitle').textContent = cur ? `${sh.index + 1}. ${cur.title}` : 'No steps'
@@ -520,9 +521,9 @@ function render(r) {
 
   // outputs
   const inShow = new Set(sh.outputs ?? [])
-  $('outputs').innerHTML = r.outputs.map((o) => `<div class="out panel ${o.state === 'live' ? 'live' : ''}">
+  $('outputs').innerHTML = [...r.outputs].sort((a, b) => inShow.has(b.id) - inShow.has(a.id)).map((o) => `<div class="out panel ${o.state === 'live' ? 'live' : ''} ${inShow.has(o.id) || o.state === 'live' ? '' : 'idle'}">
       <div class="row"><span class="dot" style="background:${o.state === 'live' ? 'var(--live)' : o.state === 'off' ? 'var(--muted)' : 'transparent'};${o.state === 'unknown' ? 'border:1px dashed var(--muted)' : ''}"></span>
-      <span class="name">${esc(o.label)}</span><span class="st" style="color:${o.state === 'live' ? 'var(--live)' : 'var(--muted)'}">${o.state === 'live' ? 'LIVE' : o.state === 'off' ? 'OFF' : o.kind === 'manual' ? 'NOT MONITORED' : 'NO OBS'}</span></div>
+      <span class="name">${esc(o.label)}</span><span class="st" style="color:${o.state === 'live' ? 'var(--live)' : 'var(--muted)'}">${o.state === 'live' ? 'LIVE' : o.state === 'off' ? 'OFF' : o.kind === 'manual' ? 'MANUAL' : 'NO OBS'}</span></div>
       <div class="note" style="color:${inShow.has(o.id) && o.state === 'off' ? 'var(--warn)' : 'var(--muted)'}">${inShow.has(o.id) ? (o.state === 'live' ? 'Part of this show' : o.state === 'off' ? 'Part of this show: not live yet' + (sh.autoStart ? ' (starts with the first step that needs it)' : '') : 'Part of this show') : 'Not part of this show'}</div>
       ${o.kind === 'manual' ? `<div class="note">${esc(o.note || '')}</div>` : `<button class="ctl" data-out="${esc(o.id)}" data-on="${o.state === 'live' ? 0 : 1}" ${o.state === 'unknown' ? 'disabled' : ''}>${o.state === 'live' ? 'Stop' : 'Start'}</button>`}
     </div>`).join('')
@@ -777,7 +778,7 @@ $('editBtn').onclick = async () => {
   draft = JSON.parse(JSON.stringify({ name: R.show.name, steps: R.show.steps, outputs: R.show.outputs, autoStart: R.show.autoStart, profile: R.show.profile || undefined, countdownStep: R.show.countdownStep || undefined }))
   $('tplSel').innerHTML = `<optgroup label="Templates">${R.show.templates.map((t) => `<option value="t:${esc(t)}">${esc(t)}</option>`).join('')}</optgroup>` +
     (R.show.savedShows?.length ? `<optgroup label="My shows">${R.show.savedShows.map((t) => `<option value="s:${esc(t)}">${esc(t)}</option>`).join('')}</optgroup>` : '')
-  edRender(); edRead(); edSnap = JSON.stringify(draft); $('editor').classList.add('open')
+  edRender(); edRead(); edSnap = JSON.stringify(draft); edQuickShow(); $('editor').classList.add('open')
 }
 $('edRows').onclick = async (e) => {
   const chip = e.target.closest('[data-cam]')
@@ -845,6 +846,16 @@ $('edCancel').onclick = edClose
 $('edX').onclick = edClose
 $('editor').addEventListener('mousedown', (e) => { if (e.target === $('editor')) edClose() })
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && $('editor').classList.contains('open') && !document.querySelector('.uiBack')) edClose() })
+const showSlug = (n) => String(n || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40)
+$('edName').addEventListener('input', () => { if (draft) draft.name = $('edName').value; edQuickShow() })
+$('edQuick').onclick = async () => {
+  edRead()
+  const r = await uiBusy($('edQuick'), 'Saving', () => post('/api/show/saveas', { name: draft.name, show: draft }))
+  if (!r) return
+  if (r.ok) { $('editor').classList.remove('open'); return refresh() }
+  await uiAlert(r.reason || 'Could not save')
+}
+function edQuickShow() { $('edQuick').hidden = !(R?.show.savedShows || []).includes(showSlug(draft?.name)) }
 $('edSave').onclick = async () => {
   edRead()
   let name = draft.name

@@ -119,6 +119,32 @@ export class ShowRunner extends EventEmitter<{ changed: [] }> {
     this.setShow(validateShow(JSON.parse(readFileSync(join(this.dir, 'templates', `${name}.json`), 'utf8'))))
   }
 
+  private slug(name: string) { return name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40) }
+
+  /** Shows someone saved with "Save as" (templates stay untouched). */
+  saved(): string[] {
+    const d = join(this.dir, 'saved')
+    return existsSync(d) ? readdirSync(d).filter((f) => f.endsWith('.json')).map((f) => f.slice(0, -5)).sort() : []
+  }
+
+  loadSaved(slug: string) {
+    if (!/^[a-z0-9_-]{1,40}$/i.test(slug)) throw new Error('bad show name')
+    this.setShow(validateShow(JSON.parse(readFileSync(join(this.dir, 'saved', `${slug}.json`), 'utf8'))))
+  }
+
+  /** Save a copy under its own name and make it the current show. Refuses names that belong to a template. */
+  saveAs(show: Show, name: string): { ok: boolean; reason?: string; slug?: string } {
+    const clean = name.replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, 60)
+    const slug = this.slug(clean)
+    if (!slug) return { ok: false, reason: 'give the show a name' }
+    if (this.templates().map((t) => t.toLowerCase()).includes(slug)) return { ok: false, reason: `"${clean}" is a template name. Pick a different name so the template stays as it is.` }
+    const v = validateShow({ ...show, name: clean })
+    mkdirSync(join(this.dir, 'saved'), { recursive: true })
+    writeFileSync(join(this.dir, 'saved', `${slug}.json`), JSON.stringify(v, null, 2))
+    this.setShow(v)
+    return { ok: true, slug }
+  }
+
   setShow(show: Show) {
     const keepId = this.show.steps[this.index]?.id
     this.show = validateShow(show)
@@ -267,6 +293,7 @@ export class ShowRunner extends EventEmitter<{ changed: [] }> {
       safeAt: this.safeAt,
       lastFired: this.lastFired,
       templates: this.templates(),
+      savedShows: this.saved(),
       preflight: { current: this.preflight(cur), next: nxt ? this.preflight(nxt) : null },
       lights: this.show.steps.map((s) => this.preflight(s).light),
     }

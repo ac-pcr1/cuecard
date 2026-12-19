@@ -42,7 +42,7 @@ function setup(over: Partial<ShowDeps> = {}) {
     log: () => {},
     ...over,
   }
-  return { runner: new ShowRunner(deps, dir), calls }
+  return { runner: new ShowRunner(deps, dir), calls, dir }
 }
 
 test('first template loads, Next fires scene, profile and Companion', async () => {
@@ -238,4 +238,15 @@ test('autoStart skips unknown output ids, never stops anything, and reports a fa
   assert.equal(res.fired!.filter((x) => x.what.startsWith('Start')).length, 1, 'unknown id is skipped')
   const none = await r.runner.goTo(1)
   assert.equal(none.fired!.some((x) => x.what.startsWith('Start') || x.what.startsWith('Stop')), false, 'a step with needs [] starts nothing')
+})
+
+test('saveAs keeps templates untouched and refuses their names', async () => {
+  const { readFileSync } = await import('node:fs')
+  const { runner, dir } = setup()
+  const before = readFileSync(join(dir, 'templates', 'basic.json'), 'utf8')
+  assert.equal(runner.saveAs(runner.show, 'Basic').ok, false)
+  assert.ok(runner.saveAs(runner.show, 'Friday town hall').ok)
+  assert.deepEqual(runner.saved(), ['friday-town-hall'])
+  assert.equal(readFileSync(join(dir, 'templates', 'basic.json'), 'utf8'), before)
+  assert.equal(runner.show.name, 'Friday town hall')
 })

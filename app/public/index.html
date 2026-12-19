@@ -298,7 +298,7 @@
 <div id="editor"><div class="box">
   <div class="head" style="border:0; padding:0 0 8px">
     <h2>Edit run of show</h2>
-    <select id="tplSel" style="width:auto"></select><button id="tplLoad">Start from template</button>
+    <select id="tplSel" style="width:auto"></select><button id="tplLoad">Load</button>
   </div>
   <label class="muted" style="font-size:12px">Show name <input id="edName"></label>
   <div id="edOuts" style="margin:8px 0 2px; font-size:13px"></div>
@@ -309,7 +309,7 @@
     Presenters: saved on the Console page; loaded onto that mic when the step starts.<br>
     Mixer cues, one per line: <code>pad 2 3</code> · <code>stop pads</code> · <code>snapshot Panel</code> · <code>mute mic2</code> / <code>unmute player1</code> · <code>fx reverb on</code> · <code>player play</code> · <code>rec start</code> · <code>set i.0.mix -10</code></p>
   </div>
-  <div class="edFoot"><button id="edCancel">Cancel</button><button id="edSave" style="background:var(--ok); border-color:var(--ok); color:#fff">Save</button></div>
+  <div class="edFoot"><button id="edCancel">Cancel</button><button id="edSave" style="background:var(--ok); border-color:var(--ok); color:#fff">Save as…</button></div>
 </div></div>
 <div id="micCheck" class="overlay"><div class="box" id="mcBox">
   <div class="head" style="border:0; padding:0 0 8px"><h2>Mic check</h2><span class="muted" id="mcHint" style="font-size:13px"></span></div>
@@ -688,7 +688,8 @@ function edRead() {
 $('edOuts').onchange = () => { edRead(); edRender() }
 $('editBtn').onclick = () => {
   draft = JSON.parse(JSON.stringify({ name: R.show.name, steps: R.show.steps, outputs: R.show.outputs, autoStart: R.show.autoStart }))
-  $('tplSel').innerHTML = R.show.templates.map((t) => `<option>${esc(t)}</option>`).join('')
+  $('tplSel').innerHTML = `<optgroup label="Templates">${R.show.templates.map((t) => `<option value="t:${esc(t)}">${esc(t)}</option>`).join('')}</optgroup>` +
+    (R.show.savedShows?.length ? `<optgroup label="My shows">${R.show.savedShows.map((t) => `<option value="s:${esc(t)}">${esc(t)}</option>`).join('')}</optgroup>` : '')
   edRender(); $('editor').classList.add('open')
 }
 $('edRows').onclick = (e) => {
@@ -702,10 +703,20 @@ $('edRows').onclick = (e) => {
 }
 $('edAdd').onclick = () => { edRead(); draft.steps.push({ id: 's' + Date.now().toString(36), title: 'New step' }); edRender() }
 $('edCancel').onclick = () => $('editor').classList.remove('open')
-$('edSave').onclick = async () => { edRead(); const r = await post('/api/show/save', draft); if (r.ok) $('editor').classList.remove('open') }
+$('edSave').onclick = async () => {
+  edRead()
+  let name = draft.name
+  for (;;) {
+    name = prompt('Save this show as:', name); if (name === null) return
+    const r = await post('/api/show/saveas', { name, show: draft })
+    if (r.ok) { $('editor').classList.remove('open'); return refresh() }
+    alert(r.reason || 'Could not save')
+  }
+}
 $('tplLoad').onclick = async () => {
-  if (!confirm(`Replace the whole run of show with the "${$('tplSel').value}" template?`)) return
-  const r = await post('/api/show/template/' + $('tplSel').value)
+  const [kind, nm] = [$('tplSel').value.slice(0, 1), $('tplSel').value.slice(2)]
+  if (!confirm(`Replace the whole run of show with ${kind === 't' ? 'the template' : 'your show'} "${nm}"?`)) return
+  const r = await post(kind === 't' ? '/api/show/template/' + nm : '/api/show/saved/' + nm)
   if (r.ok) { await refresh(); $('editor').classList.remove('open') }
 }
 

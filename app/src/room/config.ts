@@ -8,7 +8,7 @@ import { DEFAULT_LOUDNESS, type LoudnessConfig } from '../engine/loudness.js'
 export type ReceiverDef = { id: string; label: string; host: string; port: number; channels: number }
 export type DanteRoute = { from: string; to: string; note: string }
 export type OutputKind = 'virtualcam' | 'stream' | 'record' | 'manual'
-export type OutputDef = { id: string; label: string; kind: OutputKind; note?: string }
+export type OutputDef = { id: string; label: string; kind: OutputKind; note?: string; /** OBS output name (e.g. the NDI or SRT plugin's) to watch, so a manual output can show live/off */ obsOutput?: string }
 export type CompanionPress = { page: number; row: number; col: number }
 
 export type RoomConfig = {

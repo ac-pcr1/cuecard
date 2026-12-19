@@ -35,6 +35,7 @@ export class Room {
 
   constructor(readonly app: App, readonly config: RoomConfig, profilesDir: string, showsDir: string, readonly log: (m: string) => void) {
     this.obs = new Obs(config.obs.url, config.obs.password, log)
+    this.obs.watch(config.outputs.flatMap((o) => (o.obsOutput ? [o.obsOutput] : [])))
     this.companion = new Companion(config.companion.url, log)
     this.presenters = new Presenters(join(showsDir, '..', 'presenters'))
     this.loudness = new LoudnessMeter(config.loudness)

@@ -45,6 +45,7 @@
  *   POST /api/show/next|back    run of show; /api/show/goto/:n (0-based)
  *   POST /api/show/rehearsal/on|off
  *   POST /api/show/template/:name   replace the current show with a template
+ *   POST /api/show/saveas {name, show}  save a copy under its own name (never a template's); /api/show/saved/:slug loads one
  *   POST /api/show/save         body: the whole show {name, steps}
  *   POST /api/safe             drop to the safe state in room.json
  *   POST /api/output/:id/start|stop
@@ -287,6 +288,13 @@ export function startHttp(app: App, room: Room, access: Access, port: number, ho
       if ((m = /^\/api\/show\/template\/([a-z0-9_-]{1,40})$/i.exec(path))) {
         room.show.loadTemplate(m[1])
         return json(res, 200, { ok: true })
+      }
+      if (path === '/api/show/saveas') {
+        const b = await body(req)
+        try { return json(res, 200, room.show.saveAs(b.show as never, String(b.name ?? ''))) } catch (e) { return json(res, 200, { ok: false, reason: (e as Error).message }) }
+      }
+      if ((m = /^\/api\/show\/saved\/([a-z0-9_-]{1,40})$/i.exec(path))) {
+        try { room.show.loadSaved(m[1]); return json(res, 200, { ok: true }) } catch (e) { return json(res, 200, { ok: false, reason: (e as Error).message }) }
       }
       if (path === '/api/show/save') {
         room.show.setShow(await body(req))

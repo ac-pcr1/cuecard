@@ -20,6 +20,9 @@ export class Obs extends EventEmitter<{ status: [ObsStatus]; changed: [] }> {
   private active: Record<string, boolean> = { stream: false, virtualcam: false, record: false }
   private retry: NodeJS.Timeout | null = null
   private stopped = false
+  private watchNames: string[] = []
+  private named: Record<string, boolean> = {}
+  private poll: NodeJS.Timeout | null = null
 
   constructor(private url: string, private password: string | undefined, private log: (m: string) => void) {
     super()
@@ -80,7 +83,31 @@ export class Obs extends EventEmitter<{ status: [ObsStatus]; changed: [] }> {
     if (rec.status === 'fulfilled') this.active.record = rec.value.outputActive
   }
 
+  /** Watch plugin outputs by OBS output name (polled every 3 s while connected). */
+  watch(names: string[]) {
+    this.watchNames = names
+    if (this.poll || !names.length) return
+    this.poll = setInterval(() => void this.pollNamed(), 3000)
+    this.poll.unref?.()
+  }
+
+  private async pollNamed() {
+    if (this.status !== 'connected') return
+    let changed = false
+    for (const n of this.watchNames) {
+      try {
+        const r = (await (this.ws as unknown as { call(r: string, d: object): Promise<{ outputActive: boolean }> }).call('GetOutputStatus', { outputName: n })).outputActive
+        if (this.named[n] !== r) { this.named[n] = r; changed = true }
+      } catch { if (n in this.named) { delete this.named[n]; changed = true } }
+    }
+    if (changed) this.emit('changed')
+  }
+
   outputState(o: OutputDef): 'live' | 'off' | 'unknown' {
+    if (o.kind === 'manual' && o.obsOutput && this.status === 'connected') {
+      const v = this.named[o.obsOutput]
+      return v === undefined ? 'unknown' : v ? 'live' : 'off'
+    }
     if (o.kind === 'manual' || this.status !== 'connected') return 'unknown'
     return this.active[o.kind] ? 'live' : 'off'
   }

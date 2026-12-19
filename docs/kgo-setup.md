@@ -60,3 +60,11 @@ Open `http://<host>:8080`. Config lives in `./config/room.json` and the saved sh
 | Local | Linux host that also runs OBS | Uncomment `network_mode: host`; `127.0.0.1` addresses then work. On Windows/Mac Docker Desktop, run the app directly with Node instead, or use `host.docker.internal`. |
 
 Dry run stays on for mixer, camera and wireless until you set the `*_DRY_RUN=0` variables. Set `CONTROL_PIN` if the page is reachable beyond the room.
+
+## Output lights (NDI, SRT)
+
+Zoom (virtual camera) and the public stream are read straight from OBS. The NDI and SRT plugin outputs show **NOT MONITORED** until you give the output its OBS name: add `"obsOutput": "<name>"` to that entry in `outputs` in `room.json`. The name is the one the plugin registers in OBS (check the plugin's docs or OBS's output list). The light then shows LIVE or OFF, polled every 3 seconds.
+
+## Saving shows
+
+Templates are never changed. **Save as…** in the editor asks for a name, refuses a template's name, and keeps a copy in `shows/saved/`. Saved shows appear under "My shows" in the editor's Load list.

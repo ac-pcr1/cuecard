@@ -120,12 +120,17 @@ export class Obs extends EventEmitter<{ status: [ObsStatus]; changed: [] }> {
   }
 
   /** Small JPEG of a scene for the previews, as a data URL. */
+  lastScreenshotError = ''
+
   async screenshot(sourceName: string, width = 480): Promise<string | null> {
-    if (this.status !== 'connected' || !sourceName) return null
+    this.lastScreenshotError = ''
+    if (this.status !== 'connected') { this.lastScreenshotError = 'OBS is not connected'; return null }
+    if (!sourceName) return null
     try {
       const r = await this.ws.call('GetSourceScreenshot', { sourceName, imageFormat: 'jpg', imageWidth: width, imageCompressionQuality: 60 })
       return r.imageData
-    } catch {
+    } catch (e) {
+      this.lastScreenshotError = (e as Error).message
       return null
     }
   }

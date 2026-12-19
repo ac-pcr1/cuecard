@@ -345,7 +345,7 @@ function setTab(t) {
 $('dockTabs').addEventListener('click', (e) => { const t = e.target.dataset?.tab; if (t) setTab(t) })
 // camera pane: same calls as the /camera page, hold-to-move
 let camNames = {}, camInfo = {}, camHolder = null
-const csay = (r, ok) => { $('cMsg').textContent = r.ok ? (r.dryRun ? 'Dry run: not sent' : ok || '') : (r.reason || 'Refused') }
+const csay = (r, ok) => { $('cMsg').textContent = r.ok ? (r.dryRun ? 'Dry run: not sent' : (ok || '') + (r.note ? ' (' + r.note + ')' : '')) : (r.reason || 'Refused') }
 async function loadCamNames() {
   const r = await fetch('/api/camera/presets').then((x) => x.json()).catch(() => null)
   if (!Array.isArray(r)) return

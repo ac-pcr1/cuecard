@@ -193,7 +193,7 @@ export class Room {
   /** Takes a small picture of the camera's OBS source and keeps it as the preview for a preset. */
   async snapshotPreset(n: number): Promise<{ ok: boolean; reason?: string }> {
     const img = await this.obs.screenshot(this.config.camera.obsSource, 320)
-    return this.presetBook.saveSnapshot(n, img) ? { ok: true } : { ok: false, reason: `no picture from OBS source "${this.config.camera.obsSource}"` }
+    return this.presetBook.saveSnapshot(n, img) ? { ok: true } : { ok: false, reason: `no picture from OBS source "${this.config.camera.obsSource}"${this.obs.lastScreenshotError ? ': ' + this.obs.lastScreenshotError : ''}` }
   }
 
   /** Program (what's on now) and the next step's scene, as small screenshots. */

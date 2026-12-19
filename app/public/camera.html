@@ -94,7 +94,7 @@ async function post(path, body) {
   if (r.status === 403) j.reason = 'Watch only: this device has no control'
   return j
 }
-function say(r, okText) { const m = $('msg'); m.className = r.ok ? 'ok' : ''; m.textContent = r.ok ? (r.dryRun ? 'Dry run: not sent' : okText || '') : (r.reason || 'Refused') }
+function say(r, okText) { const m = $('msg'); m.className = r.ok ? 'ok' : ''; m.textContent = r.ok ? (r.dryRun ? 'Dry run: not sent' : (okText || '') + (r.note ? ' (' + r.note + ')' : '')) : (r.reason || 'Refused') }
 
 function render(c) {
   C = c

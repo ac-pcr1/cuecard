@@ -117,4 +117,8 @@
     for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) joy.addEventListener(ev, end)
     addEventListener('blur', end); document.addEventListener('visibilitychange', end)
   }
+
+  // press-and-hold controls (camera, joystick, mute) must not pop the browser's right-click / long-press menu
+  document.addEventListener('contextmenu', (e) => { if (e.target.closest && e.target.closest('button, .joy, [role=button], input[type=range]')) e.preventDefault() })
+  { const st = document.createElement('style'); st.textContent = 'button,.joy,input[type=range]{-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}'; document.head.appendChild(st) }
 })()

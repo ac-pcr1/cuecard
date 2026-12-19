@@ -48,13 +48,14 @@ app.dlz.once('ready', () => {
 })
 const httpPort = Number(process.env.HTTP_PORT ?? 8080)
 const httpHost = process.env.HTTP_HOST ?? '0.0.0.0'
-startHttp(app, room, access, httpPort, httpHost, join(root, 'public'))
-
 const lan = Object.values(networkInterfaces()).flat().filter((i) => i && i.family === 'IPv4' && !i.internal).map((i) => i!.address)
 log(`mixer ${host}:${process.env.DLZ_PORT ?? 80} ${dryRun ? '(DRY RUN: no writes reach the mixer)' : '(LIVE)'}; OBS ${config.obs.url}; Companion ${config.companion.url || 'not set'}`)
 log(`room control ${version}`)
-log(`operator page: http://localhost:${httpPort}/  (this machine: full control)`)
-for (const a of httpHost === '0.0.0.0' ? lan : [httpHost]) log(`other devices: http://${a}:${httpPort}/  (${config.control.remote ? 'watch; unlock with PIN' : 'watch only'})`)
+// URLs are printed once the server is actually bound, since the port may have moved up from HTTP_PORT
+startHttp(app, room, access, httpPort, httpHost, join(root, 'public'), (bound) => {
+  log(`operator page: http://localhost:${bound}/  (this machine: full control)`)
+  for (const a of httpHost === '0.0.0.0' ? lan : [httpHost]) log(`other devices: http://${a}:${bound}/  (${config.control.remote ? 'watch; unlock with PIN' : 'watch only'})`)
+})
 
 const shutdown = () => {
   room.stop()

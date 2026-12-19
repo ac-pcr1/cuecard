@@ -43,7 +43,7 @@ import { consoleState } from '../dlz/console.js'
 
 const PAGES: Record<string, string> = { '/': 'index.html', '/index.html': 'index.html', '/mix': 'mix.html', '/mix.html': 'mix.html', '/console': 'console.html', '/console.html': 'console.html' }
 
-export function startHttp(app: App, room: Room, access: Access, port: number, host: string, publicDir: string) {
+export function startHttp(app: App, room: Room, access: Access, port: number, host: string, publicDir: string, onListening?: (boundPort: number) => void) {
   const clients = new Set<ServerResponse>()
 
   const sse = (event: string, data: unknown) => {
@@ -215,14 +215,24 @@ export function startHttp(app: App, room: Room, access: Access, port: number, ho
     }
   })
   server.on('close', () => { clearInterval(previewTimer); clearInterval(checkTimer) })
+  // Port busy (an old copy, Docker, anything else): try the next port up, up to MAX_PORT_TRIES, then give up.
+  const MAX_PORT_TRIES = 20
+  let tryPort = port
   server.on('error', (e: NodeJS.ErrnoException) => {
     if (e.code === 'EADDRINUSE') {
-      console.error(`\nPort ${port} is already in use: another copy of the app (an older one?) is probably still running.`)
-      console.error(`Close its "Room control app" window, or set HTTP_PORT to another port, then start this again.\n`)
+      if (tryPort - port < MAX_PORT_TRIES - 1) {
+        console.warn(`Port ${tryPort} is in use, trying ${tryPort + 1}...`)
+        tryPort++
+        server.listen(tryPort, host)
+        return
+      }
+      console.error(`\nPorts ${port}-${tryPort} are all in use: is an older copy of the app still running?`)
+      console.error(`Close its "Room control app" window, or set HTTP_PORT to a free port, then start this again.\n`)
       process.exit(1)
     }
     throw e
   })
-  server.listen(port, host)
+  server.on('listening', () => onListening?.(tryPort))
+  server.listen(tryPort, host)
   return server
 }

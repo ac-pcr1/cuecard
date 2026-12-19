@@ -88,7 +88,7 @@ npm test   # meters, guard, engine, run of show, access, end-to-end against a fa
 | `DLZ_PORT` | 80 | |
 | `DLZ_DRY_RUN` | 1 | `0` sends writes to the mixer |
 | `DLZ_PROFILE` | default | Loaded once the mixer syncs |
-| `HTTP_PORT` | 8080 | Web page and API |
+| `HTTP_PORT` | 8080 | Web page and API. If busy, the app tries the next ports up (to +19) and prints the URL it actually got |
 | `HTTP_HOST` | 0.0.0.0 | All interfaces so LAN devices can watch; set the control-VLAN address to narrow it |
 | `ROOM_CONFIG` | room.json | OBS, Companion, outputs, panic, control |
 | `OBS_URL`, `OBS_PASSWORD` | from room.json | obs-websocket 5 (OBS → Tools → WebSocket Server Settings) |

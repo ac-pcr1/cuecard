@@ -39,6 +39,10 @@ Same VLAN as the mixer. Shure SLX-D receivers with Dante (exact part numbers to 
 ## 5. Still simulated or not built
 Dante control, NDI/SRT lights, mix-minus. See `docs/superpowers/specs/2026-12-19-kgo-event-presentation-design.md`.
 
+### To check later
+- [ ] NDI and SRT lights on the operator page: find the OBS output names for the NDI plugin and the SRT/Multiple RTMP output, set `obsOutput` on those entries in `room.json` (see "Output lights"), and confirm they show LIVE/OFF against real OBS. Until then they show NOT MONITORED.
+- [ ] Real Bolin camera: login hash case and settings-write format; true preset delete (Delete currently clears only the app's name and picture).
+
 ## Show-level outputs and auto-start
 
 In the show editor, **Outputs for the whole show** (Zoom, Teams, streams) apply to every step. A step only needs its own boxes if it differs.

@@ -49,6 +49,8 @@
  *   POST /api/show/template/:name   replace the current show with a template
  *   POST /api/show/saveas {name, show}  save a copy under its own name (never a template's); /api/show/saved/:slug loads one
  *   GET  /api/show/export, /api/show/export/all   download the current show / every saved show as a JSON file to archive
+ *   GET  /api/backup/export     settings file (room settings, presenters, profiles, countdown look, camera presets; no passwords)
+ *   POST /api/backup/check|restore   describe / restore such a file (restart needed for room settings)
  *   POST /api/show/import       an exported file (one show or a bundle): saved under My shows, templates untouched
  *   POST /api/show/save         body: the whole show {name, steps}
  *   POST /api/safe             drop to the safe state in room.json
@@ -65,13 +67,14 @@ import { consoleState } from '../dlz/console.js'
 import { testConnect } from '../room/devices.js'
 import { saveAddresses } from '../room/config.js'
 import { brandName, brandScript } from '../brand.js'
+import type { SettingsBackup } from '../room/backup.js'
 
 const PAGES: Record<string, string> = { '/help': 'help.html', '/help.html': 'help.html', '/': 'index.html', '/index.html': 'index.html', '/mix': 'mix.html', '/mix.html': 'mix.html', '/console': 'console.html', '/console.html': 'console.html', '/devices': 'devices.html', '/devices.html': 'devices.html', '/camera': 'camera.html', '/camera.html': 'camera.html', '/wireless': 'wireless.html', '/wireless.html': 'wireless.html', '/countdown': 'countdown.html', '/countdown.html': 'countdown.html', '/countdown-look': 'countdown-look.html' }
 
 /** Pages only served in Advanced mode. */
 const ADVANCED_PAGES = new Set(['/console', '/console.html', '/camera', '/camera.html', '/wireless', '/wireless.html'])
 
-export function startHttp(app: App, room: Room, access: Access, port: number, host: string, publicDir: string, roomPath = '') {
+export function startHttp(app: App, room: Room, access: Access, port: number, host: string, publicDir: string, roomPath = '', backup?: SettingsBackup) {
   const clients = new Set<ServerResponse>()
 
   const sse = (event: string, data: unknown) => {
@@ -197,6 +200,11 @@ export function startHttp(app: App, room: Room, access: Access, port: number, ho
         const base = (all ? 'cue-card-all-shows' : 'cue-card-' + (room.show.show.name || 'show')).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60) || 'cue-card-show'
         res.writeHead(200, { 'content-type': 'application/json; charset=utf-8', 'content-disposition': `attachment; filename="${base}-${new Date().toISOString().slice(0, 10)}.json"`, 'cache-control': 'no-store' })
         return res.end(JSON.stringify(data, null, 2))
+      }
+      if (req.method === 'GET' && path === '/api/backup/export') {
+        if (!backup) return json(res, 404, { ok: false, reason: 'backup is not available' })
+        res.writeHead(200, { 'content-type': 'application/json; charset=utf-8', 'content-disposition': `attachment; filename="cue-card-settings-${new Date().toISOString().slice(0, 10)}.json"`, 'cache-control': 'no-store' })
+        return res.end(JSON.stringify(backup.export(room.version), null, 2))
       }
       if (req.method === 'GET' && path === '/api/about') {
         const lan = Object.values(networkInterfaces()).flat().filter((i) => i && i.family === 'IPv4' && !i.internal).map((i) => i!.address)
@@ -325,6 +333,11 @@ export function startHttp(app: App, room: Room, access: Access, port: number, ho
       if ((m = /^\/api\/show\/template\/([a-z0-9_-]{1,40})$/i.exec(path))) {
         room.show.loadTemplate(m[1])
         return json(res, 200, { ok: true })
+      }
+      if (req.method === 'POST' && (path === '/api/backup/check' || path === '/api/backup/restore')) {
+        if (!backup) return json(res, 200, { ok: false, reason: 'backup is not available', restored: [], skipped: [] })
+        let b: unknown; try { b = await body(req, 6_000_000) } catch (e) { return json(res, 200, { ok: false, reason: (e as Error).message, restored: [], skipped: [] }) }
+        return json(res, 200, path.endsWith('/check') ? backup.describe(b) : backup.restore(b))
       }
       if (req.method === 'POST' && path === '/api/show/import') {
         let b: unknown; try { b = await body(req, 3_000_000) } catch (e) { return json(res, 200, { ok: false, reason: (e as Error).message, imported: [], replaced: [], skipped: [] }) }

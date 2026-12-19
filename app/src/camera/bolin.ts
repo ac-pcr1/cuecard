@@ -113,6 +113,7 @@ export class BolinHttpCamera extends EventEmitter<{ status: [CameraStatus] }> im
     try { r = await fetch(url, { method: 'POST', headers, body, signal: AbortSignal.timeout(3000) }) }
     catch (e: any) { throw new Error(`cannot reach ${this.host}:${this.port} (${e.cause?.code ?? e.name ?? e.message})`) }
     const j: any = await r.json().catch(() => { throw new Error(`${url} did not answer like a Bolin camera (HTTP ${r.status})`) })
+    if (r.status === 404) throw new Error(`${cmd}: the camera has no /apiv2/${area} (HTTP 404). If this is the fake camera, restart it from the latest sim folder`)
     return j?.Content ?? {}
   }
 
@@ -127,7 +128,7 @@ export class BolinHttpCamera extends EventEmitter<{ status: [CameraStatus] }> im
   private async call(area: string, cmd: string, content?: object): Promise<any> {
     let c = await this.post(area, cmd, content)
     if (c.Status === 36 || c.Status === 37) { await this.login(); c = await this.post(area, cmd, content) }
-    if (c.Status !== 0) throw new Error(`${cmd} failed (status ${c.Status})`)
+    if (c.Status !== 0) throw new Error(`${cmd} failed (status ${c.Status ?? 'none: not a Bolin reply'})`)
     return c
   }
 

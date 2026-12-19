@@ -40,6 +40,8 @@ export type Show = {
   steps: Step[]
   /** Outputs every step expects live, unless the step lists its own `needs`. */
   outputs?: string[]
+  /** The step that starts the viewer countdown (its message is shown); the first step if unset. */
+  countdownStep?: string
   /** Audio mix profile for the whole show, loaded when the show starts. */
   profile?: string
   /** Start the needed outputs that are not live when a step begins. Never stops one. Off unless set. */
@@ -89,6 +91,7 @@ export function validateShow(raw: any): Show {
   return {
     name: clean(raw.name || 'Show', 80),
     profile: showProfile,
+    countdownStep: clean(raw.countdownStep, 40).trim() || undefined,
     outputs: showOutputs.slice(0, 8),
     autoStart: raw.autoStart === true,
     steps: raw.steps.map((s: any, i: number) => ({
@@ -347,6 +350,7 @@ export class ShowRunner extends EventEmitter<{ changed: [] }> {
       name: this.show.name,
       outputs: this.show.outputs ?? [],
       profile: this.show.profile ?? '',
+      countdownStep: this.show.countdownStep ?? '',
       autoStart: !!this.show.autoStart,
       steps: this.show.steps,
       index: this.index,

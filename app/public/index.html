@@ -691,10 +691,12 @@ function edRender() {
   $('edName').value = draft.name
   $('edOuts').innerHTML = `<b>Streams and outputs for this show</b> <span class="muted">(set once for the whole show, not per step)</span><br>` +
     `<label style="display:block;margin:4px 0">Audio mix profile for the show: <select id="edProfile" style="width:auto"><option value="">(keep the current mix)</option>${[...new Set([...(R.profiles || []), ...(draft.profile ? [draft.profile] : [])])].map((n) => `<option value="${esc(n)}" ${n === draft.profile ? 'selected' : ''}>${esc(n)}${(R.profiles || []).includes(n) ? '' : ' (not found)'}</option>`).join('')}</select> <span class="muted">loaded when the show starts</span></label>` +
+    `<label style="display:block;margin:4px 0">Viewer countdown starts on: <select id="edCdStep" style="width:auto">${draft.steps.map((st, k) => `<option value="${esc(st.id)}" ${(draft.countdownStep ? draft.countdownStep === st.id : k === 0) ? 'selected' : ''}>${k + 1}. ${esc(st.title)}</option>`).join('')}</select> <span class="muted">(its message shows on the countdown page; the last step can also carry a closing message)</span></label>` +
     outs.map((o) => `<label style="margin-right:12px"><input type="checkbox" data-showout="${esc(o.id)}" ${(draft.outputs || []).includes(o.id) ? 'checked' : ''} style="width:auto"> ${esc(o.label)}</label>`).join('') +
     `<br><label><input type="checkbox" id="edAuto" ${draft.autoStart ? 'checked' : ''} style="width:auto"> Start them automatically when a step begins (only starts, never stops; skips ones already live and manual ones)</label>` +
     `<div class="muted" style="font-size:12px">Off: they are only checked, and the step's light goes amber if one is not live. On: includes the public stream, which goes live when the first step that needs it begins.</div>`
   const last = draft.steps.length - 1
+  const isCd = (st, k) => (draft.countdownStep ? draft.countdownStep === st.id : k === 0)
   $('edRows').innerHTML = draft.steps.map((s, i) => {
     const camTxt = s.camera ? (camNames[s.camera] || 'preset ' + s.camera) : ''
     const sum = [s.scene, camTxt && '\u{1F4F7} ' + camTxt, s.durationMin && s.durationMin + ' min', i === 0 && s.holdClock && 'manual clock', i === last && s.stopAfter && 'stops outputs'].filter(Boolean).map((t) => `<span>${esc(t)}</span>`).join('')
@@ -711,7 +713,7 @@ function edRender() {
       <div><div class="muted" style="font-size:13px;margin-bottom:4px">Camera preset (recalled after the scene; tap again to clear)</div>
         <input type="hidden" data-f="camera" value="${s.camera ?? ''}">
         <div class="chips">${Array.from({ length: R.camera?.presets || 16 }, (_, k) => k + 1).map((n) => `<button type="button" class="chip ${n === s.camera ? 'on' : ''}" data-cam="${n}">${n}${camNames[n] ? ': ' + esc(camNames[n]) : ''}</button>`).join('')}</div></div>
-      <div class="g"><label class="muted" style="grid-column:1/-1">Message on the stream countdown<input data-f="message" value="${esc(s.message || '')}" placeholder="e.g. We begin shortly" style="width:100%"></label>
+      <div class="g">${isCd(s, i) || i === last ? `<label class="muted" style="grid-column:1/-1">${isCd(s, i) ? 'Message on the viewer countdown' : 'Closing message'}<input data-f="message" value="${esc(s.message || '')}" placeholder="${isCd(s, i) ? 'e.g. We begin shortly' : 'e.g. Thank you for attending'}" style="width:100%"></label>` : ''}
         ${i === 0 ? `<label class="ck"><input type="checkbox" data-f="holdClock" ${s.holdClock ? 'checked' : ''} style="width:auto"> I start the clock myself (the step runs, the countdown waits for Start clock)</label>` : ''}
         ${i === last ? `<label class="ck"><input type="checkbox" data-f="stopAfter" ${s.stopAfter ? 'checked' : ''} style="width:auto"> Stop all outputs when time is up</label>` : ''}</div>
       <details ${hasAudio ? 'open' : ''}><summary>Audio: presenters and mixer cues</summary>
@@ -733,7 +735,7 @@ function edRead() {
     const ck = (f) => tr.querySelector(`[data-f="${f}"]`)?.checked || undefined
     s.title = v('title'); s.notes = v('notes') || undefined; s.scene = v('scene') || undefined; s.camera = v('camera') ? Number(v('camera')) : undefined;
     s.durationMin = v('durationMin') ? Number(v('durationMin')) : undefined
-    s.message = v('message') || undefined
+    s.message = tr.querySelector('[data-f="message"]')?.value.trim() || undefined
     s.stopAfter = ck('stopAfter'); s.holdClock = ck('holdClock') // only the last / first step offer these; others drop them
     s.companion = v('companion').split(/[,\s]+/).filter(Boolean).map((t) => t.split('/').map(Number)).filter((a) => a.length === 3 && a.every((n) => Number.isInteger(n) && n >= 0)).map(([page, row, col]) => ({ page, row, col }))
     s.needs = undefined // outputs are set for the whole show, not per step
@@ -744,11 +746,12 @@ function edRead() {
   draft.outputs = [...document.querySelectorAll('[data-showout]:checked')].map((c) => c.dataset.showout)
   draft.autoStart = !!$('edAuto')?.checked
   draft.profile = $('edProfile')?.value || undefined
+  draft.countdownStep = $('edCdStep')?.value && $('edCdStep').value !== draft.steps[0]?.id ? $('edCdStep').value : undefined
 }
 $('edOuts').onchange = () => { edRead(); edRender() }
 $('editBtn').onclick = async () => {
   await loadCamNames()
-  draft = JSON.parse(JSON.stringify({ name: R.show.name, steps: R.show.steps, outputs: R.show.outputs, autoStart: R.show.autoStart, profile: R.show.profile || undefined }))
+  draft = JSON.parse(JSON.stringify({ name: R.show.name, steps: R.show.steps, outputs: R.show.outputs, autoStart: R.show.autoStart, profile: R.show.profile || undefined, countdownStep: R.show.countdownStep || undefined }))
   $('tplSel').innerHTML = `<optgroup label="Templates">${R.show.templates.map((t) => `<option value="t:${esc(t)}">${esc(t)}</option>`).join('')}</optgroup>` +
     (R.show.savedShows?.length ? `<optgroup label="My shows">${R.show.savedShows.map((t) => `<option value="s:${esc(t)}">${esc(t)}</option>`).join('')}</optgroup>` : '')
   edRender(); $('editor').classList.add('open')

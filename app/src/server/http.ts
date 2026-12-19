@@ -143,6 +143,10 @@ export function startHttp(app: App, room: Room, access: Access, port: number, ho
         res.writeHead(302, { location: '/devices' })
         return res.end()
       }
+      if (req.method === 'GET' && path === '/ui.js') {
+        res.writeHead(200, { 'content-type': 'text/javascript; charset=utf-8', 'cache-control': 'no-store' })
+        return res.end(await readFile(join(publicDir, 'ui.js')))
+      }
       if (req.method === 'GET' && PAGES[path]) {
         res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' })
         return res.end(await readFile(join(publicDir, PAGES[path])))

@@ -319,6 +319,7 @@
 </div></div>
 <div id="toast"></div>
 
+<script src="/ui.js"></script>
 <script>
 const $ = (id) => document.getElementById(id)
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]))
@@ -381,17 +382,17 @@ $('cEdit').onchange = () => { if ($('cEdit').checked) { $('cSave').checked = fal
 $('cPresets').addEventListener('click', async (e) => {
   const n = Number(e.target.closest('button')?.dataset.cp); if (!n) return
   if ($('cDel').checked) {
-    if (confirm(`Delete preset ${n}'s name and picture? (The camera keeps the position until you save over it.)`)) csay(await post(`/api/camera/preset/${n}/delete`), `Preset ${n} cleared`)
+    if (await uiConfirm(`Delete preset ${n}'s name and picture? (The camera keeps the position until you save over it.)`, { ok: 'Delete', danger: true })) csay(await post(`/api/camera/preset/${n}/delete`), `Preset ${n} cleared`)
     return loadCamNames()
   }
   if ($('cEdit').checked) {
-    const name = prompt(`Name for preset ${n} (leave empty to clear)`, camNames[n] || ''); if (name !== null) csay(await post(`/api/camera/preset/${n}/name`, { name }), 'Renamed')
-    if (confirm(`Take a new preview picture for preset ${n} from the camera as it is now?`)) csay(await post(`/api/camera/preset/${n}/snapshot`), 'New picture saved')
+    const name = await uiPrompt(`Name for preset ${n} (leave empty to clear)`, camNames[n] || ''); if (name !== null) csay(await post(`/api/camera/preset/${n}/name`, { name }), 'Renamed')
+    if (await uiConfirm(`Take a new preview picture for preset ${n} from the camera as it is now?`)) csay(await post(`/api/camera/preset/${n}/snapshot`), 'New picture saved')
     return loadCamNames()
   }
   if ($('cSave').checked) {
-    if (!confirm(`Overwrite preset ${n} with the current camera view?`)) return
-    const name = prompt(`Name for preset ${n} (optional)`, camNames[n] || ''); if (name === null) return
+    if (!await uiConfirm(`Overwrite preset ${n} with the current camera view?`)) return
+    const name = await uiPrompt(`Name for preset ${n} (optional)`, camNames[n] || ''); if (name === null) return
     csay(await post(`/api/camera/preset/${n}/save`, { confirm: true, name }), `Saved preset ${n}`)
     $('cSave').checked = false; $('cPresets').classList.remove('saving'); loadCamNames()
   } else csay(await post(`/api/camera/preset/${n}/recall`), `Preset ${n}`)
@@ -469,9 +470,12 @@ function render(r) {
     $('whenNext').innerHTML = nx ? `<h3>When you press Next: ${esc(nx.title)}</h3><ul>${items.map(([k, v]) => `<li><span class="t">${esc(k)}</span>${esc(v)}</li>`).join('') || '<li class="muted">Nothing set for this step</li>'}</ul>` : '<h3>This is the last step</h3>' }
 
   // outputs
-  $('outputs').innerHTML = r.outputs.map((o) => `<div class="out panel ${o.state === 'live' ? 'live' : ''}">
+  const needOf = (st) => (st ? st.needs ?? sh.outputs ?? [] : [])
+  const nowNeeds = needOf(cur), nextNeeds = needOf(nxt)
+  $('outputs').innerHTML = r.outputs.map((o) => `<div class="out panel ${o.state === 'live' ? 'live' : ''}" ${nowNeeds.includes(o.id) ? 'style="border-color:var(--accent)"' : ''}>
       <div class="row"><span class="dot" style="background:${o.state === 'live' ? 'var(--live)' : o.state === 'off' ? 'var(--muted)' : 'transparent'};${o.state === 'unknown' ? 'border:1px dashed var(--muted)' : ''}"></span>
       <span class="name">${esc(o.label)}</span><span class="st" style="color:${o.state === 'live' ? 'var(--live)' : 'var(--muted)'}">${o.state === 'live' ? 'LIVE' : o.state === 'off' ? 'OFF' : o.kind === 'manual' ? 'NOT MONITORED' : 'NO OBS'}</span></div>
+      <div class="note" style="color:${nowNeeds.includes(o.id) ? 'var(--accent)' : 'var(--muted)'}">${nowNeeds.includes(o.id) ? 'Needed this step' : nextNeeds.includes(o.id) ? 'Needed next step' : 'Not used this step'}${o.state === 'off' && nowNeeds.includes(o.id) && !sh.autoStart ? ' (not live: start it yourself, or turn on auto-start in the editor)' : ''}</div>
       ${o.kind === 'manual' ? `<div class="note">${esc(o.note || '')}</div>` : `<button class="ctl" data-out="${esc(o.id)}" data-on="${o.state === 'live' ? 0 : 1}" ${o.state === 'unknown' ? 'disabled' : ''}>${o.state === 'live' ? 'Stop' : 'Start'}</button>`}
     </div>`).join('')
 
@@ -577,16 +581,16 @@ let busy = false
 $('nextBtn').onclick = async () => {
   if (busy || !R) return
   const pf = R.show.preflight.next
-  if (pf?.light === 'red' && !R.show.rehearsal && !confirm('Next step check is red:\n' + pf.checks.filter((c) => c.result === 'fail').map((c) => c.label + ': ' + c.detail).join('\n') + '\n\nGo anyway?')) return
+  if (pf?.light === 'red' && !R.show.rehearsal && !await uiConfirm('Next step check is red:\n' + pf.checks.filter((c) => c.result === 'fail').map((c) => c.label + ': ' + c.detail).join('\n') + '\n\nGo anyway?')) return
   busy = true
   try { await post('/api/show/next') } finally { busy = false }
 }
 $('backBtn').onclick = () => post('/api/show/back')
-$('steps').onclick = (e) => {
+$('steps').onclick = async (e) => {
   const li = e.target.closest('li'); if (!li || !control) return
   const i = Number(li.dataset.i)
   if (i === R.show.index) return
-  if (confirm(`Jump to step ${i + 1}, "${R.show.steps[i].title}"? It fires that step${R.show.rehearsal ? ' (rehearsal: nothing goes out)' : ''}.`)) post('/api/show/goto/' + i)
+  if (await uiConfirm(`Jump to step ${i + 1}, "${R.show.steps[i].title}"? It fires that step${R.show.rehearsal ? ' (rehearsal: nothing goes out)' : ''}.`)) post('/api/show/goto/' + i)
 }
 let safeArmed = 0
 $('safeBtn').onclick = async () => {
@@ -603,7 +607,7 @@ $('rehBtn').onclick = () => post('/api/show/rehearsal/' + (R.show.rehearsal ? 'o
 $('autoBtn').onclick = () => post('/api/auto/' + (R.autoMix ? 'off' : 'on'))
 $('duckBtn').onclick = () => post('/api/assist/duck/' + (R.assist?.duck ? 'off' : 'on'))
 $('zoomLvBtn').onclick = () => post('/api/assist/zoom/' + (R.assist?.zoom ? 'off' : 'on'))
-$('pLoud').onclick = () => { if (control && confirm('Reset the integrated loudness reading?')) post('/api/loudness/reset') }
+$('pLoud').onclick = async () => { if (control && await uiConfirm('Reset the integrated loudness reading?')) post('/api/loudness/reset') }
 let mcOpen = false
 $('micChkBtn').onclick = async () => { const r = await post('/api/miccheck/start'); if (r.ok) { mcOpen = true; $('micCheck').classList.add('open') } }
 $('mcListen').onclick = () => post('/api/miccheck/listen')
@@ -626,19 +630,19 @@ function renderMicCheck(mc) {
     <td>${x.verdict ? `<span class="verdict ${x.verdict}">${VERDICT[x.verdict]}</span>` : (i === mc.index && mc.listening ? '<span class="muted">listening</span>' : '')}<div class="muted" style="font-size:12px">${esc(x.note || '')}</div></td>
     <td style="width:110px">${x.suggestGain !== null && x.suggestGain !== undefined ? `<button data-apply="${x.ch}">Set gain ${x.suggestGain}</button>` : ''}</td></tr>`).join('')
 }
-document.addEventListener('click', (e) => {
+document.addEventListener('click', async (e) => {
   const m = e.target.closest('[data-mute]')
   if (m) return post(`/api/mute/${m.dataset.mute}/${m.dataset.on === '1' ? 'on' : 'off'}`)
   const o = e.target.closest('[data-out]')
   if (o) {
     const out = R.outputs.find((x) => x.id === o.dataset.out)
     const on = o.dataset.on === '1'
-    if (!confirm(`${on ? 'Start' : 'Stop'} ${out.label}?`)) return
+    if (!await uiConfirm(`${on ? 'Start' : 'Stop'} ${out.label}?`)) return
     post(`/api/output/${o.dataset.out}/${on ? 'start' : 'stop'}`)
   }
 })
 $('unlockBtn').onclick = async () => {
-  const pin = prompt('Control PIN'); if (!pin) return
+  const pin = await uiPrompt('Control PIN', '', { password: true }); if (!pin) return
   const r = await post('/api/unlock', { pin })
   if (r.ok) { toast('Control unlocked on this device'); refresh() }
 }
@@ -692,13 +696,13 @@ $('editBtn').onclick = () => {
     (R.show.savedShows?.length ? `<optgroup label="My shows">${R.show.savedShows.map((t) => `<option value="s:${esc(t)}">${esc(t)}</option>`).join('')}</optgroup>` : '')
   edRender(); $('editor').classList.add('open')
 }
-$('edRows').onclick = (e) => {
+$('edRows').onclick = async (e) => {
   const b = e.target.closest('[data-act]'); if (!b) return
   edRead()
   const i = Number(b.closest('tr').dataset.i), st = draft.steps
   if (b.dataset.act === 'up' && i > 0) [st[i - 1], st[i]] = [st[i], st[i - 1]]
   if (b.dataset.act === 'down' && i < st.length - 1) [st[i + 1], st[i]] = [st[i], st[i + 1]]
-  if (b.dataset.act === 'del' && confirm(`Delete "${st[i].title}"?`)) st.splice(i, 1)
+  if (b.dataset.act === 'del' && await uiConfirm(`Delete "${st[i].title}"?`)) st.splice(i, 1)
   edRender()
 }
 $('edAdd').onclick = () => { edRead(); draft.steps.push({ id: 's' + Date.now().toString(36), title: 'New step' }); edRender() }
@@ -707,15 +711,15 @@ $('edSave').onclick = async () => {
   edRead()
   let name = draft.name
   for (;;) {
-    name = prompt('Save this show as:', name); if (name === null) return
+    name = await uiPrompt('Save this show as:', name); if (name === null) return
     const r = await post('/api/show/saveas', { name, show: draft })
     if (r.ok) { $('editor').classList.remove('open'); return refresh() }
-    alert(r.reason || 'Could not save')
+    await uiAlert(r.reason || 'Could not save')
   }
 }
 $('tplLoad').onclick = async () => {
   const [kind, nm] = [$('tplSel').value.slice(0, 1), $('tplSel').value.slice(2)]
-  if (!confirm(`Replace the whole run of show with ${kind === 't' ? 'the template' : 'your show'} "${nm}"?`)) return
+  if (!await uiConfirm(`Replace the whole run of show with ${kind === 't' ? 'the template' : 'your show'} "${nm}"?`)) return
   const r = await post(kind === 't' ? '/api/show/template/' + nm : '/api/show/saved/' + nm)
   if (r.ok) { await refresh(); $('editor').classList.remove('open') }
 }

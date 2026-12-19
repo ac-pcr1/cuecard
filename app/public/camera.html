@@ -86,6 +86,7 @@
     <div id="advMsg" style="min-height:20px;font-size:13px;margin-top:8px"></div>
   </section>
 </main>
+<script src="/ui.js"></script>
 <script>
 const $ = (id) => document.getElementById(id)
 let C = null
@@ -165,17 +166,17 @@ $('presets').addEventListener('click', async (e) => {
   const n = Number(e.target.dataset?.p)
   if (!n) return
   if ($('delMode').checked) {
-    if (confirm(`Delete preset ${n}'s name and picture? (The camera keeps the position until you save over it.)`)) say(await post(`/api/camera/preset/${n}/delete`), `Preset ${n} cleared`)
+    if (await uiConfirm(`Delete preset ${n}'s name and picture? (The camera keeps the position until you save over it.)`, { ok: 'Delete', danger: true })) say(await post(`/api/camera/preset/${n}/delete`), `Preset ${n} cleared`)
     await loadNames(); return
   }
   if ($('editMode').checked) {
-    const name = prompt(`Name for preset ${n} (leave empty to clear)`, presetNames[n] || ''); if (name !== null) say(await post(`/api/camera/preset/${n}/name`, { name }), 'Renamed')
-    if (confirm(`Take a new preview picture for preset ${n} from the camera as it is now?`)) { const r = await post(`/api/camera/preset/${n}/snapshot`); say(r, 'New picture saved') }
+    const name = await uiPrompt(`Name for preset ${n} (leave empty to clear)`, presetNames[n] || ''); if (name !== null) say(await post(`/api/camera/preset/${n}/name`, { name }), 'Renamed')
+    if (await uiConfirm(`Take a new preview picture for preset ${n} from the camera as it is now?`)) { const r = await post(`/api/camera/preset/${n}/snapshot`); say(r, 'New picture saved') }
     await loadNames(); return
   }
   if ($('saveMode').checked) {
-    if (!confirm(`Overwrite preset ${n} with the current camera view?`)) return
-    const name = prompt(`Name for preset ${n} (optional)`, presetNames[n] || '')
+    if (!await uiConfirm(`Overwrite preset ${n} with the current camera view?`)) return
+    const name = await uiPrompt(`Name for preset ${n} (optional)`, presetNames[n] || '')
     if (name === null) return
     say(await post(`/api/camera/preset/${n}/save`, { confirm: true, name }), `Saved preset ${n}`)
     $('saveMode').checked = false; $('presets').classList.remove('saving'); await loadNames()
@@ -260,9 +261,9 @@ fetch('/api/whoami').then((r) => r.json()).then((w) => {
   if (w.control || !w.pinAvailable) return
   const b = document.createElement('button'); b.className = 'pill'; b.textContent = 'Unlock'
   b.onclick = async () => {
-    const pin = prompt('Control PIN'); if (!pin) return
+    const pin = await uiPrompt('Control PIN', '', { password: true }); if (!pin) return
     const r = await fetch('/api/unlock', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ pin }) }).then((x) => x.json())
-    if (r.ok) location.reload(); else alert(r.reason || 'Wrong PIN')
+    if (r.ok) location.reload(); else await uiAlert(r.reason || 'Wrong PIN')
   }
   ;(document.querySelector('header') || document.body).appendChild(b)
 }).catch(() => {})

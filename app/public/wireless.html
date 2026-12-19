@@ -37,6 +37,7 @@
   <span id="ctl" class="tag">WATCH ONLY</span>
 </header>
 <main><div id="list"></div><div id="empty" hidden>No receivers set up yet. Add them under "wireless" in room.json, then set their addresses on the Devices page.</div><div id="msg" class="muted"></div></main>
+<script src="/ui.js"></script>
 <script>
 const $ = (id) => document.getElementById(id)
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;' }[c]))
@@ -76,9 +77,9 @@ fetch('/api/whoami').then((r) => r.json()).then((w) => {
   if (w.control || !w.pinAvailable) return
   const b = document.createElement('button'); b.className = 'pill'; b.textContent = 'Unlock'
   b.onclick = async () => {
-    const pin = prompt('Control PIN'); if (!pin) return
+    const pin = await uiPrompt('Control PIN', '', { password: true }); if (!pin) return
     const r = await fetch('/api/unlock', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ pin }) }).then((x) => x.json())
-    if (r.ok) location.reload(); else alert(r.reason || 'Wrong PIN')
+    if (r.ok) location.reload(); else await uiAlert(r.reason || 'Wrong PIN')
   }
   ;(document.querySelector('header') || document.body).appendChild(b)
 }).catch(() => {})

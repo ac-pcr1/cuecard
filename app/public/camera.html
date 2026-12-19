@@ -28,6 +28,19 @@
   .presets button { height:56px; font-size:18px; touch-action:manipulation; } .presets button.on { background:#1e3a8a; border-color:var(--accent); }
   .presets.saving button { border-color:var(--warn); }
   #msg { min-height:20px; color:#ffb4ae; font-size:13px; margin-top:8px; } #msg.ok { color:#7ee2a8; }
+  .presets button small { display:block; font-size:11px; color:var(--muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  #adv { grid-column:1 / -1; } #adv[hidden] { display:none; }
+  .tabs { display:flex; gap:6px; flex-wrap:wrap; margin-bottom:10px; align-items:center; }
+  .tabs .sec { color:var(--muted); font-size:12px; text-transform:uppercase; letter-spacing:.06em; margin:0 2px 0 8px; }
+  .tabs button.on { background:#1e3a8a; border-color:var(--accent); }
+  .fields { display:grid; grid-template-columns:repeat(auto-fill, minmax(230px, 1fr)); gap:8px 14px; }
+  .fields label { display:flex; flex-direction:column; gap:3px; font-size:12px; color:var(--muted); }
+  .fields input[type=number], .fields input[type=text], .fields input[type=password], .fields select { width:100%; }
+  .fields .rv { display:flex; gap:8px; align-items:center; } .fields .rv span { min-width:3ch; text-align:right; color:var(--text); }
+  .chan { border-top:1px solid var(--line); margin-top:10px; padding-top:8px; } .chan h3 { margin:0 0 6px; font-size:13px; }
+  #adv input[type=text], #adv input[type=number], #adv input[type=password], #adv select { background:var(--panel2); color:inherit; border:1px solid var(--line); border-radius:6px; padding:6px 8px; font:inherit; }
+  .posbar { display:flex; gap:10px; flex-wrap:wrap; align-items:center; margin-bottom:10px; font-variant-numeric:tabular-nums; }
+  .posbar input { width:80px; }
   @media (max-width:700px) { main { grid-template-columns:1fr; } }
 </style>
 </head>
@@ -58,10 +71,23 @@
     <div class="presets" id="presets"></div>
     <p class="muted" id="hint" style="font-size:13px">Tap a preset to recall it. Turn on Save mode to store the current view into a preset (it asks first).</p>
   </section>
+  <section class="panel" id="adv" hidden>
+    <h2>Advanced</h2>
+    <div class="posbar">
+      <span>Position now: pan <b id="pp">-</b> tilt <b id="pt">-</b> zoom <b id="pz">-</b></span>
+      <span class="muted">Go to</span>
+      <input id="gp" type="number" placeholder="pan" step="any"><input id="gt" type="number" placeholder="tilt" step="any"><input id="gz" type="number" placeholder="zoom" step="any">
+      <button id="gcopy">Use current</button><button id="ggo">Go</button>
+    </div>
+    <div class="tabs" id="advTabs"></div>
+    <div id="advBody"></div>
+    <div id="advMsg" style="min-height:20px;font-size:13px;margin-top:8px"></div>
+  </section>
 </main>
 <script>
 const $ = (id) => document.getElementById(id)
 let C = null
+let presetNames = {}
 async function post(path, body) {
   const r = await fetch(path, { method: 'POST', body: JSON.stringify(body || {}) })
   const j = await r.json().catch(() => ({ ok: false, reason: 'HTTP ' + r.status }))
@@ -82,7 +108,22 @@ function render(c) {
   for (const b of box.children) b.classList.toggle('on', Number(b.dataset.p) === c.lastPreset)
   document.querySelectorAll('button, #saveMode, #speed').forEach((e) => (e.disabled = !c.control))
 }
-async function refresh() { render(await (await fetch('/api/camera')).json()) }
+function labelPresets() {
+  for (const b of $('presets').children) {
+    const n = Number(b.dataset.p), nm = presetNames[n]
+    const want = nm ? `${n}<small>${nm.replace(/[<>&]/g, '')}</small>` : String(n)
+    if (b.innerHTML !== want) b.innerHTML = want
+  }
+}
+async function loadNames() {
+  if (!C?.control) return
+  const r = await fetch('/api/camera/presets').then((x) => x.json()).catch(() => null)
+  if (!Array.isArray(r)) return
+  presetNames = {}
+  for (const p of r) if (p.name && !/^preset\s*0*\d+$/i.test(p.name)) presetNames[p.number] = p.name
+  labelPresets()
+}
+async function refresh() { render(await (await fetch('/api/camera')).json()); labelPresets(); loadNames(); initAdv() }
 
 // hold-to-move: send now, repeat every 500 ms (the server stops by itself if we go quiet), stop on release
 let holder = null
@@ -112,11 +153,82 @@ $('presets').addEventListener('click', async (e) => {
   if (!n) return
   if ($('saveMode').checked) {
     if (!confirm(`Overwrite preset ${n} with the current camera view?`)) return
-    say(await post(`/api/camera/preset/${n}/save`, { confirm: true }), `Saved preset ${n}`)
+    const name = prompt(`Name for preset ${n} (optional)`, presetNames[n] || '')
+    if (name === null) return
+    say(await post(`/api/camera/preset/${n}/save`, { confirm: true, name }), `Saved preset ${n}`)
     $('saveMode').checked = false; $('presets').classList.remove('saving')
   } else say(await post(`/api/camera/preset/${n}/recall`), `Preset ${n}`)
   refresh()
 })
+// ---- advanced panel: drawn from whatever the camera driver says it can do ----
+let advReady = false, advCur = null, advGroups = []
+const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]))
+async function initAdv() {
+  if (advReady || !C?.control || C.status !== 'connected') return
+  const mode = await fetch('/api/mode').then((r) => r.json()).catch(() => ({}))
+  if (mode.mode !== 'advanced') return
+  const g = await fetch('/api/camera/groups').then((r) => r.json()).catch(() => null)
+  if (!g?.groups?.length) return
+  advReady = true; advGroups = g.groups; $('adv').hidden = false
+  let last = ''
+  $('advTabs').innerHTML = advGroups.map((x) => (x.section !== last ? `<span class="sec">${esc(last = x.section)}</span>` : '') + `<button data-g="${x.id}">${esc(x.label)}</button>`).join('')
+  openGroup(advGroups[0].id); pollPos(); setInterval(pollPos, 2000)
+}
+$('advTabs').addEventListener('click', (e) => { const g = e.target.dataset?.g; if (g) openGroup(g) })
+function amsg(t, ok) { const m = $('advMsg'); m.style.color = ok ? '#7ee2a8' : '#ffb4ae'; m.textContent = t }
+function fieldHtml(f, v, id) {
+  const dis = f.readonly ? 'disabled' : ''
+  if (f.type === 'enum') return `<select id="${id}" data-k="${f.key}" ${dis}>${(f.options || []).map((o) => `<option value="${esc(o.value)}" ${String(o.value) === String(v) ? 'selected' : ''}>${esc(o.label)}</option>`).join('')}</select>`
+  if (f.type === 'bool') return `<input type="checkbox" id="${id}" data-k="${f.key}" ${v ? 'checked' : ''} ${dis} style="width:auto;align-self:flex-start">`
+  if (f.type === 'range' && Number.isFinite(f.min) && Number.isFinite(f.max)) return `<div class="rv"><input type="range" id="${id}" data-k="${f.key}" min="${f.min}" max="${f.max}" value="${esc(v)}" ${dis} style="flex:1" oninput="this.nextElementSibling.textContent=this.value"><span>${esc(v)}</span></div>`
+  if (f.type === 'range') return `<input type="number" id="${id}" data-k="${f.key}" value="${esc(v)}" ${dis}>`
+  return `<input type="${/pass|key|secret/i.test(f.key) ? 'password' : 'text'}" id="${id}" data-k="${f.key}" value="${esc(v)}" ${dis}>`
+}
+function formHtml(fields, vals, prefix) {
+  return `<div class="fields">${fields.filter((f) => f.key !== 'Channel').map((f, i) => `<label>${esc(f.label)}${fieldHtml(f, vals[f.key], prefix + i)}</label>`).join('')}</div>`
+}
+async function openGroup(id, keepMsg) {
+  advCur = id
+  document.querySelectorAll('#advTabs button').forEach((b) => b.classList.toggle('on', b.dataset.g === id))
+  $('advBody').innerHTML = '<p class="muted">Reading from the camera…</p>'; if (!keepMsg) amsg('')
+  const r = await fetch('/api/camera/group/' + id).then((x) => x.json()).catch(() => ({ ok: false, reason: 'no answer' }))
+  if (advCur !== id) return
+  if (!r.fields) { $('advBody').innerHTML = ''; return amsg(r.reason || 'Could not read this group') }
+  const g = advGroups.find((x) => x.id === id)
+  const rows = g.list ? r.values : [r.values]
+  $('advBody').innerHTML = rows.map((vals, i) => `<div class="chan" data-row="${i}" data-ch="${esc(vals.Channel ?? '')}">${g.list ? `<h3>Channel ${esc(vals.Channel ?? i)}</h3>` : ''}${formHtml(r.fields, vals, `f${i}_`)}<div class="row" style="justify-content:flex-end"><button data-apply="${i}" style="flex:none">Apply${g.list ? ' channel ' + esc(vals.Channel ?? i) : ''}</button></div></div>`).join('')
+  advLoaded = { id, rows, fields: r.fields }
+}
+let advLoaded = null
+$('advBody').addEventListener('click', async (e) => {
+  const i = e.target.dataset?.apply; if (i === undefined || !advLoaded) return
+  const box = e.target.closest('.chan'), before = advLoaded.rows[Number(i)], g = advGroups.find((x) => x.id === advLoaded.id)
+  const values = {}
+  for (const f of advLoaded.fields) {
+    if (f.readonly || f.key === 'Channel') continue
+    const el = box.querySelector(`[data-k="${f.key}"]`); if (!el) continue
+    const v = f.type === 'bool' ? el.checked : f.type === 'range' ? Number(el.value) : f.type === 'enum' ? (typeof f.options?.[0]?.value === 'number' ? Number(el.value) : el.value) : el.value
+    if (v !== before[f.key]) values[f.key] = v
+  }
+  if (!Object.keys(values).length) return amsg('Nothing changed', true)
+  if (g.list) values.Channel = before.Channel
+  const r = await post('/api/camera/group/' + advLoaded.id, { values })
+  amsg(r.ok ? (r.dryRun ? 'Dry run: not sent' : 'Applied') : (r.reason || 'Refused'), r.ok)
+  if (r.ok && !r.dryRun) openGroup(advLoaded.id, true)
+})
+async function pollPos() {
+  if (document.hidden) return
+  const p = await fetch('/api/camera/position').then((r) => r.json()).catch(() => null)
+  if (!p || p.pan === undefined) return
+  const f = (v) => (Number.isFinite(v) ? Math.round(v * 10) / 10 : '-')
+  $('pp').textContent = f(p.pan); $('pt').textContent = f(p.tilt); $('pz').textContent = f(p.zoom); pollPos.last = p
+}
+$('gcopy').onclick = () => { const p = pollPos.last; if (p) { $('gp').value = p.pan; $('gt').value = p.tilt; $('gz').value = p.zoom } }
+$('ggo').onclick = async () => {
+  const r = await post('/api/camera/goto', { pan: $('gp').value, tilt: $('gt').value, zoom: $('gz').value })
+  amsg(r.ok ? (r.dryRun ? 'Dry run: not sent' : 'Going there') : (r.reason || 'Refused'), r.ok)
+}
+
 new EventSource('/api/events').addEventListener('room', (e) => { const r = JSON.parse(e.data); render({ ...r.camera, control: C ? C.control : false }) })
 refresh(); setInterval(refresh, 3000)
 </script>

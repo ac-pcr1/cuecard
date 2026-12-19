@@ -66,3 +66,36 @@ test('createDriver picks bolin-http', () => {
   const d = createDriver({ ...DEFAULT_ROOM.camera, host: '127.0.0.1', driver: 'bolin-http' }, () => {})
   assert.ok(d instanceof BolinHttpCamera)
 })
+
+test('bolin-http advanced: groups, capability-driven fields, writes, position, preset names', async () => {
+  const fake = await startFakeBolinHttp()
+  const cam = new BolinHttpCamera('127.0.0.1', fake.port, 'admin', 'secret', () => {}, 100)
+  cam.connect()
+  await until(() => cam.status === 'connected')
+  try {
+  const a = cam.advanced
+  assert.ok(a.groups().some((g) => g.id === 'exposure') && a.groups().some((g) => g.id === 'srt' && g.list))
+  const ex = await a.read('exposure')
+  const mode = ex.fields.find((f) => f.key === 'Mode')!
+  assert.equal(mode.type, 'enum')
+  assert.deepEqual(mode.options, [{ value: 0, label: 'Auto' }, { value: 1, label: 'Manual' }])
+  const comp = ex.fields.find((f) => f.key === 'ExCompLevel')!
+  assert.deepEqual([comp.type, comp.min, comp.max], ['range', -50, 50])
+  assert.equal(ex.fields.find((f) => f.key === 'Gain')!.readonly, true)
+  assert.equal(ex.fields.find((f) => f.key === 'SmartExposure')!.type, 'bool', 'no capability entry: inferred from the value')
+  assert.deepEqual(await a.write('exposure', { Mode: 1 }), { ok: true })
+  assert.equal(((await a.read('exposure')).values as any).Mode, 1)
+  const srt = await a.read('srt')
+  assert.equal((srt.values as any[]).length, 2)
+  await a.write('srt', { Channel: 1, Enable: true, Port: 9000 })
+  assert.deepEqual(((await a.read('srt')).values as any[])[1], { Channel: 1, Enable: true, Port: 9000, Passphrase: '' })
+  assert.deepEqual((await a.write('srt', { Enable: true })), { ok: false, reason: 'say which channel' })
+  assert.deepEqual(await a.position(), { pan: 0, tilt: 0, zoom: 0 })
+  await a.goto({ pan: 10, tilt: 5, zoom: 100 })
+  assert.deepEqual(fake.calls.find((c) => c.cmd === 'ReqSetPTZFPosition').content.PTZFPosition.PanPosition, 10)
+  assert.deepEqual(await a.presets(), [{ number: 2, name: 'Wide' }])
+  cam.savePreset(4, 'Host close')
+  await until(() => fake.calls.some((c) => c.cmd === 'ReqSetPTZFPreset'))
+  assert.equal(fake.calls.find((c) => c.cmd === 'ReqSetPTZFPreset').content.PresetInfo.Name, 'Host close')
+  } finally { cam.close(); fake.close() }
+})

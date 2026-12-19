@@ -14,6 +14,23 @@ const PORT = Number(arg('--port', 8081))
 const PASSWORD = arg('--password', 'secret')
 const cam = { pan: 0, tilt: 0, zoom: 0, dx: 0, dy: 0, dz: 0, speed: 0 }
 const presets = {}
+const names = {}
+// Generic settings groups, same shapes the real camera documents.
+const store = {
+  ExposureInfo: { Mode: 0, Gain: 4, GainLimit: 61, ExCompLevel: 5, SmartExposure: false, ShutterSpeed: 9, Iris: 0 },
+  WhiteBalanceInfo: { Mode: 0, WBSensitivity: 2, RGain: 46, BGain: 45, RTuning: 50, GTuning: 50, BTuning: 50, ColorTemperature: 5500 },
+  GammaInfo: { Level: 0, Bright: 57, WDR: false, WDRLevel: 50 },
+  PictureInfo: { '2DNR': 50, '3DNR': 50, Sharpness: 50, Hue: 50, Flip: false, Mirror: false, Contrast: 50, Saturation: 53 },
+  PTZFPresetSpeed: { PresetZoomSpeed: 5, PresetSpeed: 5 },
+  NDIInfo: { NDIEnable: true, NDISDKVer: 'NDI Version 6.2.0.0', NDIName: 'Bolin-N2-220X', NDIChnName: 'CAM_fake', NDIHX: 3, WebCtrl: true, MulticastEnable: false, GroupName: 'Public' },
+  SRTInfo: [0, 1].map((c) => ({ Channel: c, Enable: false, Mode: 2, IPAddress: '', Port: 8001 + c, StreamID: `live/channel/${c}`, Latency: 50, OverheadBandwidth: 25, Encryption: 0, Passphrase: '' })),
+  RTMPInfo: [0, 1].map((c) => ({ Channel: c, Enable: false, Port: 1935, VideoTagHeader: 0, Url: '', StreamKey: '' })),
+  RTSPInfo: [0, 1].map((c) => ({ Channel: c, Enable: true, Port: 554, TransMode: 'TCP', MaxClientNum: 8, StreamKey: `media/video${c + 1}`, AuthEnable: false })),
+}
+const caps = {
+  ExposureInfo: { Mode: { Type: 'enum', Data: [{ Value: 0, Description: 'Auto' }, { Value: 1, Description: 'Manual' }, { Value: 2, Description: 'ShutterPri' }, { Value: 3, Description: 'IrisPri' }] }, Gain: { Type: 'range', Readonly: true, Data: { Min: 1, Max: 255 } }, ExCompLevel: { Type: 'range', Data: { Min: -50, Max: 50 } }, SmartExposure: { Type: 'bool' } },
+  WhiteBalanceInfo: { Mode: { Type: 'enum', Data: [{ Value: 0, Description: 'Auto' }, { Value: 1, Description: 'Indoor' }, { Value: 2, Description: 'Outdoor' }, { Value: 5, Description: 'User' }] }, RGain: { Type: 'range', Data: { Min: 0, Max: 100 } }, BGain: { Type: 'range', Data: { Min: 0, Max: 100 } } },
+}
 let token = ''
 let target = null
 
@@ -43,12 +60,27 @@ function handle(cmd, c) {
   else if (cmd === 'ReqGoHome') { target = { pan: 0, tilt: 0, zoom: 0 }; cam.dx = cam.dy = cam.dz = 0; console.log('home') }
   else if (cmd === 'ReqSetPTZFPreset') {
     const p = c.PresetInfo
-    if (p.Action === 'Set') { presets[p.Number] = { pan: cam.pan, tilt: cam.tilt, zoom: cam.zoom }; console.log(`saved preset ${p.Number}: ${pos()}`) }
+    if (p.Action === 'Set') { presets[p.Number] = { pan: cam.pan, tilt: cam.tilt, zoom: cam.zoom }; names[p.Number] = p.Name; console.log(`saved preset ${p.Number} "${p.Name}": ${pos()}`) }
     else if (p.Action === 'Delete') { delete presets[p.Number]; console.log(`deleted preset ${p.Number}`) }
     else if (presets[p.Number]) { target = { ...presets[p.Number] }; cam.dx = cam.dy = cam.dz = 0; console.log(`recall preset ${p.Number}: going to ${target.pan.toFixed(1)}/${target.tilt.toFixed(1)}/${Math.round(target.zoom)}`) }
     else console.log(`recall preset ${p.Number}: empty, staying put`)
-  } else if (cmd === 'ReqGetPTZFPosition') return { Status: 0, PTZFPosition: { PanPosition: cam.pan, TiltPosition: cam.tilt, ZoomPosition: Math.round(cam.zoom) } }
-  else { console.log(`unhandled ${cmd}`); return { Status: 5 } }
+  } else if (cmd === 'ReqGetPTZFPreset') return { Status: 0, PresetInfo: Object.keys(presets).map((n) => ({ Number: Number(n), Name: names[n] ?? `Preset${n}` })) }
+  else if (cmd === 'ReqSetPTZFPosition') { const p = c.PTZFPosition; target = { pan: p.PanPosition, tilt: p.TiltPosition, zoom: p.ZoomPosition }; cam.dx = cam.dy = cam.dz = 0; console.log(`go to ${pos()} -> ${target.pan}/${target.tilt}/${target.zoom}`) }
+  else if (cmd === 'ReqGetPTZFPosition') return { Status: 0, PTZFPosition: { PanPosition: cam.pan, TiltPosition: cam.tilt, ZoomPosition: Math.round(cam.zoom) } }
+  else {
+    let m
+    if (cmd === 'ReqGetImageCapabilities' || cmd === 'ReqGetAVStreamCapabilities') return { Status: 0, ...(cmd === 'ReqGetImageCapabilities' ? caps : {}) }
+    if ((m = /^ReqGet(\w+?)(Info)?$/.exec(cmd)) && (store[m[1] + 'Info'] || store[m[1]])) { const k = store[m[1] + 'Info'] ? m[1] + 'Info' : m[1]; return { Status: 0, [k]: store[k] } }
+    if ((m = /^ReqSet(\w+?)(Info)?$/.exec(cmd)) && (store[m[1] + 'Info'] || store[m[1]])) {
+      const k = store[m[1] + 'Info'] ? m[1] + 'Info' : m[1]
+      const v = c[k]
+      if (Array.isArray(store[k])) for (const row of v) Object.assign(store[k].find((r) => r.Channel === row.Channel) ?? {}, row)
+      else Object.assign(store[k], v)
+      console.log(`set ${k}: ${JSON.stringify(v)}`)
+      return { Status: 0 }
+    }
+    console.log(`unhandled ${cmd}`); return { Status: 5 }
+  }
   return { Status: 0 }
 }
 
@@ -66,7 +98,7 @@ createServer((req, res) => {
       console.log('login ok')
       return reply({ Status: 0, Token: { Value: token } })
     }
-    if (req.url === '/apiv2/ptzctrl') {
+    if (/^\/apiv2\/(ptzctrl|image|av)$/.test(req.url ?? '')) {
       if (!token || !String(req.headers.cookie).includes(`Token=${token}`)) return reply({ Status: 37 })
       return reply(handle(b.Cmd, b.Content ?? {}))
     }

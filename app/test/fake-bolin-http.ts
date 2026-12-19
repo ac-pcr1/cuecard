@@ -5,6 +5,11 @@ import { createHash } from 'node:crypto'
 export function startFakeBolinHttp(opts: { password?: string; port?: number } = {}): Promise<{ port: number; calls: any[]; logins: number; expireToken(): void; close(): void }> {
   const password = opts.password ?? 'secret'
   const calls: any[] = []
+  const store: Record<string, any> = {
+    ExposureInfo: { Mode: 0, Gain: 4, ExCompLevel: 5, SmartExposure: false },
+    SRTInfo: [{ Channel: 0, Enable: false, Port: 8001, Passphrase: '' }, { Channel: 1, Enable: false, Port: 8002, Passphrase: '' }],
+  }
+  const caps = { ExposureInfo: { Mode: { Type: 'enum', Data: [{ Value: 0, Description: 'Auto' }, { Value: 1, Description: 'Manual' }] }, Gain: { Type: 'range', Readonly: true, Data: { Min: 1, Max: 255 } }, ExCompLevel: { Type: 'range', Data: { Min: -50, Max: 50 } } } }
   let token = ''
   const st = { logins: 0 }
   const srv = createServer((req, res) => {
@@ -21,9 +26,19 @@ export function startFakeBolinHttp(opts: { password?: string; port?: number } = 
         token = 'tok' + st.logins
         return reply({ Status: 0, Token: { Value: token } })
       }
-      if (req.url === '/apiv2/ptzctrl') {
+      if (/^\/apiv2\/(ptzctrl|image|av)$/.test(req.url ?? '')) {
         if (!String(req.headers.cookie).includes(`Token=${token}`) || !token) return reply({ Status: 37 })
         calls.push({ cmd: b.Cmd, content: b.Content })
+        let m: RegExpExecArray | null
+        if (b.Cmd === 'ReqGetImageCapabilities') return reply({ Status: 0, ...caps })
+        if (b.Cmd === 'ReqGetPTZFPreset') return reply({ Status: 0, PresetInfo: [{ Number: 2, Name: 'Wide' }] })
+        if ((m = /^ReqGet(\w+Info)$/.exec(b.Cmd)) && store[m[1]]) return reply({ Status: 0, [m[1]]: store[m[1]] })
+        if ((m = /^ReqSet(\w+Info)$/.exec(b.Cmd)) && store[m[1]]) {
+          const v = b.Content[m[1]]
+          if (Array.isArray(store[m[1]])) for (const row of v) Object.assign(store[m[1]].find((r: any) => r.Channel === row.Channel), row)
+          else Object.assign(store[m[1]], v)
+          return reply({ Status: 0 })
+        }
         return reply(b.Cmd === 'ReqGetPTZFPosition' ? { Status: 0, PTZFPosition: { PanPosition: 0, TiltPosition: 0, ZoomPosition: 0 } } : { Status: 0 })
       }
       res.statusCode = 404; res.end('{}')

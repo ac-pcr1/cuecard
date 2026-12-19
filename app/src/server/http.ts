@@ -18,7 +18,9 @@
  *   GET  /api/room              everything the operator page shows
  *   GET  /api/camera            camera status, last preset, presets, control
  *   POST /api/camera/move {pan,tilt,speed} | zoom {dir,speed} | focus {dir} | autofocus/(on|off) | home
- *   POST /api/camera/preset/:n/recall | /save {confirm:true}
+ *   POST /api/camera/preset/:n/recall | /save {confirm:true, name?}
+ *   GET  /api/camera/groups | /api/camera/group/:id | /api/camera/position | /api/camera/presets   advanced (needs control: they show stream keys)
+ *   POST /api/camera/group/:id {values} | /api/camera/goto {pan,tilt,zoom}
  *   GET  /api/wireless          receivers and channels (battery, RF, level, mute)
  *   POST /api/wireless/:rx/:ch/mute/(on|off)
  *   GET  /api/mode, POST /api/mode/(simple|advanced)   Simple hides the advanced pages (/console)
@@ -147,6 +149,14 @@ export function startHttp(app: App, room: Room, access: Access, port: number, ho
       if (req.method === 'GET' && path === '/api/room') return json(res, 200, { ...room.state(), control: access.canControl(req) })
       if (req.method === 'GET' && path === '/api/console') return json(res, 200, { ...consoleState(app.dlz), control: access.canControl(req) })
       if (req.method === 'GET' && path === '/api/devices') return json(res, 200, { devices: room.devices.list(), dante: room.config.dante, control: access.canControl(req) })
+      if (req.method === 'GET' && path.startsWith('/api/camera/')) {
+        if (!access.canControl(req)) return json(res, 403, { ok: false, reason: 'camera settings need control' })
+        let gm: RegExpExecArray | null
+        if (path === '/api/camera/groups') return json(res, 200, { groups: room.camera.groups() })
+        if (path === '/api/camera/position') return json(res, 200, await room.camera.position())
+        if (path === '/api/camera/presets') return json(res, 200, await room.camera.presetNames())
+        if ((gm = /^\/api\/camera\/group\/([a-z0-9]{1,20})$/.exec(path))) return json(res, 200, await room.camera.readGroup(gm[1]))
+      }
       if (req.method === 'GET' && path === '/api/camera') return json(res, 200, { ...room.state().camera, control: access.canControl(req) })
       if (req.method === 'GET' && path === '/api/wireless') return json(res, 200, { ...room.state().wireless, control: access.canControl(req) })
       if (req.method === 'GET' && path === '/api/mode') return json(res, 200, { mode: room.mode.get() })
@@ -201,9 +211,15 @@ export function startHttp(app: App, room: Room, access: Access, port: number, ho
         if (path === '/api/camera/focus') { const d = dir((await body(req)).dir); return json(res, 200, d === null ? bad : cam.focus(d)) }
         if ((cm = /^\/api\/camera\/autofocus\/(on|off)$/.exec(path))) return json(res, 200, cam.autoFocus(cm[1] === 'on'))
         if (path === '/api/camera/home') return json(res, 200, cam.home())
+        if (path === '/api/camera/goto') { const b = await body(req); return json(res, 200, await cam.goto({ pan: Number(b.pan), tilt: Number(b.tilt), zoom: Number(b.zoom) })) }
+        if ((cm = /^\/api\/camera\/group\/([a-z0-9]{1,20})$/.exec(path))) {
+          const b = await body(req)
+          if (!b.values || typeof b.values !== 'object' || Array.isArray(b.values)) return json(res, 200, { ok: false, reason: 'values must be an object' })
+          return json(res, 200, await cam.writeGroup(cm[1], b.values))
+        }
         if ((cm = /^\/api\/camera\/preset\/(\d{1,3})\/(recall|save)$/.exec(path))) {
           const n = Number(cm[1])
-          const r = cm[2] === 'recall' ? cam.recall(n) : cam.save(n, (await body(req)).confirm === true)
+          const r = cm[2] === 'recall' ? cam.recall(n) : await (async () => { const b = await body(req); return cam.save(n, b.confirm === true, b.name) })()
           pushRoom()
           return json(res, 200, r)
         }

@@ -5,7 +5,7 @@
  */
 import { EventEmitter } from 'node:events'
 import { createHash, randomBytes } from 'node:crypto'
-import type { CameraDriver, CameraStatus, Result } from './camera.js'
+import type { CameraAdvanced, CameraDriver, CameraStatus, Position, Result, SettingField, SettingGroup, SettingRead } from './camera.js'
 
 const VERSION = '2.00.000'
 const clamp = (n: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, Math.round(Number.isFinite(n) ? n : lo)))
@@ -24,8 +24,40 @@ export const focusBody = (dir: -1 | 0 | 1) =>
   ({ PTZFFocusInfo: { Speed: 3, Direction: dir === 0 ? 'Stop' : dir > 0 ? 'Far' : 'Near' } })
 export const autoFocusBody = (on: boolean) => ({ PTZFFocusInfo: { Speed: 3, Direction: on ? 'Auto' : 'Manual' } })
 export const homeBody = () => ({ GoHomeInfo: { Action: 'GoHome' } })
-export const presetBody = (op: 'recall' | 'save', n: number) =>
-  ({ PresetInfo: { Action: op === 'recall' ? 'Call' : 'Set', Name: `preset${clamp(n, 1, 255)}`, Number: clamp(n, 1, 255) } })
+export const presetBody = (op: 'recall' | 'save', n: number, name?: string) =>
+  ({ PresetInfo: { Action: op === 'recall' ? 'Call' : 'Set', Name: name || `preset${clamp(n, 1, 255)}`, Number: clamp(n, 1, 255) } })
+
+type GroupDef = SettingGroup & { area: string; key: string; get: string; set: string }
+const G = (id: string, label: string, section: string, area: string, key: string, list = false): GroupDef =>
+  ({ id, label, section, area, key, list, get: `ReqGet${key.replace(/Info$/, '')}Info`.replace('PTZFPresetSpeedInfo', 'PTZFPresetSpeed'), set: `ReqSet${key.replace(/Info$/, '')}Info`.replace('PTZFPresetSpeedInfo', 'PTZFPresetSpeed') })
+export const GROUPS: GroupDef[] = [
+  G('exposure', 'Exposure', 'Picture', 'image', 'ExposureInfo'),
+  G('whitebalance', 'White balance', 'Picture', 'image', 'WhiteBalanceInfo'),
+  G('gamma', 'Gamma and WDR', 'Picture', 'image', 'GammaInfo'),
+  G('picture', 'Picture', 'Picture', 'image', 'PictureInfo'),
+  G('presetspeed', 'Preset speed', 'Motion', 'ptzctrl', 'PTZFPresetSpeed'),
+  G('ndi', 'NDI', 'Streaming', 'av', 'NDIInfo'),
+  G('srt', 'SRT', 'Streaming', 'av', 'SRTInfo', true),
+  G('rtmp', 'RTMP', 'Streaming', 'av', 'RTMPInfo', true),
+  G('rtsp', 'RTSP', 'Streaming', 'av', 'RTSPInfo', true),
+]
+
+const humanize = (k: string) => k.replace(/([a-z0-9])([A-Z])/g, '$1 $2').replace(/^2 DNR$/, '2D noise reduction').replace(/^3 DNR$/, '3D noise reduction')
+
+/** Turns one capabilities entry ({Type, Readonly, Data}) into a field description. */
+function fieldFromCap(key: string, c: any, sample: unknown): SettingField {
+  const f: SettingField = { key, label: humanize(key), type: 'string', readonly: !!c?.Readonly }
+  const t = String(c?.Type ?? '').toLowerCase()
+  if (t === 'enum' && Array.isArray(c.Data)) { f.type = 'enum'; f.options = c.Data.map((d: any) => ({ value: d.Value, label: String(d.Description ?? d.Value) })) }
+  else if (t === 'range' && c.Data) { f.type = 'range'; f.min = Number(c.Data.Min); f.max = Number(c.Data.Max) }
+  else if (t === 'bool') f.type = 'bool'
+  else if (t === 'int' || t === 'float') f.type = 'range'
+  else if (typeof sample === 'boolean') f.type = 'bool'
+  else if (typeof sample === 'number') f.type = 'range'
+  return f
+}
+const fieldFromSample = (key: string, v: unknown): SettingField =>
+  ({ key, label: humanize(key), type: typeof v === 'boolean' ? 'bool' : typeof v === 'number' ? 'range' : 'string', readonly: key === 'Channel' || /SDKVer$/.test(key) })
 
 export class BolinHttpCamera extends EventEmitter<{ status: [CameraStatus] }> implements CameraDriver {
   status: CameraStatus = 'down'
@@ -114,5 +146,49 @@ export class BolinHttpCamera extends EventEmitter<{ status: [CameraStatus] }> im
   autoFocus(on: boolean) { return this.send('ReqSetPTZFFocus', autoFocusBody(on)) }
   home() { return this.send('ReqGoHome', homeBody()) }
   recallPreset(n: number) { return this.send('ReqSetPTZFPreset', presetBody('recall', n)) }
-  savePreset(n: number) { return this.send('ReqSetPTZFPreset', presetBody('save', n)) }
+  savePreset(n: number, name?: string) { return this.send('ReqSetPTZFPreset', presetBody('save', n, name)) }
+
+  // ---- advanced: settings groups are discovered from the camera's own capability lists ----
+  private caps = new Map<string, Promise<any>>()
+  private capsFor(area: string): Promise<any> {
+    const cmd = area === 'image' ? 'ReqGetImageCapabilities' : area === 'av' ? 'ReqGetAVStreamCapabilities' : area === 'ptzctrl' ? 'ReqGetPTZFCapabilities' : ''
+    if (!cmd) return Promise.resolve({})
+    let p = this.caps.get(area)
+    if (!p) { p = this.call(area, cmd).catch(() => ({})); this.caps.set(area, p) }
+    return p
+  }
+
+  readonly advanced: CameraAdvanced = {
+    groups: () => GROUPS.map(({ id, label, section, list }) => ({ id, label, section, list })),
+    read: async (id) => {
+      const g = GROUPS.find((x) => x.id === id)
+      if (!g) throw new Error('unknown setting group')
+      const [c, caps] = await Promise.all([this.call(g.area, g.get), this.capsFor(g.area)])
+      const values = c[g.key] ?? (g.list ? [] : {})
+      const sample = (Array.isArray(values) ? values[0] : values) ?? {}
+      const capGroup = caps?.[g.key] && !Array.isArray(caps[g.key]) ? caps[g.key] : Array.isArray(caps?.[g.key]) ? caps[g.key][0] : {}
+      const fields = Object.keys(sample).map((k) => (capGroup?.[k]?.Type ? fieldFromCap(k, capGroup[k], sample[k]) : fieldFromSample(k, sample[k])))
+      return { fields, values } as SettingRead
+    },
+    write: async (id, values) => {
+      const g = GROUPS.find((x) => x.id === id)
+      if (!g) return { ok: false, reason: 'unknown setting group' }
+      if (g.list && values.Channel === undefined) return { ok: false, reason: 'say which channel' }
+      await this.call(g.area, g.set, { [g.key]: g.list ? [values] : values })
+      return { ok: true }
+    },
+    position: async (): Promise<Position> => {
+      const c = await this.call('ptzctrl', 'ReqGetPTZFPosition')
+      const p = c.PTZFPosition ?? {}
+      return { pan: p.PanPosition, tilt: p.TiltPosition, zoom: p.ZoomPosition }
+    },
+    goto: async (p): Promise<Result> => {
+      await this.call('ptzctrl', 'ReqSetPTZFPosition', { PTZFPosition: { PanPosition: p.pan, TiltPosition: p.tilt, ZoomPosition: p.zoom, PanTiltSpeed: 200, ZoomSpeed: 3 } })
+      return { ok: true }
+    },
+    presets: async () => {
+      const c = await this.call('ptzctrl', 'ReqGetPTZFPreset')
+      return (c.PresetInfo ?? []).map((x: any) => ({ number: Number(x.Number), name: String(x.Name ?? '') }))
+    },
+  }
 }

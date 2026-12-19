@@ -22,7 +22,33 @@ export interface CameraDriver extends EventEmitter<{ status: [CameraStatus] }> {
   home(): Result
   /** Preset numbers are 1-based. */
   recallPreset(n: number): Result
-  savePreset(n: number): Result
+  savePreset(n: number, name?: string): Result
+  /** Optional: only drivers that can do more than the basics implement this. */
+  readonly advanced?: CameraAdvanced
+}
+
+/** One editable value, described so the page can draw it without knowing the make of camera. */
+export type SettingField = {
+  key: string
+  label: string
+  type: 'enum' | 'range' | 'bool' | 'string'
+  readonly?: boolean
+  options?: { value: number | string; label: string }[]
+  min?: number
+  max?: number
+}
+export type SettingGroup = { id: string; label: string; section: string; list?: boolean }
+export type SettingRead = { fields: SettingField[]; values: Record<string, unknown> | Record<string, unknown>[] }
+export type Position = { pan: number; tilt: number; zoom: number }
+
+export interface CameraAdvanced {
+  groups(): SettingGroup[]
+  read(id: string): Promise<SettingRead>
+  /** values: the changed fields; for a list group, include "Channel" to say which row. */
+  write(id: string, values: Record<string, unknown>): Promise<Result>
+  position(): Promise<Position>
+  goto(p: Position): Promise<Result>
+  presets(): Promise<{ number: number; name: string }[]>
 }
 
 export type CameraOptions = { presets: number; dryRun: boolean; log: (m: string) => void; deadmanMs?: number }
@@ -112,11 +138,44 @@ export class CameraControl {
     return r
   }
 
-  save(n: number, confirm: boolean): CamResult {
+  save(n: number, confirm: boolean, name?: string): CamResult {
     const bad = this.presetOk(n)
     if (bad) return bad
     if (!confirm) return { ok: false, reason: 'saving a preset overwrites it: needs confirm' }
-    return this.run(`save preset ${n}`, (d) => d.savePreset(n))
+    const nm = typeof name === 'string' ? name.trim().slice(0, 32) || undefined : undefined
+    return this.run(`save preset ${n}${nm ? ` as "${nm}"` : ''}`, (d) => d.savePreset(n, nm))
+  }
+
+  // ---- advanced (optional, and only on drivers that offer it) ----
+  get advanced(): CameraAdvanced | null {
+    return this.driver?.advanced ?? null
+  }
+
+  private async adv<T>(f: (a: CameraAdvanced) => Promise<T>): Promise<T | { ok: false; reason: string }> {
+    const a = this.advanced
+    if (!a) return { ok: false, reason: 'this camera driver has no advanced controls' }
+    if (this.driver!.status !== 'connected') return { ok: false, reason: 'camera not connected' }
+    try { return await f(a) } catch (e) { return { ok: false, reason: (e as Error).message } }
+  }
+
+  /** Reads change nothing, so they work in dry run. */
+  groups() { return this.advanced?.groups() ?? [] }
+  readGroup(id: string) { return this.adv((a) => a.read(id)) }
+  position() { return this.adv((a) => a.position()) }
+  presetNames() { return this.adv((a) => a.presets()) }
+
+  async writeGroup(id: string, values: Record<string, unknown>): Promise<CamResult> {
+    if (!this.advanced) return { ok: false, reason: 'this camera driver has no advanced controls' }
+    if (!this.advanced.groups().some((g) => g.id === id)) return { ok: false, reason: 'unknown setting group' }
+    if (this.opts.dryRun) { this.opts.log(`[dry-run] camera would change ${id}: ${JSON.stringify(values)}`); return { ok: true, dryRun: true } }
+    const r = await this.adv((a) => a.write(id, values))
+    return r as CamResult
+  }
+
+  async goto(p: Position): Promise<CamResult> {
+    if (![p.pan, p.tilt, p.zoom].every((v) => Number.isFinite(v))) return { ok: false, reason: 'pan, tilt and zoom must be numbers' }
+    if (this.opts.dryRun) { this.opts.log(`[dry-run] camera would go to ${JSON.stringify(p)}`); return { ok: true, dryRun: true } }
+    return (await this.adv((a) => a.goto(p))) as CamResult
   }
 
   stop() {

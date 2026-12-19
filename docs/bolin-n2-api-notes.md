@@ -25,3 +25,6 @@ Also available: exposure, white balance, image, NDI (`ReqGet/SetNDIInfo`), SRT, 
 
 ## Fit with room control
 Maps one-to-one onto the `CameraDriver` interface (move/zoom/focus/autoFocus/home/recallPreset/savePreset). Plan: new driver `bolin-http` beside `visca-ip`; no other code changes. Not yet verified on a real camera.
+
+## Advanced controls (built)
+The `bolin-http` driver exposes an optional `advanced` interface. Groups: Exposure, White balance, Gamma/WDR, Picture (image area), Preset speed (ptzctrl), NDI, SRT, RTMP, RTSP (av area). Field types, ranges and option lists come from the camera's own `ReqGetImageCapabilities`/`ReqGetAVStreamCapabilities`; fields without a capability entry are inferred from the value. Lists (SRT/RTMP/RTSP) are written one channel at a time. Also: live position, go to position, preset names read from the camera (`ReqGetPTZFPreset`) and sent on save. The page shows this only in Advanced mode with control; reads need control because they include stream keys and passphrases. Unconfirmed on a real camera: the exact set payload shapes (we send changed fields only; lists as a one-row array).

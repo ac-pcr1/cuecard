@@ -16,7 +16,9 @@ services:
       OBS_PASSWORD: ${OBS_PASSWORD:-}
       CONTROL_PIN: ${CONTROL_PIN:-}
       DLZ_DRY_RUN: ${DLZ_DRY_RUN:-1}        # set to 0 to let it write to the mixer
-      CAMERA_DRY_RUN: ${CAMERA_DRY_RUN:-1}
+      CAMERA_DRY_RUN: ${CAMERA_DRY_RUN:-1}   # set to 0 to let it move the real camera
+      CAMERA_USER: ${CAMERA_USER:-}
+      CAMERA_PASSWORD: ${CAMERA_PASSWORD:-}
       WIRELESS_DRY_RUN: ${WIRELESS_DRY_RUN:-1}
       # DLZ_HOST: 192.168.1.20
       # CAMERA_HOST: 192.168.1.30

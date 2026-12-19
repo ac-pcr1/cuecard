@@ -86,3 +86,20 @@ Templates are never changed. **Save as…** in the editor asks for a name, refus
 **Starting a step's clock yourself:** tick "I start this step's clock myself" on a step. Pressing START SHOW (or Next) still runs the step (scene, outputs), but its time waits at the full length, and the viewer countdown shows no timer, until you press **Start clock** on the operator page. Use it for a pre-show holding step when the streams are up before you want the countdown to begin.
 
 **Editing the run of show:** each step is a compact card (title, scene, length). Drag the handle on the left (mouse or touch) to reorder; tap Edit to open a step. The audio mix profile is chosen once for the whole show (a drop-down of the profiles on disk) and loads when the show starts. "I start the clock myself" is offered on the first step and "Stop all outputs when time is up" on the last.
+
+## Camera: send commands to the real camera (driver on/off)
+The camera starts in **dry run** (commands are logged, never sent). Put this in a file named `.env` next to `docker-compose.yml` (never commit it):
+
+```
+CAMERA_DRY_RUN=0
+CAMERA_USER=admin
+CAMERA_PASSWORD=your-camera-password
+```
+
+Then apply it. `docker compose restart` does **not** re-read `.env`; use:
+
+```
+docker compose up -d --force-recreate
+```
+
+Back to dry run: set `CAMERA_DRY_RUN=1` (or delete the line) and run the same command. The camera page shows a yellow "DRY RUN" tag while it is on. Set the camera's address on the Devices page (HTTP port 80 on the Bolin) and Save first.

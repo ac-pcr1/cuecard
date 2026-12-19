@@ -61,8 +61,12 @@ export function startFakeDlz(port = 8089, opts: { vuIntervalMs?: number; log?: b
     })
   }, opts.vuIntervalMs ?? 50)
 
-  http.listen(port)
-  return { state, writes, close: () => { clearInterval(timer); io.close(); http.close() } }
+  // port 0 = any free port, so a leftover process can't make the tests fail
+  const ready = new Promise<number>((resolve, reject) => {
+    http.once('error', reject)
+    http.listen(port, '127.0.0.1', () => resolve((http.address() as { port: number }).port))
+  })
+  return { state, writes, ready, close: () => { clearInterval(timer); io.close(); http.close() } }
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {

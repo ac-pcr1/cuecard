@@ -270,6 +270,7 @@
     <span class="pill" id="pTalker"><span class="dot"></span><span id="talker">No one talking</span></span>
     <span id="tod" class="tab">--:--:--</span>
     <span id="ver" class="muted advOnly" style="font-size:10px"></span>
+    <a id="helpBtn" class="pill" href="/help" title="Help and manual" aria-label="Help" style="font-weight:700;text-decoration:none;color:inherit;justify-content:center;min-width:34px">?</a>
     <span id="modeSeg" class="seg" title="Simple: just run the show. Advanced: adds the control pages and setup tools.">
       <button id="mSimple" data-mode="simple">Simple</button><button id="mAdv" data-mode="advanced">Advanced</button>
     </span>
@@ -962,7 +963,7 @@ $('tplLoad').onclick = async () => {
       ${row('Running for', E(up(about.uptimeSec + Math.round((Date.now() - about.fetched) / 1000))))}${row('Runs in', about.docker ? 'Docker' : 'plain Node')}
       ${row('Node', E(about.node))}${row('System', E(about.platform))}${row('Address', urls.length ? urls.map((u) => `<a href="${E(u)}" style="color:var(--accent)">${E(u)}</a>`).join('<br>') : 'no network address found')}
     </table>
-    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:16px"><a href="/devices" class="ctl" style="padding:10px 14px;border:1px solid var(--line);border-radius:8px;color:inherit;text-decoration:none">Devices</a><button id="aboutCopy" type="button" class="ctl">Copy details</button></div>`
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:16px"><a href="/help" class="ctl" style="padding:10px 14px;border:1px solid var(--line);border-radius:8px;color:inherit;text-decoration:none">Help and manual</a><a href="/devices" class="ctl" style="padding:10px 14px;border:1px solid var(--line);border-radius:8px;color:inherit;text-decoration:none">Devices</a><button id="aboutCopy" type="button" class="ctl">Copy details</button></div>`
   }
   const text = () => { const r = R; return [`${about.name} ${about.version}${about.build ? ' build ' + about.build : ''}`, `mixer ${r.mixer.status} ${r.mixer.dryRun ? 'dry-run' : 'live'}`, `obs ${r.obs.status}`, `camera ${r.camera.status} ${r.camera.dryRun ? 'dry-run' : 'live'}`, `show ${r.show.name}`, `${about.docker ? 'docker' : 'node'} ${about.node} · ${about.platform}`].join('\n') }
   const draw = () => { if (!panel) return; if (!panel.update(html())) return; const c = document.getElementById('aboutCopy'); if (c) c.onclick = async () => { try { await navigator.clipboard.writeText(text()); toast('Details copied') } catch { toast('Could not copy') } } }

@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Help</title>
+<link rel="icon" type="image/svg+xml" href="/logo.svg">
+<script src="/brand.js"></script>
+<script src="/ui.js"></script>
+<style>
+  :root { --bg:#101214; --panel:#1a1d21; --panel2:#23272c; --line:#33383f; --text:#e8eaed; --muted:#8b939c; --ok:#2ea85f; --warn:#e0a000; --bad:#d9443a; --accent:#3b82f6; }
+  * { box-sizing:border-box; }
+  html, body { margin:0; background:var(--bg); color:var(--text); font:16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; scroll-behavior:smooth; }
+  a { color:var(--accent); }
+  header { display:flex; align-items:center; gap:10px; flex-wrap:wrap; padding:10px 14px; position:sticky; top:0; background:var(--bg); border-bottom:1px solid var(--line); z-index:5; }
+  header h1 { font-size:18px; margin:0; }
+  .pill { display:inline-flex; align-items:center; padding:6px 12px; border-radius:999px; background:var(--panel2); border:1px solid var(--line); color:var(--text); text-decoration:none; font-size:14px; }
+  #q { flex:1; min-width:160px; max-width:340px; margin-left:auto; background:var(--panel2); color:var(--text); border:1px solid var(--line); border-radius:8px; padding:8px 10px; font:inherit; }
+  .wrap { display:grid; grid-template-columns:210px 1fr; gap:22px; max-width:1000px; margin:0 auto; padding:16px; }
+  nav { position:sticky; top:70px; align-self:start; display:flex; flex-direction:column; gap:2px; font-size:14px; }
+  nav a { color:var(--muted); text-decoration:none; padding:6px 8px; border-radius:6px; } nav a:hover { background:var(--panel2); color:var(--text); }
+  section { background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:14px 18px; margin-bottom:14px; scroll-margin-top:70px; }
+  section h2 { margin:0 0 6px; font-size:19px; } h3 { margin:14px 0 4px; font-size:15px; }
+  ul, ol { padding-left:22px; margin:6px 0; } li { margin:3px 0; }
+  .tip { background:#14283f; border-left:3px solid var(--accent); padding:8px 12px; border-radius:6px; margin:10px 0; }
+  .warn { background:#3a2b00; border-left:3px solid var(--warn); padding:8px 12px; border-radius:6px; margin:10px 0; }
+  code, kbd { background:var(--panel2); border:1px solid var(--line); border-radius:5px; padding:1px 6px; font:13px ui-monospace, Consolas, monospace; }
+  table { border-collapse:collapse; width:100%; font-size:14px; } td, th { border-bottom:1px solid var(--line); padding:6px 8px; text-align:left; vertical-align:top; }
+  .none { display:none; } mark { background:#5a4500; color:#fff; border-radius:3px; }
+  @media (max-width:760px) { .wrap { grid-template-columns:1fr; } nav { position:static; flex-direction:row; flex-wrap:wrap; } }
+</style>
+</head>
+<body>
+<header>
+  <img data-logo width="26" height="26" alt="" style="flex:none">
+  <a class="pill" href="/?operator=1">&#9664; Operator page</a>
+  <h1>Help</h1>
+  <input id="q" type="search" placeholder="Search the help" aria-label="Search the help">
+</header>
+<div class="wrap">
+<nav id="toc" aria-label="Help topics"></nav>
+<main id="topics">
+
+<section id="start" data-t="Quick start">
+  <h2>Quick start</h2>
+  <ol>
+    <li>Pick or load your show (the list on the left is the <b>run of show</b>).</li>
+    <li>Check the lights. A green dot beside a step means it is ready. A red dot says what is wrong. Tap the <b>health</b> button at the top left for detail.</li>
+    <li>Press <b>START SHOW</b> at the bottom. This runs step 1. Nothing runs before you do.</li>
+    <li>Press <b>NEXT</b> for each step after that. <b>Back</b> goes to the step before.</li>
+    <li>When the show is over, press <b>End show</b> to stop everything that is still live, or let the timed stop do it for you.</li>
+  </ol>
+  <div class="tip">Not sure yet? Switch on <b>Rehearse</b> first. Steps move forward and the clocks run, but nothing is sent to any equipment.</div>
+</section>
+
+<section id="step" data-t="Running the show">
+  <h2>Running the show</h2>
+  <ul>
+    <li><b>NEXT</b> shows what it will do: the scene, the camera preset, the audio profile and any outputs it will start.</li>
+    <li>The <b>time-left card</b> counts down the step. It turns amber in the last minute and red once you are over.</li>
+    <li>If the first step is set to <b>"I start the clock myself"</b>, press the green <b>Start clock</b> button when you are ready.</li>
+    <li>You can tap any step in the list to jump to it. It asks first.</li>
+    <li><b>Next step check</b> lists problems before you press Next. A red check means the step may not work. You can still go on.</li>
+  </ul>
+</section>
+
+<section id="safe" data-t="SAFE button">
+  <h2>The SAFE button</h2>
+  <p>For when something goes wrong. Tap it once to arm it (it blinks), tap again within three seconds to fire it. It mutes the mics and switches to the safe scene. It does not stop the stream.</p>
+  <p>It does nothing in rehearsal.</p>
+</section>
+
+<section id="rehearsal" data-t="Rehearsal vs a real show">
+  <h2>Rehearsal and a real show</h2>
+  <p><b>Rehearsal</b> is a practice run. The show moves through its steps and the clocks and countdowns run, but nothing is sent to any equipment. Each step shows what it <i>would</i> have done, marked "rehearsal: not sent".</p>
+  <table>
+    <tr><th></th><th>Rehearsal</th><th>Real show</th></tr>
+    <tr><td>Steps, clocks, Next/Back</td><td>Work</td><td>Work</td></tr>
+    <tr><td>OBS scene, camera preset, mic loads, mixer cues, Companion</td><td>Not sent</td><td>Sent</td></tr>
+    <tr><td>Starting outputs</td><td>Refused</td><td>Works</td></tr>
+    <tr><td>End show and timed stop</td><td>Stop nothing</td><td>Stop live outputs</td></tr>
+    <tr><td>SAFE</td><td>Not sent</td><td>Sent</td></tr>
+  </table>
+  <div class="warn">Rehearsal does not stop anything that is already live, and it does not prove the equipment responds. For that, do a real run.</div>
+  <p>Rehearsal is different from <b>dry run</b>. Dry run belongs to one device (mixer, camera, wireless) and only logs its commands. You can rehearse with everything live, or run a real show with one device still in dry run.</p>
+</section>
+
+<section id="outputs" data-t="Outputs: streams and virtual camera">
+  <h2>Outputs (streams and virtual camera)</h2>
+  <ul>
+    <li>Outputs are set for the <b>whole show</b> in the editor. Cards marked "Part of this show" are the ones that show uses.</li>
+    <li><b>Start automatically</b> (in the editor) starts the needed outputs when a step begins. It only ever starts things.</li>
+    <li>Cards marked <b>MANUAL</b> (NDI, SRT) are started and stopped in OBS. The app cannot see them unless an OBS output name is set.</li>
+    <li><b>End show</b> stops every live output in a safe order: virtual camera, then recording, then the stream last. It asks first.</li>
+    <li>A step can also <b>stop automatically after its time is up</b> (last step only), with a Cancel button.</li>
+  </ul>
+</section>
+
+<section id="countdown" data-t="Viewer countdown page">
+  <h2>Viewer countdown</h2>
+  <p>Add the page <code>/countdown</code> as a Browser source in OBS to show viewers a countdown and a message. Choose which step it starts on in the editor ("Viewer countdown starts on"). Colours, fonts and logo are set on <b>Countdown look</b> (Pages menu, Advanced mode).</p>
+</section>
+
+<section id="editor" data-t="Editing the show">
+  <h2>Editing the show</h2>
+  <ul>
+    <li>Press <b>Edit</b> (left of the step list). Drag a step by its handle to reorder, or use the arrow keys on the handle.</li>
+    <li>Tap a step to open it. Only one step is open at a time.</li>
+    <li><b>Save as…</b> keeps your own copy. Templates are never overwritten. If the show is already saved, a plain <b>Save</b> button updates it.</li>
+    <li>The audio mix profile is set once for the whole show.</li>
+  </ul>
+</section>
+
+<section id="camera" data-t="Camera controls">
+  <h2>Camera</h2>
+  <ul>
+    <li><b>Joystick:</b> drag. A little push moves slowly. A bigger push, or holding, goes faster. The Speed slider sets the top speed. Release to stop. Switch to <b>Buttons</b> for an arrow pad.</li>
+    <li><b>T / W</b> are lens tele (zoom in) and wide (zoom out). <b>F / N</b> are focus far and near. <b>AF</b> is auto focus. <b>Home</b> sends the camera home.</li>
+    <li><b>Presets:</b> choose Recall, Rename, Save or Delete, then tap a preset. It goes back to Recall after each action. Delete clears the name and picture only. The camera keeps the position.</li>
+  </ul>
+  <div class="tip">If the camera does not move, look for a yellow <b>DRY RUN</b> tag. That means commands are only being logged.</div>
+</section>
+
+<section id="mics" data-t="Mics and mute">
+  <h2>Mics and mute</h2>
+  <ul>
+    <li>The <b>Mute</b> button turns red and shows "Muting…" until the mixer confirms.</li>
+    <li>If it says <b>"Dry run: the mute was not sent to the mixer"</b>, the mixer is in dry run. Nothing is being sent.</li>
+    <li><b>Mic check</b> listens to each mic and suggests a gain. Tap <b>Set gain</b> to apply it.</li>
+    <li><b>Auto-mix</b>, <b>music ducking</b> and <b>Zoom levelling</b> are buttons in Advanced mode. Each says what a tap does.</li>
+  </ul>
+</section>
+
+<section id="status" data-t="Status and the About panel">
+  <h2>Status and the About panel</h2>
+  <ul>
+    <li>The <b>health button</b> at the top left says "All systems OK" or how many things need attention. Tap it to show or hide the detail.</li>
+    <li>Tap the <b>logo</b> (top left) for the About panel: version, mixer, OBS, camera and wireless status (live or dry run), the loaded show, this computer's network address and how long the app has been running. <b>Copy details</b> puts it on the clipboard for support.</li>
+    <li>The tags: <b>MIXER DRY RUN</b> (nothing is sent to the mixer), <b>REHEARSAL</b>, and <b>CONTROL</b> or <b>WATCH ONLY</b>.</li>
+  </ul>
+</section>
+
+<section id="modes" data-t="Simple and Advanced mode">
+  <h2>Simple and Advanced mode</h2>
+  <p><b>Simple</b> shows only what you need to run the show. <b>Advanced</b> adds the Console, Camera, Wireless and Devices pages and the extra mixer tools. Switching only changes what you see, never any device.</p>
+  <p>Other devices on the network can watch the show but not control it, unless someone unlocks them with the PIN.</p>
+</section>
+
+<section id="trouble" data-t="Troubleshooting">
+  <h2>Troubleshooting</h2>
+  <table>
+    <tr><th>You see</th><th>Try</th></tr>
+    <tr><td>"OBS is not connected"</td><td>Open <b>Devices</b>, check the OBS address and password, press Test. Make sure OBS is running and its WebSocket server is on.</td></tr>
+    <tr><td>Mixer "not connected" or "no meters"</td><td>Check the mixer address on <b>Devices</b>. Make sure the mixer is on the same network.</td></tr>
+    <tr><td>A button does nothing, or "Dry run…"</td><td>That device is in dry run. Turn it off only when you are ready for real changes (see the setup guide).</td></tr>
+    <tr><td>"Watch only"</td><td>This device cannot control the show. Unlock it with the PIN, or use the computer that runs the app.</td></tr>
+    <tr><td>Changed an address but nothing happened</td><td>Addresses are applied after a restart: <code>docker compose up -d --force-recreate</code>.</td></tr>
+    <tr><td>Page looks old after an update</td><td>Hard-reload the page (Ctrl+Shift+R). Open the About panel to check the version.</td></tr>
+  </table>
+</section>
+
+</main>
+</div>
+<script>
+const topics = [...document.querySelectorAll('#topics section')]
+const toc = document.getElementById('toc')
+toc.innerHTML = topics.map((s) => `<a href="#${s.id}">${s.dataset.t}</a>`).join('')
+const q = document.getElementById('q'), orig = new Map(topics.map((s) => [s, s.innerHTML]))
+function mark(node, re) {
+  const w = document.createTreeWalker(node, NodeFilter.SHOW_TEXT), hits = []
+  for (let n = w.nextNode(); n; n = w.nextNode()) if (re.test(n.nodeValue)) hits.push(n)
+  for (const n of hits) { const sp = document.createElement('span'); sp.innerHTML = n.nodeValue.replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c])).replace(re, (m) => `<mark>${m}</mark>`); n.replaceWith(sp) }
+}
+q.addEventListener('input', () => {
+  const term = q.value.trim()
+  for (const s of topics) { s.innerHTML = orig.get(s); s.classList.remove('none') }
+  if (!term) return
+  const re = new RegExp(term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi')
+  let any = false
+  for (const s of topics) { if (new RegExp(re.source, 'i').test(s.textContent)) { mark(s, new RegExp(re.source, 'gi')); any = true } else s.classList.add('none') }
+  if (!any) topics[0].classList.remove('none')
+})
+</script>
+</body>
+</html>

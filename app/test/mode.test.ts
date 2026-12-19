@@ -27,11 +27,11 @@ test('ModeStore falls back to simple on a corrupt or unknown file', () => {
   assert.equal(new ModeStore(join(d, 'b.json')).get(), 'simple')
 })
 
-function boot(port: number, canControl = true) {
+function boot(port: number, canControl = true, mixerHost = '') {
   const dir = tmp()
   mkdirSync(join(dir, 'shows'))
   const app = new App({ host: '', port: 80, dryRun: true, profilesDir: join(process.cwd(), 'profiles') })
-  const room = new Room(app, { ...DEFAULT_ROOM }, join(process.cwd(), 'profiles'), join(dir, 'shows'), () => {})
+  const room = new Room(app, { ...DEFAULT_ROOM, dlz: { host: mixerHost, port: 80 } }, join(process.cwd(), 'profiles'), join(dir, 'shows'), () => {})
   const access = new Access(DEFAULT_ROOM.control)
   if (!canControl) access.canControl = () => false
   const server = startHttp(app, room, access, port, '127.0.0.1', join(process.cwd(), 'public'), join(dir, 'room.json'))
@@ -68,5 +68,25 @@ test('switching mode leaves the show step and the device list unchanged', async 
     await post(18113, '/api/mode/simple')
     const after = JSON.stringify([s.room.show.index, (await (await get(18113, '/api/devices')).json())])
     assert.equal(after, before)
+  } finally { s.close() }
+})
+
+test('first run: / goes to /devices when no mixer address is set, unless ?operator=1', async () => {
+  const s = boot(18114)
+  try {
+    const r = await get(18114, '/')
+    assert.equal(r.status, 302)
+    assert.equal(r.headers.get('location'), '/devices')
+    assert.equal((await get(18114, '/?operator=1')).status, 200)
+  } finally { s.close() }
+})
+
+test('with a mixer address / is the operator page; /devices is served in both modes', async () => {
+  const s = boot(18115, true, '10.0.0.5')
+  try {
+    assert.equal((await get(18115, '/')).status, 200)
+    assert.equal((await get(18115, '/devices')).status, 200)
+    await post(18115, '/api/mode/advanced')
+    assert.equal((await get(18115, '/devices')).status, 200)
   } finally { s.close() }
 })

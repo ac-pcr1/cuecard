@@ -8,6 +8,8 @@
  *
  *   GET  /                      operator page (run of show)
  *   GET  /mix                   engineer page (auto-mix detail)
+ *   GET  /devices               what the room talks to: state, addresses, test, save (always served)
+ *   GET  /                      goes to /devices while no mixer address is set (/?operator=1 skips that)
  *   GET  /console               advanced console: strips, sends, FX, pads, player, recorder
  *   GET  /api/console           what the console page shows
  *   GET  /api/status            mixer, engine and fader summary
@@ -47,7 +49,7 @@ import { consoleState } from '../dlz/console.js'
 import { testConnect } from '../room/devices.js'
 import { saveAddresses } from '../room/config.js'
 
-const PAGES: Record<string, string> = { '/': 'index.html', '/index.html': 'index.html', '/mix': 'mix.html', '/mix.html': 'mix.html', '/console': 'console.html', '/console.html': 'console.html' }
+const PAGES: Record<string, string> = { '/': 'index.html', '/index.html': 'index.html', '/mix': 'mix.html', '/mix.html': 'mix.html', '/console': 'console.html', '/console.html': 'console.html', '/devices': 'devices.html', '/devices.html': 'devices.html' }
 
 /** Pages only served in Advanced mode. */
 const ADVANCED_PAGES = new Set(['/console', '/console.html'])
@@ -123,6 +125,10 @@ export function startHttp(app: App, room: Room, access: Access, port: number, ho
     try {
       if (req.method === 'GET' && ADVANCED_PAGES.has(path) && room.mode.get() === 'simple') {
         res.writeHead(302, { location: '/' })
+        return res.end()
+      }
+      if (req.method === 'GET' && path === '/' && !room.config.dlz.host && url.searchParams.get('operator') !== '1') {
+        res.writeHead(302, { location: '/devices' })
         return res.end()
       }
       if (req.method === 'GET' && PAGES[path]) {

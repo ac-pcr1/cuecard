@@ -48,7 +48,7 @@
 
   /* run of show */
   #ros { grid-area:ros; display:flex; flex-direction:column; overflow:hidden; }
-  .head { display:flex; align-items:center; gap:6px; padding:8px 10px; border-bottom:1px solid var(--line); }
+  .head { display:flex; flex-wrap:wrap; align-items:center; gap:6px; padding:8px 10px; border-bottom:1px solid var(--line); }
   .head h2 { font-size:14px; margin:0; flex:1; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); }
   #steps { list-style:none; margin:0; padding:6px; overflow:auto; flex:1; }
   #steps li { display:flex; gap:8px; align-items:flex-start; padding:8px; border-radius:8px; border:1px solid transparent; cursor:pointer; }
@@ -63,6 +63,7 @@
 
   /* center */
   #center { grid-area:center; display:flex; flex-direction:column; gap:8px; overflow:auto; padding:8px; }
+  #center > * { flex:none; }
   #previews { display:grid; grid-template-columns: 1.6fr 1fr; gap:8px; }
   .pv { position:relative; background:#000; border-radius:8px; overflow:hidden; aspect-ratio:16/9; border:2px solid var(--line); }
   .pv.prog { border-color:var(--live); }
@@ -170,16 +171,23 @@
   #editor .tools button { padding:4px 8px; }
   #toast { position:fixed; left:50%; bottom:96px; transform:translateX(-50%); background:#000d; border:1px solid var(--line); padding:8px 14px; border-radius:8px; display:none; z-index:20; max-width:90vw; }
 
-  /* phone / portrait */
-  @media (max-width: 820px), (orientation: portrait) and (max-width: 1000px) {
-    #layout { height:auto; grid-template-columns:1fr; grid-template-rows:auto; padding-bottom:90px;
-      grid-template-areas: "status" "center" "mics" "ros"; }
-    #mics { height:240px; } #ros { max-height:60vh; }
-    #previews { grid-template-columns:1fr; }
+  /* phone / portrait / small tablet: one column. body.adv is named so it beats the wide Advanced layout above. */
+  @media (max-width: 820px), (orientation: portrait) and (max-width: 1150px) {
+    body #layout, body.adv #layout { height:auto; grid-template-columns:1fr; grid-template-rows:auto; padding-bottom:90px;
+      grid-template-areas: "status" "center" "ros" "mics"; }
+    #mics { height:auto; min-height:440px; } #ros { max-height:60vh; }
+    #micList { min-height:200px; max-height:300px; }
+    #previews { grid-template-columns:1fr 1fr; }
     #info { grid-template-columns:1fr; }
+    #upnext { grid-template-columns:1fr; }
     #next { position:fixed; left:8px; right:96px; bottom:8px; height:70px; z-index:5; }
     #panicBtn { position:fixed; right:8px; bottom:8px; width:80px; height:70px; z-index:5; font-size:14px; }
     #tod { margin-left:0; }
+  }
+  /* tall tablets (iPad Pro portrait): rundown beside the show, dock full width underneath */
+  @media (orientation: portrait) and (min-width: 900px) and (max-width: 1150px) {
+    body #layout, body.adv #layout { grid-template-columns: 1fr 320px; grid-template-areas: "status status" "center ros" "mics mics"; }
+    #ros { max-height:none; }
   }
 </style>
 </head>

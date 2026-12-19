@@ -251,6 +251,7 @@
     </div>
     <div id="checks" class="panel"></div>
     <div id="outputs"></div>
+    <div id="endRow" style="display:none"><button class="ctl" id="endShow" style="width:100%">End show: stop all live outputs</button></div>
     <div id="upnext">
       <div id="cdCard" class="panel">
         <div class="k" id="cdLab">Step time left</div>
@@ -479,6 +480,10 @@ function render(r) {
       ${o.kind === 'manual' ? `<div class="note">${esc(o.note || '')}</div>` : `<button class="ctl" data-out="${esc(o.id)}" data-on="${o.state === 'live' ? 0 : 1}" ${o.state === 'unknown' ? 'disabled' : ''}>${o.state === 'live' ? 'Stop' : 'Start'}</button>`}
     </div>`).join('')
 
+  { const live = r.outputs.filter((o) => o.kind !== 'manual' && o.state === 'live'), last = sh.index >= sh.steps.length - 1
+    $('endRow').style.display = live.length ? '' : 'none'
+    $('endShow').style.background = last ? 'var(--bad)' : ''; $('endShow').dataset.live = live.map((o) => o.label).join(', ') }
+
   // mics
   if ($('micList').childElementCount !== r.mics.length || $('micList').dataset.k !== r.mics.map((m) => m.ch + m.label).join()) {
     $('micList').dataset.k = r.mics.map((m) => m.ch + m.label).join()
@@ -607,6 +612,12 @@ $('rehBtn').onclick = () => post('/api/show/rehearsal/' + (R.show.rehearsal ? 'o
 $('autoBtn').onclick = () => post('/api/auto/' + (R.autoMix ? 'off' : 'on'))
 $('duckBtn').onclick = () => post('/api/assist/duck/' + (R.assist?.duck ? 'off' : 'on'))
 $('zoomLvBtn').onclick = () => post('/api/assist/zoom/' + (R.assist?.zoom ? 'off' : 'on'))
+$('endShow').onclick = async () => {
+  if (!control) return
+  if (!await uiConfirm(`Stop these now?\n${$('endShow').dataset.live}\n\nNDI and SRT can't be stopped from here; turn those off in OBS.`, { ok: 'Stop them', danger: true })) return
+  const r = await post('/api/outputs/stop-all')
+  if (!r.ok) await uiAlert(r.note || 'Some did not stop: ' + (r.stopped || []).filter((s) => !s.ok).map((s) => `${s.label} (${s.reason})`).join(', '))
+}
 $('pLoud').onclick = async () => { if (control && await uiConfirm('Reset the integrated loudness reading?')) post('/api/loudness/reset') }
 let mcOpen = false
 $('micChkBtn').onclick = async () => { const r = await post('/api/miccheck/start'); if (r.ok) { mcOpen = true; $('micCheck').classList.add('open') } }

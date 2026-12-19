@@ -191,6 +191,18 @@ export class Room {
     return this.obs.setOutput(o, on)
   }
 
+  /** The cleanup: stops every live output OBS runs (Zoom camera, streams, recording). Manual ones (NDI, SRT) can't be stopped from here. */
+  async stopAllOutputs() {
+    const done: { label: string; ok: boolean; reason?: string }[] = []
+    if (this.show.rehearsal) return { ok: true, stopped: done, note: 'rehearsal is on: nothing was stopped' }
+    for (const o of this.config.outputs) {
+      if (o.kind === 'manual' || this.obs.outputState(o) !== 'live') continue
+      const r = await this.obs.setOutput(o, false)
+      done.push({ label: o.label, ok: r.ok, reason: r.reason })
+    }
+    return { ok: done.every((d) => d.ok), stopped: done }
+  }
+
   /** One live frame of the camera's OBS source for the camera pages. */
   async cameraLive(): Promise<{ image: string | null; error: string }> {
     const image = await this.obs.screenshot(this.config.camera.obsSource, 480)

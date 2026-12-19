@@ -48,7 +48,7 @@
  *   POST /api/show/saveas {name, show}  save a copy under its own name (never a template's); /api/show/saved/:slug loads one
  *   POST /api/show/save         body: the whole show {name, steps}
  *   POST /api/safe             drop to the safe state in room.json
- *   POST /api/output/:id/start|stop
+ *   POST /api/output/:id/start|stop   POST /api/outputs/stop-all   stop everything OBS is sending (the end-of-show cleanup)
  */
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http'
 import { readFile } from 'node:fs/promises'
@@ -327,6 +327,7 @@ export function startHttp(app: App, room: Room, access: Access, port: number, ho
         return json(res, 200, { ...room.presenters.load(name, ch, (k, v) => app.manualSet(k, v)), dryRun: app.dlz.dryRun })
       }
       if (path === '/api/safe' || path === '/api/panic') return json(res, 200, { ok: true, fired: await room.show.safe() })
+      if (path === '/api/outputs/stop-all') { const r = await room.stopAllOutputs(); pushRoom(); return json(res, 200, r) }
       if ((m = /^\/api\/output\/([a-z0-9_-]{1,40})\/(start|stop)$/i.exec(path))) {
         const r = await room.outputs(m[1], m[2] === 'start')
         pushRoom()

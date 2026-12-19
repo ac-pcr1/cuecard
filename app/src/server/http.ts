@@ -313,7 +313,7 @@ export function startHttp(app: App, room: Room, access: Access, port: number, ho
     if (e.code === 'EACCES') console.error(`Can't open port ${port}: this account isn't allowed to (on Windows, another program may have reserved it).`)
     else console.error(`Can't start: port ${port} is already in use by ${holder}.`)
     console.error(`  Free it:        npm run ports:clean   (stops only leftovers of this app and the sim)`)
-    console.error(`  Or another port: set HTTP_PORT=8081   (PowerShell: $env:HTTP_PORT="8081")`)
+    console.error(`  Or another port: set HTTP_PORT=8090   (PowerShell: $env:HTTP_PORT="8090")`)
     console.error('')
     process.exit(1)
   })

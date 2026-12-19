@@ -77,4 +77,41 @@
   window.uiConfirm = (msg, o = {}) => dialog(msg, o)
   window.uiPrompt = (msg, value = '', o = {}) => dialog(msg, { ...o, input: true, value })
   window.uiAlert = (msg) => dialog(msg, { cancel: '', ok: 'Got it' }).then(() => {})
+
+  // Joystick: drag the knob. 8 directions, dead zone in the middle, speed grows with how far you push and ramps up the longer you hold.
+  // opts: { maxSpeed(): number, move(pan, tilt, speed): Promise, enabled(): boolean }
+  window.uiJoystick = (joy, o) => {
+    if (!document.getElementById('joyCss')) {
+      const st = document.createElement('style'); st.id = 'joyCss'
+      st.textContent = '.joy{width:200px;height:200px;border-radius:50%;background:var(--panel2);border:2px solid var(--line);position:relative;touch-action:none;user-select:none;-webkit-user-select:none;margin:4px auto 8px}.joy i{position:absolute;left:50%;top:50%;width:64px;height:64px;margin:-32px 0 0 -32px;border-radius:50%;background:var(--accent);box-shadow:0 2px 8px #0008;pointer-events:none}.joy.held{border-color:var(--accent)}.joy span{position:absolute;color:var(--muted);font-size:14px;pointer-events:none}.joy .u{top:6px;left:calc(50% - 5px)}.joy .d{bottom:6px;left:calc(50% - 5px)}.joy .l{left:8px;top:calc(50% - 9px)}.joy .r{right:8px;top:calc(50% - 9px)}'
+      document.head.appendChild(st)
+    }
+    joy.classList.add('joy'); joy.setAttribute('role', 'application'); joy.setAttribute('aria-label', 'Camera joystick. Drag to move.')
+    joy.innerHTML = '<span class="u">&#9650;</span><span class="d">&#9660;</span><span class="l">&#9664;</span><span class="r">&#9654;</span><i></i>'
+    const knob = joy.querySelector('i'); let st = null
+    const send = () => {
+      if (!st) return
+      const held = (Date.now() - st.t0) / 1000, ramp = Math.min(1, 0.35 + held / 1.5)
+      const sp = Math.max(1, Math.round(o.maxSpeed() * st.mag * ramp)), key = st.pan + ',' + st.tilt + ',' + sp
+      if (key === st.last && Date.now() - st.at < 300) return
+      st.last = key; st.at = Date.now(); o.move(st.pan, st.tilt, sp)
+    }
+    const upd = (e) => {
+      const r = joy.getBoundingClientRect(), R = r.width / 2
+      let dx = e.clientX - (r.left + R), dy = e.clientY - (r.top + R); const d = Math.hypot(dx, dy)
+      if (d > R - 32) { dx *= (R - 32) / d; dy *= (R - 32) / d }
+      knob.style.transform = `translate(${dx}px,${dy}px)`
+      const mag = Math.min(1, d / (R - 32))
+      if (mag < 0.2) { st.pan = 0; st.tilt = 0; st.mag = 0; st.t0 = Date.now(); return }
+      const a = Math.atan2(-dy, dx) * 180 / Math.PI
+      st.pan = Math.abs(a) < 67.5 ? 1 : Math.abs(a) > 112.5 ? -1 : 0
+      st.tilt = a > 22.5 && a < 157.5 ? 1 : a < -22.5 && a > -157.5 ? -1 : 0
+      st.mag = mag
+    }
+    const end = () => { if (!st) return; clearInterval(st.timer); st = null; joy.classList.remove('held'); knob.style.transform = ''; o.move(0, 0, 1) }
+    joy.addEventListener('pointerdown', (e) => { if (!o.enabled()) return; joy.setPointerCapture(e.pointerId); joy.classList.add('held'); st = { pan: 0, tilt: 0, mag: 0, t0: Date.now(), last: '', at: 0 }; upd(e); send(); st.timer = setInterval(send, 150) })
+    joy.addEventListener('pointermove', (e) => { if (st) { upd(e); send() } })
+    for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) joy.addEventListener(ev, end)
+    addEventListener('blur', end); document.addEventListener('visibilitychange', end)
+  }
 })()

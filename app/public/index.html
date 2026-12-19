@@ -119,6 +119,7 @@
   #dockTabs button { flex:1; border:0; border-radius:0; background:transparent; color:var(--muted); padding:10px 4px; font-weight:600; border-bottom:2px solid transparent; }
   #dockTabs button.on { color:var(--text); border-bottom-color:var(--accent); }
   .clive { position:relative; background:#000; border-radius:8px; overflow:hidden; aspect-ratio:16/9; flex:none; border:1px solid var(--line); } .clive img { width:100%; height:100%; object-fit:contain; display:block; } .clive img:not([src]) { display:none; } #cLiveMsg { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; text-align:center; padding:6px; font-size:11px; } #cLiveMsg[hidden] { display:none; }
+  #cJoy { display:none; } body.cjoy #cJoy { display:block; } body.cjoy .cpad button[data-cm], body.cjoy .cpad span { display:none; } body.cjoy .cpad { display:block; }
   .cpad { display:grid; grid-template-columns:repeat(3, 1fr); grid-auto-rows:52px; gap:6px; } .cpad button { font-size:20px; padding:0; }
   .crow { display:flex; gap:6px; align-items:center; } .crow button { flex:1; min-width:0; padding:8px 4px; font-size:13px; }
   .crow .pmode { flex:none; } .crow .pmode button { flex:none; min-width:auto; padding:6px 10px; white-space:nowrap; }
@@ -305,6 +306,8 @@
       </div>
     <div id="tabCamera" class="pane" hidden>
       <div class="clive"><img id="cLive" alt=""><div id="cLiveMsg" class="muted">Live picture loads here</div></div>
+      <div class="crow"><span class="pmode" id="cCtl" role="group" aria-label="Move control"><button data-ct="joy" class="on">Joystick</button><button data-ct="btn">Buttons</button></span></div>
+      <div id="cJoy"></div>
       <div class="cpad">
         <span></span><button data-cm="0,1">&#9650;</button><span></span>
         <button data-cm="-1,0">&#9664;</button><button id="cHome">Home</button><button data-cm="1,0">&#9654;</button>
@@ -313,7 +316,7 @@
       <div class="crow"><button data-cz="1">Zoom +</button><button data-cz="-1">Zoom &minus;</button></div>
       <div class="crow"><button data-cf="-1">Focus near</button><button data-cf="1">Focus far</button><button id="cAf">Auto</button></div>
       <div class="crow"><span class="muted" style="font-size:12px">Speed</span><input id="cSpeed" type="range" min="1" max="12" value="6" style="flex:1"></div>
-      <div class="crow" style="justify-content:space-between"><span class="muted" style="font-size:12px">Presets</span><span class="pmode" role="group" aria-label="Preset action"><button data-pm="recall" class="on" aria-pressed="true">Recall</button><button data-pm="edit">Rename</button><button data-pm="save">Save</button><button data-pm="delete">Delete</button></span><input type="checkbox" id="cEdit" hidden><input type="checkbox" id="cDel" hidden><input type="checkbox" id="cSave" hidden></div>
+      <div class="crow" style="justify-content:space-between"><span class="muted" style="font-size:12px">Presets</span><span class="pmode" id="cPm" role="group" aria-label="Preset action"><button data-pm="recall" class="on" aria-pressed="true">Recall</button><button data-pm="edit">Rename</button><button data-pm="save">Save</button><button data-pm="delete">Delete</button></span><input type="checkbox" id="cEdit" hidden><input type="checkbox" id="cDel" hidden><input type="checkbox" id="cSave" hidden></div>
       <div id="cPresets"></div>
       <div class="crow"><span id="cMsg" class="muted" style="font-size:12px;flex:1"></span><a href="/camera" class="muted" style="font-size:12px">all camera settings &#9654;</a></div>
     </div>
@@ -407,6 +410,9 @@ function camHold(btn, send, stop) {
   for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) btn.addEventListener(ev, end)
 }
 const cSpeed = () => Number($('cSpeed').value)
+uiJoystick($('cJoy'), { maxSpeed: cSpeed, enabled: () => !!control, move: (pan, tilt, sp) => post('/api/camera/move', { pan, tilt, speed: sp }).then((r) => csay(r)) })
+{ const setC = (m) => { document.body.classList.toggle('cjoy', m === 'joy'); document.querySelectorAll('#cCtl button').forEach((b) => { b.classList.toggle('on', b.dataset.ct === m); b.setAttribute('aria-pressed', b.dataset.ct === m) }); localStorage.setItem('camCtl', m) }
+  document.querySelectorAll('#cCtl button').forEach((b) => b.onclick = () => setC(b.dataset.ct)); setC(localStorage.getItem('camCtl') || 'joy') }
 document.querySelectorAll('[data-cm]').forEach((b) => { const [pan, tilt] = b.dataset.cm.split(',').map(Number)
   camHold(b, () => post('/api/camera/move', { pan, tilt, speed: cSpeed() }), () => post('/api/camera/move', { pan: 0, tilt: 0, speed: 1 })) })
 document.querySelectorAll('[data-cz]').forEach((b) => { const dir = Number(b.dataset.cz)
@@ -418,9 +424,9 @@ $('cAf').onclick = async () => csay(await post('/api/camera/autofocus/on'), 'Aut
 function setPM(m) {
   $('cEdit').checked = m === 'edit'; $('cDel').checked = m === 'delete'; $('cSave').checked = m === 'save'
   $('cPresets').classList.toggle('saving', m === 'save')
-  document.querySelectorAll('.pmode button').forEach((b) => { const on = b.dataset.pm === m; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on) })
+  document.querySelectorAll('#cPm button').forEach((b) => { const on = b.dataset.pm === m; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on) })
 }
-document.querySelectorAll('.pmode button').forEach((b) => b.onclick = () => setPM(b.dataset.pm))
+document.querySelectorAll('#cPm button').forEach((b) => b.onclick = () => setPM(b.dataset.pm))
 $('cPresets').addEventListener('click', (e) => { if (e.target.closest('button[data-cp]')) setTimeout(() => setPM('recall'), 0) })
 $('cPresets').addEventListener('click', async (e) => {
   const n = Number(e.target.closest('button')?.dataset.cp); if (!n) return

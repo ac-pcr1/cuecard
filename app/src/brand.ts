@@ -27,8 +27,11 @@ export function brandScript(name: string): string {
   window.BRAND = name
   const t = document.title.trim()
   document.title = t && t !== name ? t + ' \\u00b7 ' + name : name
-  const fill = () => document.querySelectorAll('[data-brand]').forEach((e) => { e.textContent = name })
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', fill); else fill()
+  if (!document.querySelector('link[rel~=icon]')) { const l = document.createElement('link'); l.rel = 'icon'; l.type = 'image/svg+xml'; l.href = '/logo.svg'; document.head.appendChild(l) }
+  const fill = () => document.querySelectorAll('[data-logo]').forEach((e) => { e.src = '/logo.svg'; e.alt = name })
+  const fillName = () => document.querySelectorAll('[data-brand]').forEach((e) => { e.textContent = name })
+  const all = () => { fill(); fillName() }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', all); else all()
 })()
 `
 }

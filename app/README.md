@@ -1,3 +1,5 @@
+<img src="public/logo-wordmark.svg" alt="Cue Card" height="48">
+
 # Cue Card (DLZ room control)
 
 The product name is set in one place: `APP_NAME` (env) or `app/public/brand.json`. Change it there and restart; page titles and the log pick it up from `/brand.js`. Folder and package names (`dlz-room-control`) are internal and do not need to change.

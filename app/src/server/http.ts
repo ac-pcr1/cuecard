@@ -150,6 +150,10 @@ export function startHttp(app: App, room: Room, access: Access, port: number, ho
         res.writeHead(200, { 'content-type': 'text/javascript; charset=utf-8', 'cache-control': 'no-store' })
         return res.end(brandScript(brandName(publicDir)))
       }
+      if (req.method === 'GET' && (path === '/logo.svg' || path === '/logo-wordmark.svg')) {
+        res.writeHead(200, { 'content-type': 'image/svg+xml', 'cache-control': 'no-cache' })
+        return res.end(await readFile(join(publicDir, path.slice(1))))
+      }
       if (req.method === 'GET' && path === '/ui.js') {
         res.writeHead(200, { 'content-type': 'text/javascript; charset=utf-8', 'cache-control': 'no-store' })
         return res.end(await readFile(join(publicDir, 'ui.js')))

@@ -41,9 +41,42 @@
 <nav id="toc" aria-label="Help topics"></nav>
 <main id="topics">
 
+<section id="obs" data-t="Before you start: OBS">
+  <h2>Before you start: OBS must be running</h2>
+  <p>OBS is the video core. This app does not make the picture. It tells OBS what to do (switch scenes, start the stream or virtual camera) and shows you OBS's pictures. If OBS is not running or not set up as below, you will see <b>"OBS is not connected"</b> and scenes will not switch.</p>
+  <h3>1. Start OBS and turn on its remote control</h3>
+  <ol>
+    <li>Open OBS (version 28 or newer).</li>
+    <li>Go to <b>Tools &rarr; WebSocket Server Settings</b>. Tick <b>Enable WebSocket server</b>. The port is normally <code>4455</code>.</li>
+    <li>If you set a password, enter the same one in this app's settings (see below). A password is recommended.</li>
+  </ol>
+  <h3>2. Tell this app where OBS is</h3>
+  <ul>
+    <li>Open <b>Devices</b> (Pages menu, Advanced mode). Enter OBS's address as <code>ws://&lt;computer&gt;:4455</code>, press <b>Test</b>, then <b>Save addresses</b>, then restart the app.</li>
+    <li>If OBS is on the same computer as the app running in Docker, use <code>ws://host.docker.internal:4455</code>.</li>
+    <li>Put the OBS password in the settings file or the <code>OBS_PASSWORD</code> setting. It is never shown on the page.</li>
+  </ul>
+  <h3>3. Create the scenes and sources the show uses</h3>
+  <ul>
+    <li>Scene names must match the show <b>exactly</b>, including capital letters. The standard show uses: <code>Holding</code>, <code>Presenter</code>, <code>Slides</code>, <code>Wide</code> and <code>Safe</code> (the SAFE button switches to <code>Safe</code>).</li>
+    <li>If a step names a scene OBS doesn't have, its preflight light goes red (the check reads "Scene … not in OBS") and the step cannot switch to it.</li>
+    <li>For the live camera picture and the camera preset pictures, OBS needs a <b>source called <code>Camera</code></b> (the camera's video). If yours has a different name, change the camera's OBS source name in the room settings.</li>
+    <li>The Program and Next pictures on the operator page come from OBS too, so they stay blank until OBS is connected.</li>
+  </ul>
+  <h3>4. Set up what you want to send out</h3>
+  <ul>
+    <li><b>Zoom / Teams:</b> uses OBS's <b>Virtual Camera</b>. In Zoom or Teams, pick "OBS Virtual Camera" as the camera.</li>
+    <li><b>Public stream:</b> set the stream service and key in OBS (<b>Settings &rarr; Stream</b>). The app only presses Start and Stop.</li>
+    <li><b>Building screens (NDI) and in-house (SRT):</b> set these up in OBS (NDI needs the NDI plugin). The app cannot start or stop them, so they are marked MANUAL, unless the output's OBS name is set in the room settings.</li>
+    <li><b>Viewer countdown:</b> in OBS add a <b>Browser</b> source pointing at <code>http://&lt;this app&gt;:8080/countdown</code>.</li>
+  </ul>
+  <div class="tip">Quick check: open the About panel (click the logo). OBS should say <b>connected</b>, and the Program picture should show your current scene.</div>
+</section>
+
 <section id="start" data-t="Quick start">
   <h2>Quick start</h2>
   <ol>
+    <li>Make sure OBS is running and connected (see the section above).</li>
     <li>Pick or load your show (the list on the left is the <b>run of show</b>).</li>
     <li>Check the lights. A green dot beside a step means it is ready. A red dot says what is wrong. Tap the <b>health</b> button at the top left for detail.</li>
     <li>Press <b>START SHOW</b> at the bottom. This runs step 1. Nothing runs before you do.</li>
@@ -161,7 +194,7 @@
   <h2>Troubleshooting</h2>
   <table>
     <tr><th>You see</th><th>Try</th></tr>
-    <tr><td>"OBS is not connected"</td><td>Open <b>Devices</b>, check the OBS address and password, press Test. Make sure OBS is running and its WebSocket server is on.</td></tr>
+    <tr><td>"OBS is not connected"</td><td>Check that OBS is running and <b>Tools &rarr; WebSocket Server Settings &rarr; Enable WebSocket server</b> is ticked. Then open <b>Devices</b>, check the address (<code>ws://host:4455</code>, or <code>ws://host.docker.internal:4455</code> from Docker) and password, and press Test. See "Before you start: OBS".</td></tr>
     <tr><td>Mixer "not connected" or "no meters"</td><td>Check the mixer address on <b>Devices</b>. Make sure the mixer is on the same network.</td></tr>
     <tr><td>A button does nothing, or "Dry run…"</td><td>That device is in dry run. Turn it off only when you are ready for real changes (see the setup guide).</td></tr>
     <tr><td>"Watch only"</td><td>This device cannot control the show. Unlock it with the PIN, or use the computer that runs the app.</td></tr>

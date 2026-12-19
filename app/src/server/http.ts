@@ -10,6 +10,7 @@
  *   GET  /mix                   engineer page (auto-mix detail)
  *   GET  /devices               what the room talks to: state, addresses, test, save (always served)
  *   GET  /                      goes to /devices while no mixer address is set (/?operator=1 skips that)
+ *   GET  /camera                camera control page (Advanced mode only)
  *   GET  /console               advanced console: strips, sends, FX, pads, player, recorder
  *   GET  /api/console           what the console page shows
  *   GET  /api/status            mixer, engine and fader summary
@@ -52,10 +53,10 @@ import { consoleState } from '../dlz/console.js'
 import { testConnect } from '../room/devices.js'
 import { saveAddresses } from '../room/config.js'
 
-const PAGES: Record<string, string> = { '/': 'index.html', '/index.html': 'index.html', '/mix': 'mix.html', '/mix.html': 'mix.html', '/console': 'console.html', '/console.html': 'console.html', '/devices': 'devices.html', '/devices.html': 'devices.html' }
+const PAGES: Record<string, string> = { '/': 'index.html', '/index.html': 'index.html', '/mix': 'mix.html', '/mix.html': 'mix.html', '/console': 'console.html', '/console.html': 'console.html', '/devices': 'devices.html', '/devices.html': 'devices.html', '/camera': 'camera.html', '/camera.html': 'camera.html' }
 
 /** Pages only served in Advanced mode. */
-const ADVANCED_PAGES = new Set(['/console', '/console.html'])
+const ADVANCED_PAGES = new Set(['/console', '/console.html', '/camera', '/camera.html'])
 
 export function startHttp(app: App, room: Room, access: Access, port: number, host: string, publicDir: string, roomPath = '') {
   const clients = new Set<ServerResponse>()

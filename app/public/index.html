@@ -157,6 +157,7 @@
     <button id="unlockBtn" hidden>Unlock</button>
     <button id="modeBtn" class="pill" style="color:inherit" title="Simple: this page only. Advanced: adds the Console and Devices pages.">Simple</button>
     <a href="/console" id="consoleLink" class="pill" style="color:inherit;text-decoration:none" title="Advanced console: channels, sends, FX, pads, player, recorder" hidden>Console &#9654;</a>
+    <a href="/camera" id="cameraLink" class="pill" style="color:inherit;text-decoration:none" title="Camera: move, zoom, focus, presets" hidden>Camera &#9654;</a>
     <a href="/devices" id="devicesLink" class="pill" style="color:inherit;text-decoration:none" title="What the room is connected to, with addresses" hidden>Devices &#9654;</a>
     <span class="pill" id="pTalker"><span class="dot"></span><span id="talker">No one talking</span></span>
     <span id="tod" class="tab">--:--:--</span>
@@ -251,7 +252,7 @@ const mmss = (sec) => { const s = Math.abs(Math.round(sec)); return `${Math.floo
 function render(r) {
   R = r
   $('modeBtn').textContent = r.mode === 'advanced' ? 'Advanced' : 'Simple'
-  $('consoleLink').hidden = $('devicesLink').hidden = r.mode !== 'advanced'
+  $('consoleLink').hidden = $('devicesLink').hidden = $('cameraLink').hidden = r.mode !== 'advanced'
   // status strip
   const mx = r.mixer.status
   pill('pMixer', mx === 'ready' ? 'ok' : mx === 'disconnected' ? 'bad' : 'warn', 'Mixer ' + (mx === 'ready' ? (r.metersArriving ? 'OK' : 'no meters') : mx))

@@ -55,10 +55,11 @@ function build(devs) {
   $('list').innerHTML = devs.map((d) => {
     let edit = ''
     if (d.editable) {
-      const [h, p] = d.id === 'mixer' ? [d.address.replace(/:\d+$/, ''), (d.address.match(/:(\d+)$/) || [])[1] || '80'] : [d.address, '']
+      const hasPort = d.id === 'mixer' || d.id === 'camera'
+      const [h, p] = hasPort ? [d.address.replace(/:\d+$/, ''), (d.address.match(/:(\d+)$/) || [])[1] || (d.id === 'camera' ? '5678' : '80')] : [d.address, '']
       edit = `<div class="edit">` +
-        (d.id === 'mixer'
-          ? `<input id="f_${d.id}" value="${esc(h)}" placeholder="Mixer IP (Settings > Network on the mixer)"><input id="p_${d.id}" class="port" value="${esc(p)}" inputmode="numeric">`
+        (hasPort
+          ? `<input id="f_${d.id}" value="${esc(h)}" placeholder="${d.id === 'camera' ? 'Camera IP' : 'Mixer IP (Settings > Network on the mixer)'}"><input id="p_${d.id}" class="port" value="${esc(p)}" inputmode="numeric">`
           : `<input id="f_${d.id}" value="${esc(h)}" placeholder="${d.id === 'obs' ? 'ws://host:4455' : 'http://host:8000'}">`) +
         `<button data-test="${d.id}">Test</button><span class="res" id="r_${d.id}"></span></div>`
     }
@@ -98,7 +99,7 @@ document.addEventListener('click', async (e) => {
   const out = $('r_' + id)
   out.className = 'res'; out.textContent = 'Testing...'
   let host = val(id).trim(), port = Number($('p_' + id)?.value)
-  if (id !== 'mixer') {
+  if (id !== 'mixer' && id !== 'camera') {
     try { const u = new URL(host.replace(/^ws/, 'http')); host = u.hostname; port = Number(u.port) || (host && u.protocol === 'https:' ? 443 : 80) } catch { host = ''; port = 0 }
   }
   const r = await post('/api/devices/test', { host, port })
@@ -108,6 +109,7 @@ document.addEventListener('click', async (e) => {
 $('save').onclick = async () => {
   const body = {}
   if ($('f_mixer')) { body.dlzHost = val('mixer'); body.dlzPort = Number($('p_mixer').value) || 80 }
+  if ($('f_camera')) { body.cameraHost = val('camera'); body.cameraPort = Number($('p_camera').value) || 5678 }
   if ($('f_obs')) body.obsUrl = val('obs')
   if ($('f_companion')) body.companionUrl = val('companion')
   const r = await post('/api/devices/save', body)

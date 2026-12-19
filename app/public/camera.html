@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Camera</title>
+<style>
+  :root { --bg:#101214; --panel:#1a1d21; --panel2:#23272c; --line:#33383f; --text:#e8eaed; --muted:#8b939c;
+    --ok:#2ea85f; --warn:#e0a000; --bad:#d9443a; --accent:#3b82f6; }
+  * { box-sizing:border-box; }
+  html, body { margin:0; background:var(--bg); color:var(--text); font:15px/1.35 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  button { font:inherit; color:inherit; background:var(--panel2); border:1px solid var(--line); border-radius:10px; padding:10px 14px; cursor:pointer; touch-action:none; user-select:none; -webkit-user-select:none; }
+  button:active, button.held { filter:brightness(1.4); } button:disabled { opacity:.4; cursor:default; }
+  a { color:inherit; text-decoration:none; }
+  header { display:flex; gap:8px; align-items:center; flex-wrap:wrap; padding:10px; }
+  header h1 { font-size:18px; margin:0 8px 0 2px; }
+  .pill { display:inline-flex; align-items:center; gap:6px; padding:4px 10px; border-radius:999px; background:var(--panel2); border:1px solid var(--line); font-size:13px; }
+  .dot { width:9px; height:9px; border-radius:50%; background:var(--muted); } .ok .dot { background:var(--ok); } .warn .dot { background:var(--warn); } .bad .dot { background:var(--bad); }
+  .tag { font-size:12px; font-weight:700; padding:3px 8px; border-radius:6px; background:#3a3f46; color:#cfd6de; } .tag.dry { background:#5a4500; color:#ffd666; }
+  main { display:grid; grid-template-columns:auto 1fr; gap:12px; padding:0 10px 14px; max-width:900px; }
+  .panel { background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:12px; }
+  h2 { font-size:13px; margin:0 0 8px; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); font-weight:600; }
+  .pad { display:grid; grid-template-columns:repeat(3, 76px); grid-auto-rows:76px; gap:6px; }
+  .pad button { font-size:24px; padding:0; }
+  .row { display:flex; gap:6px; flex-wrap:wrap; margin-top:8px; align-items:center; }
+  .row button { flex:1; min-width:70px; }
+  .presets { display:grid; grid-template-columns:repeat(auto-fill, minmax(64px, 1fr)); gap:6px; }
+  .presets button { height:56px; font-size:18px; touch-action:manipulation; } .presets button.on { background:#1e3a8a; border-color:var(--accent); }
+  .presets.saving button { border-color:var(--warn); }
+  #msg { min-height:20px; color:#ffb4ae; font-size:13px; margin-top:8px; } #msg.ok { color:#7ee2a8; }
+  @media (max-width:700px) { main { grid-template-columns:1fr; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>Camera</h1>
+  <a class="pill" href="/?operator=1">Operator page &#9654;</a>
+  <a class="pill" href="/devices">Devices &#9654;</a>
+  <span id="pStatus" class="pill"><span class="dot"></span><span id="stat">Camera</span></span>
+  <span id="tagDry" class="tag dry" hidden>DRY RUN: nothing is sent</span>
+  <span id="ctl" class="tag">WATCH ONLY</span>
+</header>
+<main>
+  <section class="panel">
+    <h2>Move</h2>
+    <div class="pad" id="pad">
+      <span></span><button data-m="0,1">&#9650;</button><span></span>
+      <button data-m="-1,0">&#9664;</button><button id="homeBtn" style="touch-action:manipulation">Home</button><button data-m="1,0">&#9654;</button>
+      <span></span><button data-m="0,-1">&#9660;</button><span></span>
+    </div>
+    <div class="row"><button data-z="1">Zoom +</button><button data-z="-1">Zoom &minus;</button></div>
+    <div class="row"><button data-f="-1">Focus near</button><button data-f="1">Focus far</button><button id="af" style="touch-action:manipulation">Auto focus</button></div>
+    <div class="row"><label for="speed" class="muted">Speed</label><input id="speed" type="range" min="1" max="12" value="6" style="flex:1"></div>
+    <div id="msg"></div>
+  </section>
+  <section class="panel">
+    <h2>Presets <label style="float:right;text-transform:none;letter-spacing:0"><input type="checkbox" id="saveMode"> Save mode</label></h2>
+    <div class="presets" id="presets"></div>
+    <p class="muted" id="hint" style="font-size:13px">Tap a preset to recall it. Turn on Save mode to store the current view into a preset (it asks first).</p>
+  </section>
+</main>
+<script>
+const $ = (id) => document.getElementById(id)
+let C = null
+async function post(path, body) {
+  const r = await fetch(path, { method: 'POST', body: JSON.stringify(body || {}) })
+  const j = await r.json().catch(() => ({ ok: false, reason: 'HTTP ' + r.status }))
+  if (r.status === 403) j.reason = 'Watch only: this device has no control'
+  return j
+}
+function say(r, okText) { const m = $('msg'); m.className = r.ok ? 'ok' : ''; m.textContent = r.ok ? (r.dryRun ? 'Dry run: not sent' : okText || '') : (r.reason || 'Refused') }
+
+function render(c) {
+  C = c
+  const cls = c.status === 'connected' ? 'ok' : c.status === 'connecting' ? 'warn' : 'bad'
+  $('pStatus').className = 'pill ' + cls
+  $('stat').textContent = c.label + ': ' + ({ connected: 'connected', connecting: 'connecting', down: 'not reachable', 'not-configured': 'not set up' }[c.status] || c.status)
+  $('tagDry').hidden = !c.dryRun
+  $('ctl').textContent = c.control ? 'CONTROL' : 'WATCH ONLY'
+  const box = $('presets')
+  if (box.childElementCount !== c.presets) box.innerHTML = Array.from({ length: c.presets }, (_, i) => `<button data-p="${i + 1}">${i + 1}</button>`).join('')
+  for (const b of box.children) b.classList.toggle('on', Number(b.dataset.p) === c.lastPreset)
+  document.querySelectorAll('button, #saveMode, #speed').forEach((e) => (e.disabled = !c.control))
+}
+async function refresh() { render(await (await fetch('/api/camera')).json()) }
+
+// hold-to-move: send now, repeat every 500 ms (the server stops by itself if we go quiet), stop on release
+let holder = null
+function hold(btn, send, stop) {
+  const end = () => { if (holder?.btn !== btn) return; clearInterval(holder.t); holder = null; btn.classList.remove('held'); stop().then((r) => say(r)) }
+  btn.addEventListener('pointerdown', (e) => {
+    if (btn.disabled) return
+    btn.setPointerCapture(e.pointerId); btn.classList.add('held')
+    const go = () => send().then((r) => say(r))
+    go(); holder = { btn, t: setInterval(go, 500) }
+  })
+  for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) btn.addEventListener(ev, end)
+}
+const speed = () => Number($('speed').value)
+document.querySelectorAll('[data-m]').forEach((b) => { const [pan, tilt] = b.dataset.m.split(',').map(Number)
+  hold(b, () => post('/api/camera/move', { pan, tilt, speed: speed() }), () => post('/api/camera/move', { pan: 0, tilt: 0, speed: 1 })) })
+document.querySelectorAll('[data-z]').forEach((b) => { const dir = Number(b.dataset.z)
+  hold(b, () => post('/api/camera/zoom', { dir, speed: Math.min(7, speed()) }), () => post('/api/camera/zoom', { dir: 0, speed: 1 })) })
+document.querySelectorAll('[data-f]').forEach((b) => { const dir = Number(b.dataset.f)
+  hold(b, () => post('/api/camera/focus', { dir }), () => post('/api/camera/focus', { dir: 0 })) })
+for (const ev of ['blur', 'visibilitychange']) addEventListener(ev, () => { if (holder) holder.btn.dispatchEvent(new Event('pointercancel')) })
+$('homeBtn').onclick = async () => say(await post('/api/camera/home'), 'Home')
+$('af').onclick = async () => say(await post('/api/camera/autofocus/on'), 'Auto focus on')
+$('saveMode').onchange = () => { $('presets').classList.toggle('saving', $('saveMode').checked) }
+$('presets').addEventListener('click', async (e) => {
+  const n = Number(e.target.dataset?.p)
+  if (!n) return
+  if ($('saveMode').checked) {
+    if (!confirm(`Overwrite preset ${n} with the current camera view?`)) return
+    say(await post(`/api/camera/preset/${n}/save`, { confirm: true }), `Saved preset ${n}`)
+    $('saveMode').checked = false; $('presets').classList.remove('saving')
+  } else say(await post(`/api/camera/preset/${n}/recall`), `Preset ${n}`)
+  refresh()
+})
+new EventSource('/api/events').addEventListener('room', (e) => { const r = JSON.parse(e.data); render({ ...r.camera, control: C ? C.control : false }) })
+refresh(); setInterval(refresh, 3000)
+</script>
+</body>
+</html>

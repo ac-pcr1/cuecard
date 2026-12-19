@@ -90,3 +90,16 @@ test('with a mixer address / is the operator page; /devices is served in both mo
     assert.equal((await get(18115, '/devices')).status, 200)
   } finally { s.close() }
 })
+
+test('/camera is Advanced-only; /api/camera is served in both modes', async () => {
+  const s = boot(18116)
+  try {
+    const r = await get(18116, '/camera')
+    assert.equal(r.status, 302)
+    assert.equal(r.headers.get('location'), '/')
+    assert.equal((await get(18116, '/api/camera')).status, 200)
+    await post(18116, '/api/mode/advanced')
+    assert.equal((await get(18116, '/camera')).status, 200)
+    assert.equal((await get(18116, '/api/camera')).status, 200)
+  } finally { s.close() }
+})

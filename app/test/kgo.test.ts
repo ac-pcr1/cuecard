@@ -27,8 +27,8 @@ test('KGO show template is valid, uses the five scenes, and presses only page 1'
 test('KGO config addresses the simulated camera; steps recall presets through the camera field, all within 16', () => {
   const c = loadRoom(join(process.cwd(), 'room.kgo.json'))
   assert.equal(c.camera.host, '127.0.0.1')
-  assert.equal(c.camera.port, 5678)
-  assert.equal(c.camera.driver, 'visca-ip')
+  assert.equal(c.camera.port, 8081)
+  assert.equal(c.camera.driver, 'bolin-http')
   const show = validateShow(JSON.parse(readFileSync(join(process.cwd(), 'shows', 'templates', 'kgo-presentation.json'), 'utf8')))
   assert.deepEqual(show.steps.map((s) => [s.id, s.camera]), [['pre', 1], ['welcome', 2], ['talk', 3], ['slides', undefined], ['qa', 1], ['close', undefined]])
   for (const st of show.steps) assert.equal(st.cues, undefined, 'presets use the camera field, not cue lines')

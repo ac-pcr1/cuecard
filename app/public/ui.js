@@ -83,11 +83,14 @@
   window.uiJoystick = (joy, o) => {
     if (!document.getElementById('joyCss')) {
       const st = document.createElement('style'); st.id = 'joyCss'
-      st.textContent = '.joy{width:200px;height:200px;border-radius:50%;background:var(--panel2);border:2px solid var(--line);position:relative;touch-action:none;user-select:none;-webkit-user-select:none;margin:4px auto 8px}.joy i{position:absolute;left:50%;top:50%;width:64px;height:64px;margin:-32px 0 0 -32px;border-radius:50%;background:var(--accent);box-shadow:0 2px 8px #0008;pointer-events:none}.joy.held{border-color:var(--accent)}.joy span{position:absolute;color:var(--muted);font-size:14px;pointer-events:none}.joy .u{top:6px;left:calc(50% - 5px)}.joy .d{bottom:6px;left:calc(50% - 5px)}.joy .l{left:8px;top:calc(50% - 9px)}.joy .r{right:8px;top:calc(50% - 9px)}'
+      st.textContent = '.joy{width:200px;height:200px;border-radius:50%;background:radial-gradient(circle,#2a2f36 0 62%,#1d2127 63% 100%);border:2px solid var(--line);position:relative;touch-action:none;user-select:none;-webkit-user-select:none;margin:4px auto}.joy i{position:absolute;left:50%;top:50%;width:60px;height:60px;margin:-30px 0 0 -30px;border-radius:50%;background:#5b6472;border:2px solid #8b95a5;box-shadow:0 2px 8px #0008;pointer-events:none;transition:background var(--dur-feedback,100ms)}.joy.held i{background:#2f6df0;border-color:#a9c4ff}.joy.held{border-color:var(--accent)}.joy span{position:absolute;color:var(--muted);font-size:12px;pointer-events:none;opacity:.7}.joy .u{top:6px;left:calc(50% - 5px)}.joy .d{bottom:6px;left:calc(50% - 5px)}.joy .l{left:8px;top:calc(50% - 9px)}.joy .r{right:8px;top:calc(50% - 9px)}.joyLbl{text-align:center;font-size:12px;font-weight:700;letter-spacing:.08em;color:var(--muted);text-transform:uppercase}.joyCap{text-align:center;font-size:12px;color:var(--muted);margin-bottom:8px}'
       document.head.appendChild(st)
     }
     joy.classList.add('joy'); joy.setAttribute('role', 'application'); joy.setAttribute('aria-label', 'Camera joystick. Drag to move.')
     joy.innerHTML = '<span class="u">&#9650;</span><span class="d">&#9660;</span><span class="l">&#9664;</span><span class="r">&#9654;</span><i></i>'
+    joy.insertAdjacentHTML('beforebegin', '<div class="joyLbl" data-joy-for>' + (o.label || 'Head') + '</div>'); joy.insertAdjacentHTML('afterend', '<div class="joyCap" data-joy-for>' + (o.caption || 'pan \u00b7 tilt') + '</div>')
+    const grp = [joy.previousElementSibling, joy.nextElementSibling]
+    new MutationObserver(() => grp.forEach((g) => (g.hidden = getComputedStyle(joy).display === 'none'))).observe(document.body, { attributes: true, attributeFilter: ['class'] })
     const knob = joy.querySelector('i'); let st = null
     const send = () => {
       if (!st) return

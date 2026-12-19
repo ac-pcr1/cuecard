@@ -39,3 +39,10 @@ test('KGO config addresses the simulated camera; every template cue is a camera 
     if (typeof q !== 'string' && q.kind === 'cam' && q.action === 'preset') assert.ok(q.n <= 16)
   }
 })
+
+test('KGO config lists two simulated Shure receivers, dry run on', () => {
+  const c = loadRoom(join(process.cwd(), 'room.kgo.json'))
+  assert.equal(c.wireless.driver, 'shure-cmd')
+  assert.equal(c.wireless.dryRun, true)
+  assert.deepEqual(c.wireless.receivers.map((r) => [r.id, r.host, r.port, r.channels]), [['rx1', '127.0.0.1', 2202, 2], ['rx2', '127.0.0.1', 2203, 2]])
+})

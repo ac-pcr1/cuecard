@@ -23,6 +23,10 @@ Landscape tablet layout:
 
 Pan/tilt/zoom (hold a button to move), focus, auto focus, home, and a preset grid with a confirmed Save. Starts in dry run: `CAMERA_DRY_RUN=0` to send. Run-of-show cues `cam preset N` and `cam home` recall presets with the step (preflight is red if the camera is down or the preset doesn't exist). Movement stops by itself if the page goes quiet. Driver, commands and how to add another make: [CAMERA.md](CAMERA.md).
 
+## Wireless (`/wireless`, Advanced mode)
+
+Per-receiver, per-channel battery, RF level, audio level and a Mute button, for Shure receivers configured under `wireless` in room.json. Reading is live; Mute starts in dry run (`WIRELESS_DRY_RUN=0` to send). A Wireless pill on the operator page turns amber at 2 battery bars and red at 1 or when a receiver is unreachable. Details and the command strings (unconfirmed on real hardware): [WIRELESS.md](WIRELESS.md).
+
 ## Console page (`/console`): advanced DLZ control
 
 Open it from **Console ▶** in the status strip. Same control rule as the operator page: watch-only devices see it but can't change anything, and dry run still holds (the MIXER DRY RUN tag shows, and changes are logged, not sent).

@@ -6,6 +6,7 @@ Stand-ins for the gear you don't have at home, so you can run the room-control a
 - For the show features: each `--zoom` far-end turn comes in at a different level (-34 to -16 dB), so Level Zoom has something to do. `--dead 3` makes Mic 3 send nothing but hiss and `--hot 2` makes Mic 2 run about 19 dB too hot, for the mic check. Soloing a mic on the Console page makes that person talk (sim only), so you can walk the mic check mic by mic. Mics have compressor and gate settings to save as presenters.
 - `fake-obs.mjs`: a fake OBS (obs-websocket 5, no password) with the scene names the run-of-show templates use. Program and Next previews are colour-bar test patterns with the scene name and a running clock. Virtual camera, stream and recording start and stop.
 - `fake-bolin.mjs`: a fake Bolin PTZ (VISCA over TCP, port 5678). Pan, tilt, zoom and 16 presets really change, and every command it receives is printed. Run it, then `CAMERA_HOST=127.0.0.1 CAMERA_DRY_RUN=0` (or `ROOM_CONFIG=room.kgo.json`) so the app sends to it.
+- `fake-shure.mjs`: a fake Shure receiver (command strings over TCP, port 2202, 2 channels): names, battery, RF, talking audio levels, mute. Run two (`--port 2202`, `--port 2203`) for the KGO config, then `WIRELESS_DRY_RUN=0` so Mute reaches them.
 - Prefer real OBS? Skip the fake OBS and build the same scenes in OBS (below).
 
 ## Windows, quickest way

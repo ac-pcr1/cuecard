@@ -65,5 +65,25 @@
     "remote": false,
     "pin": "",
     "allowFrom": []
+  },
+  "wireless": {
+    "driver": "shure-cmd",
+    "dryRun": true,
+    "receivers": [
+      {
+        "id": "rx1",
+        "label": "Receiver 1",
+        "host": "127.0.0.1",
+        "port": 2202,
+        "channels": 2
+      },
+      {
+        "id": "rx2",
+        "label": "Receiver 2",
+        "host": "127.0.0.1",
+        "port": 2203,
+        "channels": 2
+      }
+    ]
   }
 }

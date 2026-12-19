@@ -8,8 +8,10 @@ cd sim && npm install
 node fake-dlz.mjs --talkers 2 --zoom      # fake mixer, port 8089
 node fake-obs.mjs                         # fake OBS, port 4455
 node fake-bolin.mjs                       # fake Bolin PTZ, port 5678
+node fake-shure.mjs --port 2202 &         # two fake Shure receivers
+node fake-shure.mjs --port 2203
 cd ../app && npm install && npm run build
-ROOM_CONFIG=room.kgo.json DLZ_DRY_RUN=0 CAMERA_DRY_RUN=0 npm start   # both only write to the fakes
+ROOM_CONFIG=room.kgo.json DLZ_DRY_RUN=0 CAMERA_DRY_RUN=0 WIRELESS_DRY_RUN=0 npm start   # these only write to the fakes
 ```
 Open http://localhost:8080/. With no mixer address it opens on **Devices**; tap **Operator page** (or `/?operator=1`) to skip. Load the **KGO presentation** template from the run-of-show editor.
 
@@ -21,6 +23,7 @@ Open http://localhost:8080/. With no mixer address it opens on **Devices**; tap 
 1. Devices page: enter the mixer IP, OBS address (`ws://host:4455`, password in `room.kgo.json`), Companion address. **Test**, then **Save addresses**, then restart the app. Keep `DLZ_DRY_RUN` at its default until the probe (`../probe`) has confirmed key names.
 2. OBS scenes to create: `Holding`, `Presenter`, `Slides`, `Wide`, `Safe`.
 3. Camera: enter the Bolin's IP on the Devices page (port 5678), Save, restart, then try the `/camera` page in dry run before setting `CAMERA_DRY_RUN=0`. Save presets 1 = wide, 2 = host, 3 = presenter; the KGO steps recall them with `cam preset N`. Commands are unconfirmed on a real Bolin: see `app/CAMERA.md`.
+3c. Wireless: put each Shure receiver's IP in `wireless.receivers` (room.json, or the Devices page for existing entries), Test, Save, restart. Watch `/wireless` in dry run first; commands are unconfirmed on real SLX-D: see `app/WIRELESS.md`.
 3b. Companion: buttons are optional; the KGO template presses none.
 4. Outputs: Zoom/Teams = OBS virtual camera; public stream = OBS stream; building screens (NDI) and in-house (SRT) stay manual until the SRT destination is known.
 
@@ -32,4 +35,4 @@ Same VLAN as the mixer. Shure SLX-D receivers with Dante (exact part numbers to 
 | | | |
 
 ## 5. Still simulated or not built
-Shure wireless control, Dante control, NDI/SRT lights, mix-minus. See `docs/superpowers/specs/2026-12-19-kgo-event-presentation-design.md`.
+Dante control, NDI/SRT lights, mix-minus. See `docs/superpowers/specs/2026-12-19-kgo-event-presentation-design.md`.

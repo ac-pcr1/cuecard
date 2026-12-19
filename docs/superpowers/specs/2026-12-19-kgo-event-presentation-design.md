@@ -57,3 +57,10 @@ Build order (separate pieces, each shippable): 1. Foundation (devices page, mode
 
 ## Update: Shure model
 Receivers are Shure SLX-D4 (two channels each) with Dante, per the user ("SLX D4 QDAN plus"; exact part number to confirm). The Shure piece targets SLX-D command strings over TCP 2202, two channels per receiver, one registry row per receiver. Dante audio stays as in v2 (routing recorded, not controlled). To confirm on real hardware: that the SLX-D command strings match the simulator, and the receivers' Dante names for the routing table.
+
+## Modularity (user requirement)
+Every component except OBS (the fixed video core) must be swappable for another make or model by writing one module, with no change to the rest of the app. Rules:
+- One interface per role (mixer, camera, wireless, later others) and a `driver` name in room.json picks the implementation. DLZ, Bolin (VISCA) and Shure SLX-D are the first drivers, not special cases.
+- The device registry, `/devices` page, run-of-show cues and preflight depend only on the role interface, never on a specific driver.
+- Network-reachable audio control may differ at another site: the mixer role is defined by what the show needs (levels, mute, snapshots/pads, meters), and the DLZ code becomes the first driver of it. Wrapping the existing DLZ code behind that interface is a planned refactor, after piece 1; piece 1 only keeps the registry and pages driver-agnostic.
+- A new driver ships with a simulator in `sim/` and tests against it.

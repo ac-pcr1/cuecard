@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Countdown</title>
+<style>
+  /* For viewers: add this page as a Browser source in OBS (1920x1080): http://<this machine>:8080/countdown */
+  html,body { margin:0; height:100%; background:#0b1220; color:#fff; font-family:system-ui,Segoe UI,sans-serif; overflow:hidden; }
+  body { display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; gap:2vw; padding:4vw; box-sizing:border-box; }
+  #show { font-size:3vw; letter-spacing:.12em; text-transform:uppercase; color:#8fa3bf; }
+  #title { font-size:6vw; font-weight:700; }
+  #time { font-size:17vw; font-weight:800; font-variant-numeric:tabular-nums; line-height:1; }
+  #label { font-size:3vw; color:#8fa3bf; }
+  #msg { font-size:3.6vw; max-width:80vw; color:#dbe5f2; }
+</style></head><body>
+<div id="show"></div><div id="title"></div><div id="label"></div><div id="time"></div><div id="msg"></div>
+<script>
+const $ = (id) => document.getElementById(id)
+let d = null, skew = 0
+const mmss = (s) => { s = Math.max(0, Math.round(s)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0') }
+async function load() { try { d = await (await fetch('/api/countdown', { cache: 'no-store' })).json(); skew = d.now - Date.now() } catch {} }
+function draw() {
+  if (!d) return
+  $('show').textContent = d.show; $('title').textContent = d.title; $('msg').textContent = d.message
+  if (d.endsAt) {
+    const left = (d.endsAt - (Date.now() + skew)) / 1000
+    if (left > 0) { $('label').textContent = d.closing ? 'This broadcast ends in' : 'Starting in'; $('time').textContent = mmss(left) }
+    else { $('label').textContent = ''; $('time').textContent = d.closing ? '' : 'Starting shortly' }
+  } else { $('label').textContent = ''; $('time').textContent = '' }
+}
+load(); setInterval(load, 3000); setInterval(draw, 250)
+</script></body></html>

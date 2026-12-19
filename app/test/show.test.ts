@@ -250,3 +250,17 @@ test('saveAs keeps templates untouched and refuses their names', async () => {
   assert.equal(readFileSync(join(dir, 'templates', 'basic.json'), 'utf8'), before)
   assert.equal(runner.show.name, 'Friday town hall')
 })
+
+test('a closing step stops the outputs when its time is up, unless cancelled', async () => {
+  let stops = 0
+  const { runner } = setup({ stopOutputs: async () => { stops++; return { ok: true } } })
+  runner.setShow({ name: 'T', steps: [{ id: 'a', title: 'Thanks', durationMin: 0.01, stopAfter: true }] } as never)
+  assert.ok(runner.stopAt())
+  await new Promise((r) => setTimeout(r, 1900))
+  assert.equal(stops, 1)
+  assert.equal(runner.stopAt(), null)
+  runner.setShow({ name: 'T', steps: [{ id: 'b', title: 'Thanks 2', durationMin: 0.01, stopAfter: true }] } as never)
+  runner.cancelStop()
+  await new Promise((r) => setTimeout(r, 1900))
+  assert.equal(stops, 1)
+})

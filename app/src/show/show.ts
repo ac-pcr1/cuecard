@@ -28,6 +28,10 @@ export type Step = {
   durationMin?: number
   /** Output ids expected live during this step (preflight warns if not). */
   needs?: string[]
+  /** Shown to viewers on the /countdown page (e.g. "Thank you for attending"). */
+  message?: string
+  /** When this step's time runs out, stop all live outputs cleanly (a closing step). Needs durationMin. Can be cancelled by the operator. */
+  stopAfter?: boolean
 }
 export type Show = {
   name: string
@@ -62,6 +66,8 @@ export interface ShowDeps {
   press(p: CompanionPress): Promise<{ ok: boolean; reason?: string }>
   muteMic(ch: string): { ok: boolean; reason?: string }
   autoMixOff(): void
+  /** Clean end-of-show stop of every live output (optional; used by stopAfter steps). */
+  stopOutputs?(): Promise<unknown>
   log(m: string): void
 }
 
@@ -90,6 +96,8 @@ export function validateShow(raw: any): Show {
         : undefined,
       durationMin: Number.isFinite(+s.durationMin) && +s.durationMin > 0 ? Math.min(600, +s.durationMin) : undefined,
       needs: Array.isArray(s.needs) ? s.needs.map((n: unknown) => clean(n, 40)).slice(0, 8) : undefined,
+      message: clean(s.message, 200).trim() || undefined,
+      stopAfter: s.stopAfter === true ? true : undefined,
     })),
   }
 }
@@ -101,6 +109,9 @@ export class ShowRunner extends EventEmitter<{ changed: [] }> {
   rehearsal = false
   safeAt: number | null = null
   lastFired: Fired[] = []
+  /** The step run (index:start time) whose automatic stop has fired or was cancelled. */
+  private stopHandled = ''
+  private stopTimer: NodeJS.Timeout | null = null
 
   constructor(private deps: ShowDeps, private dir: string) {
     super()
@@ -108,6 +119,29 @@ export class ShowRunner extends EventEmitter<{ changed: [] }> {
     const cur = join(dir, 'current.json')
     if (existsSync(cur)) this.show = validateShow(JSON.parse(readFileSync(cur, 'utf8')))
     else if (this.templates().length) this.loadTemplate(this.templates()[0])
+    this.stopTimer = setInterval(() => void this.stopTick(), 1000)
+    this.stopTimer.unref?.()
+  }
+
+  private stopKey() { return `${this.index}:${this.stepStartedAt}` }
+
+  /** When the current step will stop the outputs by itself, or null. */
+  stopAt(): number | null {
+    const s = this.show.steps[this.index]
+    if (!s?.stopAfter || !s.durationMin || this.rehearsal || this.stopHandled === this.stopKey()) return null
+    return this.stepStartedAt + s.durationMin * 60000
+  }
+
+  cancelStop() { this.stopHandled = this.stopKey(); this.deps.log('automatic stop cancelled'); this.emit('changed') }
+
+  private async stopTick() {
+    const at = this.stopAt()
+    if (at === null || Date.now() < at) return
+    this.stopHandled = this.stopKey()
+    this.deps.log('closing step ended: stopping all live outputs')
+    const r = await (this.deps.stopOutputs?.() ?? Promise.resolve(null)).catch((e) => ({ ok: false, error: String(e) }))
+    this.lastFired = [{ what: 'Stop all live outputs', ok: !!r && (r as { ok?: boolean }).ok !== false, reason: r ? undefined : 'not available' }]
+    this.emit('changed')
   }
 
   templates(): string[] {
@@ -289,6 +323,7 @@ export class ShowRunner extends EventEmitter<{ changed: [] }> {
       steps: this.show.steps,
       index: this.index,
       stepStartedAt: this.stepStartedAt,
+      stopAt: this.stopAt(),
       rehearsal: this.rehearsal,
       safeAt: this.safeAt,
       lastFired: this.lastFired,

@@ -258,6 +258,7 @@
         <div id="cdBig" class="tab">--:--</div>
         <div id="cdBar"><i></i></div>
         <div id="cdSub" class="muted"></div>
+        <div id="stopLine" style="display:none"><span id="stopTxt"></span> <button class="ctl" id="stopCancel" style="min-height:36px">Cancel</button></div>
       </div>
       <div id="whenNext" class="panel"></div>
     </div>
@@ -530,6 +531,9 @@ function tick() {
   const el = (Date.now() - sh.stepStartedAt) / 1000
   $('inStep').textContent = mmss(el)
   const cd = $('countdown')
+  { const sl = $('stopLine')
+    if (sh.stopAt) { sl.style.display = ''; $('stopTxt').textContent = 'Live outputs stop automatically in ' + mmss(Math.max(0, (sh.stopAt - Date.now()) / 1000)) }
+    else sl.style.display = 'none' }
   if (cur?.durationMin) {
     const left = cur.durationMin * 60 - el
     cd.textContent = (left < 0 ? '+' : '') + mmss(left)
@@ -611,6 +615,7 @@ $('rehBtn').onclick = () => post('/api/show/rehearsal/' + (R.show.rehearsal ? 'o
 $('autoBtn').onclick = () => post('/api/auto/' + (R.autoMix ? 'off' : 'on'))
 $('duckBtn').onclick = () => post('/api/assist/duck/' + (R.assist?.duck ? 'off' : 'on'))
 $('zoomLvBtn').onclick = () => post('/api/assist/zoom/' + (R.assist?.zoom ? 'off' : 'on'))
+$('stopCancel').onclick = () => post('/api/show/cancel-stop')
 $('endShow').onclick = async () => {
   if (!control) return
   if (!await uiConfirm(`Stop these now?\n${$('endShow').dataset.live}\n\nNDI and SRT can't be stopped from here; turn those off in OBS.`, { ok: 'Stop them', danger: true })) return
@@ -675,6 +680,8 @@ function edRender() {
       <select data-f="camera" title="Camera preset recalled right after the scene" style="margin-top:4px"><option value="">(camera as is)</option>${Array.from({ length: R.camera?.presets || 16 }, (_, k) => k + 1).map((n) => `<option value="${n}" ${n === s.camera ? 'selected' : ''}>Camera preset ${n}</option>`).join('')}</select>
       <input data-f="profile" value="${esc(s.profile || '')}" placeholder="mix profile" style="margin-top:4px"></td>
     <td style="width:150px"><input data-f="durationMin" type="number" min="0" step="0.5" value="${s.durationMin ?? ''}" placeholder="minutes">
+      <input data-f="message" value="${esc(s.message || '')}" placeholder="Message on the stream countdown" title="Shown to viewers on the /countdown page" style="margin-top:4px">
+      <label style="display:block;font-size:12px;margin-top:4px"><input type="checkbox" data-f="stopAfter" ${s.stopAfter ? 'checked' : ''} style="width:auto"> Stop all outputs when time is up</label>
       <input data-f="companion" value="${esc((s.companion || []).map((p) => `${p.page}/${p.row}/${p.col}`).join(', '))}" placeholder="Companion 1/0/1" style="margin-top:4px"></td>
     <td style="width:190px; font-size:12px">${R.mics.map((m) => `<label style="display:block">${esc(m.label)} <select data-pres="${m.ch}" style="width:auto"><option value="">(as is)</option>${[...new Set([...R.presenters, ...(s.presenters?.[m.ch] ? [s.presenters[m.ch]] : [])])].map((n) => `<option ${s.presenters?.[m.ch] === n ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></label>`).join('')}
       <textarea data-f="cues" rows="3" placeholder="Mixer cues, one per line" style="margin-top:4px; font-family:ui-monospace,monospace; font-size:12px">${esc((s.cues || []).join('\n'))}</textarea></td>
@@ -688,6 +695,7 @@ function edRead() {
     const v = (f) => tr.querySelector(`[data-f="${f}"]`).value.trim()
     s.title = v('title'); s.notes = v('notes') || undefined; s.scene = v('scene') || undefined; s.camera = v('camera') ? Number(v('camera')) : undefined; s.profile = v('profile') || undefined
     s.durationMin = v('durationMin') ? Number(v('durationMin')) : undefined
+    s.message = v('message') || undefined; s.stopAfter = tr.querySelector('[data-f="stopAfter"]').checked || undefined
     s.companion = v('companion').split(/[,\s]+/).filter(Boolean).map((t) => t.split('/').map(Number)).filter((a) => a.length === 3 && a.every((n) => Number.isInteger(n) && n >= 0)).map(([page, row, col]) => ({ page, row, col }))
     const own = [...tr.querySelectorAll('[data-need]:checked')].map((c) => c.dataset.need)
     const base = draft.outputs || []

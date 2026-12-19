@@ -6,6 +6,8 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <title>Room control</title>
 <style>
+  .keys { display:grid; grid-template-columns:repeat(3,52px); grid-auto-rows:auto; justify-content:center; gap:6px 14px; margin:6px 0; } .keys .kc { text-align:center; font-size:11px; white-space:nowrap; font-size:12px; color:var(--muted); } .keys button { width:52px; height:48px; padding:0; font-weight:700; font-size:18px; border-radius:10px; }
+
   .pmode { display:inline-flex; border:1px solid var(--line); border-radius:999px; overflow:hidden; text-transform:none; letter-spacing:0; }
   .pmode button { border:0; border-radius:0; background:var(--panel2); color:var(--muted); padding:4px 12px; font-size:13px; }
   .pmode button.on { background:var(--accent); color:#fff; font-weight:700; }
@@ -119,8 +121,8 @@
   #dockTabs button { flex:1; border:0; border-radius:0; background:transparent; color:var(--muted); padding:10px 4px; font-weight:600; border-bottom:2px solid transparent; }
   #dockTabs button.on { color:var(--text); border-bottom-color:var(--accent); }
   .clive { position:relative; background:#000; border-radius:8px; overflow:hidden; aspect-ratio:16/9; flex:none; border:1px solid var(--line); } .clive img { width:100%; height:100%; object-fit:contain; display:block; } .clive img:not([src]) { display:none; } #cLiveMsg { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; text-align:center; padding:6px; font-size:11px; } #cLiveMsg[hidden] { display:none; }
-  @media (max-height:900px) { body.tabcam #micStrip { display:none; } }
-  @media (max-height:850px) { .clive { width:min(100%,36vh); margin:0 auto; } }
+  @media (max-height:950px) { body.tabcam #micStrip { display:none; } }
+  @media (max-height:950px) { .clive { width:min(100%,30vh); margin:0 auto; } }
   @media (max-height:700px) { .clive { width:min(100%,28vh); } }
   #tabCamera { overflow:auto; user-select:none; -webkit-user-select:none; } #cJoy { display:none; } body.cjoy #cJoy { display:block; } body.cjoy .cpad button[data-cm], body.cjoy .cpad span { display:none; } body.cjoy .cpad { display:block; }
   .cpad { display:grid; grid-template-columns:repeat(3, 1fr); grid-auto-rows:52px; gap:6px; } .cpad button { font-size:20px; padding:0; }
@@ -224,6 +226,7 @@
     body #layout, body.adv #layout { grid-template-columns: 1fr 320px; grid-template-areas: "status status" "center ros" "mics mics"; }
     #ros { max-height:none; }
   }
+  body.cjoy #cHome { width:52px; height:48px; padding:0; font-size:14px; font-weight:700; } body.cjoy .cpad { text-align:center; margin:6px 0; }
 </style>
 </head>
 <body class="watch">
@@ -316,8 +319,7 @@
         <button data-cm="-1,0">&#9664;</button><button id="cHome">Home</button><button data-cm="1,0">&#9654;</button>
         <span></span><button data-cm="0,-1">&#9660;</button><span></span>
       </div>
-      <div class="crow"><span class="muted" style="font-size:12px">lens</span><button data-cz="1" title="Tele: zoom in" aria-label="Lens tele (zoom in)" style="font-weight:700;font-size:16px">T</button><button data-cz="-1" title="Wide: zoom out" aria-label="Lens wide (zoom out)" style="font-weight:700;font-size:16px">W</button></div>
-      <div class="crow"><button data-cf="-1">Focus near</button><button data-cf="1">Focus far</button><button id="cAf">Auto</button></div>
+      <div class="keys"><button data-cz="1" title="Tele: zoom in" aria-label="Lens tele (zoom in)">T</button><button data-cf="1" title="Focus far" aria-label="Focus far">F</button><button id="cAf" title="Auto focus" aria-label="Auto focus" style="touch-action:manipulation;font-size:14px">AF</button><button data-cz="-1" title="Wide: zoom out" aria-label="Lens wide (zoom out)">W</button><button data-cf="-1" title="Focus near" aria-label="Focus near">N</button><span></span><span class="kc">lens</span><span class="kc">focus</span><span class="kc">auto</span></div>
       <div class="crow"><span class="muted" style="font-size:12px">Speed</span><input id="cSpeed" type="range" min="1" max="12" value="6" style="flex:1"></div>
       <div class="crow" style="justify-content:space-between"><span class="muted" style="font-size:12px">Presets</span><span class="pmode" id="cPm" role="group" aria-label="Preset action"><button data-pm="recall" class="on" aria-pressed="true">Recall</button><button data-pm="edit">Rename</button><button data-pm="save">Save</button><button data-pm="delete">Delete</button></span><input type="checkbox" id="cEdit" hidden><input type="checkbox" id="cDel" hidden><input type="checkbox" id="cSave" hidden></div>
       <div id="cPresets"></div>

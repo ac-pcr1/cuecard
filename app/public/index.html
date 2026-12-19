@@ -121,9 +121,12 @@
   body.watch #steps li { cursor:default; }
 
   /* editor */
-  #editor { display:none; position:fixed; inset:0; background:#000c; z-index:10; padding:12px; overflow:auto; }
+  #editor { display:none; position:fixed; inset:0; background:#000c; z-index:10; padding:12px; overflow:hidden; }
   #editor.open { display:block; }
-  #editor .box { max-width:980px; margin:0 auto; background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:12px; }
+  /* the box is as tall as the screen at most: the steps scroll, the header and Save/Cancel stay put */
+  #editor .box { max-width:980px; margin:0 auto; max-height:100%; display:flex; flex-direction:column; background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:12px; }
+  #editor .edScroll { flex:1 1 auto; min-height:0; overflow:auto; margin:6px 0; }
+  #editor .edFoot { flex:none; display:flex; gap:8px; justify-content:flex-end; padding-top:8px; border-top:1px solid var(--line); }
   #editor table { width:100%; border-collapse:collapse; }
   #editor td { padding:4px; vertical-align:top; }
   #editor tr.step { border-top:1px solid var(--line); }
@@ -215,12 +218,14 @@
     <select id="tplSel" style="width:auto"></select><button id="tplLoad">Start from template</button>
   </div>
   <label class="muted" style="font-size:12px">Show name <input id="edName"></label>
+  <div class="edScroll">
   <table><tbody id="edRows"></tbody></table>
   <p><button id="edAdd">+ Add step</button></p>
   <p class="muted" style="font-size:12px">Companion presses: page/row/column, comma separated (e.g. 1/0/1, 1/0/2). Needs: outputs that should be live during the step.<br>
     Presenters: saved on the Console page; loaded onto that mic when the step starts.<br>
     Mixer cues, one per line: <code>pad 2 3</code> · <code>stop pads</code> · <code>snapshot Panel</code> · <code>mute mic2</code> / <code>unmute player1</code> · <code>fx reverb on</code> · <code>player play</code> · <code>rec start</code> · <code>set i.0.mix -10</code></p>
-  <div style="display:flex; gap:8px; justify-content:flex-end"><button id="edCancel">Cancel</button><button id="edSave" style="background:var(--ok); border-color:var(--ok); color:#fff">Save</button></div>
+  </div>
+  <div class="edFoot"><button id="edCancel">Cancel</button><button id="edSave" style="background:var(--ok); border-color:var(--ok); color:#fff">Save</button></div>
 </div></div>
 <div id="micCheck" class="overlay"><div class="box" id="mcBox">
   <div class="head" style="border:0; padding:0 0 8px"><h2>Mic check</h2><span class="muted" id="mcHint" style="font-size:13px"></span></div>

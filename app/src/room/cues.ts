@@ -7,6 +7,7 @@
  *   fx reverb on | fx voice off    reverb, delay, phone, voice
  *   player play | pause | stop | next | prev
  *   rec start | pause | stop
+ *   cam preset 3 | cam home        camera preset / home position
  *   set i.0.comp.thresh -18        any key the guard allows
  * Everything still goes through the write guard.
  */
@@ -18,6 +19,8 @@ export type Cue =
   | { kind: 'snapshot'; name: string }
   | { kind: 'set'; key: string; value: number | string }
   | { kind: 'cmd'; cmd: string }
+  | { kind: 'cam'; action: 'preset'; n: number }
+  | { kind: 'cam'; action: 'home' }
 
 const CH: Record<string, string> = {
   mic1: 'i.0', mic2: 'i.1', mic3: 'i.2', mic4: 'i.3', player1: 'p.0', player2: 'p.1', player3: 'p.2', samples: 's', main: 'm',
@@ -50,6 +53,14 @@ export function parseCue(line: string): Cue | string {
       return { kind: 'set', key: `fx.${FX[w1]}.enabled`, value: w2 === 'on' ? 1 : 0 }
     }
     case 'player': return PLAYER[w1] ? { kind: 'cmd', cmd: PLAYER[w1] } : 'player needs play, pause, stop, next or prev'
+    case 'cam': {
+      if (w1 === 'home') return { kind: 'cam', action: 'home' }
+      if (w1 === 'preset') {
+        const n = Number(w2)
+        return Number.isInteger(n) && n >= 1 && n <= 255 && /^\d+$/.test(w2) ? { kind: 'cam', action: 'preset', n } : 'cam preset needs a preset number, e.g. "cam preset 3"'
+      }
+      return 'cam needs "preset N" or "home"'
+    }
     case 'rec': return REC[w1] ? { kind: 'cmd', cmd: REC[w1] } : 'rec needs start, pause or stop'
     case 'set': {
       const key = t.split(' ')[1] ?? ''
@@ -70,6 +81,7 @@ export function describeCue(c: Cue): string {
     case 'snapshot': return `Snapshot ${c.name}`
     case 'set': return `${c.key} = ${c.value}`
     case 'cmd': return c.cmd
+    case 'cam': return c.action === 'home' ? 'Camera home' : `Camera preset ${c.n}`
   }
 }
 
@@ -93,5 +105,6 @@ export async function runCue(c: Cue, t: CueTarget, wait = (ms: number) => new Pr
     case 'snapshot': return t.command('SNAP_LOAD', { name: c.name })
     case 'set': return t.set(c.key, c.value)
     case 'cmd': return t.command(c.cmd)
+    case 'cam': return { ok: false, reason: 'camera cues run through the room, not the mixer' }
   }
 }

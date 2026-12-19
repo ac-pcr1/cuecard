@@ -147,3 +147,30 @@ test('camera config defaults and CAMERA_DRY_RUN=0', () => {
   assert.equal(createDriver({ ...c.camera, host: '127.0.0.1', driver: 'nope' }, () => {}), null)
   assert.ok(createDriver({ ...c.camera, host: '127.0.0.1' }, () => {}))
 })
+
+import { parseCue, describeCue } from '../src/room/cues.js'
+
+test('cam cues parse and describe', () => {
+  assert.deepEqual(parseCue('cam preset 3'), { kind: 'cam', action: 'preset', n: 3 })
+  assert.deepEqual(parseCue('cam home'), { kind: 'cam', action: 'home' })
+  for (const bad of ['cam preset 0', 'cam preset x', 'cam preset', 'cam fly']) assert.equal(typeof parseCue(bad), 'string', bad)
+  assert.equal(describeCue({ kind: 'cam', action: 'preset', n: 3 }), 'Camera preset 3')
+})
+
+import { mkdirSync } from 'node:fs'
+import { App } from '../src/app.js'
+import { Room } from '../src/room/room.js'
+import { DEFAULT_ROOM } from '../src/room/config.js'
+
+test('a cam cue goes to the camera even when the mixer is not connected', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'camroom-'))
+  mkdirSync(join(dir, 'shows'))
+  const app = new App({ host: '', port: 80, dryRun: true, profilesDir: join(process.cwd(), 'profiles') })
+  const room = new Room(app, { ...DEFAULT_ROOM }, join(process.cwd(), 'profiles'), join(dir, 'shows'), () => {})
+  try {
+    room.show.setShow({ name: 'C', steps: [{ id: 'a', title: 'A', cues: ['cam preset 2'] }] })
+    const r = await room.show.goTo(0)
+    assert.equal(r.fired?.[0].ok, false)
+    assert.equal(r.fired?.[0].reason, 'camera not configured')
+  } finally { room.stop(); app.stop() }
+})

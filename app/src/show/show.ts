@@ -45,6 +45,8 @@ export interface ShowDeps {
   loadPresenter(name: string, ch: string): { ok: boolean; reason?: string }
   runCue(cue: Cue): Promise<{ ok: boolean; reason?: string }>
   companionConfigured(): boolean
+  cameraStatus(): string
+  cameraPresets(): number
   setScene(name: string): Promise<{ ok: boolean; reason?: string }>
   loadProfile(name: string): Promise<{ ok: boolean; reason?: string }>
   press(p: CompanionPress): Promise<{ ok: boolean; reason?: string }>
@@ -138,6 +140,10 @@ export class ShowRunner extends EventEmitter<{ changed: [] }> {
     ;(step.cues ?? []).forEach((line, i) => {
       const c = parseCue(line)
       checks.push(typeof c === 'string' ? { label: `Cue ${i + 1} "${line}"`, result: 'fail', detail: c } : { label: `Cue: ${describeCue(c)}`, result: 'ok' })
+      if (typeof c !== 'string' && c.kind === 'cam') {
+        if (d.cameraStatus() !== 'connected') checks.push({ label: 'Camera', result: 'fail', detail: 'camera not connected' })
+        else if (c.action === 'preset' && c.n > d.cameraPresets()) checks.push({ label: 'Camera', result: 'fail', detail: `preset ${c.n} is beyond the camera's ${d.cameraPresets()} presets` })
+      }
     })
     if (step.companion?.length)
       checks.push(d.companionConfigured() ? { label: 'Companion', result: 'ok' } : { label: 'Companion', result: 'warn', detail: 'not set: button presses will be skipped' })

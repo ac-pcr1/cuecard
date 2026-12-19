@@ -12,6 +12,7 @@ import { MicCheck } from '../engine/miccheck.js'
 import { LoudnessMeter } from '../engine/loudness.js'
 import { DeviceRegistry } from './devices.js'
 import { ModeStore } from './mode.js'
+import { CameraControl, createDriver } from '../camera/camera.js'
 
 export class Room {
   readonly obs: Obs
@@ -22,6 +23,7 @@ export class Room {
   readonly micCheck = new MicCheck()
   readonly devices = new DeviceRegistry()
   readonly mode: ModeStore
+  readonly camera: CameraControl
   readonly loudness: LoudnessMeter
   cameraActive: boolean | null = null
   private poll: NodeJS.Timeout
@@ -32,6 +34,7 @@ export class Room {
     this.companion = new Companion(config.companion.url, log)
     this.presenters = new Presenters(join(showsDir, '..', 'presenters'))
     this.loudness = new LoudnessMeter(config.loudness)
+    this.camera = new CameraControl(createDriver(config.camera, log), { presets: config.camera.presets, dryRun: config.camera.dryRun, log })
     this.mode = new ModeStore(join(showsDir, '..', 'state', 'mode.json'))
     this.devices.register({
       id: 'mixer', kind: 'mixer', label: 'Mixer (Mackie DLZ Creator)', editable: true,
@@ -51,7 +54,12 @@ export class Room {
       status: () => 'connected',
       error: () => 'Not checked: Companion is only called when a step presses a button.',
     })
-    this.devices.register({ id: 'camera', kind: 'camera', label: `${config.camera.label} (camera)`, address: () => '', status: () => 'down' })
+    this.devices.register({
+      id: 'camera', kind: 'camera', label: `${config.camera.label} (camera)`, editable: true,
+      address: () => (config.camera.host ? `${config.camera.host}:${config.camera.port}` : ''),
+      status: () => (this.camera.status === 'not-configured' ? 'down' : this.camera.status),
+      dryRun: () => this.camera.dryRun,
+    })
     this.devices.register({ id: 'wireless', kind: 'wireless', label: 'Shure wireless receivers', address: () => '', status: () => 'down' })
     this.devices.register({ id: 'dante', kind: 'dante', label: 'Dante audio network', address: () => '', status: () => 'down' })
     // program level = master meter (before the master fader) + master fader
@@ -83,7 +91,10 @@ export class Room {
           const r = this.presenters.load(n, ch, (k, v) => app.manualSet(k, v))
           return app.dlz.dryRun && r.ok ? { ok: true, reason: 'dry run: logged, not sent' } : r
         },
+        cameraStatus: () => this.camera.status,
+        cameraPresets: () => config.camera.presets,
         runCue: async (c) => {
+          if (c.kind === 'cam') return c.action === 'home' ? this.camera.home() : this.camera.recall(c.n)
           if (app.dlz.status !== 'ready') return { ok: false, reason: 'mixer not connected' }
           const r = await runCue(c, target)
           return app.dlz.dryRun && r.ok ? { ok: true, reason: 'dry run: logged, not sent' } : r
@@ -109,6 +120,7 @@ export class Room {
 
   start() {
     void this.obs.connect()
+    this.camera.driver?.connect()
   }
 
   state() {
@@ -126,7 +138,7 @@ export class Room {
       presenters: this.presenters.list(),
       mics: mic.map((m) => ({ ch: m.ch, label: m.label, muted: this.app.dlz.num(`${m.ch}.mute`) === 1, handsOff: m.handsOff })),
       obs: { status: this.obs.status, program: this.obs.program, scenes: this.obs.scenes, error: this.obs.status === 'connected' ? '' : this.obs.lastError },
-      camera: { label: this.config.camera.label, active: this.cameraActive },
+      camera: { label: this.config.camera.label, active: this.cameraActive, status: this.camera.status, lastPreset: this.camera.lastPreset, dryRun: this.camera.dryRun, presets: this.config.camera.presets },
       companion: { configured: this.companion.configured },
       outputs: this.config.outputs.map((o) => ({ id: o.id, label: o.label, kind: o.kind, note: o.note, state: this.obs.outputState(o) })),
       mode: this.mode.get(),
@@ -168,6 +180,8 @@ export class Room {
   stop() {
     clearInterval(this.poll)
     clearInterval(this.checkTimer)
+    this.camera.stop()
+    this.camera.driver?.close()
     this.obs.close()
   }
 }

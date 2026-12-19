@@ -31,6 +31,8 @@ function setup(over: Partial<ShowDeps> = {}) {
     loadPresenter: (n, ch) => (calls.push(`presenter ${n} ${ch}`), { ok: true }),
     runCue: async (c) => (calls.push(`cue ${JSON.stringify(c)}`), { ok: true }),
     companionConfigured: () => true,
+    cameraStatus: () => 'connected',
+    cameraPresets: () => 16,
     setScene: async (n) => (calls.push(`scene ${n}`), { ok: true }),
     loadProfile: async (n) => (calls.push(`profile ${n}`), { ok: true }),
     press: async (p) => (calls.push(`press ${p.page}/${p.row}/${p.col}`), { ok: true }),
@@ -97,4 +99,41 @@ test('presenters and mixer cues: preflight checks them, Next fires them in order
   assert.equal(runner.preflight(runner.show.steps[2]).light, 'red')
   await runner.next()
   assert.deepEqual(calls, ['scene Presenter', 'presenter Dana i.0', 'cue {"kind":"cmd","cmd":"MEDIA_STOP"}', 'cue {"kind":"pad","bank":1,"idx":0}'])
+})
+
+function camShow(over: Partial<ShowDeps> = {}) {
+  const r = setup(over)
+  r.runner.setShow({ name: 'Cam', steps: [{ id: 'a', title: 'A', cues: ['cam preset 3'] }, { id: 'b', title: 'B', cues: ['cam preset 99'] }] })
+  return r
+}
+
+test('cam cues: preflight ok when the camera is up and the preset exists', () => {
+  const { runner } = camShow()
+  assert.equal(runner.preflight(runner.show.steps[0]).light, 'green')
+})
+
+test('cam cues: preflight red when the camera is down or not configured', () => {
+  for (const st of ['down', 'not-configured']) {
+    const { runner } = camShow({ cameraStatus: () => st })
+    const pf = runner.preflight(runner.show.steps[0])
+    assert.equal(pf.light, 'red', st)
+    assert.ok(pf.checks.some((c) => c.result === 'fail' && /camera not connected/.test(c.detail ?? '')))
+  }
+})
+
+test('cam cues: a preset beyond the camera is red, not a silent no-op', () => {
+  const { runner } = camShow()
+  const pf = runner.preflight(runner.show.steps[1])
+  assert.equal(pf.light, 'red')
+  assert.ok(pf.checks.some((c) => /16 presets/.test(c.detail ?? '')))
+})
+
+test('cam cues: fire through runCue, and not at all in rehearsal', async () => {
+  const a = camShow()
+  await a.runner.goTo(0)
+  assert.ok(a.calls.some((c) => c.includes('"kind":"cam"')))
+  const b = camShow()
+  b.runner.setRehearsal(true)
+  await b.runner.goTo(0)
+  assert.deepEqual(b.calls, [])
 })

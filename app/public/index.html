@@ -521,7 +521,7 @@ $('wlList').addEventListener('click', async (e) => {
   const b = e.target.closest('button[data-wrx]'); if (!b) return
   await post(`/api/wireless/${b.dataset.wrx}/${b.dataset.wch}/mute/${b.dataset.wm === 'true' ? 'off' : 'on'}`)
 })
-document.querySelectorAll('#modeSeg button').forEach((b) => b.onclick = () => post('/api/mode/' + b.dataset.mode))
+document.querySelectorAll('#modeSeg button').forEach((b) => b.onclick = async () => { await post('/api/mode/' + b.dataset.mode); await window.uiRefreshWording?.() })
 { let hp = null, ht = null
   const FIX = { pMixer: 'Check the mixer address on Devices, and that the mixer is on the same network.', pObs: 'Start OBS and turn on its WebSocket server (Tools menu), then check the address on Devices.', pWl: 'Open Wireless to see which receiver or battery needs attention.', pCam: 'Check the camera address on Devices. A red or grey light can also just mean it is on standby.', pZoom: 'The Zoom/Teams output is not running. Start it from its card if the show needs it.' }
   const items = () => ['pMixer', 'pObs', 'pWl', 'pCam', 'pZoom'].map($).filter((e) => !e.hidden).map((e) => ({ id: e.id, level: e.classList.contains('bad') ? 'bad' : e.classList.contains('warn') ? 'warn' : 'ok', text: e.textContent.trim() }))
@@ -628,8 +628,8 @@ function render(r) {
   $('outputs').innerHTML = [...r.outputs].sort((a, b) => inShow.has(b.id) - inShow.has(a.id)).map((o) => `<div class="out panel ${o.state === 'live' ? 'live' : ''} ${inShow.has(o.id) || o.state === 'live' ? '' : 'idle'}">
       <div class="row"><span class="dot" style="background:${o.state === 'live' ? 'var(--live)' : o.state === 'off' ? 'var(--muted)' : 'transparent'};${o.state === 'unknown' ? 'border:1px dashed var(--muted)' : ''}"></span>
       <span class="name">${esc(o.label)}</span>${outWant[o.id] ? `<span class="st" style="color:var(--warn)">${outWant[o.id].waiting ? (outWant[o.id].on ? 'STARTING…' : 'STOPPING…') : 'REQUESTED'}</span>` : `<span class="st" style="color:${o.state === 'live' ? 'var(--live)' : 'var(--muted)'}">${o.state === 'live' ? 'LIVE' : o.state === 'off' ? 'OFF' : o.kind === 'manual' ? 'MANUAL' : 'NO OBS'}</span>`}</div>
-      <div class="note" style="color:${inShow.has(o.id) && o.state === 'off' ? 'var(--warn)' : 'var(--muted)'}">${inShow.has(o.id) ? (o.state === 'live' ? 'Part of this show' : o.state === 'off' ? 'Part of this show: not live yet' + (sh.autoStart ? ' (starts with the first step that needs it)' : '') : 'Part of this show') : 'Not part of this show'}</div>
-      ${outWant[o.id] && !outWant[o.id].waiting ? `<div class="note" style="color:var(--warn)">Asked OBS to ${outWant[o.id].on ? 'start' : 'stop'} at ${esc(new Date(outWant[o.id].at).toLocaleTimeString())}. OBS accepted it but the output has not ${outWant[o.id].on ? 'gone live' : 'stopped'}. Check OBS.</div>` : ''}
+      <div class="note" style="color:${inShow.has(o.id) && o.state === 'off' ? 'var(--warn)' : 'var(--muted)'}">${inShow.has(o.id) ? (o.state === 'live' ? uiT('out.inShow') : o.state === 'off' ? uiT('out.inShow.off') + (sh.autoStart ? uiT('out.autoStart') : '') : uiT('out.inShow')) : uiT('out.notInShow')}</div>
+      ${outWant[o.id] && !outWant[o.id].waiting ? `<div class="note" style="color:var(--warn)">${esc(uiT(outWant[o.id].on ? 'out.pending.start' : 'out.pending.stop', { time: new Date(outWant[o.id].at).toLocaleTimeString() }))}</div>` : ''}
       ${o.kind === 'manual' && o.state === 'unknown' ? `<div class="note">${esc(o.note || '')}</div>` : `<div class="note">${esc(o.note || ({ virtualcam: 'OBS virtual camera', stream: 'OBS stream output', record: 'OBS recording' })[o.kind] || '')}${r.obs.simulated ? ' <b style="color:var(--warn)">(simulated OBS)</b>' : ''}</div><button class="ctl" data-out="${esc(o.id)}" data-on="${o.state === 'live' ? 0 : 1}" ${o.state === 'unknown' ? 'disabled' : ''}>${o.state === 'live' ? 'Stop' : 'Start'}</button>`}
     </div>`).join('')
 

@@ -115,5 +115,29 @@
   "op.857": {
     "simple": "they are only checked, and the step's light goes amber if one is not live. On: includes the stream, which goes live when the first step that needs it begins",
     "advanced": "checked only; step light goes amber if not live. On: stream starts with the first step that needs it"
+  },
+  "out.inShow": {
+    "simple": "Part of this show",
+    "advanced": "In show"
+  },
+  "out.notInShow": {
+    "simple": "Not part of this show",
+    "advanced": "Not in show"
+  },
+  "out.inShow.off": {
+    "simple": "Part of this show: not live yet",
+    "advanced": "In show: off"
+  },
+  "out.autoStart": {
+    "simple": " (starts with the first step that needs it)",
+    "advanced": " (auto-start)"
+  },
+  "out.pending.start": {
+    "simple": "Asked OBS to start at {time}. OBS accepted it but the output has not gone live. Check OBS.",
+    "advanced": "Start sent {time}; OBS has not reported live. Check OBS."
+  },
+  "out.pending.stop": {
+    "simple": "Asked OBS to stop at {time}. OBS accepted it but the output has not stopped. Check OBS.",
+    "advanced": "Stop sent {time}; OBS has not reported stopped. Check OBS."
   }
 }

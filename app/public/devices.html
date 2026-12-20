@@ -275,7 +275,7 @@ $('save').onclick = async () => {
 let dirty = false
 document.addEventListener('input', (e) => { if (!e.target.closest('.edit')) return; dirty = true; $('saveRes').className = 'res'; $('saveRes').style.color = '#f0c36d'; $('saveRes').textContent = 'Unsaved changes' })
 addEventListener('beforeunload', (e) => { if (dirty) e.preventDefault() })
-$('modeBtn').onclick = async () => { await post('/api/mode/' + (mode === 'advanced' ? 'simple' : 'advanced')); refresh() }
+$('modeBtn').onclick = async () => { await post('/api/mode/' + (mode === 'advanced' ? 'simple' : 'advanced')); await window.uiRefreshWording?.(); refresh() }
 new EventSource('/api/events').addEventListener('room', (e) => { const r = JSON.parse(e.data); mode = r.mode; render(r.devices) })
 refresh(); setInterval(refresh, 3000)
 

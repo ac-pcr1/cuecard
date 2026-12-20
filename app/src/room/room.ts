@@ -271,7 +271,7 @@ export class Room {
     const z = this.obs.status === 'connected' ? await this.zoomSourceName() : { name: this.config.zoomSource || 'Zoom window', found: false, inputs: [] as string[] }
     const withZoom: string[] = []
     if (z.found) for (const s of this.obs.scenes) if (await this.obs.sceneContains(s, z.name)) withZoom.push(s)
-    return { scene: vc?.showsScene ?? '', source: z.name, sourceFound: z.found, sourceIsScene: !z.found && this.obs.scenes.includes(z.name), sourceCustom: !!this.config.zoomSource, warning: this.zoomLoopWarning, scenes: this.obs.scenes, withZoom, connected: this.obs.status === 'connected' }
+    return { scene: vc?.showsScene ?? '', source: z.name, sourceFound: z.found, sourceIsScene: !z.found && this.obs.scenes.includes(z.name), sourceCustom: !!this.config.zoomSource, warning: this.zoomLoopWarning, scenes: this.obs.scenes, inputs: z.inputs, withZoom, connected: this.obs.status === 'connected' }
   }
   applyZoomFeed(scene: string, source: string) {
     const vc = this.config.outputs.find((o) => o.kind === 'virtualcam')

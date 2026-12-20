@@ -617,7 +617,7 @@ function render(r) {
       <div class="row"><span class="dot" style="background:${o.state === 'live' ? 'var(--live)' : o.state === 'off' ? 'var(--muted)' : 'transparent'};${o.state === 'unknown' ? 'border:1px dashed var(--muted)' : ''}"></span>
       <span class="name">${esc(o.label)}</span><span class="st" style="color:${o.state === 'live' ? 'var(--live)' : 'var(--muted)'}">${o.state === 'live' ? 'LIVE' : o.state === 'off' ? 'OFF' : o.kind === 'manual' ? 'MANUAL' : 'NO OBS'}</span></div>
       <div class="note" style="color:${inShow.has(o.id) && o.state === 'off' ? 'var(--warn)' : 'var(--muted)'}">${inShow.has(o.id) ? (o.state === 'live' ? 'Part of this show' : o.state === 'off' ? 'Part of this show: not live yet' + (sh.autoStart ? ' (starts with the first step that needs it)' : '') : 'Part of this show') : 'Not part of this show'}</div>
-      ${o.kind === 'manual' ? `<div class="note">${esc(o.note || '')}</div>` : `<button class="ctl" data-out="${esc(o.id)}" data-on="${o.state === 'live' ? 0 : 1}" ${o.state === 'unknown' ? 'disabled' : ''}>${o.state === 'live' ? 'Stop' : 'Start'}</button>`}
+      ${o.kind === 'manual' ? `<div class="note">${esc(o.note || '')}</div>` : `<div class="note">${esc(o.note || ({ virtualcam: 'OBS virtual camera', stream: 'OBS stream output', record: 'OBS recording' })[o.kind] || '')}</div><button class="ctl" data-out="${esc(o.id)}" data-on="${o.state === 'live' ? 0 : 1}" ${o.state === 'unknown' ? 'disabled' : ''}>${o.state === 'live' ? 'Stop' : 'Start'}</button>`}
     </div>`).join('')
 
   { const live = r.outputs.filter((o) => o.kind !== 'manual' && o.state === 'live'), last = sh.index >= sh.steps.length - 1

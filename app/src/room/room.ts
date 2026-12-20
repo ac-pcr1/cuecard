@@ -287,7 +287,7 @@ export class Room {
   async previews() {
     const next = this.show.show.steps[this.show.index + 1]
     const program = this.obs.program
-    const [p, n] = await Promise.all([this.obs.screenshot(program), next?.scene ? this.obs.screenshot(next.scene) : Promise.resolve(null)])
+    const [p, n] = await Promise.all([this.obs.screenshot(program, 960, 85), next?.scene ? this.obs.screenshot(next.scene, 640, 80) : Promise.resolve(null)])
     return { program: { scene: program, image: p }, next: { scene: next?.scene ?? '', image: n } }
   }
 

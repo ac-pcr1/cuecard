@@ -18,6 +18,7 @@
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { isSea } from 'node:sea'
+import { spawn } from 'node:child_process'
 import { dirname, join, resolve } from 'node:path'
 import { networkInterfaces } from 'node:os'
 import { App } from './app.js'
@@ -57,6 +58,13 @@ log(`mixer ${host ? `${host}:${config.dlz.port}` : 'not configured (set it on /d
 log(`${brandName(join(root, 'public'))} ${version}`)
 log(`operator page: http://localhost:${httpPort}/  (this machine: control)`)
 for (const a of httpHost === '0.0.0.0' ? lan : [httpHost]) log(`other devices: http://${a}:${httpPort}/  (${config.control.remote ? 'watch only; unlock with PIN' : 'watch only'})`)
+
+// Packaged program: open the operator page in the default browser. CUECARD_OPEN=0 turns it off (start-app-window.bat does).
+if (isSea() && process.env.CUECARD_OPEN !== '0') {
+  const url = `http://localhost:${httpPort}/`
+  const [cmd, args] = process.platform === 'win32' ? ['cmd', ['/c', 'start', '', url]] : process.platform === 'darwin' ? ['open', [url]] : ['xdg-open', [url]]
+  setTimeout(() => { try { const c = spawn(cmd, args, { detached: true, stdio: 'ignore' }); c.on('error', () => {}); c.unref() } catch { /* no browser available */ } }, 1200)
+}
 
 const shutdown = () => {
   room.stop()

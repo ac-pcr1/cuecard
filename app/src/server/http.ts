@@ -169,6 +169,16 @@ export function startHttp(app: App, room: Room, access: Access, port: number, ho
         res.writeHead(200, { 'content-type': 'image/svg+xml', 'cache-control': 'no-cache' })
         return res.end(await readFile(join(publicDir, path.slice(1))))
       }
+      if (req.method === 'GET' && path === '/manifest.webmanifest') {
+        const name = brandName(publicDir)
+        res.writeHead(200, { 'content-type': 'application/manifest+json', 'cache-control': 'no-cache' })
+        return res.end(JSON.stringify({ name, short_name: name, start_url: '/', scope: '/', display: 'standalone', background_color: '#101214', theme_color: '#101214',
+          icons: [{ src: '/icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' }, { src: '/icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' }, { src: '/logo.svg', sizes: 'any', type: 'image/svg+xml' }] }))
+      }
+      if (req.method === 'GET' && (path === '/icon-192.png' || path === '/icon-512.png')) {
+        res.writeHead(200, { 'content-type': 'image/png', 'cache-control': 'no-cache' })
+        return res.end(await readFile(join(publicDir, path.slice(1))))
+      }
       if (req.method === 'GET' && path === '/ui.js') {
         res.writeHead(200, { 'content-type': 'text/javascript; charset=utf-8', 'cache-control': 'no-store' })
         return res.end(await readFile(join(publicDir, 'ui.js')))

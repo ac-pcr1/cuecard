@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **App feel (Windows program):** the program opens the operator page in your browser when it starts (`CUECARD_OPEN=0` turns that off); `start-app-window.bat` opens it in its own borderless Edge window; and every page can be installed as an app from Edge or Chrome (menu > Install Cue Card), with an icon and taskbar entry.
+
 - **Update check:** Devices > Backup > Updates can look for a newer GitHub release once a day (off by default; "Check now" always works). The About panel shows when one is available and how to update. It never installs anything and sends nothing about the room.
 
 ## 0.7.0

@@ -290,7 +290,7 @@ export class ShowRunner extends EventEmitter<{ changed: [] }> {
       const label = o?.label ?? id
       if (!o) checks.push({ label, result: 'warn', detail: 'unknown output' })
       else if (d.outputLive(id)) checks.push({ label, result: 'ok', detail: 'active' })
-      else if (o.kind === 'manual') checks.push({ label, result: 'warn', detail: 'not monitored: check in OBS' })
+      else if (o.kind === 'manual') checks.push({ label, result: 'warn', detail: 'not monitored here' })
       else if (this.show.autoStart) checks.push({ label, result: 'ok', detail: 'will start when this step begins' })
       else checks.push({ label, result: 'warn', detail: 'not live' })
     }

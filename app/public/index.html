@@ -587,7 +587,17 @@ function render(r) {
   $('nextLt').textContent = sh.started ? 'NEXT' : 'START SHOW'
   $('backBtn').disabled = !sh.started || sh.index <= 0
   const pf = sh.preflight.next
-  $('checks').innerHTML = pf ? '<span class="muted">Next step check:</span>' + pf.checks.map((c) => `<span><span class="light ${c.result === 'ok' ? 'green' : c.result === 'warn' ? 'amber' : 'red'}" style="display:inline-block;margin:0 4px 0 0"></span>${esc(c.label)}${c.detail ? ' <span class="muted">' + esc(c.detail) + '</span>' : ''}</span>`).join('') : '<span class="muted">Last step</span>'
+  const LT = (c) => `<span class="light ${c.result === 'ok' ? 'green' : c.result === 'warn' ? 'amber' : 'red'}" style="display:inline-block;margin:0 4px 0 0"></span>`
+  if (!pf) $('checks').innerHTML = '<span class="muted">Last step</span>'
+  else if (document.body.classList.contains('adv')) {
+    // Advanced: one short line; the full list is the tooltip
+    const bad = pf.checks.filter((c) => c.result !== 'ok')
+    $('checks').title = pf.checks.map((c) => c.label + (c.detail ? ' (' + c.detail + ')' : '')).join('\n')
+    $('checks').innerHTML = '<span class="muted">Next step check:</span><span>' + (bad.length ? LT(bad.some((c) => c.result === "fail") ? { result: "fail" } : { result: "warn" }) + bad.length + ' of ' + pf.checks.length + ': ' + esc(bad.slice(0, 3).map((c) => c.label).join(', ')) + (bad.length > 3 ? '…' : '') : LT({ result: 'ok' }) + 'all ' + pf.checks.length + ' clear') + '</span>'
+  } else {
+    $('checks').title = ''
+    $('checks').innerHTML = '<span class="muted">Next step check:</span>' + pf.checks.map((c) => `<span>${LT(c)}${esc(c.label)}${c.detail ? ' <span class="muted">' + esc(c.detail) + '</span>' : ''}</span>`).join('')
+  }
 
   // what pressing Next will do
   { const nx = sh.steps[nxtI]

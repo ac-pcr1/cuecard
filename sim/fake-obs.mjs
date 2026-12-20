@@ -85,6 +85,8 @@ const handlers = {
     event('CurrentProgramSceneChanged', { sceneName: program })
     console.log(`program scene -> ${program}`)
   },
+  GetMonitorList: () => ({ monitors: [{ monitorName: 'Sim display 1', monitorIndex: 0, monitorWidth: 1920, monitorHeight: 1080, monitorPositionX: 0, monitorPositionY: 0 }, { monitorName: 'Sim display 2', monitorIndex: 1, monitorWidth: 1920, monitorHeight: 1080, monitorPositionX: 1920, monitorPositionY: 0 }] }),
+  OpenVideoMixProjector: (d) => { console.log(`projector ${d.videoMixType} on monitor ${d.monitorIndex}`) },
   GetStudioModeEnabled: () => ({ studioModeEnabled: studio }),
   SetStudioModeEnabled: (d) => { studio = !!d.studioModeEnabled; event('StudioModeStateChanged', { studioModeEnabled: studio }) },
   TriggerStudioModeTransition: () => {

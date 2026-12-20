@@ -49,6 +49,7 @@
  *   POST /api/show/template/:name   replace the current show with a template
  *   POST /api/show/saveas {name, show}  save a copy under its own name (never a template's); /api/show/saved/:slug loads one
  *   GET  /api/show/export, /api/show/export/all   download the current show / every saved show as a JSON file to archive
+ *   GET  /api/obs/monitors   POST /api/obs/projector {monitor}   list monitors / open the fullscreen program projector on one
  *   GET  /api/obs/setup   POST /api/obs/setup/fix   what OBS is missing for the show / create it (scenes, countdown source)   POST /api/obs/stream {server,key}
  *   GET  /api/backup/export     settings file (room settings, presenters, profiles, countdown look, camera presets; no passwords)
  *   POST /api/backup/check|restore   describe / restore such a file (restart needed for room settings)
@@ -210,6 +211,7 @@ export function startHttp(app: App, room: Room, access: Access, port: number, ho
       if (req.method === 'GET' && path === '/api/obs/setup') {
         try { return json(res, 200, { ok: true, ...(await room.obsSetupCheck()) }) } catch (e) { return json(res, 200, { ok: false, reason: (e as Error).message }) }
       }
+      if (req.method === 'GET' && path === '/api/obs/monitors') return json(res, 200, { ok: true, monitors: await room.obsMonitors() })
       if (req.method === 'GET' && path === '/api/obs/zoomfeed') return json(res, 200, { ok: true, ...(await room.zoomFeed()) })
       if (req.method === 'GET' && path === '/api/about') {
         const lan = Object.values(networkInterfaces()).flat().filter((i) => i && i.family === 'IPv4' && !i.internal).map((i) => i!.address)
@@ -395,6 +397,12 @@ export function startHttp(app: App, room: Room, access: Access, port: number, ho
         if (!w.ok) return json(res, 200, w)
         room.applyZoomFeed(scene, source); pushRoom()
         return json(res, 200, { ok: true, ...(await room.zoomFeed()) })
+      }
+      if (req.method === 'POST' && path === '/api/obs/projector') {
+        const b = (await body(req, 1_000)) as { monitor?: unknown }
+        const n = Number(b.monitor)
+        if (!Number.isInteger(n) || n < 0 || n > 16) return json(res, 200, { ok: false, reason: 'pick a monitor' })
+        return json(res, 200, await room.obsProjector(n))
       }
       if (req.method === 'POST' && path === '/api/obs/stream') {
         const b = (await body(req, 10_000)) as { server?: unknown; key?: unknown }

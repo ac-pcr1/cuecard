@@ -284,6 +284,25 @@ export class Obs extends EventEmitter<{ status: [ObsStatus]; changed: [] }> {
     } catch (e) { return { ok: false, reason: (e as Error).message } }
   }
 
+  /** Monitors OBS can open a projector on (index is what OpenVideoMixProjector wants). */
+  async monitors(): Promise<Array<{ index: number; name: string }>> {
+    if (this.status !== 'connected') return []
+    try {
+      const l = (await (this.ws as unknown as { call(r: string): Promise<{ monitors: Array<{ monitorIndex: number; monitorName: string; monitorWidth: number; monitorHeight: number }> }> }).call('GetMonitorList')).monitors
+      return l.map((m) => ({ index: m.monitorIndex, name: `${m.monitorName || 'Display ' + (m.monitorIndex + 1)} (${m.monitorWidth}x${m.monitorHeight})` }))
+    } catch { return [] }
+  }
+
+  /** Open a fullscreen projector of OBS's program output on a monitor (the room screens). */
+  async openProjector(monitorIndex: number): Promise<{ ok: boolean; reason?: string }> {
+    if (this.status !== 'connected') return { ok: false, reason: 'OBS not connected' }
+    try {
+      await (this.ws as unknown as { call(r: string, d: object): Promise<unknown> }).call('OpenVideoMixProjector', { videoMixType: 'OBS_WEBSOCKET_VIDEO_MIX_TYPE_PROGRAM', monitorIndex })
+      this.log(`obs: program projector opened on monitor ${monitorIndex}`)
+      return { ok: true }
+    } catch (e) { return { ok: false, reason: (e as Error).message } }
+  }
+
   async sourceActive(sourceName: string): Promise<boolean | null> {
     if (this.status !== 'connected') return null
     try {

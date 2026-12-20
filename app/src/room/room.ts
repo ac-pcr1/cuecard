@@ -283,6 +283,8 @@ export class Room {
   }
   obsSetupCheck() { return this.obs.setupCheck(this.neededScenes(), this.config.camera.obsSource || 'Camera', 'Countdown') }
   obsSetupFix(baseUrl: string) { return this.obs.setupFix(this.neededScenes(), 'Countdown', baseUrl.replace(/\/$/, '') + '/countdown', 'Holding') }
+  obsMonitors() { return this.obs.monitors() }
+  obsProjector(index: number) { return this.obs.openProjector(index) }
   setStream(server: string, key: string) { return this.obs.setStreamCustom(server, key) }
 
   /** Program (what's on now) and the next step's scene, as small screenshots. */

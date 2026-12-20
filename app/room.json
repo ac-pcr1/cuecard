@@ -6,7 +6,7 @@
   "outputs": [
     { "id": "zoom", "label": "Zoom / Teams", "kind": "virtualcam" },
     { "id": "screens", "label": "NDI", "kind": "manual", "note": "OBS NDI output (DistroAV)" },
-    { "id": "public", "label": "Public stream", "kind": "stream" },
+    { "id": "public", "label": "Stream", "kind": "stream" },
     { "id": "inhouse", "label": "SRT stream", "kind": "manual", "note": "OBS SRT output" }
   ],
   "loudness": { "targetLufs": -16, "toleranceLu": 2, "offsetDb": 0, "warnAfterSec": 10 },

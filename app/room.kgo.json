@@ -36,7 +36,7 @@
     },
     {
       "id": "public",
-      "label": "Public stream",
+      "label": "Stream",
       "kind": "stream"
     },
     {

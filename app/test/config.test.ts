@@ -58,10 +58,11 @@ test('old seeded output names are shown with the short names; custom ones are le
   writeFileSync(p, JSON.stringify({ outputs: [
     { id: 'screens', label: 'Building screens (NDI)', kind: 'manual', note: 'old' },
     { id: 'inhouse', label: 'In-house platform (SRT)', kind: 'manual', note: 'old' },
+    { id: 'public', label: 'Public stream', kind: 'stream' },
     { id: 'x', label: 'My own', kind: 'manual', note: 'keep' },
   ] }))
   const o = loadRoom(p).outputs
-  assert.deepEqual(o.map((x) => x.label), ['NDI', 'SRT stream', 'My own'])
+  assert.deepEqual(o.map((x) => x.label), ['NDI', 'SRT stream', 'Stream', 'My own'])
   assert.equal(o[0].note, 'OBS NDI output (DistroAV)')
-  assert.equal(o[2].note, 'keep')
+  assert.equal(o[3].note, 'keep')
 })

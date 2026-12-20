@@ -824,7 +824,7 @@ function edRender() {
     `<label style="display:block;margin:4px 0">Viewer countdown starts on: <select id="edCdStep" style="width:auto">${draft.steps.map((st, k) => `<option value="${esc(st.id)}" ${(draft.countdownStep ? draft.countdownStep === st.id : k === 0) ? 'selected' : ''}>${k + 1}. ${esc(st.title)}</option>`).join('')}</select> <span class="muted">(its message shows on the countdown page; the last step can also carry a closing message)</span></label>` +
     outs.map((o) => `<label style="margin-right:12px"><input type="checkbox" data-showout="${esc(o.id)}" ${(draft.outputs || []).includes(o.id) ? 'checked' : ''} style="width:auto"> ${esc(o.label)}</label>`).join('') +
     `<br><label><input type="checkbox" id="edAuto" ${draft.autoStart ? 'checked' : ''} style="width:auto"> Start them automatically when a step begins (only starts, never stops; skips ones already live and manual ones)</label>` +
-    `<div class="muted" style="font-size:12px">Off: they are only checked, and the step's light goes amber if one is not live. On: includes the public stream, which goes live when the first step that needs it begins.</div>`
+    `<div class="muted" style="font-size:12px">Off: they are only checked, and the step's light goes amber if one is not live. On: includes the stream, which goes live when the first step that needs it begins.</div>`
   $('edRows').classList.toggle('hasOpen', draft.steps.some((s) => edOpen.has(s.id)))
   const last = draft.steps.length - 1
   const isCd = (st, k) => (draft.countdownStep ? draft.countdownStep === st.id : k === 0)

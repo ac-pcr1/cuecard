@@ -25,7 +25,7 @@ Open http://localhost:8080/. With no mixer address it opens on **Devices**; tap 
 3. Camera: enter the Bolin's IP on the Devices page (HTTP port 80 on the real camera; 8081 for the sim), put the camera password in `room.json` (`camera.password`) or `CAMERA_PASSWORD`, Save, restart, then try the `/camera` page in dry run before setting `CAMERA_DRY_RUN=0`. Save presets 1 = wide, 2 = host, 3 = presenter; the KGO steps recall them through each step's Camera preset setting (Edit on the operator page), right after the OBS scene. The `bolin-http` driver follows Bolin's published API (`docs/bolin-n2-api-notes.md`) but is unconfirmed on a real camera: the login hash is the first thing to check (a refusal shows as "login refused" in the log).
 3c. Wireless: put each Shure receiver's IP in `wireless.receivers` (room.json, or the Devices page for existing entries), Test, Save, restart. Watch `/wireless` in dry run first; commands are unconfirmed on real SLX-D: see `app/WIRELESS.md`.
 3b. Companion: buttons are optional; the KGO template presses none.
-4. Outputs: Zoom/Teams = OBS virtual camera; public stream = OBS stream; building screens (NDI) and in-house (SRT) stay manual until the SRT destination is known.
+4. Outputs: Zoom/Teams = OBS virtual camera; stream = OBS stream; building screens (NDI) and in-house (SRT) stay manual until the SRT destination is known.
 
 ## 4. Dante routing (recorded, not controlled by the app)
 The app has no way to change Dante routing (Dante has no open control API), so it records what you set. In Dante Controller: put each receiver channel's transmit flow on the routing grid, subscribe it on the device that feeds OBS or the mixer, and check clocking (one leader). Then list each route under `dante.routes` in room.json, e.g. `{ "from": "Receiver 1 ch 1 (Dana lav)", "to": "Dante-to-USB bridge ch 1", "note": "" }`; the Devices page shows them, so the next person can see how the room is wired. Restart to pick up changes.
@@ -67,7 +67,7 @@ Dry run stays on for mixer, camera and wireless until you set the `*_DRY_RUN=0` 
 
 ## Output lights (NDI, SRT)
 
-Zoom (virtual camera) and the public stream are read straight from OBS. The NDI and SRT plugin outputs show **NOT MONITORED** until you give the output its OBS name: add `"obsOutput": "<name>"` to that entry in `outputs` in `room.json`. The name is the one the plugin registers in OBS (check the plugin's docs or OBS's output list). The light then shows LIVE or OFF, polled every 3 seconds.
+Zoom (virtual camera) and the stream are read straight from OBS. The NDI and SRT plugin outputs show **NOT MONITORED** until you give the output its OBS name: add `"obsOutput": "<name>"` to that entry in `outputs` in `room.json`. The name is the one the plugin registers in OBS (check the plugin's docs or OBS's output list). The light then shows LIVE or OFF, polled every 3 seconds.
 
 ## Saving shows
 

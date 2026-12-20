@@ -53,8 +53,8 @@
     <div id="osList" class="muted">Checking OBS&hellip;</div>
     <div class="edit"><button id="osFix" type="button" class="ctl" hidden>Create missing</button><button id="osRe" type="button">Check again</button><span id="osRes" class="res"></span></div>
     <div id="screens" style="margin-top:12px"><b>Room screens</b> <span class="muted">(fullscreen picture of what is live, on monitors of the OBS PC)</span>
-      <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:6px"><span id="osMon" style="display:flex;gap:14px;flex-wrap:wrap"></span><button id="osIdent" type="button">Identify screens</button><button id="osMonRe" type="button">Refresh</button></div>
-      <div class="muted" style="font-size:12px">Identify puts a big number on every monitor so you can see which is which. Tick the room screens (not the control surface's display), then open them or save them as a configuration. Esc closes a projector in OBS.</div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:6px"><span id="osMon" style="display:flex;gap:14px;flex-wrap:wrap"></span><button id="osIdent" type="button">Identify screens</button><button id="osClosedAll" type="button">Mark all closed</button><button id="osMonRe" type="button">Refresh</button></div>
+      <div class="muted" style="font-size:12px">Identify puts a big number on every monitor so you can see which is which. Tick the room screens (not the control surface's display), then open them or save them as a configuration. Cue Card cannot close a projector: click that screen, press <b>Esc</b>, then press <b>Mark closed</b> so Cue Card knows. A screen marked open is skipped when you open it again, so windows do not stack.</div>
       <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:8px">
         <input id="lyName" placeholder="Configuration name (e.g. Lunchroom)" style="min-width:220px">
         <label class="muted" style="display:inline-flex;gap:6px;align-items:center">Picture <input id="lyImg" type="file" accept="image/png,image/jpeg,image/webp" style="min-width:0"></label>
@@ -247,7 +247,7 @@ let lyImage
 async function osMons() {
   const r = await fetch('/api/screens').then((x) => x.json()).catch(() => ({ monitors: [], layouts: [] }))
   let saved = []; try { saved = JSON.parse(localStorage.getItem('roomScreens') || '[]') } catch {}
-  $('osMon').innerHTML = r.monitors.length ? r.monitors.map((m) => `<label style="display:inline-flex;gap:6px;align-items:center"><input type="checkbox" data-mon="${m.index}" ${saved.includes(m.index) ? 'checked' : ''} style="width:auto"> <b>${m.index + 1}</b> ${esc(m.label)}</label>`).join('') : '<span class="muted">(OBS not connected)</span>'
+  $('osMon').innerHTML = r.monitors.length ? r.monitors.map((m) => `<label style="display:inline-flex;gap:6px;align-items:center"><input type="checkbox" data-mon="${m.index}" ${saved.includes(m.index) ? 'checked' : ''} style="width:auto"> <b>${m.index + 1}</b> ${esc(m.label)}${m.open.program || m.open.identify ? ` <span class="res ok" title="Cue Card opened a projector here. Click that screen and press Esc in OBS to close it, then press Mark closed.">&#9679; ${m.open.program ? 'showing' : ''}${m.open.program && m.open.identify ? ' + ' : ''}${m.open.identify ? 'number' : ''}</span> <button type="button" data-closed="${m.index}" style="padding:2px 8px;font-size:12px">Mark closed</button>` : ''}</label>`).join('') : '<span class="muted">(OBS not connected)</span>'
   $('lyList').innerHTML = (r.layouts || []).map((l) => `<div style="display:flex;gap:8px;align-items:center;margin:4px 0;flex-wrap:wrap">
       ${l.image ? `<img src="/screen-image/${esc(l.id)}?v=${l.rev}" alt="" style="height:36px;border-radius:4px">` : '<span style="width:64px"></span>'}
       <b>${esc(l.name)}</b> <span class="muted">${l.found}/${l.screens} screens found${l.missing.length ? ' (missing: ' + esc(l.missing.join('; ')) + ')' : ''}</span>
@@ -256,16 +256,22 @@ async function osMons() {
 const ticked = () => [...document.querySelectorAll('[data-mon]:checked')].map((c) => Number(c.dataset.mon))
 const say = (ok, t) => { const o = $('osProjRes'); o.className = 'res ' + (ok ? 'ok' : 'no'); o.textContent = t }
 $('osMonRe').onclick = osMons
+const released = async (mons) => { await fetch('/api/screens/released', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(mons ? { monitors: mons } : {}) }); osMons() }
+$('osClosedAll').onclick = () => released()
+$('osMon').onclick = (e) => { const b = e.target.closest('[data-closed]'); if (b) { e.preventDefault(); released([Number(b.dataset.closed)]) } }
+const opened = (r, n) => (r.already ? (r.opened ? 'Opened ' + r.opened + '; ' : '') + r.already + ' already open (skipped). ' : 'Opened on ' + (r.opened ?? n) + ' screen' + ((r.opened ?? n) === 1 ? '' : 's') + '. ')
 $('osIdent').onclick = () => uiBusy($('osIdent'), 'Showing', async () => {
   const r = await fetch('/api/screens/identify', { method: 'POST' }).then((x) => x.json()).catch(() => ({ ok: false, reason: 'cannot reach the app' }))
-  say(r.ok, r.ok ? 'Numbers shown on every screen (Esc closes each in OBS).' : (r.reason || 'Refused'))
+  say(r.ok, r.ok ? (r.already ? r.already + ' already showing a number. ' : 'Numbers shown on every screen. ') + 'Esc in OBS closes each.' : (r.reason || 'Refused'))
+  osMons()
 })
 $('osProj').onclick = () => uiBusy($('osProj'), 'Opening', async () => {
   const mons = ticked()
   if (!mons.length) return say(false, 'Tick at least one screen')
   localStorage.setItem('roomScreens', JSON.stringify(mons))
   const r = await fetch('/api/obs/projector', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ monitors: mons }) }).then((x) => x.json()).catch(() => ({ ok: false, reason: 'cannot reach the app' }))
-  say(r.ok, r.ok ? 'Opened on ' + mons.length + ' screen' + (mons.length > 1 ? 's' : '') + '.' : (r.reason || 'Refused'))
+  say(r.ok, r.ok ? opened(r, mons.length) : (r.reason || 'Refused'))
+  osMons()
 })
 // shrink a chosen picture to at most 1920 wide, as a jpeg or png data URL
 function readImage(file) {
@@ -294,7 +300,8 @@ $('lyList').onclick = (e) => {
   const t = e.target.closest('button'); if (!t) return
   if (t.dataset.apply) uiBusy(t, 'Applying', async () => {
     const r = await fetch('/api/screens/apply', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id: t.dataset.apply }) }).then((x) => x.json()).catch(() => ({ ok: false, reason: 'cannot reach the app' }))
-    say(r.ok, r.ok ? 'Opened on ' + r.opened + ' screen' + (r.opened === 1 ? '' : 's') + '.' : (r.reason || 'Refused'))
+    say(r.ok, r.ok ? opened(r, r.opened) : (r.reason || 'Refused'))
+    osMons()
   })
   else if (t.dataset.lyname) { $('lyName').value = t.dataset.lyname; say(true, 'Tick the screens, then Save to replace it.') }
   else if (t.dataset.del) uiBusy(t, 'Deleting', async () => { await fetch('/api/screens/layout/delete', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id: t.dataset.del }) }); osMons() })

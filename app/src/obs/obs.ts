@@ -20,6 +20,8 @@ export class Obs extends EventEmitter<{ status: [ObsStatus]; changed: [] }> {
   program = ''
   /** Studio Mode: OBS shows a preview next to program, and a transition sends preview to program. */
   studio = false
+  /** Projector windows this app has opened, per monitor. OBS can't close them or report them, so this is only what we did since OBS connected. */
+  projectors = new Map<number, { program: boolean; identify: boolean }>()
   preview = ''
   version = ''
   /** What OBS says it is (e.g. "31.0.2", platform "windows"); the simulator says "(fake)" and "sim". */
@@ -42,6 +44,7 @@ export class Obs extends EventEmitter<{ status: [ObsStatus]; changed: [] }> {
     super()
     this.ws.on('ConnectionClosed', (e) => {
       if (this.status === 'connected') this.log(`obs: disconnected (${e.message || e.code})`)
+      this.projectors.clear()
       this.setStatus('disconnected')
       this.scheduleRetry()
     })
@@ -322,20 +325,37 @@ export class Obs extends EventEmitter<{ status: [ObsStatus]; changed: [] }> {
     } catch (e) { return { ok: false, reason: (e as Error).message } }
   }
 
+  private mark(i: number, k: 'program' | 'identify', on: boolean) {
+    const p = this.projectors.get(i) ?? { program: false, identify: false }
+    p[k] = on
+    if (p.program || p.identify) this.projectors.set(i, p); else this.projectors.delete(i)
+    this.emit('changed')
+  }
+
+  /** The operator closed projectors in OBS (Esc): forget them. No monitors given means all. */
+  markReleased(monitors?: number[]) {
+    if (monitors) for (const i of monitors) this.projectors.delete(i); else this.projectors.clear()
+    this.emit('changed')
+  }
+
   /** Fullscreen projector of one OBS source (or scene) on a monitor. */
-  async openSourceProjector(sourceName: string, monitorIndex: number): Promise<{ ok: boolean; reason?: string }> {
+  async openSourceProjector(sourceName: string, monitorIndex: number): Promise<{ ok: boolean; reason?: string; already?: boolean }> {
     if (this.status !== 'connected') return { ok: false, reason: 'OBS not connected' }
+    if (this.projectors.get(monitorIndex)?.identify) return { ok: true, already: true }
     try {
       await (this.ws as unknown as { call(r: string, d: object): Promise<unknown> }).call('OpenSourceProjector', { sourceName, monitorIndex })
+      this.mark(monitorIndex, 'identify', true)
       return { ok: true }
     } catch (e) { return { ok: false, reason: (e as Error).message } }
   }
 
   /** Open a fullscreen projector of OBS's program output on a monitor (the room screens). */
-  async openProjector(monitorIndex: number): Promise<{ ok: boolean; reason?: string }> {
+  async openProjector(monitorIndex: number): Promise<{ ok: boolean; reason?: string; already?: boolean }> {
     if (this.status !== 'connected') return { ok: false, reason: 'OBS not connected' }
+    if (this.projectors.get(monitorIndex)?.program) return { ok: true, already: true }
     try {
       await (this.ws as unknown as { call(r: string, d: object): Promise<unknown> }).call('OpenVideoMixProjector', { videoMixType: 'OBS_WEBSOCKET_VIDEO_MIX_TYPE_PROGRAM', monitorIndex })
+      this.mark(monitorIndex, 'program', true)
       this.log(`obs: program projector opened on monitor ${monitorIndex}`)
       return { ok: true }
     } catch (e) { return { ok: false, reason: (e as Error).message } }

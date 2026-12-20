@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **Projector tracking:** Cue Card remembers which screens it opened a projector on, shows them as open, skips ones already open (no stacked windows) and has Mark closed / Mark all closed to use after you press Esc in OBS (OBS offers no way to close a projector remotely).
 - **Saved display layouts:** on Devices > OBS setup > Room screens, name a set of room screens and save it with an optional picture. Monitors are remembered by a fingerprint (name, size, position), so a layout still finds its screens if Windows renumbers them, and says which are missing. Apply opens the program projector on each found screen and loads the picture into an OBS scene called **Room screens** (use it as a step's scene for an idle picture). **Identify screens** puts a big number on every monitor.
 - **Room screens:** Devices > OBS setup lists the OBS PC's monitors and opens a fullscreen program projector on every screen you tick, with one button.
 - **Preview first (OBS Studio Mode):** a show's Next now stages the following scene in OBS preview and takes it to program with OBS's transition, so the operator can check the next page before it goes live. On by default; untick "Preview first" in the show editor for straight cuts. SAFE still cuts straight to program. The simulator supports Studio Mode.

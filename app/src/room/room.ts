@@ -291,7 +291,7 @@ export class Room {
     const monitors = await this.obs.monitors()
     return {
       connected: this.obs.status === 'connected',
-      monitors,
+      monitors: monitors.map((m) => ({ ...m, open: this.obs.projectors.get(m.index) ?? { program: false, identify: false } })),
       layouts: this.screens.layouts.map((l) => { const m = matchScreens(l.screens, monitors); return { id: l.id, name: l.name, image: l.image, rev: l.rev, screens: l.screens.length, found: m.indices.length, missing: m.missing.map(describeFp) } }),
     }
   }
@@ -305,8 +305,9 @@ export class Room {
     const r = await this.obs.ensureRoomScene(null, inputs)
     if (!r.ok) return r
     const failed: string[] = []
-    for (const m of monitors) { const p = await this.obs.openSourceProjector(`Identify ${m.index + 1}`, m.index); if (!p.ok) failed.push(`screen ${m.index + 1}: ${p.reason}`) }
-    return failed.length ? { ok: false, reason: failed.join('; ') } : { ok: true }
+    let already = 0
+    for (const m of monitors) { const p = await this.obs.openSourceProjector(`Identify ${m.index + 1}`, m.index); if (!p.ok) failed.push(`screen ${m.index + 1}: ${p.reason}`); else if (p.already) already++ }
+    return failed.length ? { ok: false, reason: failed.join('; ') } : { ok: true, already }
   }
 
   async saveScreenLayout(name: unknown, monitorIdx: number[], image?: string | null) {
@@ -328,11 +329,13 @@ export class Room {
       const r = await this.obs.ensureRoomScene(`${baseUrl.replace(/\/$/, '')}/screen-show/${l.id}?v=${l.rev}`, [])
       if (!r.ok) notes.push(`picture: ${r.reason}`)
     }
-    for (const i of m.indices) { const r = await this.obs.openProjector(i); if (!r.ok) notes.push(`screen ${i + 1}: ${r.reason}`) }
+    let already = 0
+    for (const i of m.indices) { const r = await this.obs.openProjector(i); if (!r.ok) notes.push(`screen ${i + 1}: ${r.reason}`); else if (r.already) already++ }
     const missing = m.missing.map(describeFp)
-    return { ok: !notes.length && !missing.length, opened: m.indices.length, missing, reason: [...notes, ...(missing.length ? [`not found: ${missing.join('; ')}`] : [])].join('; ') || undefined }
+    return { ok: !notes.length && !missing.length, opened: m.indices.length - already, already, missing, reason: [...notes, ...(missing.length ? [`not found: ${missing.join('; ')}`] : [])].join('; ') || undefined }
   }
   obsProjector(index: number) { return this.obs.openProjector(index) }
+  screensReleased(monitors?: number[]) { this.obs.markReleased(monitors) }
   setStream(server: string, key: string) { return this.obs.setStreamCustom(server, key) }
 
   /** Program (what's on now) and the next step's scene, as small screenshots. */

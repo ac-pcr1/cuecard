@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Back button restyled as an outlined blue button to match Next and SAFE.
+
 - Header health badge is now a compact ⚠ count (or OK); in test mode (mixer dry run or simulated OBS) problems show amber instead of red.
 
 - Operator page header: a Devices link with a status dot (red when the mixer or OBS is unreachable).

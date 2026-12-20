@@ -179,7 +179,8 @@
   #next { grid-area:next; display:flex; gap:8px; }
   #nextBtn { flex:1; font-size:22px; font-weight:700; text-align:left; display:flex; align-items:center; gap:12px; background:#1e3a8a; border-color:var(--accent); padding:0 18px; }
   #nextBtn .lt { font-size:13px; font-weight:600; opacity:.75; }
-  #backBtn { width:90px; }
+  #backBtn { width:130px; white-space:nowrap; background:transparent; border:2px solid var(--accent); color:#9db8ff; font-size:20px; font-weight:800; letter-spacing:.04em; }
+  #backBtn:disabled { opacity:.35; }
   #safeBtn { grid-area:safe; background:transparent; border:2px solid var(--bad); color:#ff8a84; font-size:20px; font-weight:800; letter-spacing:.06em; margin-left:14px; }
   #safeBtn.arm { background:var(--bad); color:#fff; animation:blink .5s infinite alternate; }
   @keyframes blink { to { filter:brightness(1.4); } }
@@ -370,7 +371,7 @@
   </aside>
 
   <div id="next">
-    <button id="backBtn" title="Back (Ctrl+Shift+Space)" class="ctl">◀ Back</button>
+    <button id="backBtn" title="Back (Ctrl+Shift+Space)" class="ctl">◀ BACK</button>
     <button id="nextBtn" title="Next (Ctrl+Space)"><span class="light" id="nextLight"></span><span><span class="lt" id="nextLt">NEXT</span><br><span id="nextTitle">-</span></span></button>
   </div>
   <button id="safeBtn" title="Mutes the mics and switches to the safe scene">SAFE</button>

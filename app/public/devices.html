@@ -81,6 +81,7 @@
       <div class="edit" style="margin-top:10px"><label class="muted">Scene that Zoom / Teams sees <select id="zfScene"></select></label><button id="zfSave" type="button" class="ctl">Save</button><span id="zfRes" class="res"></span></div>
       <div class="muted" style="font-size:12px;margin-top:4px">In OBS, make the Virtual Camera send this scene (Start Virtual Camera &rarr; Output Type). Scenes that contain the Zoom window are marked and can&rsquo;t be chosen.</div>
       <div id="zfSrc" class="muted" style="margin-top:6px"></div>
+      <div id="zfCap" class="edit" hidden></div>
       <details style="margin-top:4px"><summary class="muted" style="cursor:pointer;font-size:12px">Zoom window source name</summary>
         <div class="edit"><input id="zfSrcIn" placeholder="auto" style="min-width:200px"><span class="muted" style="font-size:12px">Leave empty to find it automatically (a source named &ldquo;Zoom window&rdquo; or containing Zoom or Teams).</span></div>
       </details>
@@ -257,6 +258,9 @@ async function zfLoad() {
   else { bd.className = 'zbadge ok'; bd.textContent = 'OK' }
   $('zfSrc').innerHTML = !r.connected ? 'OBS is not connected.' : r.sourceFound ? 'Zoom window source found in OBS: <b>' + esc(r.source) + '</b>' : (r.sourceIsScene ? '&ldquo;' + esc(r.source) + '&rdquo; is a <b>scene</b> in OBS, not a <b>source</b>. Open that scene, press + under Sources, choose <b>Window Capture</b>, pick the Zoom window and name it something different, like &ldquo;Zoom capture&rdquo; (OBS does not allow a scene and a source with the same name). It is found automatically.' : 'No Zoom window source found in OBS (looked for &ldquo;' + esc(r.source) + '&rdquo;). In OBS add a <b>Window Capture</b> of the Zoom or Teams window (under Sources, +), name it with Zoom or Teams in it, then check again.')
   $('zfSrcIn').value = r.sourceCustom ? r.source : ''
+  const cap = $('zfCap'); const cs = r.sourceFound ? [] : (r.captures || [])
+  cap.hidden = !cs.length
+  cap.innerHTML = cs.length ? '<span class="muted">Found a capture source in OBS. Is this the Zoom or Teams window?</span> ' + cs.map((c) => '<button type="button" class="ctl zfUse" data-n="' + esc(c) + '">Yes, use &ldquo;' + esc(c) + '&rdquo;</button>').join(' ') : ''
   $('zfSeen').textContent = r.connected ? (r.inputs.length ? r.inputs.join(', ') : 'none') : 'OBS is not connected'
   $('zfSeenScenes').textContent = r.scenes.length ? r.scenes.join(', ') : 'none'
   const o = $('zfRes'); o.className = 'res ' + (r.warning ? 'no' : 'ok'); o.textContent = r.warning || ''
@@ -268,6 +272,11 @@ $('zfSave').onclick = () => uiBusy($('zfSave'), 'Saving', async () => {
   await new Promise((res) => setTimeout(res, 1200)); await zfLoad()
   const o = $('zfRes'); if (!o.textContent) { o.className = 'res ok'; o.textContent = 'Saved' }
 })
+$('zfCap').onclick = (e) => {
+  const b = e.target.closest('.zfUse'); if (!b) return
+  $('zfSrcIn').value = b.dataset.n; zfDirty = false
+  $('zfSave').click()
+}
 zfLoad(); setInterval(zfLoad, 8000)
 $('bkUp').onclick = () => $('bkFile').click()
 $('bkFile').onchange = async () => {

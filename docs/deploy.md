@@ -24,10 +24,10 @@ docker compose up -d --build
 Or, once a release image is published (see below), without building:
 
 ```bash
-docker pull ghcr.io/ac-pcr1/dlz-room-control:v0.6.2
+docker pull ghcr.io/ac-pcr1/qcard:v0.6.2
 ```
 
-and set `image: ghcr.io/ac-pcr1/dlz-room-control:v0.6.2` in `docker-compose.yml` instead of `build: .`, then `docker compose up -d --force-recreate`.
+and set `image: ghcr.io/ac-pcr1/qcard:v0.6.2` in `docker-compose.yml` instead of `build: .`, then `docker compose up -d --force-recreate`.
 
 `docker compose restart` does **not** pick up `.env` changes; use `up -d --force-recreate`.
 
@@ -44,7 +44,7 @@ git tag v0.6.2
 git push origin v0.6.2
 ```
 
-The **Release** workflow checks the tag matches `package.json`, runs the tests, builds the image, pushes it to `ghcr.io/<owner>/dlz-room-control` (as the version and as `latest`), and creates a GitHub release with the changelog section as notes.
+The **Release** workflow checks the tag matches `package.json`, runs the tests, builds the image, pushes it to `ghcr.io/<owner>/qcard` (as the version and as `latest`), and creates a GitHub release with the changelog section as notes.
 
 ## Setting up a new Windows machine
 

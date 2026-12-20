@@ -18,6 +18,9 @@
   .row { display:flex; gap:8px; flex-wrap:wrap; }
   #pv { width:100%; aspect-ratio:16/9; border:1px solid var(--line); border-radius:8px; background:#000; }
   input[type=file] { font-size:13px; padding:6px; } input[type=file]::file-selector-button { margin-right:8px; }
+  h2 { margin:6px 0 0; font-size:13px; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); font-weight:600; } h2 .muted { text-transform:none; letter-spacing:0; font-weight:400; font-size:12px; }
+  .sz { display:grid; grid-template-columns:70px minmax(0,1fr) 92px; gap:8px; align-items:center; min-width:0; } .sz input[type=range] { min-width:0; width:100%; }
+  .pxw { display:flex; align-items:center; gap:4px; font-size:13px; color:var(--muted); } input.px { color:var(--text); width:64px; padding:6px 6px; text-align:right; min-height:36px; }
   .muted { color:var(--muted); font-size:13px; }
   @media (max-width:760px) { main { grid-template-columns:minmax(0,1fr); } }
 </style></head><body>
@@ -26,18 +29,22 @@
   <a class="pill" href="/?operator=1">&#9664; Operator page</a><h1>Countdown look</h1></header>
 <main>
 <form id="f" onsubmit="return false">
+  <h2>Colours</h2>
   <label>Background <input type="color" name="bg"></label>
   <label>Text <input type="color" name="text"></label>
   <label>Timer colour <input type="color" name="accent"></label>
   <label>Small text <input type="color" name="muted"></label>
-  <label>Title size <input type="range" name="titleScale" min="50" max="200"></label>
-  <label>Timer size <input type="range" name="timerScale" min="50" max="200"></label>
-  <label>Message size <input type="range" name="messageScale" min="50" max="200"></label>
+  <h2>Sizes <span class="muted">(pixels on a 1920 &times; 1080 picture; it scales with the OBS canvas)</span></h2>
+  <div class="sz"><span>Title</span><input type="range" name="titleScale" min="50" max="200" data-base="115.2"><span class="pxw"><input type="number" class="px" data-for="titleScale" min="58" max="230" step="1" aria-label="Title size in pixels"> px</span></div>
+  <div class="sz"><span>Timer</span><input type="range" name="timerScale" min="50" max="200" data-base="326.4"><span class="pxw"><input type="number" class="px" data-for="timerScale" min="163" max="653" step="1" aria-label="Timer size in pixels"> px</span></div>
+  <div class="sz"><span>Message</span><input type="range" name="messageScale" min="50" max="200" data-base="69.1"><span class="pxw"><input type="number" class="px" data-for="messageScale" min="35" max="138" step="1" aria-label="Message size in pixels"> px</span></div>
+  <h2>Layout</h2>
   <label>Align <select name="align"><option value="center">Centre</option><option value="left">Left</option></select></label>
   <label>Font <select name="font"><option value="sans">Clean (sans)</option><option value="serif">Classic (serif)</option><option value="mono">Mono</option></select></label>
   <label class="chk"><input type="checkbox" name="showName"> Show the show name</label>
-  <label>Logo <input type="file" id="logoFile" accept="image/png,image/jpeg,image/svg+xml"></label>
-  <label>Logo size <input type="range" name="logoSize" min="5" max="40"></label>
+  <h2>Logo</h2>
+  <label>Picture <input type="file" id="logoFile" accept="image/png,image/jpeg,image/svg+xml"></label>
+  <div class="sz"><span>Height</span><input type="range" name="logoSize" min="5" max="40" data-base="10.8"><span class="pxw"><input type="number" class="px" data-for="logoSize" min="54" max="432" step="1" aria-label="Logo height in pixels"> px</span></div>
   <div class="row"><button type="button" id="noLogo">Remove logo</button><button type="button" id="reset">Reset to default</button></div>
   <div class="row"><button type="button" class="pri" id="save">Save</button><span id="msg" class="muted"></span></div>
 </form>
@@ -48,7 +55,19 @@
 const $ = (id) => document.getElementById(id), f = $('f')
 let st = null
 const fields = () => [...f.querySelectorAll('[name]')]
-function fill(s) { st = s; for (const el of fields()) { const v = s[el.name]; if (el.type === 'checkbox') el.checked = !!v; else el.value = v } }
+const px = (el) => Math.round(Number(el.dataset.base) * Number(el.value) / (el.name === 'logoSize' ? 1 : 100))
+function syncPx() { for (const n of f.querySelectorAll('input.px')) { const r = f.querySelector('[name="' + n.dataset.for + '"]'); if (document.activeElement !== n) n.value = px(r) } }
+function fill(s) { st = s; for (const el of fields()) { const v = s[el.name]; if (el.type === 'checkbox') el.checked = !!v; else el.value = v } syncPx() }
+f.addEventListener('input', (e) => {
+  const t = e.target
+  if (t.matches('input[type=range]')) syncPx()
+  else if (t.matches('input.px')) {
+    const r = f.querySelector('[name="' + t.dataset.for + '"]'), v = Number(t.value)
+    if (!Number.isFinite(v) || t.value === '') return
+    r.value = r.name === 'logoSize' ? Math.min(Number(r.max), Math.max(Number(r.min), Math.round(v / Number(r.dataset.base)))) : Math.min(Number(r.max), Math.max(Number(r.min), Math.round(v / Number(r.dataset.base) * 100)))
+  }
+})
+f.addEventListener('change', (e) => { if (e.target.matches('input.px')) syncPx() })
 function read() { const o = { ...st }; for (const el of fields()) o[el.name] = el.type === 'checkbox' ? el.checked : el.type === 'range' ? Number(el.value) : el.value; return o }
 const say = (t) => { $('msg').textContent = t; setTimeout(() => { if ($('msg').textContent === t) $('msg').textContent = '' }, 4000) }
 async function post(body) { return fetch('/api/countdown/style', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }).then((r) => r.json()).catch(() => ({ ok: false })) }

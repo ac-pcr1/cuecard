@@ -47,6 +47,11 @@
     <div class="muted" style="margin:2px 0 8px">What the show needs inside OBS. <b>Create missing</b> adds scenes and the countdown browser source. It never changes or deletes anything you already have.</div>
     <div id="osList" class="muted">Checking OBS&hellip;</div>
     <div class="edit"><button id="osFix" type="button" class="ctl" hidden>Create missing</button><button id="osRe" type="button">Check again</button><span id="osRes" class="res"></span></div>
+    <div id="zf" style="margin-top:12px">
+      <div class="name" style="font-size:15px">Zoom / Teams feed</div>
+      <div class="muted" style="margin:2px 0 6px">Which OBS scene do you send to Zoom/Teams (set in OBS: Start Virtual Camera &rarr; its output type)? If that scene contains the Zoom window, participants see themselves. Tell the app and it will warn you before the show.</div>
+      <div class="edit"><label class="muted">Scene sent <select id="zfScene"></select></label><label class="muted">Zoom window source <input id="zfSrc" placeholder="Zoom window" style="min-width:160px"></label><button id="zfSave" type="button" class="ctl">Save</button><span id="zfRes" class="res"></span></div>
+    </div>
     <details style="margin-top:10px"><summary class="muted" style="cursor:pointer">Things only you can set up (with steps)</summary>
       <ul class="muted" style="margin:6px 0 0;padding-left:18px;line-height:1.5">
         <li><b>OBS WebSocket:</b> OBS &rarr; Tools &rarr; WebSocket Server Settings &rarr; Enable (port 4455, set a password). The installer script can do this for you.</li>
@@ -202,6 +207,20 @@ $('osStream').onclick = () => uiBusy($('osStream'), 'Sending', async () => {
   if (r.ok) $('osKey').value = ''
 })
 osCheck()
+
+async function zfLoad() {
+  const r = await fetch('/api/obs/zoomfeed').then((x) => x.json()).catch(() => null); if (!r || !r.ok) return
+  const sel = $('zfScene'); sel.innerHTML = '<option value="">(not set)</option>' + r.scenes.map((s) => '<option' + (s === r.scene ? ' selected' : '') + '>' + esc(s) + '</option>').join('')
+  if (r.scene && !r.scenes.includes(r.scene)) sel.insertAdjacentHTML('beforeend', '<option selected>' + esc(r.scene) + '</option>')
+  $('zfSrc').value = r.source === 'Zoom window' ? '' : r.source
+  const o = $('zfRes'); o.className = 'res ' + (r.warning ? 'no' : 'ok'); o.textContent = r.warning || (r.scene ? 'OK: that scene does not contain the Zoom window.' : '')
+}
+$('zfSave').onclick = () => uiBusy($('zfSave'), 'Saving', async () => {
+  const r = await fetch('/api/obs/zoomfeed', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ scene: $('zfScene').value, source: $('zfSrc').value }) }).then((x) => x.json()).catch(() => ({ ok: false, reason: 'cannot reach the app' }))
+  if (!r.ok) { const o = $('zfRes'); o.className = 'res no'; o.textContent = r.reason || 'Not saved'; return }
+  await new Promise((res) => setTimeout(res, 1200)); await zfLoad()
+})
+zfLoad()
 $('bkUp').onclick = () => $('bkFile').click()
 $('bkFile').onchange = async () => {
   const f = $('bkFile').files[0]; $('bkFile').value = ''

@@ -167,6 +167,26 @@
   </ul>
 </section>
 
+<section id="zoomfeed" data-t="Zoom or Teams in the presentation">
+  <h2>When the Zoom audience is part of the presentation</h2>
+  <p>No hardware matrix switcher is needed. The routing is done in two places: the mixer (audio) and OBS (video). The rule is simple: <b>what you send to Zoom must not contain Zoom itself.</b></p>
+  <h3>Audio: a mix-minus</h3>
+  <ul>
+    <li>Zoom participants' voices go to the room speakers and into the stream, so everyone hears them.</li>
+    <li>The audio you send <b>back to Zoom</b> is everything <b>except</b> the Zoom channel: room mics, music, playback. Without this, participants hear their own voice a moment later (echo).</li>
+    <li>This is a bus or matrix output on the <b>mixer</b> that leaves the Zoom channel out, feeding the computer's Zoom input. Check your mixer's manual for its Zoom/USB return or mix-minus option. The app does not set or check this for you.</li>
+  </ul>
+  <h3>Video: send a different scene to Zoom</h3>
+  <ul>
+    <li>The stream and the room screens can show a scene that includes the Zoom gallery (for example "Presenter + Zoom").</li>
+    <li>The OBS <b>Virtual Camera</b>, which is what Zoom/Teams sees, should send a scene <b>without</b> the Zoom window, or participants see themselves in a hall of mirrors. In OBS, Start Virtual Camera has an output type (Program, Preview or a chosen scene); pick that scene there.</li>
+    <li>The app cannot change that OBS setting, but it can warn you. On <b>Devices &rarr; OBS setup &rarr; Zoom / Teams feed</b>, choose the scene you send and name the Zoom window source (default "Zoom window"). If that scene, or a scene nested in it, contains the Zoom window, the Zoom / Teams light goes amber in the Next step check ("Zoom window is in the scene sent to it") and the problem is logged.</li>
+  </ul>
+  <h3>When a real matrix is worth it</h3>
+  <p>Only with many separate sources and displays that each need a different feed, such as several rooms. One presentation with Zoom in it is covered by the mixer and OBS.</p>
+  <div class="tip">The check only works if you tell the app which scene goes to Zoom. It reads OBS's scenes; it cannot see Zoom's own audio or who is in the meeting.</div>
+</section>
+
 <section id="countdown" data-t="Viewer countdown page">
   <h2>Viewer countdown</h2>
   <p>Add the page <code>/countdown</code> as a Browser source in OBS to show viewers a countdown and a message. Choose which step it starts on in the editor ("Viewer countdown starts on"). Colours, fonts and logo are set on <b>Countdown look</b> (Pages menu, Advanced mode).</p>

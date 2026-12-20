@@ -167,6 +167,19 @@ export class Obs extends EventEmitter<{ status: [ObsStatus]; changed: [] }> {
     }
   }
 
+  /** True if the scene shows the named source, looking inside nested scenes and groups. */
+  async sceneContains(scene: string, source: string, depth = 0): Promise<boolean> {
+    if (this.status !== 'connected' || depth > 4) return false
+    try {
+      const items = (await this.ws.call('GetSceneItemList', { sceneName: scene })).sceneItems as Array<{ sourceName: string; isGroup?: boolean | null }>
+      for (const it of items) {
+        if (it.sourceName === source) return true
+        if (this.scenes.includes(it.sourceName) && await this.sceneContains(it.sourceName, source, depth + 1)) return true
+      }
+    } catch { /* scene gone or request unsupported */ }
+    return false
+  }
+
   /** What the show needs in OBS, and whether it is there. Read-only. */
   async setupCheck(needScenes: string[], cameraSource: string, countdownName: string): Promise<{ scenes: Array<{ name: string; ok: boolean }>; camera: { name: string; ok: boolean }; countdown: { name: string; ok: boolean } }> {
     if (this.status !== 'connected') throw new Error('OBS not connected')

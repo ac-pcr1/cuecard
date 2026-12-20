@@ -66,7 +66,7 @@ import type { Room } from '../room/room.js'
 import type { Access } from './access.js'
 import { consoleState } from '../dlz/console.js'
 import { testConnect } from '../room/devices.js'
-import { saveAddresses } from '../room/config.js'
+import { saveAddresses, saveZoomFeed } from '../room/config.js'
 import { brandName, brandScript } from '../brand.js'
 import type { SettingsBackup } from '../room/backup.js'
 
@@ -210,6 +210,7 @@ export function startHttp(app: App, room: Room, access: Access, port: number, ho
       if (req.method === 'GET' && path === '/api/obs/setup') {
         try { return json(res, 200, { ok: true, ...(await room.obsSetupCheck()) }) } catch (e) { return json(res, 200, { ok: false, reason: (e as Error).message }) }
       }
+      if (req.method === 'GET' && path === '/api/obs/zoomfeed') return json(res, 200, { ok: true, ...room.zoomFeed() })
       if (req.method === 'GET' && path === '/api/about') {
         const lan = Object.values(networkInterfaces()).flat().filter((i) => i && i.family === 'IPv4' && !i.internal).map((i) => i!.address)
         return json(res, 200, {
@@ -385,6 +386,15 @@ export function startHttp(app: App, room: Room, access: Access, port: number, ho
       }
       if (req.method === 'POST' && path === '/api/obs/setup/fix') {
         try { const host = String(req.headers.host || 'localhost:8080'); return json(res, 200, await room.obsSetupFix('http://' + host)) } catch (e) { return json(res, 200, { ok: false, created: [], failed: [(e as Error).message] }) }
+      }
+      if (req.method === 'POST' && path === '/api/obs/zoomfeed') {
+        if (!roomPath) return json(res, 200, { ok: false, reason: 'no room config file to save to' })
+        const b = (await body(req, 10_000)) as { scene?: unknown; source?: unknown }
+        const scene = typeof b.scene === 'string' ? b.scene.trim().slice(0, 120) : '', source = typeof b.source === 'string' ? b.source.trim().slice(0, 120) : ''
+        const w = saveZoomFeed(roomPath, { scene, source })
+        if (!w.ok) return json(res, 200, w)
+        room.applyZoomFeed(scene, source); pushRoom()
+        return json(res, 200, { ok: true, ...room.zoomFeed() })
       }
       if (req.method === 'POST' && path === '/api/obs/stream') {
         const b = (await body(req, 10_000)) as { server?: unknown; key?: unknown }

@@ -8,7 +8,7 @@ import { DEFAULT_LOUDNESS, type LoudnessConfig } from '../engine/loudness.js'
 export type ReceiverDef = { id: string; label: string; host: string; port: number; channels: number }
 export type DanteRoute = { from: string; to: string; note: string }
 export type OutputKind = 'virtualcam' | 'stream' | 'record' | 'manual'
-export type OutputDef = { id: string; label: string; kind: OutputKind; note?: string; /** OBS output name (e.g. the NDI or SRT plugin's) to watch, so a manual output can show live/off */ obsOutput?: string }
+export type OutputDef = { id: string; label: string; kind: OutputKind; note?: string; /** OBS output name (e.g. the NDI or SRT plugin's) to watch, so a manual output can show live/off */ obsOutput?: string; /** virtualcam only: the OBS scene sent to Zoom/Teams (set in OBS), used to warn if it contains the Zoom window */ showsScene?: string }
 export type CompanionPress = { page: number; row: number; col: number }
 
 export type RoomConfig = {
@@ -24,6 +24,8 @@ export type RoomConfig = {
   /** Dante routing is set in Dante Controller; this records it so the room documents itself. */
   dante: { note: string; routes: DanteRoute[] }
   outputs: OutputDef[]
+  /** OBS source name of the Zoom/Teams window capture. Default "Zoom window". */
+  zoomSource?: string
   safe: { obsScene?: string; muteMics: string[]; autoMixOff: boolean; companion: CompanionPress[] }
   /** Approximate stream loudness from the mixer's master meter (see engine/loudness.ts). */
   loudness: LoudnessConfig
@@ -147,5 +149,18 @@ export function saveAddresses(path: string, a: AddressEdit): { ok: true } | { ok
   } catch (e) {
     return { ok: false, reason: (e as Error).message }
   }
+  return { ok: true }
+}
+
+
+/** Remember which scene goes to Zoom/Teams and what the Zoom window source is called (written to room.json; the caller updates the live config). */
+export function saveZoomFeed(path: string, a: { scene: string; source: string }): { ok: true } | { ok: false; reason: string } {
+  let raw: Record<string, any> = {}
+  try { raw = JSON.parse(readFileSync(path, 'utf8')) } catch (e) { if ((e as NodeJS.ErrnoException).code !== 'ENOENT') return { ok: false, reason: `room config is not valid JSON: ${(e as Error).message}` } }
+  const vc = (raw.outputs ?? []).find((o: any) => o?.kind === 'virtualcam')
+  if (!vc) return { ok: false, reason: 'no Zoom / Teams (virtual camera) output in the room config' }
+  if (a.scene) vc.showsScene = a.scene; else delete vc.showsScene
+  if (a.source) raw.zoomSource = a.source; else delete raw.zoomSource
+  try { writeFileSync(path + '.tmp', JSON.stringify(raw, null, 2) + '\n'); renameSync(path + '.tmp', path) } catch (e) { return { ok: false, reason: (e as Error).message } }
   return { ok: true }
 }

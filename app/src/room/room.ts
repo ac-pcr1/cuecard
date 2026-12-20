@@ -34,6 +34,10 @@ export class Room {
   cameraActive: boolean | null = null
   private poll: NodeJS.Timeout
   private checkTimer: NodeJS.Timeout
+  /** Set when the scene sent to Zoom/Teams contains the Zoom window (participants would see themselves). */
+  zoomLoopWarning = ''
+  private zoomTimer: NodeJS.Timeout
+  private zoomDebounce: NodeJS.Timeout | undefined
 
   private profilesDir: string
   constructor(readonly app: App, readonly config: RoomConfig, profilesDir: string, showsDir: string, readonly log: (m: string) => void) {
@@ -104,6 +108,7 @@ export class Room {
         metersArriving: () => Date.now() - app.dlz.lastMeterAt < 3000,
         obsConnected: () => this.obs.status === 'connected',
         obsScenes: () => this.obs.scenes,
+        zoomLoop: () => this.zoomLoopWarning,
         outputLive: (id) => {
           const o = config.outputs.find((x) => x.id === id)
           return !!o && this.obs.outputState(o) === 'live'
@@ -142,6 +147,9 @@ export class Room {
     this.poll = setInterval(async () => {
       this.cameraActive = await this.obs.sourceActive(config.camera.obsSource)
     }, 2000)
+    const zl = () => void this.refreshZoomLoop()
+    this.zoomTimer = setInterval(zl, 10_000); this.zoomTimer.unref?.()
+    this.obs.on('changed', () => { clearTimeout(this.zoomDebounce); this.zoomDebounce = setTimeout(zl, 1500); this.zoomDebounce.unref?.() })
     this.checkTimer = setInterval(() => this.micCheck.tick(Date.now(), (k) => app.dlz.num(k)), 250)
   }
 
@@ -239,6 +247,23 @@ export class Room {
     const set = new Set<string>(['Holding', 'Presenter', 'Slides', 'Wide', this.config.safe.obsScene || 'Safe'])
     for (const s of this.show.show.steps) if (s.scene) set.add(s.scene)
     return [...set]
+  }
+  async refreshZoomLoop() {
+    const vc = this.config.outputs.find((o) => o.kind === 'virtualcam')
+    const scene = vc?.showsScene, src = this.config.zoomSource || 'Zoom window'
+    let w = ''
+    if (scene && this.obs.status === 'connected') {
+      if (!this.obs.scenes.includes(scene)) w = `scene "${scene}" (sent to Zoom/Teams) is not in OBS`
+      else if (await this.obs.sceneContains(scene, src)) w = `the scene sent to Zoom/Teams ("${scene}") contains the Zoom window ("${src}"): participants would see themselves`
+    }
+    if (w !== this.zoomLoopWarning) { this.zoomLoopWarning = w; if (w) this.log('warning: ' + w) }
+  }
+  zoomFeed() { const vc = this.config.outputs.find((o) => o.kind === 'virtualcam'); return { scene: vc?.showsScene ?? '', source: this.config.zoomSource || 'Zoom window', warning: this.zoomLoopWarning, scenes: this.obs.scenes } }
+  applyZoomFeed(scene: string, source: string) {
+    const vc = this.config.outputs.find((o) => o.kind === 'virtualcam')
+    if (vc) vc.showsScene = scene || undefined
+    this.config.zoomSource = source || undefined
+    void this.refreshZoomLoop()
   }
   obsSetupCheck() { return this.obs.setupCheck(this.neededScenes(), this.config.camera.obsSource || 'Camera', 'Countdown') }
   obsSetupFix(baseUrl: string) { return this.obs.setupFix(this.neededScenes(), 'Countdown', baseUrl.replace(/\/$/, '') + '/countdown', 'Holding') }

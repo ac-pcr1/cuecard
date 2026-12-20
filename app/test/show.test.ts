@@ -315,3 +315,12 @@ test('export and import: a bundle round-trips, templates are never overwritten',
   assert.deepEqual(r2.importShows(bundle).replaced, ['Keep me'])
   assert.equal(r2.importShows({ nothing: 1 }).ok, false)
 })
+
+test('warns when the scene sent to Zoom/Teams contains the Zoom window', () => {
+  const r = outShow({ name: 'S', outputs: ['zoom'], steps: [step()] }, { outputLive: () => true, zoomLoop: () => 'the scene sent to Zoom/Teams contains the Zoom window' })
+  const c = r.runner.preflight(r.runner.show.steps[0]).checks.find((x) => x.label === 'Zoom')
+  assert.equal(c?.result, 'warn')
+  assert.match(c?.detail ?? '', /see themselves/)
+  const ok = outShow({ name: 'S', outputs: ['zoom'], steps: [step()] }, { outputLive: () => true, zoomLoop: () => '' })
+  assert.equal(ok.runner.preflight(ok.runner.show.steps[0]).checks.find((x) => x.label === 'Zoom')?.result, 'ok')
+})

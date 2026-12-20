@@ -53,8 +53,8 @@
     <div id="osList" class="muted">Checking OBS&hellip;</div>
     <div class="edit"><button id="osFix" type="button" class="ctl" hidden>Create missing</button><button id="osRe" type="button">Check again</button><span id="osRes" class="res"></span></div>
     <div style="margin-top:12px"><b>Room screens</b> <span class="muted">(fullscreen picture of what is live, on a monitor of the OBS PC)</span>
-      <div class="edit"><select id="osMon" style="width:auto"></select><button id="osProj" type="button" class="ctl">Open on screen</button><button id="osMonRe" type="button">Refresh</button><span id="osProjRes" class="res"></span></div>
-      <div class="muted" style="font-size:12px">For two screens showing the same picture, mirror them on the OBS PC (or use an HDMI splitter) and open it on that display. Close the projector in OBS with Esc.</div>
+      <div class="edit"><span id="osMon"></span><button id="osProj" type="button" class="ctl">Open on ticked screens</button><button id="osMonRe" type="button">Refresh</button><span id="osProjRes" class="res"></span></div>
+      <div class="muted" style="font-size:12px">Tick the room screens (not the control surface's display). Each gets its own fullscreen projector of the program picture. Close one in OBS with Esc. Your ticks are remembered on this browser.</div>
     </div>
     <details style="margin-top:10px"><summary class="muted" style="cursor:pointer">Things only you can set up (with steps)</summary>
       <ul class="muted" style="margin:6px 0 0;padding-left:18px;line-height:1.5">
@@ -236,12 +236,17 @@ $('osStream').onclick = () => uiBusy($('osStream'), 'Sending', async () => {
 })
 async function osMons() {
   const r = await fetch('/api/obs/monitors').then((x) => x.json()).catch(() => ({ monitors: [] }))
-  $('osMon').innerHTML = r.monitors.length ? r.monitors.map((m) => `<option value="${m.index}">${esc(m.name)}</option>`).join('') : '<option value="">(OBS not connected)</option>'
+  let saved = []; try { saved = JSON.parse(localStorage.getItem('roomScreens') || '[]') } catch {}
+  $('osMon').innerHTML = r.monitors.length ? r.monitors.map((m) => `<label style="margin-right:12px"><input type="checkbox" data-mon="${m.index}" ${saved.includes(m.index) ? 'checked' : ''} style="width:auto"> ${esc(m.name)}</label>`).join('') : '<span class="muted">(OBS not connected)</span>'
 }
 $('osMonRe').onclick = osMons
 $('osProj').onclick = () => uiBusy($('osProj'), 'Opening', async () => {
-  const r = await fetch('/api/obs/projector', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ monitor: $('osMon').value }) }).then((x) => x.json()).catch(() => ({ ok: false, reason: 'cannot reach the app' }))
-  const o = $('osProjRes'); o.className = 'res ' + (r.ok ? 'ok' : 'no'); o.textContent = r.ok ? 'Opened.' : (r.reason || 'Refused')
+  const mons = [...document.querySelectorAll('[data-mon]:checked')].map((c) => Number(c.dataset.mon))
+  const o = $('osProjRes')
+  if (!mons.length) { o.className = 'res no'; o.textContent = 'Tick at least one screen'; return }
+  localStorage.setItem('roomScreens', JSON.stringify(mons))
+  const r = await fetch('/api/obs/projector', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ monitors: mons }) }).then((x) => x.json()).catch(() => ({ ok: false, reason: 'cannot reach the app' }))
+  o.className = 'res ' + (r.ok ? 'ok' : 'no'); o.textContent = r.ok ? 'Opened on ' + mons.length + ' screen' + (mons.length > 1 ? 's' : '') + '.' : (r.reason || 'Refused')
 })
 osCheck(); osMons()
 

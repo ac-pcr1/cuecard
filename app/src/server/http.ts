@@ -49,7 +49,7 @@
  *   POST /api/show/template/:name   replace the current show with a template
  *   POST /api/show/saveas {name, show}  save a copy under its own name (never a template's); /api/show/saved/:slug loads one
  *   GET  /api/show/export, /api/show/export/all   download the current show / every saved show as a JSON file to archive
- *   GET  /api/obs/monitors   POST /api/obs/projector {monitor}   list monitors / open the fullscreen program projector on one
+ *   GET  /api/obs/monitors   POST /api/obs/projector {monitors:[...]}   list monitors / open the fullscreen program projector on each
  *   GET  /api/obs/setup   POST /api/obs/setup/fix   what OBS is missing for the show / create it (scenes, countdown source)   POST /api/obs/stream {server,key}
  *   GET  /api/backup/export     settings file (room settings, presenters, profiles, countdown look, camera presets; no passwords)
  *   POST /api/backup/check|restore   describe / restore such a file (restart needed for room settings)
@@ -399,10 +399,12 @@ export function startHttp(app: App, room: Room, access: Access, port: number, ho
         return json(res, 200, { ok: true, ...(await room.zoomFeed()) })
       }
       if (req.method === 'POST' && path === '/api/obs/projector') {
-        const b = (await body(req, 1_000)) as { monitor?: unknown }
-        const n = Number(b.monitor)
-        if (!Number.isInteger(n) || n < 0 || n > 16) return json(res, 200, { ok: false, reason: 'pick a monitor' })
-        return json(res, 200, await room.obsProjector(n))
+        const b = (await body(req, 1_000)) as { monitors?: unknown }
+        const ns = Array.isArray(b.monitors) ? [...new Set(b.monitors.map(Number))] : []
+        if (!ns.length || ns.length > 8 || ns.some((n) => !Number.isInteger(n) || n < 0 || n > 16)) return json(res, 200, { ok: false, reason: 'pick at least one monitor' })
+        const failed: string[] = []
+        for (const n of ns) { const r = await room.obsProjector(n); if (!r.ok) failed.push(`monitor ${n + 1}: ${r.reason}`) }
+        return json(res, 200, failed.length ? { ok: false, reason: failed.join('; ') } : { ok: true })
       }
       if (req.method === 'POST' && path === '/api/obs/stream') {
         const b = (await body(req, 10_000)) as { server?: unknown; key?: unknown }

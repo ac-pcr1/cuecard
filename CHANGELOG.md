@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- **Room screens:** Devices > OBS setup lists the OBS PC's monitors and opens a fullscreen program projector on the one you pick.
+- **Room screens:** Devices > OBS setup lists the OBS PC's monitors and opens a fullscreen program projector on every screen you tick, with one button.
 - **Preview first (OBS Studio Mode):** a show's Next now stages the following scene in OBS preview and takes it to program with OBS's transition, so the operator can check the next page before it goes live. On by default; untick "Preview first" in the show editor for straight cuts. SAFE still cuts straight to program. The simulator supports Studio Mode.
 
 ## 0.6.2

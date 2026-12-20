@@ -13,11 +13,14 @@ export type CountdownStyle = {
   logo: string
   /** Logo height in percent of the screen height (5 to 40). */
   logoSize: number
+  /** Favourite colours for quick picking on the look page (up to 16). */
+  palette: string[]
 }
 
 export const DEFAULT_COUNTDOWN_STYLE: CountdownStyle = {
   bg: '#0b1220', text: '#ffffff', accent: '#ffffff', muted: '#8fa3bf',
   titleScale: 100, timerScale: 100, messageScale: 100, align: 'center', font: 'sans', showName: true, logo: '', logoSize: 15,
+  palette: ['#ffffff', '#000000', '#0b1220', '#8fa3bf', '#d40000', '#f5b301', '#2e9e5b', '#1e6fe0'],
 }
 
 const hex = (v: unknown, d: string) => (typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v) ? v.toLowerCase() : d)
@@ -33,6 +36,7 @@ export function cleanStyle(raw: any, base: CountdownStyle = DEFAULT_COUNTDOWN_ST
     font: r.font === 'serif' || r.font === 'mono' || r.font === 'sans' ? r.font : base.font,
     showName: typeof r.showName === 'boolean' ? r.showName : base.showName,
     logo, logoSize: num(r.logoSize, 5, 40, base.logoSize),
+    palette: Array.isArray(r.palette) ? [...new Set((r.palette as unknown[]).map((c) => hex(c, '')).filter(Boolean))].slice(0, 16) : base.palette,
   }
 }
 
@@ -46,5 +50,6 @@ export class CountdownStyleStore {
     try { mkdirSync(dirname(this.file), { recursive: true }); writeFileSync(this.file + '.tmp', JSON.stringify(this.style)); renameSync(this.file + '.tmp', this.file) } catch { /* kept in memory */ }
     return this.style
   }
-  reset(): CountdownStyle { return this.set({ ...DEFAULT_COUNTDOWN_STYLE }) }
+  /** Back to the default look; the favourite colours are kept. */
+  reset(): CountdownStyle { return this.set({ ...DEFAULT_COUNTDOWN_STYLE, palette: this.style.palette }) }
 }

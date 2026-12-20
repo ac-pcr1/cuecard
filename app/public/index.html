@@ -44,8 +44,8 @@
   @media (max-width:1000px) { #status #tod { display:none; } #status #health { min-width:0; } }
   @media (max-width:620px) { #status #tagMode { display:none; } }
   @media (max-width:420px) { #status #tagReh, #status #modeSeg { display:none; } #status #aboutBtn { width:28px; } }
-  #status .pill.bad { background:#4a1714; border-color:var(--bad); color:#ffd9d6; font-weight:700; }
-  #status .pill.warn { background:#463500; border-color:var(--warn); color:#ffe9b0; font-weight:700; }
+  #status .pill.bad { background:#4a1714; border-color:var(--bad); color:#ffd9d6; }
+  #status .pill.warn { background:#463500; border-color:var(--warn); color:#ffe9b0; }
   #pillRow { display:contents; }
   #pillRow.min .pill:not(.warn):not(.bad):not(.live) { display:none; }
   #health { cursor:pointer; color:inherit; }
@@ -252,7 +252,8 @@
   /* nothing jumps when a badge, banner or label appears or changes */
   #previews { position:relative; }
   #cdSlot { min-height:40px; }
-  #tod { min-width:7.4em; text-align:right; font-variant-numeric:tabular-nums; }
+  #tod { min-width:7.4em; text-align:right; font-variant-numeric:tabular-nums; margin-left:auto; }
+  #status #ver { min-width:3.5em; }
   @media (min-width:1100px) { #status #pTalker { flex:0 1 172px; min-width:56px; } #status #pTalker #talker { min-width:0; } }
   #pTalker { width:auto; } #pTalker #talker { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   #health { min-width:132px; } #health #healthTxt { white-space:nowrap; }

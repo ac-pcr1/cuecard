@@ -174,7 +174,7 @@ async function post(path, body) {
   let r
   try { r = await fetch(path, { method:'POST', headers:{ 'content-type':'application/json' }, body: body === undefined ? undefined : JSON.stringify(body) }) } catch { toast("Can't reach the app", 3000); return { ok: false, reason: "Can't reach the app" } }
   const j = await r.json().catch(() => ({}))
-  if (r.status === 403) toast(j.reason || 'Watch only')
+  if (r.status === 403) toast(j.reason || uiT('err.watch'))
   else if (j && j.ok === false) toast(j.reason || 'Refused')
   else if (j && j.error) toast(j.error)
   else if (j && j.dryRun) toast('Dry run: logged, not sent to the mixer', 1200)

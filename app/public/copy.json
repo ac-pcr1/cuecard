@@ -1,0 +1,13 @@
+{
+  "_about": "Wording for the app, one entry per message. simple = plain and short; advanced = the same message with the technical detail. {name} marks a value filled in at runtime. Rules are in docs/wording.md.",
+  "bar.control": { "simple": "CONTROL", "advanced": "CONTROL \u2013 {via}" },
+  "bar.control.local": { "simple": "", "advanced": "this machine" },
+  "bar.control.allowFrom": { "simple": "", "advanced": "address in control.allowFrom" },
+  "bar.control.pin": { "simple": "", "advanced": "PIN session" },
+  "bar.watch": { "simple": "WATCH ONLY \u2013 cannot make changes", "advanced": "WATCH ONLY \u2013 no PIN session, address not in control.allowFrom" },
+  "err.watch": { "simple": "Watch only \u2013 cannot make changes", "advanced": "403 watch only: no PIN session and address not in control.allowFrom" },
+  "err.watch.camera": { "simple": "Watch only \u2013 cannot make changes", "advanced": "403 watch only: camera changes need control" },
+  "err.watch.live": { "simple": "Watch only \u2013 unlock to view", "advanced": "403: the live picture needs control (unlock with the PIN)" },
+  "btn.lock": { "simple": "Lock", "advanced": "Lock" },
+  "btn.unlock": { "simple": "Unlock", "advanced": "Unlock (PIN)" }
+}

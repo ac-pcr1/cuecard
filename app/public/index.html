@@ -44,11 +44,13 @@
   @media (max-width:1000px) { #status #tod { display:none; } #status #health { min-width:0; } }
   @media (max-width:620px) { #status #tagMode { display:none; } }
   @media (max-width:420px) { #status #tagReh, #status #modeSeg { display:none; } #status #aboutBtn { width:28px; } }
-  #status .pill.bad { background:#4a1714; border-color:var(--bad); color:#ffd9d6; font-weight:700; }
-  #status .pill.warn { background:#463500; border-color:var(--warn); color:#ffe9b0; font-weight:700; }
+  #status .pill.bad { background:#4a1714; border-color:var(--bad); color:#ffd9d6; }
+  #status .pill.warn { background:#463500; border-color:var(--warn); color:#ffe9b0; }
   #pillRow { display:contents; }
   #pillRow.min .pill:not(.warn):not(.bad):not(.live) { display:none; }
-  #health { cursor:pointer; color:inherit; }
+  #status #health { cursor:pointer; background:none; border:0; padding:3px 4px; min-height:0; font-size:15px; font-weight:700; gap:4px; }
+  #status #health .dot { display:none; }
+  #status #health.ok { color:var(--ok); } #status #health.warn { color:var(--warn); } #status #health.bad { color:#ff8a84; }
   .pill { display:inline-flex; align-items:center; gap:6px; padding:3px 8px; border-radius:999px; background:var(--panel2); border:1px solid var(--line); font-size:12px; white-space:nowrap; }
   .dot { width:9px; height:9px; border-radius:50%; background:var(--muted); flex:none; }
   .ok .dot { background:var(--ok); } .warn .dot { background:var(--warn); } .bad .dot { background:var(--bad); } .live .dot { background:var(--live); box-shadow:0 0 6px var(--live); }
@@ -179,7 +181,8 @@
   #next { grid-area:next; display:flex; gap:8px; }
   #nextBtn { flex:1; font-size:22px; font-weight:700; text-align:left; display:flex; align-items:center; gap:12px; background:#1e3a8a; border-color:var(--accent); padding:0 18px; }
   #nextBtn .lt { font-size:13px; font-weight:600; opacity:.75; }
-  #backBtn { width:90px; }
+  #backBtn { width:130px; white-space:nowrap; background:transparent; border:2px solid var(--accent); color:#9db8ff; font-size:20px; font-weight:800; letter-spacing:.04em; }
+  #backBtn:disabled { opacity:.35; }
   #safeBtn { grid-area:safe; background:transparent; border:2px solid var(--bad); color:#ff8a84; font-size:20px; font-weight:800; letter-spacing:.06em; margin-left:14px; }
   #safeBtn.arm { background:var(--bad); color:#fff; animation:blink .5s infinite alternate; }
   @keyframes blink { to { filter:brightness(1.4); } }
@@ -252,10 +255,11 @@
   /* nothing jumps when a badge, banner or label appears or changes */
   #previews { position:relative; }
   #cdSlot { min-height:40px; }
-  #tod { min-width:7.4em; text-align:right; font-variant-numeric:tabular-nums; }
+  #tod { min-width:7.4em; text-align:right; font-variant-numeric:tabular-nums; margin-left:auto; }
+  #status #ver { min-width:3.5em; }
   @media (min-width:1100px) { #status #pTalker { flex:0 1 172px; min-width:56px; } #status #pTalker #talker { min-width:0; } }
   #pTalker { width:auto; } #pTalker #talker { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-  #health { min-width:132px; } #health #healthTxt { white-space:nowrap; }
+  #health #healthTxt { white-space:nowrap; }
   .mic button, .ms button { min-width:4.6em; }
   .tab, #cdBig, #inStep { font-variant-numeric:tabular-nums; }
   @media (min-width:1100px) { #tagReh[hidden] { display:inline-block !important; visibility:hidden; } }
@@ -282,6 +286,7 @@
     <span class="pill" id="pTalker"><span class="dot"></span><span id="talker">No one talking</span></span>
     <span id="tod" class="tab">--:--:--</span>
     <span id="ver" class="muted advOnly" style="font-size:10px"></span>
+    <a id="devBtn" class="pill" href="/devices" title="Devices: what is connected" style="text-decoration:none;color:inherit"><span class="dot"></span><span>Devices</span></a>
     <a id="helpBtn" class="pill" href="/help" title="Help and manual" aria-label="Help" style="font-weight:700;text-decoration:none;color:inherit;justify-content:center;min-width:34px">?</a>
     <span id="modeSeg" class="seg" title="Simple: just run the show. Advanced: adds the control pages and setup tools.">
       <button id="mSimple" data-mode="simple">Simple</button><button id="mAdv" data-mode="advanced">Advanced</button>
@@ -368,7 +373,7 @@
   </aside>
 
   <div id="next">
-    <button id="backBtn" title="Back (Ctrl+Shift+Space)" class="ctl">◀ Back</button>
+    <button id="backBtn" title="Back (Ctrl+Shift+Space)" class="ctl">◀ BACK</button>
     <button id="nextBtn" title="Next (Ctrl+Space)"><span class="light" id="nextLight"></span><span><span class="lt" id="nextLt">NEXT</span><br><span id="nextTitle">-</span></span></button>
   </div>
   <button id="safeBtn" title="Mutes the mics and switches to the safe scene">SAFE</button>
@@ -424,7 +429,7 @@ async function post(path, body) {
     return { ok: false, reason: "Can't reach the app" }
   }
   const j = await r.json().catch(() => ({}))
-  if (r.status === 403) toast(j.reason || 'Watch only')
+  if (r.status === 403) toast(j.reason || uiT('err.watch'))
   else if (j && j.ok === false) toast(j.reason || 'Refused')
   else if (j && j.error) toast(j.error)
   return j
@@ -500,10 +505,13 @@ $('cPresets').addEventListener('click', async (e) => {
 })
 async function camLiveTick() {
   if (document.hidden || $('tabCamera').hidden) return
-  const r = await fetch('/api/camera/live').then((x) => (x.status === 403 ? { error: 'Unlock to see the live picture' } : x.json())).catch(() => ({ error: 'no answer' }))
+  const r = await fetch('/api/camera/live').then((x) => (x.status === 403 ? { error: uiT('err.watch.live') } : x.json())).catch(() => ({ error: 'no answer' }))
   if (r.image) { $('cLive').src = r.image; $('cLiveMsg').hidden = true } else { $('cLiveMsg').hidden = false; $('cLiveMsg').textContent = r.error || 'no picture' }
 }
 setInterval(camLiveTick, 1000)
+{ const dv = () => { const bad = ['pMixer', 'pObs'].map($).some((e) => e.classList.contains('bad')), d = $('devBtn')
+    d.classList.toggle('bad', bad); d.classList.toggle('ok', !bad); d.title = bad ? 'Devices: mixer or OBS not reachable' : 'Devices: what is connected' }
+  setInterval(dv, 1000) }
 function renderWl(w) {
   const bars = (n) => (n === null || n === undefined ? '<span class="muted">?</span>' : `<span class="b ${n <= 1 ? 'low' : n === 2 ? 'mid' : ''}" title="${n} of 5">${'&#9646;'.repeat(n)}<span style="opacity:.25">${'&#9646;'.repeat(5 - n)}</span></span>`)
   const rx = w?.receivers ?? []
@@ -561,8 +569,10 @@ function render(r) {
   $('pZoom').hidden = !zoom
   { const ps = ['pMixer','pObs','pWl','pCam','pZoom'].map($).filter((e) => !e.hidden)
     const bad = ps.filter((e) => e.classList.contains('bad')).length, warn = ps.filter((e) => e.classList.contains('warn')).length
-    const h = $('health'); h.className = 'pill ' + (bad ? 'bad' : warn ? 'warn' : 'ok')
-    $('healthTxt').textContent = bad ? bad + ' problem' + (bad > 1 ? 's' : '') : warn ? warn + ' to check' : 'All systems OK'
+    const test = !!(r.mixer.dryRun || r.obs.simulated), n = bad + warn
+    const h = $('health'); h.className = 'pill ' + (n ? (bad && !test ? 'bad' : 'warn') : 'ok')
+    $('healthTxt').textContent = n ? '\u26A0 ' + n : '\u2713'
+    h.title = n ? (n + (n > 1 ? ' things need' : ' thing needs') + ' attention' + (test && bad ? ' (test mode: shown as a caution)' : '') + '. Tap for details.') : 'All systems OK'
     $('pillRow').classList.add('min') }
   $('tagDry').hidden = !r.mixer.dryRun
   $('tagReh').hidden = !r.show.rehearsal
@@ -1037,7 +1047,7 @@ $('tplLoad').onclick = async () => {
     </table>
     ${sec('Show')}<table style="width:100%;font-size:14px">
       ${row('Loaded', E(r.show.name))}${row('Step', r.show.started ? (r.show.index + 1) + ' of ' + r.show.steps.length + ' · ' + E(r.show.steps[r.show.index]?.title) : 'not started')}
-      ${row('Rehearsal', r.show.rehearsal ? 'on' : 'off')}${row('Mode', E(r.mode))}${row('This device', control ? 'full control' : 'watch only')}
+      ${row('Rehearsal', r.show.rehearsal ? 'on' : 'off')}${row('Mode', E(r.mode))}${row('This device', control ? 'control' : 'watch only')}
     </table>
     ${sec('This computer')}<table style="width:100%;font-size:14px">
       ${row('Running for', E(up(about.uptimeSec + Math.round((Date.now() - about.fetched) / 1000))))}${row('Runs in', about.docker ? 'Docker' : 'plain Node')}

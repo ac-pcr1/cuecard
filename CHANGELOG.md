@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- Back button restyled as an outlined blue button to match Next and SAFE.
+
+- Header health badge is now a compact ⚠ count (or OK); in test mode (mixer dry run or simulated OBS) problems show amber instead of red.
+
+- Operator page header: a Devices link with a status dot (red when the mixer or OBS is unreachable).
+
+- Wording table (`app/public/copy.json`): control/watch-only messages now come in a plain (Simple) and a technical (Advanced) form and follow the Simple/Advanced toggle. Short state labels throughout.
+
 - **Devices page tidy-up:** every tab is now a stack of cards with the same pattern (title, one-line description, controls, footer with the main action left and the status right); long explanations moved into "How this works" folds. Room screens is three steps (find and choose, open, save). In watch mode the action buttons are switched off.
 - **Signal flow tab:** two diagrams drawn from your settings and live state, Picture (sources, OBS preview and program, room screens, outputs, Zoom / Teams) and Sound (mics, music, far-end voices, mixer, room, stream, mix-minus). Node dots show what is connected or live.
 - **Backup tab:** settings backup now includes saved room-screen layouts and their pictures; a Shows card downloads and imports every saved show; **Show history** lists every show that was run, saved, edited or imported (newest first) with Restore and Download. Restoring keeps the show you replace in the history first.

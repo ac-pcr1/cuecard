@@ -272,7 +272,7 @@
     <span id="pObs" class="pill"><span class="dot"></span><span>OBS</span></span>
     <span id="pWl" class="pill" hidden><span class="dot"></span><span>Wireless</span></span>
     <span id="pCam" class="pill"><span class="dot"></span><span>Camera</span></span>
-    <span id="pZoom" class="pill"><span class="dot"></span><span>Zoom</span></span>
+    <span id="pZoom" class="pill"><span class="dot"></span><span>Zoom/Teams</span></span>
     <span id="pLoud" class="pill advOnly" title="Approximate program loudness from the mixer's master meter (no K-weighting). Tap to reset the integrated value."><span class="dot"></span><span>Loudness --</span></span>
     </span>
     <span id="tagDry" class="tag dry" hidden>MIXER DRY RUN</span>
@@ -346,7 +346,7 @@
     <div class="head"><h2>Mics</h2><button id="micChkBtn" class="ctl linkBtn advOnly" title="Guided level check, one mic at a time, before the show">Mic check…</button></div>
     <div id="micList"></div>
     <div id="autoRow" class="advOnly"><button id="autoBtn" class="ctl" style="flex:1">Turn on auto-mix</button><a href="/mix" class="muted" style="font-size:12px">detail</a></div>
-    <div class="assistRow advOnly"><button id="duckBtn" class="ctl" title="Walk-in music dips while any mic is open, comes back after">Turn on music ducking</button><button id="zoomLvBtn" class="ctl" title="Keeps the far-end guests at a steady level">Level Zoom</button></div>
+    <div class="assistRow advOnly"><button id="duckBtn" class="ctl" title="Walk-in music dips while any mic is open, comes back after">Turn on music ducking</button><button id="zoomLvBtn" class="ctl" title="Keeps the far-end guests at a steady level">Level Zoom/Teams</button></div>
       </div>
     <div id="tabCamera" class="pane" hidden>
       <div class="clive"><img id="cLive" alt=""><div id="cLiveMsg" class="muted">Live picture loads here</div></div>
@@ -557,7 +557,7 @@ function render(r) {
   $('pObs').title = r.obs.error || (r.obs.simulated ? 'Connected to the OBS simulator, not real OBS: nothing really goes out' : r.obs.version ? 'OBS ' + r.obs.version : '')
   pill('pCam', r.camera.active === true ? 'ok' : r.camera.active === false ? 'warn' : 'bad', r.camera.label + (r.camera.active === true ? ' on air' : r.camera.active === false ? ' standby' : ' ?'))
   const zoom = r.outputs.find((o) => o.id === 'zoom')
-  if (zoom) pill('pZoom', zoom.state === 'live' ? 'live' : zoom.state === 'off' ? '' : 'bad', 'Zoom ' + (zoom.state === 'live' ? 'LIVE' : zoom.state))
+  if (zoom) pill('pZoom', zoom.state === 'live' ? 'live' : zoom.state === 'off' ? '' : 'bad', 'Zoom/Teams ' + (zoom.state === 'live' ? 'LIVE' : zoom.state))
   $('pZoom').hidden = !zoom
   { const ps = ['pMixer','pObs','pWl','pCam','pZoom'].map($).filter((e) => !e.hidden)
     const bad = ps.filter((e) => e.classList.contains('bad')).length, warn = ps.filter((e) => e.classList.contains('warn')).length
@@ -642,7 +642,7 @@ function render(r) {
   // assists
   $('duckBtn').classList.toggle('on', !!r.assist?.duck); $('duckBtn').textContent = r.assist?.duck ? 'Duck music: ON (tap to stop)' : 'Turn on music ducking'
   $('duckBtn').disabled = !r.assist?.beds?.length; if (!r.assist?.beds?.length) $('duckBtn').title = 'No music channel set in the mix profile (beds)'
-  $('zoomLvBtn').classList.toggle('on', !!r.assist?.zoom); $('zoomLvBtn').textContent = r.assist?.zoom ? 'Level Zoom: ON (tap to stop)' : 'Turn on Zoom levelling'
+  $('zoomLvBtn').classList.toggle('on', !!r.assist?.zoom); $('zoomLvBtn').textContent = r.assist?.zoom ? 'Level Zoom/Teams: ON (tap to stop)' : 'Turn on Zoom/Teams levelling'
   $('zoomLvBtn').title = 'Keeps the far-end guests (channel ' + (r.assist?.zoomCh || '?') + ') at a steady level'
   // loudness
   const L = r.loudness

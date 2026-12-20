@@ -11,7 +11,7 @@ Room control for the lunchroom / event space: auto-mix for the Mackie DLZ Creato
 ## Operator page (`/`)
 
 Landscape tablet layout:
-- **Status strip**: Mixer, OBS, Camera, Zoom lights; MIXER DRY RUN and REHEARSAL tags; CONTROL or WATCH ONLY; who's talking; time of day.
+- **Status strip**: Mixer, OBS, Camera, Zoom/Teams lights; MIXER DRY RUN and REHEARSAL tags; CONTROL or WATCH ONLY; who's talking; time of day.
 - **Run of show** (left): steps with a preflight light each; current step highlighted, next one dashed. Tap a step to jump to it (asks first). **Edit** opens the editor: title, notes, OBS scene, mix profile, length, Companion presses, outputs the step needs; add, delete, reorder; start from a template (one presenter, two presenters, presenter plus Zoom guest). **Rehearse** walks the steps with nothing going out (no scene changes, profiles, Companion presses, output starts or the safe state).
 - **Middle**: Program preview and the next step's scene preview (OBS screenshots, about once a second), current step notes, what the last step fired, time in step and presenter countdown, the next step's preflight checks, and the four outputs with live/off lights and Start/Stop.
 - **Mics** (right): meters, current talker, per-mic mute, auto-mix on/off. **/mix** keeps the engineer page with faders, holds and the auto-mix log.
@@ -69,7 +69,7 @@ All six follow the same rules as everything else: only a device with control can
 - **Music ducking**: Duck music, under Auto-mix in the Mics panel (right side). The music channels (`beds` in the mix profile, Player 1 by default) dip by `duck.depthDb` while any unmuted mic or the Zoom return is talking, and come back after `duck.holdSec`. Works with auto-mix off. Auto-mix on also ducks, as before.
 - **Mic check**: the small Mic check… link in the Mics panel header opens a list of the profile's mics. Have the person talk, tap Listen, and after 6 s the mic gets a verdict: OK, Low, Hot, Clipping, Dead or Muted, read from the mic's pre-fader meter. An OK mic moves on to the next; a problem mic stays so you can fix it and listen again. For Low, Hot or Clipping it offers Set gain with a suggested preamp gain (aiming at -20 dBFS speech); nothing changes until you tap it.
 - **Stream loudness**: the Loudness pill in the status strip shows short-term loudness of the program feed, and turns amber with LOUD or QUIET once it has been more than `loudness.toleranceLu` off `loudness.targetLufs` for `loudness.warnAfterSec` seconds. Tap it to reset the integrated value. It is approximate: it's worked out from the mixer's master meter plus the master fader, without the K-weighting a real LUFS meter uses, and we don't yet know what kind of meter the DLZ sends. Use `loudness.offsetDb` to line it up with a real meter (OBS or the stream's own). It's a drift warning, not a compliance meter.
-- **Zoom leveling**: Level Zoom, next to Duck music. While the far end is talking, the app rides that channel's fader 0.5 dB at a time toward a steady level (`farEnd` in the mix profile: channel `p.1`, target -22 dBFS, at most ±10 dB from `baseDb`). It holds still while they're silent, and backs off for a minute if you move that fader. Which channel the Zoom/Teams audio comes back on depends on how the PC is wired to the DLZ; set `farEnd.ch` to match.
+- **Zoom/Teams leveling**: Level Zoom/Teams, next to Duck music. While the far end is talking, the app rides that channel's fader 0.5 dB at a time toward a steady level (`farEnd` in the mix profile: channel `p.1`, target -22 dBFS, at most ±10 dB from `baseDb`). It holds still while they're silent, and backs off for a minute if you move that fader. Which channel the Zoom/Teams audio comes back on depends on how the PC is wired to the DLZ; set `farEnd.ch` to match.
 
 ## Auto-mix: what it does
 
@@ -167,7 +167,7 @@ GETs are open to the LAN. Every POST needs control (this machine, `control.allow
 | POST | `/api/snapshot/<name>` | Recall a mixer snapshot |
 | GET | `/api/console` | Everything the console page shows |
 | POST | `/api/cmd` | `{"cmd":"PADPRSD","args":{"idx":0,"val":1}}`, `{"cmd":"MEDIA_PLAY"}` and the other commands in KEYS.md |
-| POST | `/api/assist/duck/on`, `/off`, `/api/assist/zoom/on`, `/off` | Music ducking, Zoom leveling |
+| POST | `/api/assist/duck/on`, `/off`, `/api/assist/zoom/on`, `/off` | Music ducking, Zoom/Teams leveling |
 | POST | `/api/loudness/reset` | Reset the integrated loudness |
 | POST | `/api/miccheck/start`, `/listen`, `/next`, `/goto/<n>`, `/stop`, `/apply/<ch>` | Mic check; apply sets the suggested gain |
 | POST | `/api/presenters/save`, `/api/presenters/load` | `{"name":"Dana","ch":"i.0"}` |

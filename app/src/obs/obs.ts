@@ -173,6 +173,12 @@ export class Obs extends EventEmitter<{ status: [ObsStatus]; changed: [] }> {
     try { return ((await this.ws.call('GetInputList')).inputs as Array<{ inputName: string }>).map((i) => i.inputName) } catch { return [] }
   }
 
+  /** Screen and window capture sources (the kinds a Zoom or Teams window would be). */
+  async captureNames(): Promise<string[]> {
+    if (this.status !== 'connected') return []
+    try { return ((await this.ws.call('GetInputList')).inputs as Array<{ inputName: string; inputKind: string }>).filter((i) => /window_capture|game_capture|monitor_capture|display_capture|screen_capture|xcomposite|pipewire/i.test(i.inputKind)).map((i) => i.inputName) } catch { return [] }
+  }
+
   /** True if the scene shows the named source, looking inside nested scenes and groups. */
   async sceneContains(scene: string, source: string, depth = 0): Promise<boolean> {
     if (this.status !== 'connected' || depth > 4) return false

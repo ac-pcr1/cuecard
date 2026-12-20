@@ -291,7 +291,7 @@ export class ShowRunner extends EventEmitter<{ changed: [] }> {
       const o = d.room.outputs.find((x) => x.id === id)
       const label = o?.label ?? id
       if (!o) checks.push({ label, result: 'warn', detail: 'unknown output' })
-      else if (o.kind === 'virtualcam' && d.zoomLoop?.()) checks.push({ label, result: 'warn', detail: 'Zoom window is in the scene sent to it: participants would see themselves' })
+      else if (o.kind === 'virtualcam' && d.zoomLoop?.()) checks.push({ label, result: 'warn', detail: 'Zoom/Teams window is in the scene sent to it: participants would see themselves' })
       else if (d.outputLive(id)) checks.push({ label, result: 'ok', detail: 'active' })
       else if (o.kind === 'manual') checks.push({ label, result: 'warn', detail: 'not monitored here' })
       else if (this.show.autoStart) checks.push({ label, result: 'ok', detail: 'will start when this step begins' })

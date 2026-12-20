@@ -65,7 +65,7 @@ const plugin = { 'NDI Main Output': { kind: 'ndi_output', active: false }, 'SRT 
 const sceneItems = { 'Presenter + Zoom': ['Camera', 'Zoom window'], 'Presenter': ['Camera'], 'Two-shot': ['Camera'], 'Wide': ['Camera'], 'Slides': ['Slides PC'], 'Holding': [], 'Safe': [] }
 const handlers = {
   GetSceneItemList: (d) => { if (!scenes.includes(d.sceneName)) throw 600; return { sceneItems: (sceneItems[d.sceneName] ?? []).map((sourceName, i) => ({ sourceName, sceneItemId: i + 1, isGroup: null })) } },
-  GetInputList: () => ({ inputs: inputs.map((inputName) => ({ inputName, inputKind: 'sim', unversionedInputKind: 'sim' })) }),
+  GetInputList: () => ({ inputs: inputs.map((inputName) => ({ inputName, inputKind: /Slides PC|Zoom window/.test(inputName) ? 'window_capture' : 'sim', unversionedInputKind: 'sim' })) }),
   RemoveScene: (d) => { const i = scenes.indexOf(d.sceneName); if (i < 0) throw 600; scenes.splice(i, 1); event('SceneListChanged', {}) },
   CreateScene: (d) => { if (scenes.includes(d.sceneName)) throw 601; scenes.push(d.sceneName); event('SceneListChanged', {}) },
   CreateInput: (d) => { if (inputs.includes(d.inputName)) throw 601; if (!scenes.includes(d.sceneName)) throw 600; inputs.push(d.inputName) },

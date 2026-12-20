@@ -324,3 +324,29 @@ test('warns when the scene sent to Zoom/Teams contains the Zoom window', () => {
   const ok = outShow({ name: 'S', outputs: ['zoom'], steps: [step()] }, { outputLive: () => true, zoomLoop: () => '' })
   assert.equal(ok.runner.preflight(ok.runner.show.steps[0]).checks.find((x) => x.label === 'Zoom')?.result, 'ok')
 })
+
+test('previewFirst (default): Next takes the staged scene; the following scene is staged after each step', async () => {
+  const { runner, calls } = setup({
+    stageScene: async (n: string) => (calls2.push(`stage ${n}`), { ok: true }),
+    takeScene: async (n: string) => (calls2.push(`take ${n}`), { ok: true }),
+  })
+  await runner.goTo(0)
+  assert.deepEqual(calls2.filter((c) => !c.startsWith('profile')), ['take Holding', 'stage Presenter'])
+  calls2.length = 0
+  await runner.next()
+  assert.equal(calls2[0], 'take Presenter')
+  assert.equal(calls.includes('scene Presenter'), false, 'no straight cut')
+})
+
+test('previewFirst off: straight cut, nothing staged', async () => {
+  runnerOff.show.previewFirst = false
+  await runnerOff.goTo(0)
+  assert.deepEqual(calls3, ['scene Holding', 'profile default'])
+})
+
+test('validateShow: previewFirst defaults on, off only when exactly false', () => {
+  assert.equal(validateShow({ steps: [] }).previewFirst, true)
+  assert.equal(validateShow({ previewFirst: false, steps: [] }).previewFirst, false)
+})
+const calls2: string[] = []
+const { runner: runnerOff, calls: calls3 } = setup({ stageScene: async () => ({ ok: true }), takeScene: async () => ({ ok: true }) })

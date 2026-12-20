@@ -18,6 +18,7 @@ const scenes = ['Holding', 'Presenter', 'Two-shot', 'Wide', 'Slides', 'Presenter
 const inputs = ['Camera', 'Slides PC', 'Zoom window', 'DLZ audio (NDI)']
 let program = 'Holding'
 let preview = 'Presenter'
+let studio = false
 const outputs = { stream: false, virtualcam: false, record: false }
 const startedAt = { stream: 0, virtualcam: 0, record: 0 }
 
@@ -84,7 +85,17 @@ const handlers = {
     event('CurrentProgramSceneChanged', { sceneName: program })
     console.log(`program scene -> ${program}`)
   },
-  SetCurrentPreviewScene: (d) => { if (!scenes.includes(d.sceneName)) throw 600; preview = d.sceneName },
+  GetMonitorList: () => ({ monitors: [{ monitorName: 'Sim display 1', monitorIndex: 0, monitorWidth: 1920, monitorHeight: 1080, monitorPositionX: 0, monitorPositionY: 0 }, { monitorName: 'Sim display 2', monitorIndex: 1, monitorWidth: 1920, monitorHeight: 1080, monitorPositionX: 1920, monitorPositionY: 0 }] }),
+  OpenVideoMixProjector: (d) => { console.log(`projector ${d.videoMixType} on monitor ${d.monitorIndex}`) },
+  GetStudioModeEnabled: () => ({ studioModeEnabled: studio }),
+  SetStudioModeEnabled: (d) => { studio = !!d.studioModeEnabled; event('StudioModeStateChanged', { studioModeEnabled: studio }) },
+  TriggerStudioModeTransition: () => {
+    if (!studio) throw 506
+    program = preview
+    event('CurrentProgramSceneChanged', { sceneName: program })
+    console.log(`transition -> program ${program}`)
+  },
+  SetCurrentPreviewScene: (d) => { if (!scenes.includes(d.sceneName)) throw 600; preview = d.sceneName; event('CurrentPreviewSceneChanged', { sceneName: preview }) },
   GetSourceActive: (d) => {
     if (!inputs.includes(d.sourceName) && !scenes.includes(d.sourceName)) throw 600
     const onAir = d.sourceName === 'Camera' ? /presenter|two|wide/i.test(program) : d.sourceName === program

@@ -52,6 +52,10 @@
     <div class="muted" style="margin:2px 0 8px">What the show needs inside OBS. <b>Create missing</b> adds scenes and the countdown browser source. It never changes or deletes anything you already have.</div>
     <div id="osList" class="muted">Checking OBS&hellip;</div>
     <div class="edit"><button id="osFix" type="button" class="ctl" hidden>Create missing</button><button id="osRe" type="button">Check again</button><span id="osRes" class="res"></span></div>
+    <div style="margin-top:12px"><b>Room screens</b> <span class="muted">(fullscreen picture of what is live, on a monitor of the OBS PC)</span>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:6px"><span id="osMon" style="display:flex;gap:14px;flex-wrap:wrap"></span><button id="osProj" type="button" class="ctl">Open on ticked screens</button><button id="osMonRe" type="button">Refresh</button><span id="osProjRes" class="res"></span></div>
+      <div class="muted" style="font-size:12px">Tick the room screens (not the control surface's display). Each gets its own fullscreen projector of the program picture. Close one in OBS with Esc. Your ticks are remembered on this browser.</div>
+    </div>
     <details style="margin-top:10px"><summary class="muted" style="cursor:pointer">Things only you can set up (with steps)</summary>
       <ul class="muted" style="margin:6px 0 0;padding-left:18px;line-height:1.5">
         <li><b>OBS WebSocket:</b> OBS &rarr; Tools &rarr; WebSocket Server Settings &rarr; Enable (port 4455, set a password). The installer script can do this for you.</li>
@@ -230,7 +234,21 @@ $('osStream').onclick = () => uiBusy($('osStream'), 'Sending', async () => {
   const o = $('osStreamRes'); o.className = 'res ' + (r.ok ? 'ok' : 'no'); o.textContent = r.ok ? 'OBS stream destination set.' : (r.reason || 'Refused')
   if (r.ok) $('osKey').value = ''
 })
-osCheck()
+async function osMons() {
+  const r = await fetch('/api/obs/monitors').then((x) => x.json()).catch(() => ({ monitors: [] }))
+  let saved = []; try { saved = JSON.parse(localStorage.getItem('roomScreens') || '[]') } catch {}
+  $('osMon').innerHTML = r.monitors.length ? r.monitors.map((m) => `<label style="display:inline-flex;gap:6px;align-items:center"><input type="checkbox" data-mon="${m.index}" ${saved.includes(m.index) ? 'checked' : ''} style="width:auto"> ${esc(m.name)}</label>`).join('') : '<span class="muted">(OBS not connected)</span>'
+}
+$('osMonRe').onclick = osMons
+$('osProj').onclick = () => uiBusy($('osProj'), 'Opening', async () => {
+  const mons = [...document.querySelectorAll('[data-mon]:checked')].map((c) => Number(c.dataset.mon))
+  const o = $('osProjRes')
+  if (!mons.length) { o.className = 'res no'; o.textContent = 'Tick at least one screen'; return }
+  localStorage.setItem('roomScreens', JSON.stringify(mons))
+  const r = await fetch('/api/obs/projector', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ monitors: mons }) }).then((x) => x.json()).catch(() => ({ ok: false, reason: 'cannot reach the app' }))
+  o.className = 'res ' + (r.ok ? 'ok' : 'no'); o.textContent = r.ok ? 'Opened on ' + mons.length + ' screen' + (mons.length > 1 ? 's' : '') + '.' : (r.reason || 'Refused')
+})
+osCheck(); osMons()
 
 function showTab(p) {
   if (!document.querySelector('.tabp[data-p="' + p + '"]')) p = 'devices'

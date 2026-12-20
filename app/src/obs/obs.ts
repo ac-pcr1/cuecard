@@ -305,22 +305,33 @@ export class Obs extends EventEmitter<{ status: [ObsStatus]; changed: [] }> {
 
   /**
    * The "Room screens" scene: holds the idle picture (browser source "Room image", shown when the
-   * scene is live) and one hidden "Identify N" browser source per monitor (projected on its screen to tell them apart).
+   * scene is live) and one hidden "Identify N" text source per monitor (projected on its screen to tell them apart;
+   * a text source draws with no network or page load, unlike a hidden browser source).
    * Only adds or updates these; touches nothing else.
    */
-  async ensureRoomScene(imageUrl: string | null, identify: Array<{ name: string; url: string }>): Promise<{ ok: boolean; reason?: string }> {
+  async ensureRoomScene(imageUrl: string | null, identify: Array<{ name: string; text: string }>): Promise<{ ok: boolean; reason?: string }> {
     if (this.status !== 'connected') return { ok: false, reason: 'OBS not connected' }
     const call = this.ws as unknown as { call(r: string, d?: object): Promise<any> }
     try {
       if (!this.scenes.includes(ROOM_SCENE)) { await call.call('CreateScene', { sceneName: ROOM_SCENE }); await this.refreshScenes() }
-      const have = new Set<string>(((await call.call('GetInputList')).inputs as Array<{ inputName: string }>).map((i) => i.inputName))
-      const put = async (inputName: string, url: string, enabled: boolean) => {
-        const settings = { url, width: 1920, height: 1080 }
-        if (have.has(inputName)) await call.call('SetInputSettings', { inputName, inputSettings: settings })
-        else await call.call('CreateInput', { sceneName: ROOM_SCENE, inputName, inputKind: 'browser_source', inputSettings: settings, sceneItemEnabled: enabled })
+      const have = new Map<string, string>(((await call.call('GetInputList')).inputs as Array<{ inputName: string; inputKind: string }>).map((i) => [i.inputName, i.inputKind]))
+      if (imageUrl) {
+        const settings = { url: imageUrl, width: 1920, height: 1080 }
+        if (have.has(ROOM_IMAGE)) await call.call('SetInputSettings', { inputName: ROOM_IMAGE, inputSettings: settings })
+        else await call.call('CreateInput', { sceneName: ROOM_SCENE, inputName: ROOM_IMAGE, inputKind: 'browser_source', inputSettings: settings, sceneItemEnabled: true })
       }
-      if (imageUrl) await put(ROOM_IMAGE, imageUrl, true)
-      for (const i of identify) await put(i.name, i.url, false)
+      if (identify.length) {
+        const kinds: string[] = (await call.call('GetInputKindList')).inputKinds
+        const kind = ['text_gdiplus_v3', 'text_gdiplus_v2', 'text_ft2_source_v2'].find((k) => kinds.includes(k)) ?? kinds.find((k) => /^text_/.test(k))
+        if (!kind) return { ok: false, reason: 'this OBS has no text source to draw the numbers with' }
+        for (const i of identify) {
+          const settings = { text: i.text, font: { face: kind.startsWith('text_gdiplus') ? 'Arial' : 'Sans Serif', size: 400, style: 'Bold', flags: 1 } }
+          // an earlier version made these as browser sources, which draw nothing while hidden: replace those
+          if (have.has(i.name) && have.get(i.name) !== kind) { await call.call('RemoveInput', { inputName: i.name }); have.delete(i.name) }
+          if (have.has(i.name)) await call.call('SetInputSettings', { inputName: i.name, inputSettings: settings })
+          else await call.call('CreateInput', { sceneName: ROOM_SCENE, inputName: i.name, inputKind: kind, inputSettings: settings, sceneItemEnabled: false })
+        }
+      }
       return { ok: true }
     } catch (e) { return { ok: false, reason: (e as Error).message } }
   }

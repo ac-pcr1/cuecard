@@ -49,7 +49,7 @@
  *   POST /api/show/template/:name   replace the current show with a template
  *   POST /api/show/saveas {name, show}  save a copy under its own name (never a template's); /api/show/saved/:slug loads one
  *   GET  /api/show/export, /api/show/export/all   download the current show / every saved show as a JSON file to archive
- *   GET  /api/screens   POST /api/screens/identify | /layout {name,monitors,image} | /layout/delete {id} | /apply {id} | /released {monitors?}   saved display layouts (fingerprinted monitors + picture); GET /screen-image/<id>, /screen-show/<id>, /identify (OBS browser sources)
+ *   GET  /api/screens   POST /api/screens/identify | /layout {name,monitors,image} | /layout/delete {id} | /apply {id} | /released {monitors?}   saved display layouts (fingerprinted monitors + picture); GET /screen-image/<id>, /screen-show/<id> (OBS browser source)
  *   POST /api/obs/projector {monitors:[...]}   list monitors / open the fullscreen program projector on each
  *   GET  /api/obs/setup   POST /api/obs/setup/fix   what OBS is missing for the show / create it (scenes, countdown source)   POST /api/obs/stream {server,key}
  *   GET  /api/backup/export     settings file (room settings, presenters, profiles, countdown look, camera presets; no passwords)
@@ -223,12 +223,6 @@ export function startHttp(app: App, room: Room, access: Access, port: number, ho
         const id = path.slice('/screen-show/'.length)
         res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-cache' })
         return res.end(`<!doctype html><meta charset=utf-8><style>html,body{margin:0;height:100%;background:#000}img{width:100%;height:100%;object-fit:contain;display:block}</style><img src="/screen-image/${encodeURIComponent(id)}?v=${encodeURIComponent(String(url.searchParams.get('v') ?? ''))}">`)
-      }
-      if (req.method === 'GET' && path === '/identify') {
-        const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)
-        const n = esc(String(url.searchParams.get('n') ?? '?').slice(0, 3)), label = esc(String(url.searchParams.get('label') ?? '').slice(0, 120))
-        res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-cache' })
-        return res.end(`<!doctype html><meta charset=utf-8><style>html,body{margin:0;height:100%;background:#12306b;color:#fff;font-family:system-ui,sans-serif;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}b{font-size:38vh;line-height:1}small{font-size:5vh;opacity:.8;margin-top:3vh}</style><div style="font-size:7vh">SCREEN</div><b>${n}</b><small>${label}</small>`)
       }
       if (req.method === 'GET' && path === '/api/obs/zoomfeed') return json(res, 200, { ok: true, ...(await room.zoomFeed()) })
       if (req.method === 'GET' && path === '/api/about') {
@@ -421,7 +415,7 @@ export function startHttp(app: App, room: Room, access: Access, port: number, ho
         room.screensReleased(Array.isArray(b.monitors) ? b.monitors.map(Number).filter((n) => Number.isInteger(n) && n >= 0 && n <= 16) : undefined)
         return json(res, 200, { ok: true })
       }
-      if (req.method === 'POST' && path === '/api/screens/identify') return json(res, 200, await room.identifyScreens('http://' + String(req.headers.host || 'localhost:8080')))
+      if (req.method === 'POST' && path === '/api/screens/identify') return json(res, 200, await room.identifyScreens())
       if (req.method === 'POST' && path === '/api/screens/layout') {
         const b = (await body(req, 2_500_000)) as { name?: unknown; monitors?: unknown; image?: unknown }
         const ns = Array.isArray(b.monitors) ? [...new Set(b.monitors.map(Number))].filter((n) => Number.isInteger(n) && n >= 0 && n <= 16) : []

@@ -297,11 +297,10 @@ export class Room {
   }
 
   /** Puts a big number on every monitor so the operator can see which physical screen is which. */
-  async identifyScreens(baseUrl: string) {
+  async identifyScreens() {
     const monitors = await this.obs.monitors()
     if (!monitors.length) return { ok: false, reason: this.obs.status === 'connected' ? 'OBS reports no monitors' : 'OBS not connected' }
-    const base = baseUrl.replace(/\/$/, '')
-    const inputs = monitors.map((m) => ({ name: `Identify ${m.index + 1}`, url: `${base}/identify?n=${m.index + 1}&label=${encodeURIComponent(m.label)}` }))
+    const inputs = monitors.map((m) => ({ name: `Identify ${m.index + 1}`, text: `SCREEN ${m.index + 1}` }))
     const r = await this.obs.ensureRoomScene(null, inputs)
     if (!r.ok) return r
     const failed: string[] = []

@@ -64,12 +64,15 @@ const setOut = (k, on) => {
 // plugin-style outputs (what DistroAV / an SRT plugin would register)
 const plugin = { 'NDI Main Output': { kind: 'ndi_output', active: false }, 'SRT Output': { kind: 'srt_output', active: false } }
 const sceneItems = { 'Presenter + Zoom': ['Camera', 'Zoom window'], 'Presenter': ['Camera'], 'Two-shot': ['Camera'], 'Wide': ['Camera'], 'Slides': ['Slides PC'], 'Holding': [], 'Safe': [] }
+const kinds = {}
 const handlers = {
   GetSceneItemList: (d) => { if (!scenes.includes(d.sceneName)) throw 600; return { sceneItems: (sceneItems[d.sceneName] ?? []).map((sourceName, i) => ({ sourceName, sceneItemId: i + 1, isGroup: null })) } },
-  GetInputList: () => ({ inputs: inputs.map((inputName) => ({ inputName, inputKind: /Slides PC|Zoom window/.test(inputName) ? 'window_capture' : 'sim', unversionedInputKind: 'sim' })) }),
+  GetInputList: () => ({ inputs: inputs.map((inputName) => ({ inputName, inputKind: kinds[inputName] ?? (/Slides PC|Zoom window/.test(inputName) ? 'window_capture' : 'sim'), unversionedInputKind: 'sim' })) }),
+  GetInputKindList: () => ({ inputKinds: ['browser_source', 'text_gdiplus_v3', 'color_source_v3'] }),
+  RemoveInput: (d) => { const i = inputs.indexOf(d.inputName); if (i < 0) throw 600; inputs.splice(i, 1); delete kinds[d.inputName] },
   RemoveScene: (d) => { const i = scenes.indexOf(d.sceneName); if (i < 0) throw 600; scenes.splice(i, 1); event('SceneListChanged', {}) },
   CreateScene: (d) => { if (scenes.includes(d.sceneName)) throw 601; scenes.push(d.sceneName); event('SceneListChanged', {}) },
-  CreateInput: (d) => { if (inputs.includes(d.inputName)) throw 601; if (!scenes.includes(d.sceneName)) throw 600; inputs.push(d.inputName) },
+  CreateInput: (d) => { if (inputs.includes(d.inputName)) throw 601; if (!scenes.includes(d.sceneName)) throw 600; inputs.push(d.inputName); kinds[d.inputName] = d.inputKind },
   SetStreamServiceSettings: () => {},
   GetOutputList: () => ({ outputs: Object.entries(plugin).map(([outputName, p]) => ({ outputName, outputKind: p.kind, outputActive: p.active })) }),
   GetOutputStatus: (d) => { if (!plugin[d.outputName]) throw 600; return { outputActive: plugin[d.outputName].active } },

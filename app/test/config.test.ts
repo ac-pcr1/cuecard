@@ -52,3 +52,16 @@ test('saveAddresses refuses out-of-range DLZ ports', () => {
   assert.equal(saveAddresses(p, { dlzPort: 0 }).ok, false)
   assert.equal(saveAddresses(p, { dlzPort: 70000 }).ok, false)
 })
+
+test('old seeded output names are shown with the short names; custom ones are left alone', () => {
+  const p = tmp()
+  writeFileSync(p, JSON.stringify({ outputs: [
+    { id: 'screens', label: 'Building screens (NDI)', kind: 'manual', note: 'old' },
+    { id: 'inhouse', label: 'In-house platform (SRT)', kind: 'manual', note: 'old' },
+    { id: 'x', label: 'My own', kind: 'manual', note: 'keep' },
+  ] }))
+  const o = loadRoom(p).outputs
+  assert.deepEqual(o.map((x) => x.label), ['NDI', 'SRT stream', 'My own'])
+  assert.equal(o[0].note, 'OBS NDI output (DistroAV)')
+  assert.equal(o[2].note, 'keep')
+})

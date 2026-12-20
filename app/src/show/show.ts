@@ -289,8 +289,8 @@ export class ShowRunner extends EventEmitter<{ changed: [] }> {
       const o = d.room.outputs.find((x) => x.id === id)
       const label = o?.label ?? id
       if (!o) checks.push({ label, result: 'warn', detail: 'unknown output' })
-      else if (o.kind === 'manual') checks.push({ label, result: 'warn', detail: 'check by eye: not monitored here' })
-      else if (d.outputLive(id)) checks.push({ label, result: 'ok' })
+      else if (d.outputLive(id)) checks.push({ label, result: 'ok', detail: 'active' })
+      else if (o.kind === 'manual') checks.push({ label, result: 'warn', detail: 'not monitored: check in OBS' })
       else if (this.show.autoStart) checks.push({ label, result: 'ok', detail: 'will start when this step begins' })
       else checks.push({ label, result: 'warn', detail: 'not live' })
     }

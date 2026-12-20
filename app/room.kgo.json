@@ -30,9 +30,9 @@
     },
     {
       "id": "screens",
-      "label": "Building screens (NDI)",
+      "label": "NDI",
       "kind": "manual",
-      "note": "OBS NDI output (DistroAV). On whenever OBS is running with NDI output enabled."
+      "note": "OBS NDI output (DistroAV)"
     },
     {
       "id": "public",
@@ -41,9 +41,9 @@
     },
     {
       "id": "inhouse",
-      "label": "In-house platform (SRT)",
+      "label": "SRT stream",
       "kind": "manual",
-      "note": "SRT push via Multiple RTMP Outputs plugin. Destination not set yet."
+      "note": "OBS SRT output"
     }
   ],
   "loudness": {

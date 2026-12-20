@@ -35,7 +35,15 @@
   .panel { background:var(--panel); border:1px solid var(--line); border-radius:10px; min-height:0; }
 
   /* status strip */
-  #status { grid-area:status; display:flex; gap:4px; align-items:center; flex-wrap:wrap; padding:5px 8px; }
+  #status { grid-area:status; display:flex; gap:4px; align-items:center; flex-wrap:nowrap; padding:5px 8px; min-width:0; }
+  #status > * { flex-shrink:0; }
+  /* one line at every width: drop the least important items as space runs out */
+  @media (max-width:1400px) { #status #pTalker { display:none; } }
+  @media (max-width:1280px) { #status #tagDry { display:none; } }
+  @media (max-width:1200px) { #status #pillRow { display:none; } }
+  @media (max-width:1000px) { #status #tod { display:none; } #status #health { min-width:0; } }
+  @media (max-width:620px) { #status #tagMode { display:none; } }
+  @media (max-width:420px) { #status #tagReh, #status #modeSeg { display:none; } #status #aboutBtn { width:28px; } }
   #status .pill.bad { background:#4a1714; border-color:var(--bad); color:#ffd9d6; font-weight:700; }
   #status .pill.warn { background:#463500; border-color:var(--warn); color:#ffe9b0; font-weight:700; }
   #pillRow { display:contents; }

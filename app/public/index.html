@@ -607,7 +607,7 @@ function render(r) {
     $('checks').innerHTML = '<span class="muted">Next step check:</span><span>' + (bad.length ? LT(bad.some((c) => c.result === "fail") ? { result: "fail" } : { result: "warn" }) + bad.length + ' of ' + pf.checks.length + ': ' + esc(bad.slice(0, 3).map((c) => c.label).join(', ')) + (bad.length > 3 ? '…' : '') : LT({ result: 'ok' }) + 'all ' + pf.checks.length + ' clear') + '</span>'
   } else {
     $('checks').title = ''
-    $('checks').innerHTML = '<span class="muted">Next step check:</span>' + pf.checks.map((c) => `<span>${LT(c)}${esc(c.label)}${c.detail ? ' <span class="muted">' + esc(c.detail) + '</span>' : ''}</span>`).join('')
+    $('checks').innerHTML = '<span class="muted">Next step check:</span>' + pf.checks.map((c) => `<span>${LT(c)}${esc(c.label)}${(c.short && document.body.classList.contains('adv') ? c.short : c.detail) ? ' <span class="muted">' + esc(c.short && document.body.classList.contains('adv') ? c.short : c.detail) + '</span>' : ''}</span>`).join('')
   }
 
   // what pressing Next will do

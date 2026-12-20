@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Camera page: the Advanced panel now says why it is empty (watch only, camera not connected, or no advanced settings) and hides again in Simple. Preset hint and prompts, and the Next step check details, have short Advanced wording.
+
 - Output cards ("Part of this show: not live yet (starts with the first step that needs it)") follow the Simple/Advanced wording; the toggle now changes wording at once instead of within 5 seconds.
 
 - Devices page and show editor help text now follows the Simple/Advanced toggle: full sentences in Simple, short technical notes in Advanced.

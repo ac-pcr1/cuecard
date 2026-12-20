@@ -50,7 +50,7 @@ export type Show = {
   /** Use OBS Studio Mode: the next step's scene waits in preview and Next takes it to program. Default on. */
   previewFirst?: boolean
 }
-export type Check = { label: string; result: 'ok' | 'warn' | 'fail'; detail?: string }
+export type Check = { label: string; result: 'ok' | 'warn' | 'fail'; detail?: string; /** shorter text for Advanced mode */ short?: string }
 export type Preflight = { light: 'green' | 'amber' | 'red'; checks: Check[] }
 export type Fired = { what: string; ok: boolean; reason?: string }
 
@@ -291,22 +291,22 @@ export class ShowRunner extends EventEmitter<{ changed: [] }> {
     if (this.show.profile && step === this.show.steps[0])
       checks.push(d.profileExists(this.show.profile) ? { label: `Mix profile "${this.show.profile}"`, result: 'ok' } : { label: `Mix profile "${this.show.profile}"`, result: 'fail', detail: 'file missing' })
     for (const [ch, name] of Object.entries(step.presenters ?? {}))
-      checks.push(d.presenterExists(name) ? { label: `${name} on ${ch}`, result: 'ok' } : { label: `${name} on ${ch}`, result: 'fail', detail: 'no saved presenter by that name' })
+      checks.push(d.presenterExists(name) ? { label: `${name} on ${ch}`, result: 'ok' } : { label: `${name} on ${ch}`, result: 'fail', detail: 'no saved presenter by that name', short: 'no such presenter' })
     ;(step.cues ?? []).forEach((line, i) => {
       const c = parseCue(line)
       checks.push(typeof c === 'string' ? { label: `Cue ${i + 1} "${line}"`, result: 'fail', detail: c } : { label: `Cue: ${describeCue(c)}`, result: 'ok' })
       if (typeof c !== 'string' && c.kind === 'cam') this.cameraChecks(checks, c.action === 'preset' ? c.n : null)
     })
     if (step.companion?.length)
-      checks.push(d.companionConfigured() ? { label: 'Companion', result: 'ok' } : { label: 'Companion', result: 'warn', detail: 'not set: button presses will be skipped' })
+      checks.push(d.companionConfigured() ? { label: 'Companion', result: 'ok' } : { label: 'Companion', result: 'warn', detail: 'not set: button presses will be skipped', short: 'not set; presses skipped' })
     for (const id of this.needs(step)) {
       const o = d.room.outputs.find((x) => x.id === id)
       const label = o?.label ?? id
       if (!o) checks.push({ label, result: 'warn', detail: 'unknown output' })
-      else if (o.kind === 'virtualcam' && d.zoomLoop?.()) checks.push({ label, result: 'warn', detail: 'Zoom/Teams window is in the scene sent to it: participants would see themselves' })
+      else if (o.kind === 'virtualcam' && d.zoomLoop?.()) checks.push({ label, result: 'warn', detail: 'Zoom/Teams window is in the scene sent to it: participants would see themselves', short: 'Zoom loop: window is in the scene' })
       else if (d.outputLive(id)) checks.push({ label, result: 'ok', detail: 'active' })
       else if (o.kind === 'manual') checks.push({ label, result: 'warn', detail: 'not monitored here' })
-      else if (this.show.autoStart) checks.push({ label, result: 'ok', detail: 'will start when this step begins' })
+      else if (this.show.autoStart) checks.push({ label, result: 'ok', detail: 'will start when this step begins', short: 'auto-start' })
       else checks.push({ label, result: 'warn', detail: 'not live' })
     }
     const light = checks.some((c) => c.result === 'fail') ? 'red' : checks.some((c) => c.result === 'warn') ? 'amber' : 'green'

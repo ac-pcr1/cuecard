@@ -96,7 +96,7 @@
   <section class="panel">
     <h2 style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px 12px">Presets <span class="pmode" id="pmPreset" role="group" aria-label="Preset action"><button data-pm="recall" class="on" aria-pressed="true">Recall</button><button data-pm="edit">Rename</button><button data-pm="save">Save</button><button data-pm="delete">Delete</button></span><input type="checkbox" id="editMode" hidden><input type="checkbox" id="delMode" hidden><input type="checkbox" id="saveMode" hidden></h2>
     <div class="presets" id="presets"></div>
-    <p class="muted" id="hint" style="font-size:13px">Tap a preset to recall it. Turn on Save mode to store the current view into a preset (it asks first).</p>
+    <p class="muted" id="hint" style="font-size:13px"><span data-say="cam.hint">Tap a preset to recall it. Turn on Save mode to store the current view into a preset (it asks first).</span></p>
   </section>
   <section class="panel" id="adv" hidden>
     <h2>Advanced</h2>
@@ -200,12 +200,12 @@ $('presets').addEventListener('click', async (e) => {
   const n = Number(e.target.dataset?.p)
   if (!n) return
   if ($('delMode').checked) {
-    if (await uiConfirm(`Delete preset ${n}'s name and picture? (The camera keeps the position until you save over it.)`, { ok: 'Delete', danger: true })) say(await post(`/api/camera/preset/${n}/delete`), `Preset ${n} cleared`)
+    if (await uiConfirm(uiT('cam.delete', { n }), { ok: 'Delete', danger: true })) say(await post(`/api/camera/preset/${n}/delete`), `Preset ${n} cleared`)
     await loadNames(); return
   }
   if ($('editMode').checked) {
     const name = await uiPrompt(`Name for preset ${n} (leave empty to clear)`, presetNames[n] || ''); if (name !== null) say(await post(`/api/camera/preset/${n}/name`, { name }), 'Renamed')
-    if (await uiConfirm(`Take a new preview picture for preset ${n} from the camera as it is now?`, { ok: 'Take new picture' })) { const r = await post(`/api/camera/preset/${n}/snapshot`); say(r, 'New picture saved') }
+    if (await uiConfirm(uiT('cam.retake', { n }), { ok: 'Take new picture' })) { const r = await post(`/api/camera/preset/${n}/snapshot`); say(r, 'New picture saved') }
     await loadNames(); return
   }
   if ($('saveMode').checked) {
@@ -220,12 +220,15 @@ $('presets').addEventListener('click', async (e) => {
 // ---- advanced panel: drawn from whatever the camera driver says it can do ----
 let advReady = false, advCur = null, advGroups = []
 const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]))
+const advNote = (t) => { advReady = false; $('adv').hidden = false; $('advTabs').innerHTML = ''; $('advBody').innerHTML = '<p class="muted">' + t + '</p>' }
 async function initAdv() {
-  if (advReady || !C?.control || C.status !== 'connected') return
   const mode = await fetch('/api/mode').then((r) => r.json()).catch(() => ({}))
-  if (mode.mode !== 'advanced') return
+  if (mode.mode !== 'advanced') { advReady = false; $('adv').hidden = true; return }
+  if (!C?.control) return advNote('Camera settings need control (watch only now).')
+  if (C.status !== 'connected') return advNote('Camera settings need a connected camera.')
+  if (advReady) return
   const g = await fetch('/api/camera/groups').then((r) => r.json()).catch(() => null)
-  if (!g?.groups?.length) return
+  if (!g?.groups?.length) return advNote('This camera has no advanced settings.')
   advReady = true; advGroups = g.groups; $('adv').hidden = false
   let last = ''
   $('advTabs').innerHTML = advGroups.map((x) => (x.section !== last ? `<span class="sec">${esc(last = x.section)}</span>` : '') + `<button data-g="${x.id}">${esc(x.label)}</button>`).join('')

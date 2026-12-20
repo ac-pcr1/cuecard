@@ -139,5 +139,17 @@
   "out.pending.stop": {
     "simple": "Asked OBS to stop at {time}. OBS accepted it but the output has not stopped. Check OBS.",
     "advanced": "Stop sent {time}; OBS has not reported stopped. Check OBS."
+  },
+  "cam.hint": {
+    "simple": "Tap a preset to recall it. Turn on Save mode to store the current view into a preset (it asks first).",
+    "advanced": "Tap = recall. Save mode stores the current view (asks first)."
+  },
+  "cam.delete": {
+    "simple": "Delete preset {n}'s name and picture? (The camera keeps the position until you save over it.)",
+    "advanced": "Clear name and picture for preset {n}? Camera position is kept."
+  },
+  "cam.retake": {
+    "simple": "Take a new preview picture for preset {n} from the camera as it is now?",
+    "advanced": "Retake preview picture for preset {n}?"
   }
 }

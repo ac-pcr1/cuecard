@@ -20,6 +20,8 @@
   button[aria-busy=true]::after { content:''; display:inline-block; width:.8em; height:.8em; margin-left:.5em; border:2px solid currentColor; border-right-color:transparent; border-radius:50%; animation:uiSpin .8s linear infinite; vertical-align:-.1em; }
   /* header badges keep their place when hidden, so neighbours do not bounce (not on the operator page, where space is tighter) */
   body:not(:has(#layout)) .tag[hidden] { display:inline-block !important; visibility:hidden; }
+  /* header links (back to the operator page, Help, ...) look the same on every page: no blue or purple link colours */
+  header:not(#status) a.pill, header:not(#status) a.pill:visited { color:inherit; text-decoration:none; padding:6px 12px; font-size:13px; min-height:0; }
   @keyframes uiSpin { to { transform:rotate(360deg); } }
   @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation:none !important; transition:none !important; scroll-behavior:auto !important; } }
   .uiBack { position:fixed; inset:0; background:#000a; z-index:1000; display:flex; align-items:center; justify-content:center; padding:16px; }

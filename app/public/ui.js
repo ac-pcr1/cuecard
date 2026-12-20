@@ -148,8 +148,11 @@
   }
 })()
 
-// Mode bar on every page: green CONTROL, or amber WATCH ONLY when this device cannot make changes.
+// Wording and the mode bar. Wording is one table (/copy.json) with a simple and an advanced text per message;
+// the Simple / Advanced toggle picks which one is shown. uiT(key, {values}) returns the text.
 ;(() => {
+  let table = {}, mode = 'simple'
+  window.uiT = (key, vars = {}) => { const e = table[key]; return e ? e[mode].replace(/\{(\w+)\}/g, (_, n) => vars[n] ?? '') : key }
   const css = document.createElement('style')
   css.textContent = `
   :root { --modebar:26px; }
@@ -164,22 +167,23 @@
   const bar = document.createElement('div')
   bar.id = 'modeBar'; bar.setAttribute('role', 'status')
   document.body.prepend(bar)
-  let last = ''
-  const paint = (w) => {
-    const key = w.control + '|' + w.pinAvailable + '|' + w.viaPin
+  let last = '', who = null
+  const paint = () => {
+    if (!who) return
+    const w = who, key = [w.control, w.pinAvailable, w.via, mode, Object.keys(table).length].join('|')
     if (key === last) return
     last = key
     bar.className = w.control ? 'ctl' : 'watch'
     const t = document.createElement('span')
-    t.textContent = w.control ? '\u25CF CONTROL' : 'WATCH ONLY \u2013 cannot make changes'
+    t.textContent = w.control ? '\u25CF ' + uiT('bar.control', { via: w.via ? uiT('bar.control.' + w.via) : '' }).replace(/ \u2013 $/, '') : uiT('bar.watch')
     bar.replaceChildren(t)
-    if (w.control && w.viaPin) {
-      const l = document.createElement('button'); l.textContent = 'Lock'; l.title = 'Give up control on this device (it goes back to watch only)'
+    if (w.control && w.via === 'pin') {
+      const l = document.createElement('button'); l.textContent = uiT('btn.lock')
       l.onclick = async () => { await fetch('/api/lock', { method: 'POST' }); location.reload() }
       bar.appendChild(l)
     }
     if (!w.control && w.pinAvailable) {
-      const b = document.createElement('button'); b.textContent = 'Unlock'
+      const b = document.createElement('button'); b.textContent = uiT('btn.unlock')
       b.onclick = async () => {
         const pin = await uiPrompt('Control PIN', '', { password: true }); if (!pin) return
         const r = await fetch('/api/unlock', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ pin }) }).then((x) => x.json())
@@ -188,6 +192,13 @@
       bar.appendChild(b)
     }
   }
-  const check = () => fetch('/api/whoami').then((r) => r.json()).then(paint).catch(() => { last = ''; bar.className = 'watch'; bar.textContent = 'Cannot reach Cue Card' })
-  check(); setInterval(check, 10000)
+  const check = async () => {
+    try {
+      const [w, m, c] = await Promise.all([fetch('/api/whoami').then((r) => r.json()), fetch('/api/mode').then((r) => r.json()), Object.keys(table).length ? Promise.resolve(null) : fetch('/copy.json').then((r) => r.json())])
+      if (c) table = Object.fromEntries(Object.entries(c).filter(([k, v]) => !k.startsWith('_') && v && v.simple !== undefined))
+      mode = m.mode === 'advanced' ? 'advanced' : 'simple'; who = w; paint()
+    } catch { last = ''; who = null; bar.className = 'watch'; bar.textContent = 'Cannot reach Cue Card' }
+  }
+  window.uiRefreshWording = check
+  check(); setInterval(check, 5000)
 })()

@@ -424,7 +424,7 @@ async function post(path, body) {
     return { ok: false, reason: "Can't reach the app" }
   }
   const j = await r.json().catch(() => ({}))
-  if (r.status === 403) toast(j.reason || 'Watch only \u2013 cannot make changes')
+  if (r.status === 403) toast(j.reason || uiT('err.watch'))
   else if (j && j.ok === false) toast(j.reason || 'Refused')
   else if (j && j.error) toast(j.error)
   return j
@@ -500,7 +500,7 @@ $('cPresets').addEventListener('click', async (e) => {
 })
 async function camLiveTick() {
   if (document.hidden || $('tabCamera').hidden) return
-  const r = await fetch('/api/camera/live').then((x) => (x.status === 403 ? { error: 'Watch only \u2013 unlock to view' } : x.json())).catch(() => ({ error: 'no answer' }))
+  const r = await fetch('/api/camera/live').then((x) => (x.status === 403 ? { error: uiT('err.watch.live') } : x.json())).catch(() => ({ error: 'no answer' }))
   if (r.image) { $('cLive').src = r.image; $('cLiveMsg').hidden = true } else { $('cLiveMsg').hidden = false; $('cLiveMsg').textContent = r.error || 'no picture' }
 }
 setInterval(camLiveTick, 1000)

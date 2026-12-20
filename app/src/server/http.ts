@@ -28,7 +28,7 @@
  *   GET  /api/devices           everything the room talks to, with state and address
  *   POST /api/devices/test      {host, port}  one-off TCP connect
  *   POST /api/devices/save      {dlzHost?, dlzPort?, obsUrl?, companionUrl?} into room.json (applies on restart)
- *   GET  /api/whoami            {control, pinAvailable, viaPin}
+ *   GET  /api/whoami            {control, pinAvailable, via: 'local'|'allowFrom'|'pin'|''}   GET /copy.json  the wording table (simple + advanced text per message)
  *   POST /api/assist/(duck|zoom)/(on|off)   music ducking, Zoom guest leveling
  *   POST /api/loudness/reset
  *   POST /api/miccheck/(start|listen|next|stop), /goto/:n, /apply/:ch
@@ -72,6 +72,7 @@ import { testConnect } from '../room/devices.js'
 import { saveAddresses, saveZoomFeed } from '../room/config.js'
 import { brandName, brandScript } from '../brand.js'
 import type { SettingsBackup } from '../room/backup.js'
+import { loadCopy, say } from '../copy.js'
 
 const PAGES: Record<string, string> = { '/help': 'help.html', '/help.html': 'help.html', '/': 'index.html', '/index.html': 'index.html', '/mix': 'mix.html', '/mix.html': 'mix.html', '/console': 'console.html', '/console.html': 'console.html', '/devices': 'devices.html', '/devices.html': 'devices.html', '/camera': 'camera.html', '/camera.html': 'camera.html', '/wireless': 'wireless.html', '/wireless.html': 'wireless.html', '/countdown': 'countdown.html', '/countdown.html': 'countdown.html', '/countdown-look': 'countdown-look.html' }
 
@@ -80,6 +81,8 @@ const ADVANCED_PAGES = new Set(['/console', '/console.html', '/camera', '/camera
 
 export function startHttp(app: App, room: Room, access: Access, port: number, host: string, publicDir: string, roomPath = '', backup?: SettingsBackup) {
   const clients = new Set<ServerResponse>()
+  const copyT = loadCopy(publicDir)
+  const T = (key: string, vars?: Record<string, string>) => say(copyT, key, room.mode.get(), vars)
 
   const sse = (event: string, data: unknown) => {
     const line = `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`
@@ -182,7 +185,7 @@ export function startHttp(app: App, room: Room, access: Access, port: number, ho
       if (req.method === 'GET' && path === '/api/console') return json(res, 200, { ...consoleState(app.dlz), control: access.canControl(req) })
       if (req.method === 'GET' && path === '/api/devices') return json(res, 200, { devices: room.devices.list(), dante: room.config.dante, control: access.canControl(req) })
       if (req.method === 'GET' && path.startsWith('/api/camera/')) {
-        if (!access.canControl(req)) return json(res, 403, { ok: false, reason: 'Watch only \u2013 cannot make changes' })
+        if (!access.canControl(req)) return json(res, 403, { ok: false, reason: T('err.watch.camera') })
         let gm: RegExpExecArray | null
         if (path === '/api/camera/live') return json(res, 200, await room.cameraLive())
         if (path === '/api/camera/groups') return json(res, 200, { groups: room.camera.groups() })
@@ -241,7 +244,11 @@ export function startHttp(app: App, room: Room, access: Access, port: number, ho
           docker: process.env.ROOM_CONFIG === '/config/room.json', config: process.env.ROOM_CONFIG || '', build: process.env.BUILD_COMMIT || '',
         })
       }
-      if (req.method === 'GET' && path === '/api/whoami') return json(res, 200, { control: access.canControl(req), pinAvailable: access.pinAvailable(), viaPin: access.viaPin(req) })
+      if (req.method === 'GET' && path === '/api/whoami') return json(res, 200, { control: access.canControl(req), pinAvailable: access.pinAvailable(), via: access.via(req) })
+      if (req.method === 'GET' && path === '/copy.json') {
+        res.writeHead(200, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' })
+        return res.end(await readFile(join(publicDir, 'copy.json')))
+      }
       if (req.method === 'GET' && path === '/api/events') {
         res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-cache', connection: 'keep-alive' })
         res.write(`event: status\ndata: ${JSON.stringify(app.dlz.status)}\n\n`)
@@ -261,7 +268,7 @@ export function startHttp(app: App, room: Room, access: Access, port: number, ho
         access.lock(req)
         return json(res, 200, { ok: true }, { 'set-cookie': 'dlz_ctl=; Max-Age=0; Path=/' })
       }
-      if (!access.canControl(req)) return json(res, 403, { ok: false, reason: 'Watch only \u2013 cannot make changes' })
+      if (!access.canControl(req)) return json(res, 403, { ok: false, reason: T('err.watch') })
 
       if (path === '/api/devices/test') {
         const b = await body(req)

@@ -4,6 +4,8 @@ import { join } from 'node:path'
 import type { App } from '../app.js'
 import { Obs } from '../obs/obs.js'
 import { CountdownStyleStore } from './countdown-style.js'
+import { ShowHistory } from '../show/history.js'
+import { ScreenLayouts, fingerprintOf, matchScreens, describeFp } from './screens.js'
 import { ShowRunner } from '../show/show.js'
 import { Companion } from './companion.js'
 import type { RoomConfig } from './config.js'
@@ -20,6 +22,8 @@ import { WirelessControl, createWirelessDrivers } from '../wireless/wireless.js'
 export class Room {
   readonly obs: Obs
   readonly countdownStyle: CountdownStyleStore
+  readonly screens: ScreenLayouts
+  readonly history: ShowHistory
   readonly companion: Companion
   readonly show: ShowRunner
   readonly presenters: Presenters
@@ -43,6 +47,7 @@ export class Room {
   constructor(readonly app: App, readonly config: RoomConfig, profilesDir: string, showsDir: string, readonly log: (m: string) => void) {
     this.profilesDir = profilesDir
     this.countdownStyle = new CountdownStyleStore(join(showsDir, '..', 'state', 'countdown-style.json'))
+    this.screens = new ScreenLayouts(join(showsDir, '..', 'state'))
     this.obs = new Obs(config.obs.url, config.obs.password, log)
     this.obs.setManual(config.outputs)
     this.obs.watch(config.outputs.flatMap((o) => (o.obsOutput ? [o.obsOutput] : [])), true)
@@ -146,6 +151,8 @@ export class Room {
       },
       showsDir,
     )
+    this.history = new ShowHistory(join(showsDir, '..', 'state', 'show-history'))
+    this.show.history = this.history
     this.poll = setInterval(async () => {
       this.cameraActive = await this.obs.sourceActive(config.camera.obsSource)
     }, 2000)
@@ -283,8 +290,55 @@ export class Room {
   }
   obsSetupCheck() { return this.obs.setupCheck(this.neededScenes(), this.config.camera.obsSource || 'Camera', 'Countdown') }
   obsSetupFix(baseUrl: string) { return this.obs.setupFix(this.neededScenes(), 'Countdown', baseUrl.replace(/\/$/, '') + '/countdown', 'Holding') }
-  obsMonitors() { return this.obs.monitors() }
+  /** Monitors now plus the saved layouts and whether each layout's screens are all found. */
+  async screensState() {
+    const monitors = await this.obs.monitors()
+    return {
+      connected: this.obs.status === 'connected',
+      monitors: monitors.map((m) => ({ ...m, open: this.obs.projectors.get(m.index) ?? { program: false, identify: false } })),
+      layouts: this.screens.layouts.map((l) => { const m = matchScreens(l.screens, monitors); return { id: l.id, name: l.name, image: l.image, rev: l.rev, screens: l.screens.length, found: m.indices.length, missing: m.missing.map(describeFp) } }),
+    }
+  }
+
+  /** Puts a big number on every monitor so the operator can see which physical screen is which. */
+  async identifyScreens() {
+    const monitors = await this.obs.monitors()
+    if (!monitors.length) return { ok: false, reason: this.obs.status === 'connected' ? 'OBS reports no monitors' : 'OBS not connected' }
+    const inputs = monitors.map((m) => ({ name: `Identify ${m.index + 1}`, text: `SCREEN ${m.index + 1}` }))
+    const r = await this.obs.ensureRoomScene(null, inputs)
+    if (!r.ok) return r
+    const failed: string[] = []
+    let already = 0
+    for (const m of monitors) { const p = await this.obs.openSourceProjector(`Identify ${m.index + 1}`, m.index); if (!p.ok) failed.push(`screen ${m.index + 1}: ${p.reason}`); else if (p.already) already++ }
+    return failed.length ? { ok: false, reason: failed.join('; ') } : { ok: true, already }
+  }
+
+  async saveScreenLayout(name: unknown, monitorIdx: number[], image?: string | null) {
+    const monitors = await this.obs.monitors()
+    const chosen = monitorIdx.map((i) => monitors.find((m) => m.index === i)).filter((m) => !!m)
+    if (this.obs.status !== 'connected') return { ok: false as const, reason: 'OBS not connected' }
+    return this.screens.save(name, chosen.map((m) => fingerprintOf(m!)), image)
+  }
+
+  /** Opens the program projector on each saved screen that is found, and loads the layout's picture into OBS. */
+  async applyScreenLayout(id: string, baseUrl: string) {
+    const l = this.screens.get(id)
+    if (!l) return { ok: false, reason: 'no such configuration' }
+    const monitors = await this.obs.monitors()
+    if (!monitors.length) return { ok: false, reason: this.obs.status === 'connected' ? 'OBS reports no monitors' : 'OBS not connected' }
+    const m = matchScreens(l.screens, monitors)
+    const notes: string[] = []
+    if (l.image) {
+      const r = await this.obs.ensureRoomScene(`${baseUrl.replace(/\/$/, '')}/screen-show/${l.id}?v=${l.rev}`, [])
+      if (!r.ok) notes.push(`picture: ${r.reason}`)
+    }
+    let already = 0
+    for (const i of m.indices) { const r = await this.obs.openProjector(i); if (!r.ok) notes.push(`screen ${i + 1}: ${r.reason}`); else if (r.already) already++ }
+    const missing = m.missing.map(describeFp)
+    return { ok: !notes.length && !missing.length, opened: m.indices.length - already, already, missing, reason: [...notes, ...(missing.length ? [`not found: ${missing.join('; ')}`] : [])].join('; ') || undefined }
+  }
   obsProjector(index: number) { return this.obs.openProjector(index) }
+  screensReleased(monitors?: number[]) { this.obs.markReleased(monitors) }
   setStream(server: string, key: string) { return this.obs.setStreamCustom(server, key) }
 
   /** Program (what's on now) and the next step's scene, as small screenshots. */

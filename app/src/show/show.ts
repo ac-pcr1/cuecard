@@ -10,6 +10,7 @@ import { existsSync, readdirSync, readFileSync, writeFileSync, mkdirSync } from 
 import { join } from 'node:path'
 import type { CompanionPress, RoomConfig } from '../room/config.js'
 import { parseCue, describeCue, type Cue } from '../room/cues.js'
+import type { ShowHistory } from './history.js'
 
 export type Step = {
   id: string
@@ -187,6 +188,9 @@ export class ShowRunner extends EventEmitter<{ changed: [] }> {
     this.setShow(validateShow(JSON.parse(readFileSync(join(this.dir, 'templates', `${name}.json`), 'utf8'))))
   }
 
+  /** Set by the room: what shows were saved, edited or run (optional). */
+  history?: ShowHistory
+
   private slug(name: string) { return name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40) }
 
   /** Shows someone saved with "Save as" (templates stay untouched). */
@@ -210,6 +214,7 @@ export class ShowRunner extends EventEmitter<{ changed: [] }> {
     mkdirSync(join(this.dir, 'saved'), { recursive: true })
     writeFileSync(join(this.dir, 'saved', `${slug}.json`), JSON.stringify(v, null, 2))
     this.setShow(v)
+    this.history?.record('saved', v)
     return { ok: true, slug }
   }
 
@@ -244,6 +249,7 @@ export class ShowRunner extends EventEmitter<{ changed: [] }> {
         mkdirSync(join(this.dir, 'saved'), { recursive: true })
         writeFileSync(join(this.dir, 'saved', `${slug}.json`), JSON.stringify(v, null, 2))
         ;(exists.has(slug) ? out.replaced : out.imported).push(nm); last = v
+        this.history?.record('imported', v)
       } catch (e) { out.skipped.push({ name: nm, reason: (e as Error).message }) }
     }
     if (list.length === 1 && last) this.setShow(last)
@@ -337,6 +343,7 @@ export class ShowRunner extends EventEmitter<{ changed: [] }> {
     this.clockRunning = !step.holdClock
     this.stepStartedAt = Date.now()
     this.safeAt = null
+    if (!wasStarted && !this.rehearsal) this.history?.record('started', this.show)
     this.lastFired = await this.fire(step, wasStarted)
     await this.stageNext(i)
     this.deps.log(`step ${i + 1} "${step.title}"${this.rehearsal ? ' (rehearsal)' : ''}`)

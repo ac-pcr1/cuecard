@@ -28,3 +28,18 @@ test('PIN unlock gives that device control; wrong PINs lock out', () => {
   if (tablet.ok) assert.equal(a.canControl(req('192.168.1.42', `dlz_ctl=${tablet.token}`)), true)
   assert.equal(a.canControl(req('192.168.1.42', 'dlz_ctl=' + 'f'.repeat(32))), false)
 })
+
+test('viaPin is true only for a device that unlocked with the PIN, and Lock takes control away', () => {
+  const a = new Access({ remote: true, pin: '2468', allowFrom: ['192.168.1.20'] })
+  const t = a.unlock(req('192.168.1.42'), '2468')
+  assert.ok(t.ok)
+  if (!t.ok) return
+  const cookie = `dlz_ctl=${t.token}`
+  assert.equal(a.viaPin(req('192.168.1.42', cookie)), true)
+  assert.equal(a.viaPin(req('127.0.0.1', cookie)), false, 'this machine always controls, nothing to lock')
+  assert.equal(a.viaPin(req('192.168.1.20', cookie)), false, 'allowFrom devices always control')
+  assert.equal(a.viaPin(req('192.168.1.42')), false)
+  a.lock(req('192.168.1.42', cookie))
+  assert.equal(a.canControl(req('192.168.1.42', cookie)), false)
+  assert.equal(a.viaPin(req('192.168.1.42', cookie)), false)
+})

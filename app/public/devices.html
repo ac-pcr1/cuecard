@@ -31,6 +31,27 @@
   #tabs { display:flex; gap:6px; margin:6px 0 12px; flex-wrap:wrap; } #tabs button { background:var(--panel2); border:1px solid var(--line); border-radius:999px; padding:8px 16px; color:inherit; cursor:pointer; font-size:14px; } #tabs button.on { background:#1e3a8a; border-color:#3b82f6; font-weight:700; }
   .tabp[hidden] { display:none !important; }
   #bar { display:flex; gap:8px; align-items:center; margin:12px 0; }
+  /* cards: one pattern for every tab (title, one-line description, controls, footer with the main action left and the status right) */
+  .card { background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:14px 16px; margin-bottom:12px; }
+  .card h2 { font-size:15px; font-weight:600; margin:0; }
+  .chead { display:flex; align-items:baseline; gap:10px; flex-wrap:wrap; } .chead .res { margin-left:auto; }
+  .card .sub { color:var(--muted); font-size:13px; margin:3px 0 10px; }
+  .foot { display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-top:12px; } .foot .res { margin-left:auto; }
+  .sect { border-top:1px solid var(--line); margin-top:14px; padding-top:12px; }
+  .sect h3 { font-size:12px; font-weight:700; letter-spacing:.05em; text-transform:uppercase; color:var(--muted); margin:0 0 8px; }
+  button.primary, a.primary { background:#1e3a8a; border-color:var(--accent); font-weight:600; }
+  a.btn { display:inline-flex; align-items:center; padding:7px 11px; }
+  .how { margin-top:12px; } .how summary { cursor:pointer; color:var(--muted); font-size:13px; } .how > div { margin-top:6px; font-size:13px; color:var(--muted); line-height:1.5; } .how ul { margin:6px 0 0; padding-left:18px; }
+  .chk { display:flex; flex-wrap:wrap; gap:8px; } .ck { display:inline-flex; gap:8px; align-items:center; padding:6px 10px; border:1px solid var(--line); border-radius:8px; background:var(--panel2); font-size:14px; }
+  @media (max-width:600px) { .chk .ck { flex:1 1 100%; } }
+  .ck input { width:auto; min-width:0; margin:0; } .ck .num { font-weight:700; }
+  .field { display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-top:6px; } .field input:not([type=checkbox]):not([type=file]) { flex:1; min-width:200px; }
+  .list > div { display:flex; gap:10px; align-items:center; flex-wrap:wrap; padding:8px 0; border-top:1px solid var(--line); } .list > div:first-child { border-top:0; } .list .grow { flex:1; min-width:160px; }
+  .badge { font-size:11px; font-weight:700; padding:2px 7px; border-radius:6px; background:#3a3f46; color:#cfd6de; text-transform:uppercase; letter-spacing:.03em; }
+  .badge.run { background:#14391f; color:#7ee2a8; } .badge.saved { background:#1e3a8a; color:#cfe0ff; } .badge.edited { background:#3a3f46; } .badge.imported { background:#4a3a14; color:#ffd666; } .badge.restored { background:#3b2160; color:#e0ccff; }
+  #flowBox { overflow-x:auto; } #flowBox svg { display:block; min-width:760px; width:100%; height:auto; }
+  .seg { display:inline-flex; border:1px solid var(--line); border-radius:999px; overflow:hidden; } .seg button { border:0; border-radius:0; background:var(--panel2); padding:6px 14px; } .seg button.on { background:#1e3a8a; font-weight:700; }
+  .legend { display:flex; gap:14px; flex-wrap:wrap; font-size:12px; color:var(--muted); margin-top:8px; } .legend i { display:inline-block; width:9px; height:9px; border-radius:50%; margin-right:5px; vertical-align:middle; }
 </style>
 </head>
 <body>
@@ -44,66 +65,109 @@
   <span id="ctl" class="tag">WATCH ONLY</span>
 </header>
 <main>
-  <nav id="tabs" aria-label="Devices sections"><button data-p="devices" class="on">Devices</button><button data-p="obs">OBS setup</button><button data-p="zoom">Zoom / Teams</button><button data-p="backup">Backup</button></nav>
+  <nav id="tabs" aria-label="Devices sections"><button data-p="devices" class="on">Devices</button><button data-p="obs">OBS setup</button><button data-p="zoom">Zoom / Teams</button><button data-p="flow">Signal flow</button><button data-p="backup">Backup</button></nav>
   <div class="tabp" data-p="devices"><div id="list"></div>
   <div id="bar"><button id="save" disabled>Save addresses</button><span id="saveRes" class="res"></span></div></div>
-  <section class="dev tabp" data-p="obs" id="obsSetup" hidden style="display:block">
-    <div class="name">OBS setup</div>
-    <div class="muted" style="margin:2px 0 8px">What the show needs inside OBS. <b>Create missing</b> adds scenes and the countdown browser source. It never changes or deletes anything you already have.</div>
-    <div id="osList" class="muted">Checking OBS&hellip;</div>
-    <div class="edit"><button id="osFix" type="button" class="ctl" hidden>Create missing</button><button id="osRe" type="button">Check again</button><span id="osRes" class="res"></span></div>
-    <div style="margin-top:12px"><b>Room screens</b> <span class="muted">(fullscreen picture of what is live, on a monitor of the OBS PC)</span>
-      <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:6px"><span id="osMon" style="display:flex;gap:14px;flex-wrap:wrap"></span><button id="osProj" type="button" class="ctl">Open on ticked screens</button><button id="osMonRe" type="button">Refresh</button><span id="osProjRes" class="res"></span></div>
-      <div class="muted" style="font-size:12px">Tick the room screens (not the control surface's display). Each gets its own fullscreen projector of the program picture. Close one in OBS with Esc. Your ticks are remembered on this browser.</div>
+  <section class="tabp" data-p="obs" id="obsSetup" hidden>
+    <div class="card">
+      <div class="chead"><h2>Scenes and sources</h2><span id="osRes" class="res"></span></div>
+      <div class="sub">What the show needs inside OBS. <b>Create missing</b> only adds; it never changes or deletes anything you already have.</div>
+      <div id="osList" class="muted">Checking OBS&hellip;</div>
+      <div class="foot"><button id="osFix" type="button" class="ctl primary" hidden>Create missing</button><button id="osRe" type="button">Check again</button></div>
+      <details class="how"><summary>Things only you can set up (with steps)</summary><div>
+        <ul>
+          <li><b>OBS WebSocket:</b> OBS &rarr; Tools &rarr; WebSocket Server Settings &rarr; Enable (port 4455, set a password). The installer script can do this for you.</li>
+          <li><b>Camera source:</b> add a source named exactly as shown above (the camera as NDI, SRT, or a capture device).</li>
+          <li><b>NDI:</b> install <a href="https://github.com/DistroAV/DistroAV/releases" target="_blank" rel="noopener">DistroAV</a> and <a href="https://ndi.video/tools/" target="_blank" rel="noopener">NDI Tools</a>, then OBS &rarr; Tools &rarr; DistroAV NDI Settings &rarr; Main Output.</li>
+          <li><b>SRT:</b> OBS &rarr; Settings &rarr; Output (Advanced) &rarr; Recording &rarr; Custom Output (FFmpeg), URL <code>srt://&hellip;</code>, container mpegts. See Help.</li>
+          <li><b>Zoom / Teams:</b> pick &ldquo;OBS Virtual Camera&rdquo; as the camera inside Zoom or Teams.</li>
+        </ul>
+        <a href="/help#needs">Full checklist in Help</a>
+      </div></details>
     </div>
-    <details style="margin-top:10px"><summary class="muted" style="cursor:pointer">Things only you can set up (with steps)</summary>
-      <ul class="muted" style="margin:6px 0 0;padding-left:18px;line-height:1.5">
-        <li><b>OBS WebSocket:</b> OBS &rarr; Tools &rarr; WebSocket Server Settings &rarr; Enable (port 4455, set a password). The installer script can do this for you.</li>
-        <li><b>Camera source:</b> add a source named exactly as shown above (the camera as NDI, SRT, or a capture device).</li>
-        <li><b>NDI:</b> install <a href="https://github.com/DistroAV/DistroAV/releases" target="_blank" rel="noopener">DistroAV</a> and <a href="https://ndi.video/tools/" target="_blank" rel="noopener">NDI Tools</a>, then OBS &rarr; Tools &rarr; DistroAV NDI Settings &rarr; Main Output.</li>
-        <li><b>SRT:</b> OBS &rarr; Settings &rarr; Output (Advanced) &rarr; Recording &rarr; Custom Output (FFmpeg), URL <code>srt://&hellip;</code>, container mpegts. See Help.</li>
-        <li><b>Zoom / Teams:</b> pick &ldquo;OBS Virtual Camera&rdquo; as the camera inside Zoom or Teams.</li>
-      </ul>
-      <a href="/help#needs">Full checklist in Help</a>
-    </details>
-    <details style="margin-top:8px"><summary class="muted" style="cursor:pointer">Set the Stream destination in OBS</summary>
-      <div class="edit"><input id="osSrv" placeholder="rtmp://host/app  (or rtmps://, srt://)" style="min-width:260px"><input id="osKey" type="password" placeholder="Stream key" autocomplete="off"><button id="osStream" type="button" class="ctl">Send to OBS</button></div>
-      <div class="muted" style="font-size:12px">The key goes straight to OBS and is not stored here. For a local test: <code>rtmp://localhost:1935/live</code> and key <code>test</code>.</div>
-      <div id="osStreamRes" class="res"></div>
-    </details>
+    <div class="card" id="screens">
+      <div class="chead"><h2>Room screens</h2><span id="osProjRes" class="res"></span></div>
+      <div class="sub">Show what is live, fullscreen, on monitors of the OBS PC. Not the control surface&rsquo;s display.</div>
+      <div class="sect" style="border-top:0;margin-top:0;padding-top:0"><h3>1 &middot; Find and choose the screens</h3>
+        <div id="osMon" class="chk"></div>
+        <div class="foot"><button id="osIdent" type="button" class="ctl">Identify screens</button><button id="osMonRe" type="button">Refresh</button></div>
+        <div class="muted" style="font-size:12px;margin-top:6px">Identify puts a big number on every monitor so you can see which is which.</div>
+      </div>
+      <div class="sect"><h3>2 &middot; Open on the ticked screens</h3>
+        <div class="foot" style="margin-top:0"><button id="osProj" type="button" class="ctl primary">Open on ticked screens</button><button id="osClosedAll" type="button" class="ctl">Mark all closed</button></div>
+        <details class="how" style="margin-top:8px"><summary>Closing a screen</summary><div>Cue Card cannot close a projector. Click that screen, press <b>Esc</b>, then press <b>Mark closed</b> so Cue Card knows. A screen marked open is skipped when you open it again, so windows do not stack.</div></details>
+      </div>
+      <div class="sect"><h3>3 &middot; Save as a configuration</h3>
+        <div class="field"><input id="lyName" type="text" placeholder="Configuration name (e.g. Lunchroom)"><label class="muted" style="display:inline-flex;gap:6px;align-items:center">Picture <input id="lyImg" type="file" accept="image/png,image/jpeg,image/webp" style="min-width:0"></label></div>
+        <div class="foot" style="margin-top:8px"><button id="lySave" type="button" class="ctl primary">Save configuration</button></div>
+        <div class="muted" style="font-size:12px;margin-top:6px">The picture shows on the room screens when the OBS scene <b>Room screens</b> is live (use it as a step&rsquo;s scene, or in a Holding step). Saving without a picture keeps the one already saved.</div>
+        <div id="lyList" class="list" style="margin-top:8px"></div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="chead"><h2>Stream destination</h2><span id="osStreamRes" class="res"></span></div>
+      <div class="sub">Where OBS sends the stream. The key goes straight to OBS and is not stored here.</div>
+      <div class="field"><input id="osSrv" type="text" placeholder="rtmp://host/app  (or rtmps://, srt://)"><input id="osKey" type="password" placeholder="Stream key" autocomplete="off"></div>
+      <div class="foot"><button id="osStream" type="button" class="ctl primary">Send to OBS</button></div>
+      <details class="how"><summary>Local test</summary><div>Use <code>rtmp://localhost:1935/live</code> and key <code>test</code>.</div></details>
+    </div>
   </section>
-  <section class="dev tabp" data-p="zoom" hidden style="display:block">
-    <div id="zf">
-      <div class="name" style="font-size:15px">Zoom / Teams in the presentation</div>
-      <div class="muted" style="margin:2px 0 8px">Zoom/Teams participants are part of the show. This is how the pictures and sound should flow so nobody sees or hears themselves.</div>
+  <section class="tabp" data-p="zoom" id="zf" hidden>
+    <div class="card">
+      <div class="chead"><h2>Scene that Zoom / Teams sees</h2><span id="zfRes" class="res"></span></div>
+      <div class="sub">Zoom/Teams participants are part of the show. The scene sent to them must not contain the Zoom/Teams window, or they would see themselves.</div>
+      <div class="field"><select id="zfScene" aria-label="Scene that Zoom / Teams sees" style="flex:1;min-width:220px"></select><span id="zfBadge" class="zbadge">not checked</span></div>
+      <div class="foot"><button id="zfSave" type="button" class="ctl primary">Save</button></div>
+      <details class="how"><summary>In OBS</summary><div>Make the Virtual Camera send this scene (Start Virtual Camera &rarr; Output Type). Scenes that contain the Zoom/Teams window are marked and can&rsquo;t be chosen. In Zoom or Teams, pick &ldquo;OBS Virtual Camera&rdquo; as the camera.</div></details>
+    </div>
+    <div class="card">
+      <div class="chead"><h2>Zoom / Teams window</h2></div>
+      <div class="sub">The window source in OBS that shows Zoom or Teams, so Cue Card can keep it out of the scene above.</div>
+      <div id="zfSrc" class="muted"></div>
+      <div id="zfCap" class="edit" hidden></div>
+      <div class="field"><input id="zfSrcIn" type="text" placeholder="auto"></div>
+      <div class="muted" style="font-size:12px;margin-top:6px">Leave empty to find it automatically (a source named &ldquo;Zoom window&rdquo; or containing Zoom or Teams). Press Save above to apply.</div>
+      <details class="how"><summary>What the app sees in OBS</summary><div>
+        <div><b>Sources:</b> <span id="zfSeen"></span></div><div style="margin-top:2px"><b>Scenes:</b> <span id="zfSeenScenes"></span></div>
+        <div style="margin-top:2px">The Zoom/Teams window must be in the <b>Sources</b> list (a Window Capture), not only a scene.</div>
+      </div></details>
+    </div>
+    <div class="card">
+      <div class="chead"><h2>How pictures and sound flow</h2><a class="btn" href="#flow" style="margin-left:auto">Open the signal flow &rarr;</a></div>
       <div id="zfMap">
         <div class="zr"><div class="zb">OBS <b>Program</b><small>the whole show, Zoom/Teams participants visible</small></div><span class="za">&rarr;</span><div class="zb">Stream, NDI, SRT, room screens</div></div>
-        <div class="zr"><div class="zb">OBS <b>Virtual Camera</b><small id="zfSc">scene: not set</small></div><span class="za">&rarr;</span><div class="zb">Zoom / Teams<small>must not contain the Zoom/Teams window</small></div><span id="zfBadge" class="zbadge">not checked</span></div>
+        <div class="zr"><div class="zb">OBS <b>Virtual Camera</b><small id="zfSc">scene: not set</small></div><span class="za">&rarr;</span><div class="zb">Zoom / Teams<small>must not contain the Zoom/Teams window</small></div></div>
         <div class="zr"><div class="zb">Mixer: room mics, music (<b>not</b> Zoom/Teams)</div><span class="za">&rarr;</span><div class="zb">Zoom/Teams return<small>a mix-minus, set on the mixer (not checked here)</small></div></div>
         <div class="zr"><div class="zb">Zoom/Teams participants&rsquo; voices</div><span class="za">&rarr;</span><div class="zb">Room speakers and the stream, via the mixer</div></div>
       </div>
-      <div class="edit" style="margin-top:10px"><label class="muted">Scene that Zoom / Teams sees <select id="zfScene"></select></label><button id="zfSave" type="button" class="ctl">Save</button><span id="zfRes" class="res"></span></div>
-      <div class="muted" style="font-size:12px;margin-top:4px">In OBS, make the Virtual Camera send this scene (Start Virtual Camera &rarr; Output Type). Scenes that contain the Zoom/Teams window are marked and can&rsquo;t be chosen.</div>
-      <div id="zfSrc" class="muted" style="margin-top:6px"></div>
-      <div id="zfCap" class="edit" hidden></div>
-      <details style="margin-top:4px"><summary class="muted" style="cursor:pointer;font-size:12px">Zoom/Teams window source name</summary>
-        <div class="edit"><input id="zfSrcIn" placeholder="auto" style="min-width:200px"><span class="muted" style="font-size:12px">Leave empty to find it automatically (a source named &ldquo;Zoom window&rdquo; or containing Zoom or Teams).</span></div>
-      </details>
-      <details style="margin-top:4px"><summary class="muted" style="cursor:pointer;font-size:12px">What the app sees in OBS</summary>
-        <div class="muted" style="font-size:12px;margin-top:4px"><b>Sources:</b> <span id="zfSeen"></span></div>
-        <div class="muted" style="font-size:12px;margin-top:2px"><b>Scenes:</b> <span id="zfSeenScenes"></span></div>
-        <div class="muted" style="font-size:12px;margin-top:2px">The Zoom/Teams window must be in the <b>Sources</b> list (a Window Capture), not only a scene.</div>
-      </details>
     </div>
   </section>
-  <section class="dev tabp" data-p="backup" id="bk" hidden style="display:block">
-    <div class="name">Backup and restore</div>
-    <div class="muted" style="margin:2px 0 8px">Settings backup: room settings, presenters, mix profiles, countdown look and camera preset names and pictures. Shows are separate (Edit, then Archive). Passwords and PINs are not included; the ones you have now are kept on restore.</div>
-    <div class="edit">
-      <a class="pill" id="bkDown" href="/api/backup/export" download style="color:inherit;text-decoration:none;padding:9px 14px">Download settings backup</a>
-      <button id="bkUp" type="button" class="ctl">Restore from file&hellip;</button><input id="bkFile" type="file" accept="application/json,.json" hidden>
+  <section class="tabp" data-p="flow" id="flow" hidden>
+    <div class="card">
+      <div class="chead"><h2>Signal flow</h2><span class="seg" role="group" aria-label="Which flow"><button type="button" data-flow="picture" class="on">Picture</button><button type="button" data-flow="sound">Sound</button></span></div>
+      <div class="sub" id="flowSub"></div>
+      <div id="flowBox"></div>
+      <div class="legend"><span><i style="background:var(--ok)"></i>connected / live</span><span><i style="background:var(--muted)"></i>off or not set up</span><span><i style="background:var(--bad)"></i>not reachable</span><span>dashed line = Cue Card controlling it</span></div>
+      <details class="how"><summary>About this diagram</summary><div>Drawn from your Cue Card settings and what Cue Card can see right now. It shows the path the app expects; the cabling inside your rack is not checked. Switch between Picture and Sound.</div></details>
     </div>
-    <div id="bkRes" class="res" style="margin-top:6px"></div>
+  </section>
+  <section class="tabp" data-p="backup" id="bk" hidden>
+    <div class="card">
+      <div class="chead"><h2>Settings backup</h2><span id="bkRes" class="res"></span></div>
+      <div class="sub">Room settings and device addresses, presenters, mix profiles, countdown look, camera preset names and pictures, and saved room-screen layouts. Passwords and PINs are not included; the ones you have now are kept on restore.</div>
+      <div class="foot"><a class="btn primary" id="bkDown" href="/api/backup/export" download>Download settings backup</a><button id="bkUp" type="button" class="ctl">Restore from file&hellip;</button><input id="bkFile" type="file" accept="application/json,.json" hidden></div>
+    </div>
+    <div class="card">
+      <div class="chead"><h2>Shows</h2><span id="shRes" class="res"></span></div>
+      <div class="sub">Every show you have saved, in one file you can keep or move to another computer. Importing adds them back; a show with the same name is replaced, templates are never touched.</div>
+      <div class="foot"><a class="btn primary" href="/api/show/export/all" download>Download all my shows</a><button id="shUp" type="button" class="ctl">Import shows file&hellip;</button><input id="shFile" type="file" accept="application/json,.json" hidden></div>
+    </div>
+    <div class="card">
+      <div class="chead"><h2>Show history</h2><span id="hiRes" class="res"></span></div>
+      <div class="sub">Every time a show was run, saved, edited or imported. Restore puts that version back as the current show (your current one is kept in this list first).</div>
+      <div id="hiList" class="list"><span class="muted">Loading&hellip;</span></div>
+      <div class="foot"><button id="hiMore" type="button" hidden>Show older</button></div>
+    </div>
   </section>
 </main>
 <script src="/ui.js"></script>
@@ -111,6 +175,8 @@
 const $ = (id) => document.getElementById(id)
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;' }[c]))
 let control = false, mode = 'simple', built = false
+// in watch mode every control in the tab cards is switched off (the mode bar at the top says why)
+const gate = () => document.querySelectorAll('.card .ctl, .card input[type=text], .card input[type=password], .card input[type=file], .card select').forEach((e) => (e.disabled = !control))
 const STATUS = { connected: 'Connected', connecting: 'Connecting', down: 'Not reachable', 'not-configured': 'Not set up yet', manual: 'Manual' }
 
 async function post(path, body) {
@@ -165,6 +231,7 @@ function render(devs) {
     $('i_' + d.id).textContent = d.info
   }
   document.querySelectorAll('.edit input, .edit button, #save').forEach((e) => (e.disabled = !control))
+  gate()
   $('ctl').textContent = control ? 'CONTROL' : 'WATCH ONLY'
   $('modeBtn').textContent = 'Mode: ' + (mode === 'advanced' ? 'Advanced' : 'Simple')
   $('consoleLink').hidden = mode !== 'advanced'
@@ -234,20 +301,71 @@ $('osStream').onclick = () => uiBusy($('osStream'), 'Sending', async () => {
   const o = $('osStreamRes'); o.className = 'res ' + (r.ok ? 'ok' : 'no'); o.textContent = r.ok ? 'OBS stream destination set.' : (r.reason || 'Refused')
   if (r.ok) $('osKey').value = ''
 })
+let lyImage
 async function osMons() {
-  const r = await fetch('/api/obs/monitors').then((x) => x.json()).catch(() => ({ monitors: [] }))
+  const r = await fetch('/api/screens').then((x) => x.json()).catch(() => ({ monitors: [], layouts: [] }))
   let saved = []; try { saved = JSON.parse(localStorage.getItem('roomScreens') || '[]') } catch {}
-  $('osMon').innerHTML = r.monitors.length ? r.monitors.map((m) => `<label style="display:inline-flex;gap:6px;align-items:center"><input type="checkbox" data-mon="${m.index}" ${saved.includes(m.index) ? 'checked' : ''} style="width:auto"> ${esc(m.name)}</label>`).join('') : '<span class="muted">(OBS not connected)</span>'
+  if (document.querySelector('[data-mon]')) saved = [...document.querySelectorAll('[data-mon]:checked')].map((c) => Number(c.dataset.mon)) // keep ticks made since the last save
+  $('osMon').innerHTML = r.monitors.length ? r.monitors.map((m) => `<div class="ck"><label style="display:inline-flex;gap:8px;align-items:center;cursor:pointer"><input type="checkbox" data-mon="${m.index}" ${saved.includes(m.index) ? 'checked' : ''}><span class="num">${m.index + 1}</span> ${esc(m.label)}</label>${m.open.program || m.open.identify ? ` <span class="res ok" title="Cue Card opened a projector here. Click that screen and press Esc in OBS to close it, then press Mark closed.">&#9679; ${m.open.program ? 'showing' : ''}${m.open.program && m.open.identify ? ' + ' : ''}${m.open.identify ? 'number' : ''}</span> <button type="button" class="ctl" data-closed="${m.index}" style="padding:2px 8px;font-size:12px">Mark closed</button>` : ''}</div>`).join('') : '<span class="muted">(OBS not connected)</span>'
+  $('lyList').innerHTML = (r.layouts || []).map((l) => `<div>
+      ${l.image ? `<img src="/screen-image/${esc(l.id)}?v=${l.rev}" alt="" style="height:36px;border-radius:4px">` : '<span style="width:64px"></span>'}
+      <span class="grow"><b>${esc(l.name)}</b><br><span class="muted">${l.found}/${l.screens} screens found${l.missing.length ? ' (missing: ' + esc(l.missing.join('; ')) + ')' : ''}</span></span>
+      <button type="button" class="ctl primary" data-apply="${esc(l.id)}">Apply</button><button type="button" class="ctl" data-lyname="${esc(l.name)}">Edit</button><button type="button" class="ctl" data-del="${esc(l.id)}">Delete</button></div>`).join('') || '<span class="muted">No saved configurations yet.</span>'
+  gate()
 }
+const ticked = () => [...document.querySelectorAll('[data-mon]:checked')].map((c) => Number(c.dataset.mon))
+const say = (ok, t) => { const o = $('osProjRes'); o.className = 'res ' + (ok ? 'ok' : 'no'); o.textContent = t }
 $('osMonRe').onclick = osMons
+const released = async (mons) => { await fetch('/api/screens/released', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(mons ? { monitors: mons } : {}) }); osMons() }
+$('osClosedAll').onclick = () => released()
+$('osMon').onclick = (e) => { const b = e.target.closest('[data-closed]'); if (b) { e.preventDefault(); released([Number(b.dataset.closed)]) } }
+const opened = (r, n) => (r.already ? (r.opened ? 'Opened ' + r.opened + '; ' : '') + r.already + ' already open (skipped). ' : 'Opened on ' + (r.opened ?? n) + ' screen' + ((r.opened ?? n) === 1 ? '' : 's') + '. ')
+$('osIdent').onclick = () => uiBusy($('osIdent'), 'Showing', async () => {
+  const r = await fetch('/api/screens/identify', { method: 'POST' }).then((x) => x.json()).catch(() => ({ ok: false, reason: 'cannot reach the app' }))
+  say(r.ok, r.ok ? (r.already ? r.already + ' already showing a number. ' : 'Numbers shown on every screen. ') + 'Esc in OBS closes each.' : (r.reason || 'Refused'))
+  osMons()
+})
 $('osProj').onclick = () => uiBusy($('osProj'), 'Opening', async () => {
-  const mons = [...document.querySelectorAll('[data-mon]:checked')].map((c) => Number(c.dataset.mon))
-  const o = $('osProjRes')
-  if (!mons.length) { o.className = 'res no'; o.textContent = 'Tick at least one screen'; return }
+  const mons = ticked()
+  if (!mons.length) return say(false, 'Tick at least one screen')
   localStorage.setItem('roomScreens', JSON.stringify(mons))
   const r = await fetch('/api/obs/projector', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ monitors: mons }) }).then((x) => x.json()).catch(() => ({ ok: false, reason: 'cannot reach the app' }))
-  o.className = 'res ' + (r.ok ? 'ok' : 'no'); o.textContent = r.ok ? 'Opened on ' + mons.length + ' screen' + (mons.length > 1 ? 's' : '') + '.' : (r.reason || 'Refused')
+  say(r.ok, r.ok ? opened(r, mons.length) : (r.reason || 'Refused'))
+  osMons()
 })
+// shrink a chosen picture to at most 1920 wide, as a jpeg or png data URL
+function readImage(file) {
+  return new Promise((res, rej) => {
+    const fr = new FileReader()
+    fr.onerror = () => rej(new Error('cannot read the file'))
+    fr.onload = () => { const im = new Image(); im.onerror = () => rej(new Error('that is not a picture')); im.onload = () => {
+      const k = Math.min(1, 1920 / im.width), c = document.createElement('canvas'); c.width = Math.round(im.width * k); c.height = Math.round(im.height * k)
+      c.getContext('2d').drawImage(im, 0, 0, c.width, c.height)
+      res(file.type === 'image/png' && file.size < 900000 ? c.toDataURL('image/png') : c.toDataURL('image/jpeg', 0.85))
+    }; im.src = fr.result }
+    fr.readAsDataURL(file)
+  })
+}
+$('lyImg').onchange = async () => { lyImage = undefined; const f = $('lyImg').files[0]; if (!f) return; try { lyImage = await readImage(f) } catch (e) { say(false, e.message); $('lyImg').value = '' } }
+$('lySave').onclick = () => uiBusy($('lySave'), 'Saving', async () => {
+  const mons = ticked()
+  if (!$('lyName').value.trim()) return say(false, 'Give the configuration a name')
+  if (!mons.length) return say(false, 'Tick the room screens first')
+  localStorage.setItem('roomScreens', JSON.stringify(mons))
+  const r = await fetch('/api/screens/layout', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name: $('lyName').value, monitors: mons, image: lyImage }) }).then((x) => x.json()).catch(() => ({ ok: false, reason: 'cannot reach the app' }))
+  say(r.ok, r.ok ? 'Saved.' : (r.reason || 'Refused'))
+  if (r.ok) { $('lyImg').value = ''; lyImage = undefined; osMons() }
+})
+$('lyList').onclick = (e) => {
+  const t = e.target.closest('button'); if (!t) return
+  if (t.dataset.apply) uiBusy(t, 'Applying', async () => {
+    const r = await fetch('/api/screens/apply', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id: t.dataset.apply }) }).then((x) => x.json()).catch(() => ({ ok: false, reason: 'cannot reach the app' }))
+    say(r.ok, r.ok ? opened(r, r.opened) : (r.reason || 'Refused'))
+    osMons()
+  })
+  else if (t.dataset.lyname) { $('lyName').value = t.dataset.lyname; say(true, 'Tick the screens, then Save to replace it.') }
+  else if (t.dataset.del) uiBusy(t, 'Deleting', async () => { await fetch('/api/screens/layout/delete', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id: t.dataset.del }) }); osMons() })
+}
 osCheck(); osMons()
 
 function showTab(p) {
@@ -312,6 +430,148 @@ $('bkFile').onchange = async () => {
   if (!r.ok) { out.className = 'res no'; out.textContent = r.reason || 'Restore failed'; return }
   out.className = 'res ok'
   out.textContent = 'Restored: ' + r.restored.join(', ') + (r.skipped.length ? '. Skipped: ' + r.skipped.join(', ') : '') + (r.restartNeeded ? '. Restart the app to apply (docker compose up -d --force-recreate).' : '.')
+}
+
+// ---------- Signal flow ----------
+// Drawn the way the diagram-design guide asks: rounded right-angle connectors that never overlap or pass behind a box,
+// dashed = control only, one focal (accent) node, under nine nodes per diagram (so picture and sound are two diagrams).
+const FLOW = { picture: 'How the picture gets from the sources to the room, the stream and Zoom / Teams.', sound: 'How sound moves through the mixer: what goes to the room, the stream and Zoom / Teams.' }
+let flowKind = 'picture', flowData = null
+const dotColor = (st) => (st === 'connected' || st === 'live' ? 'var(--ok)' : st === 'down' ? 'var(--bad)' : st === 'connecting' ? 'var(--warn)' : 'var(--muted)')
+function route(pts, r = 8) {
+  let d = 'M' + pts[0][0] + ' ' + pts[0][1]
+  for (let i = 1; i < pts.length; i++) {
+    const [x, y] = pts[i]
+    if (i === pts.length - 1) { d += ' L' + x + ' ' + y; break }
+    const [px, py] = pts[i - 1], [nx, ny] = pts[i + 1]
+    const l1 = Math.hypot(x - px, y - py), l2 = Math.hypot(nx - x, ny - y), rr = Math.min(r, l1 / 2, l2 / 2)
+    const ax = x - ((x - px) / l1) * rr, ay = y - ((y - py) / l1) * rr, bx = x + ((nx - x) / l2) * rr, by = y + ((ny - y) / l2) * rr
+    d += ' L' + ax + ' ' + ay + ' Q' + x + ' ' + y + ' ' + bx + ' ' + by
+  }
+  return d
+}
+function flowSvg(kind, R, scr) {
+  const dev = (id) => (R.devices || []).find((d) => d.id === id)
+  const out = (kindName) => (R.outputs || []).find((o) => o.kind === kindName)
+  const outByLabel = (re) => (R.outputs || []).find((o) => re.test(o.label))
+  const open = (scr?.monitors || []).filter((m) => m.open.program).length
+  const W = 880, H = kind === 'picture' ? 360 : 310
+  const els = [], boxes = []
+  const arrow = (pts, o = {}) => els.push(`<path d="${route(pts)}" fill="none" stroke="${o.accent ? 'var(--accent)' : '#6b7480'}" stroke-width="1.4" ${o.dash ? 'stroke-dasharray="5,4"' : ''} marker-end="url(#${o.accent ? 'ar-a' : 'ar'})"/>`)
+  const label = (x, y, t, anchor = 'middle') => els.push(`<text x="${x}" y="${y}" text-anchor="${anchor}" font-size="11" fill="var(--muted)">${esc(t)}</text>`)
+  const node = (x, y, w, h, title, sub, o = {}) => boxes.push(
+    `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="6" fill="var(--panel)"/>` +
+    `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="6" fill="${o.focal ? '#16233f' : 'var(--panel2)'}" stroke="${o.focal ? 'var(--accent)' : 'var(--line)'}" stroke-width="${o.focal ? 1.6 : 1}"/>` +
+    `<text x="${x + 14}" y="${y + 24}" font-size="13" font-weight="700" fill="var(--text)">${esc(title)}</text>` +
+    (sub ? `<text x="${x + 14}" y="${y + 42}" font-size="11" fill="var(--muted)">${esc(sub)}</text>` : '') +
+    (o.dot ? `<circle cx="${x + w - 14}" cy="${y + 16}" r="4.5" fill="${dotColor(o.dot)}"/>` : ''))
+  const slot = (x, y, w, h, tag, name, hot) => boxes.push(
+    `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="5" fill="var(--bg)" stroke="${hot ? 'var(--accent)' : 'var(--line)'}" stroke-width="1"/>` +
+    `<text x="${x + 10}" y="${y + 18}" font-size="10" font-weight="700" letter-spacing=".06em" fill="${hot ? '#8fb4ff' : 'var(--muted)'}">${tag}</text>` +
+    `<text x="${x + 10}" y="${y + h - 12}" font-size="14" font-weight="600" fill="var(--text)">${esc(name || 'none')}</text>`)
+  if (kind === 'picture') {
+    const o = R.obs || {}, sim = R.devices?.find((d) => d.id === 'obs')
+    // connectors first, so boxes sit on top
+    arrow([[190, 152], [300, 152]]); label(245, 144, 'screen capture')
+    arrow([[190, 262], [300, 262]]); label(245, 254, 'NDI or USB')
+    arrow([[540, 120], [650, 120]]); label(595, 112, 'projector')
+    arrow([[540, 210], [650, 210]]); label(595, 202, 'program')
+    arrow([[540, 300], [650, 300]]); label(595, 292, 'one scene')
+    arrow([[420, 64], [420, 104]], { dash: true }); label(428, 90, 'scenes, outputs', 'start')
+    arrow([[300, 40], [10, 40], [10, 262], [20, 262]], { dash: true }); label(150, 32, 'camera presets')
+    node(300, 16, 240, 48, 'Cue Card', 'this app', { dot: 'connected' })
+    node(20, 120, 170, 64, 'Presentation PC', 'display capture')
+    node(20, 230, 170, 64, 'Camera', R.camera?.label || 'PTZ', { dot: R.camera?.status === 'connected' ? 'connected' : R.camera?.status === 'disconnected' ? 'down' : 'off' })
+    boxes.push(`<rect x="300" y="104" width="240" height="214" rx="6" fill="var(--panel)"/><rect x="300" y="104" width="240" height="214" rx="6" fill="#16233f" stroke="var(--accent)" stroke-width="1.6"/>` +
+      `<text x="314" y="128" font-size="13" font-weight="700" fill="var(--text)">OBS</text><text x="360" y="128" font-size="11" fill="var(--muted)">${o.studio ? 'Studio Mode' : 'straight cuts'}</text>` +
+      `<circle cx="526" cy="118" r="4.5" fill="${dotColor(o.status)}"/>`)
+    slot(316, 140, 208, 62, 'PREVIEW · NEXT', o.studio ? o.preview : '', false)
+    slot(316, 216, 208, 86, 'PROGRAM · LIVE', o.program, true)
+    const so = outByLabel(/stream/i), ndi = outByLabel(/ndi/i), srt = outByLabel(/srt/i)
+    const live = [so, ndi, srt].filter((x) => x?.state === 'live').map((x) => x.label.replace(/ output$/i, ''))
+    node(650, 88, 210, 64, 'Room screens', scr ? (open ? open + ' showing' : 'none open') : '', { dot: open ? 'live' : 'off' })
+    node(650, 178, 210, 64, 'Stream, NDI, SRT', live.length ? live.join(', ') + ' live' : 'none live', { dot: live.length ? 'live' : 'off' })
+    const vc = out('virtualcam')
+    node(650, 268, 210, 64, 'Zoom / Teams', 'via OBS Virtual Camera', { dot: vc?.state })
+  } else {
+    const mixer = dev('mixer'), st = mixer?.status
+    arrow([[210, 70], [270, 70], [270, 134], [330, 134]])
+    arrow([[210, 160], [330, 160]])
+    arrow([[210, 250], [270, 250], [270, 186], [330, 186]]); label(216, 268, 'far-end voices', 'start')
+    arrow([[550, 134], [610, 134], [610, 70], [690, 70]])
+    arrow([[550, 160], [690, 160]]); label(620, 152, 'program mix')
+    arrow([[550, 186], [610, 186], [610, 250], [690, 250]]); label(650, 242, 'mix-minus')
+    arrow([[440, 56], [440, 94]], { dash: true }); label(448, 80, 'auto-mix, mutes, snapshots', 'start')
+    node(330, 12, 220, 44, 'Cue Card', 'this app', { dot: 'connected' })
+    node(20, 40, 190, 60, 'Room mics', (R.mics || []).length + ' mics', {})
+    node(20, 130, 190, 60, 'Music and PC audio', 'player, presentation PC', {})
+    node(20, 220, 190, 60, 'Zoom / Teams voices', 'the far end', {})
+    boxes.push(`<rect x="330" y="94" width="220" height="116" rx="6" fill="var(--panel)"/><rect x="330" y="94" width="220" height="116" rx="6" fill="#16233f" stroke="var(--accent)" stroke-width="1.6"/>` +
+      `<text x="344" y="118" font-size="13" font-weight="700" fill="var(--text)">${esc(R.mixer?.model || 'Mixer')}</text>` +
+      `<text x="344" y="136" font-size="11" fill="var(--muted)">auto-mix ${R.autoMix ? 'on' : 'off'}</text>` +
+      `<circle cx="536" cy="108" r="4.5" fill="${dotColor(st)}"/>`)
+    const so = outByLabel(/stream/i)
+    node(690, 40, 170, 60, 'Room speakers', '', {})
+    node(690, 130, 170, 60, 'Stream (via OBS)', so?.state === 'live' ? 'live' : 'not live', { dot: so?.state === 'live' ? 'live' : 'off' })
+    node(690, 220, 170, 60, 'Zoom / Teams return', 'what the far end hears', {})
+  }
+  return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(FLOW[kind])}" font-family="system-ui, -apple-system, Segoe UI, sans-serif">
+    <defs><marker id="ar" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#6b7480"/></marker><marker id="ar-a" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="var(--accent)"/></marker></defs>
+    ${els.join('')}${boxes.join('')}</svg>`
+}
+async function flowLoad() {
+  if (document.querySelector('.tabp[data-p="flow"]')?.hidden) return
+  const [R, scr] = await Promise.all([fetch('/api/room').then((x) => x.json()).catch(() => null), fetch('/api/screens').then((x) => x.json()).catch(() => null)])
+  if (!R) return
+  flowData = { R, scr }
+  $('flowSub').textContent = FLOW[flowKind]
+  $('flowBox').innerHTML = flowSvg(flowKind, R, scr)
+}
+document.querySelectorAll('[data-flow]').forEach((b) => { b.onclick = () => { flowKind = b.dataset.flow; document.querySelectorAll('[data-flow]').forEach((x) => x.classList.toggle('on', x === b)); flowLoad() } })
+setInterval(flowLoad, 3000)
+document.querySelectorAll('#tabs button').forEach((b) => b.addEventListener('click', () => { flowLoad(); hiLoad() }))
+window.addEventListener('hashchange', () => { flowLoad(); hiLoad() })
+flowLoad()
+
+// ---------- Shows archive and history ----------
+const when = (iso) => new Date(iso).toLocaleString([], { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
+const EV = { started: ['run', 'Run'], saved: ['saved', 'Saved'], edited: ['edited', 'Edited'], imported: ['imported', 'Imported'], restored: ['restored', 'Restored'] }
+let hiAll = [], hiShown = 20
+async function hiLoad() {
+  if (document.querySelector('.tabp[data-p="backup"]')?.hidden) return
+  const r = await fetch('/api/show/history').then((x) => x.json()).catch(() => null)
+  if (!r) { $('hiList').innerHTML = '<span class="muted">Cannot reach the app.</span>'; return }
+  hiAll = r.entries
+  hiPaint()
+}
+function hiPaint() {
+  $('hiList').innerHTML = hiAll.length ? hiAll.slice(0, hiShown).map((e) => {
+    const [cls, lab] = EV[e.event] || ['edited', e.event]
+    return `<div><span class="badge ${cls}">${lab}</span><span class="grow"><b>${esc(e.name)}</b><br><span class="muted">${esc(when(e.at))} &middot; ${e.steps} step${e.steps === 1 ? '' : 's'}</span></span>` +
+      `<button type="button" class="ctl" data-hrestore="${esc(e.id)}" data-hname="${esc(e.name)}">Restore</button><a class="btn" href="/api/show/history/${esc(e.id)}" download>Download</a></div>`
+  }).join('') : '<span class="muted">Nothing yet. Shows appear here once you run, save or import one.</span>'
+  $('hiMore').hidden = hiAll.length <= hiShown
+  gate()
+}
+$('hiMore').onclick = () => { hiShown += 30; hiPaint() }
+$('hiList').onclick = async (e) => {
+  const b = e.target.closest('[data-hrestore]'); if (!b) return
+  if (!await uiConfirm('Make this earlier version of "' + b.dataset.hname + '" the current show?\n\nThe show you have open now is kept in this list first.', { ok: 'Restore' })) return
+  const r = await fetch('/api/show/history/restore', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id: b.dataset.hrestore }) }).then((x) => x.json()).catch(() => ({ ok: false, reason: 'cannot reach the app' }))
+  const o = $('hiRes'); o.className = 'res ' + (r.ok ? 'ok' : 'no'); o.textContent = r.ok ? 'Restored "' + r.name + '" as the current show.' : (r.reason || 'Could not restore')
+  hiLoad()
+}
+$('shUp').onclick = () => $('shFile').click()
+$('shFile').onchange = async () => {
+  const f = $('shFile').files[0]; $('shFile').value = ''
+  const o = $('shRes'); o.className = 'res'; o.textContent = ''
+  if (!f) return
+  if (f.size > 2_900_000) return uiAlert('That file is too big to be a shows file.')
+  let data; try { data = JSON.parse(await f.text()) } catch { return uiAlert('That file is not valid (it is not JSON).') }
+  const r = await fetch('/api/show/import', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(data) }).then((x) => x.json()).catch(() => ({ ok: false, reason: 'cannot reach the app' }))
+  o.className = 'res ' + (r.ok ? 'ok' : 'no')
+  o.textContent = r.ok ? 'Imported ' + r.imported.length + (r.replaced.length ? ', replaced ' + r.replaced.length : '') + (r.skipped.length ? ', skipped ' + r.skipped.length : '') + '.' : (r.reason || 'Nothing imported')
+  hiLoad()
 }
 </script>
 <script>

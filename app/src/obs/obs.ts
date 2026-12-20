@@ -7,6 +7,10 @@
 import { EventEmitter } from 'node:events'
 import OBSWebSocket from 'obs-websocket-js/json'
 import type { OutputDef } from '../room/config.js'
+import type { Monitor } from '../room/screens.js'
+
+export const ROOM_SCENE = 'Room screens'
+export const ROOM_IMAGE = 'Room image'
 
 export type ObsStatus = 'disconnected' | 'connecting' | 'connected'
 
@@ -16,6 +20,8 @@ export class Obs extends EventEmitter<{ status: [ObsStatus]; changed: [] }> {
   program = ''
   /** Studio Mode: OBS shows a preview next to program, and a transition sends preview to program. */
   studio = false
+  /** Projector windows this app has opened, per monitor. OBS can't close them or report them, so this is only what we did since OBS connected. */
+  projectors = new Map<number, { program: boolean; identify: boolean }>()
   preview = ''
   version = ''
   /** What OBS says it is (e.g. "31.0.2", platform "windows"); the simulator says "(fake)" and "sim". */
@@ -38,6 +44,7 @@ export class Obs extends EventEmitter<{ status: [ObsStatus]; changed: [] }> {
     super()
     this.ws.on('ConnectionClosed', (e) => {
       if (this.status === 'connected') this.log(`obs: disconnected (${e.message || e.code})`)
+      this.projectors.clear()
       this.setStatus('disconnected')
       this.scheduleRetry()
     })
@@ -284,20 +291,82 @@ export class Obs extends EventEmitter<{ status: [ObsStatus]; changed: [] }> {
     } catch (e) { return { ok: false, reason: (e as Error).message } }
   }
 
-  /** Monitors OBS can open a projector on (index is what OpenVideoMixProjector wants). */
-  async monitors(): Promise<Array<{ index: number; name: string }>> {
+  /** Monitors OBS can open a projector on (index is what the projector requests want). */
+  async monitors(): Promise<Monitor[]> {
     if (this.status !== 'connected') return []
     try {
-      const l = (await (this.ws as unknown as { call(r: string): Promise<{ monitors: Array<{ monitorIndex: number; monitorName: string; monitorWidth: number; monitorHeight: number }> }> }).call('GetMonitorList')).monitors
-      return l.map((m) => ({ index: m.monitorIndex, name: `${m.monitorName || 'Display ' + (m.monitorIndex + 1)} (${m.monitorWidth}x${m.monitorHeight})` }))
+      const l = (await (this.ws as unknown as { call(r: string): Promise<{ monitors: Array<{ monitorIndex: number; monitorName: string; monitorWidth: number; monitorHeight: number; monitorPositionX?: number; monitorPositionY?: number }> }> }).call('GetMonitorList')).monitors
+      return l.map((m) => {
+        const name = m.monitorName || `Display ${m.monitorIndex + 1}`
+        return { index: m.monitorIndex, name, width: m.monitorWidth, height: m.monitorHeight, x: m.monitorPositionX ?? 0, y: m.monitorPositionY ?? 0, label: `${name} (${m.monitorWidth}x${m.monitorHeight})` }
+      })
     } catch { return [] }
   }
 
-  /** Open a fullscreen projector of OBS's program output on a monitor (the room screens). */
-  async openProjector(monitorIndex: number): Promise<{ ok: boolean; reason?: string }> {
+  /**
+   * The "Room screens" scene: holds the idle picture (browser source "Room image", shown when the
+   * scene is live) and one hidden "Identify N" text source per monitor (projected on its screen to tell them apart;
+   * a text source draws with no network or page load, unlike a hidden browser source).
+   * Only adds or updates these; touches nothing else.
+   */
+  async ensureRoomScene(imageUrl: string | null, identify: Array<{ name: string; text: string }>): Promise<{ ok: boolean; reason?: string }> {
     if (this.status !== 'connected') return { ok: false, reason: 'OBS not connected' }
+    const call = this.ws as unknown as { call(r: string, d?: object): Promise<any> }
+    try {
+      if (!this.scenes.includes(ROOM_SCENE)) { await call.call('CreateScene', { sceneName: ROOM_SCENE }); await this.refreshScenes() }
+      const have = new Map<string, string>(((await call.call('GetInputList')).inputs as Array<{ inputName: string; inputKind: string }>).map((i) => [i.inputName, i.inputKind]))
+      if (imageUrl) {
+        const settings = { url: imageUrl, width: 1920, height: 1080 }
+        if (have.has(ROOM_IMAGE)) await call.call('SetInputSettings', { inputName: ROOM_IMAGE, inputSettings: settings })
+        else await call.call('CreateInput', { sceneName: ROOM_SCENE, inputName: ROOM_IMAGE, inputKind: 'browser_source', inputSettings: settings, sceneItemEnabled: true })
+      }
+      if (identify.length) {
+        const kinds: string[] = (await call.call('GetInputKindList')).inputKinds
+        const kind = ['text_gdiplus_v3', 'text_gdiplus_v2', 'text_ft2_source_v2'].find((k) => kinds.includes(k)) ?? kinds.find((k) => /^text_/.test(k))
+        if (!kind) return { ok: false, reason: 'this OBS has no text source to draw the numbers with' }
+        for (const i of identify) {
+          const settings = { text: i.text, font: { face: kind.startsWith('text_gdiplus') ? 'Arial' : 'Sans Serif', size: 400, style: 'Bold', flags: 1 } }
+          // an earlier version made these as browser sources, which draw nothing while hidden: replace those
+          if (have.has(i.name) && have.get(i.name) !== kind) { await call.call('RemoveInput', { inputName: i.name }); have.delete(i.name) }
+          if (have.has(i.name)) await call.call('SetInputSettings', { inputName: i.name, inputSettings: settings })
+          else await call.call('CreateInput', { sceneName: ROOM_SCENE, inputName: i.name, inputKind: kind, inputSettings: settings, sceneItemEnabled: false })
+        }
+      }
+      return { ok: true }
+    } catch (e) { return { ok: false, reason: (e as Error).message } }
+  }
+
+  private mark(i: number, k: 'program' | 'identify', on: boolean) {
+    const p = this.projectors.get(i) ?? { program: false, identify: false }
+    p[k] = on
+    if (p.program || p.identify) this.projectors.set(i, p); else this.projectors.delete(i)
+    this.emit('changed')
+  }
+
+  /** The operator closed projectors in OBS (Esc): forget them. No monitors given means all. */
+  markReleased(monitors?: number[]) {
+    if (monitors) for (const i of monitors) this.projectors.delete(i); else this.projectors.clear()
+    this.emit('changed')
+  }
+
+  /** Fullscreen projector of one OBS source (or scene) on a monitor. */
+  async openSourceProjector(sourceName: string, monitorIndex: number): Promise<{ ok: boolean; reason?: string; already?: boolean }> {
+    if (this.status !== 'connected') return { ok: false, reason: 'OBS not connected' }
+    if (this.projectors.get(monitorIndex)?.identify) return { ok: true, already: true }
+    try {
+      await (this.ws as unknown as { call(r: string, d: object): Promise<unknown> }).call('OpenSourceProjector', { sourceName, monitorIndex })
+      this.mark(monitorIndex, 'identify', true)
+      return { ok: true }
+    } catch (e) { return { ok: false, reason: (e as Error).message } }
+  }
+
+  /** Open a fullscreen projector of OBS's program output on a monitor (the room screens). */
+  async openProjector(monitorIndex: number): Promise<{ ok: boolean; reason?: string; already?: boolean }> {
+    if (this.status !== 'connected') return { ok: false, reason: 'OBS not connected' }
+    if (this.projectors.get(monitorIndex)?.program) return { ok: true, already: true }
     try {
       await (this.ws as unknown as { call(r: string, d: object): Promise<unknown> }).call('OpenVideoMixProjector', { videoMixType: 'OBS_WEBSOCKET_VIDEO_MIX_TYPE_PROGRAM', monitorIndex })
+      this.mark(monitorIndex, 'program', true)
       this.log(`obs: program projector opened on monitor ${monitorIndex}`)
       return { ok: true }
     } catch (e) { return { ok: false, reason: (e as Error).message } }

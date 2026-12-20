@@ -28,7 +28,7 @@
   .muted { color:var(--muted); }
   .tab { font-variant-numeric: tabular-nums; }
 
-  #layout { display:grid; height:100vh; height:100dvh; gap:8px; padding:8px;
+  #layout { display:grid; height:calc(100vh - var(--modebar, 0px)); height:calc(100dvh - var(--modebar, 0px)); gap:8px; padding:8px;
     grid-template-columns: minmax(200px, 19%) 1fr minmax(190px, 20%);
     grid-template-rows: auto 1fr 76px;
     grid-template-areas: "status status status" "ros center mics" "next next safe"; }

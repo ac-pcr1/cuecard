@@ -28,7 +28,7 @@
  *   GET  /api/devices           everything the room talks to, with state and address
  *   POST /api/devices/test      {host, port}  one-off TCP connect
  *   POST /api/devices/save      {dlzHost?, dlzPort?, obsUrl?, companionUrl?} into room.json (applies on restart)
- *   GET  /api/whoami            {control, pinAvailable}
+ *   GET  /api/whoami            {control, pinAvailable, viaPin}
  *   POST /api/assist/(duck|zoom)/(on|off)   music ducking, Zoom guest leveling
  *   POST /api/loudness/reset
  *   POST /api/miccheck/(start|listen|next|stop), /goto/:n, /apply/:ch
@@ -49,8 +49,10 @@
  *   POST /api/show/template/:name   replace the current show with a template
  *   POST /api/show/saveas {name, show}  save a copy under its own name (never a template's); /api/show/saved/:slug loads one
  *   GET  /api/show/export, /api/show/export/all   download the current show / every saved show as a JSON file to archive
- *   GET  /api/obs/monitors   POST /api/obs/projector {monitors:[...]}   list monitors / open the fullscreen program projector on each
+ *   GET  /api/screens   POST /api/screens/identify | /layout {name,monitors,image} | /layout/delete {id} | /apply {id} | /released {monitors?}   saved display layouts (fingerprinted monitors + picture); GET /screen-image/<id>, /screen-show/<id> (OBS browser source)
+ *   POST /api/obs/projector {monitors:[...]}   list monitors / open the fullscreen program projector on each
  *   GET  /api/obs/setup   POST /api/obs/setup/fix   what OBS is missing for the show / create it (scenes, countdown source)   POST /api/obs/stream {server,key}
+ *   GET  /api/show/history   POST /api/show/history/restore {id}   GET /api/show/history/<id>   shows that were saved, edited, imported or run, with a snapshot of each to go back to
  *   GET  /api/backup/export     settings file (room settings, presenters, profiles, countdown look, camera presets; no passwords)
  *   POST /api/backup/check|restore   describe / restore such a file (restart needed for room settings)
  *   POST /api/show/import       an exported file (one show or a bundle): saved under My shows, templates untouched
@@ -211,7 +213,25 @@ export function startHttp(app: App, room: Room, access: Access, port: number, ho
       if (req.method === 'GET' && path === '/api/obs/setup') {
         try { return json(res, 200, { ok: true, ...(await room.obsSetupCheck()) }) } catch (e) { return json(res, 200, { ok: false, reason: (e as Error).message }) }
       }
-      if (req.method === 'GET' && path === '/api/obs/monitors') return json(res, 200, { ok: true, monitors: await room.obsMonitors() })
+      if (req.method === 'GET' && path === '/api/show/history') return json(res, 200, { ok: true, entries: room.history.list() })
+      if (req.method === 'GET' && path.startsWith('/api/show/history/')) {
+        const s = room.history.get(path.slice('/api/show/history/'.length))
+        if (!s) return json(res, 404, { ok: false, reason: 'no such entry' })
+        res.writeHead(200, { 'content-type': 'application/json', 'content-disposition': `attachment; filename="${s.name.replace(/[^A-Za-z0-9 _.-]/g, '').trim() || 'show'}.json"` })
+        return res.end(JSON.stringify({ format: 'cue-card-show', version: 1, exportedAt: new Date().toISOString(), show: s }, null, 2))
+      }
+      if (req.method === 'GET' && path === '/api/screens') return json(res, 200, { ok: true, ...(await room.screensState()) })
+      if (req.method === 'GET' && path.startsWith('/screen-image/')) {
+        const img = room.screens.image(path.slice('/screen-image/'.length))
+        if (!img) { res.writeHead(404); return res.end() }
+        res.writeHead(200, { 'content-type': img.slice(5, img.indexOf(';')), 'cache-control': 'no-cache' })
+        return res.end(Buffer.from(img.slice(img.indexOf(',') + 1), 'base64'))
+      }
+      if (req.method === 'GET' && path.startsWith('/screen-show/')) {
+        const id = path.slice('/screen-show/'.length)
+        res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-cache' })
+        return res.end(`<!doctype html><meta charset=utf-8><style>html,body{margin:0;height:100%;background:#000}img{width:100%;height:100%;object-fit:contain;display:block}</style><img src="/screen-image/${encodeURIComponent(id)}?v=${encodeURIComponent(String(url.searchParams.get('v') ?? ''))}">`)
+      }
       if (req.method === 'GET' && path === '/api/obs/zoomfeed') return json(res, 200, { ok: true, ...(await room.zoomFeed()) })
       if (req.method === 'GET' && path === '/api/about') {
         const lan = Object.values(networkInterfaces()).flat().filter((i) => i && i.family === 'IPv4' && !i.internal).map((i) => i!.address)
@@ -221,7 +241,7 @@ export function startHttp(app: App, room: Room, access: Access, port: number, ho
           docker: process.env.ROOM_CONFIG === '/config/room.json', config: process.env.ROOM_CONFIG || '', build: process.env.BUILD_COMMIT || '',
         })
       }
-      if (req.method === 'GET' && path === '/api/whoami') return json(res, 200, { control: access.canControl(req), pinAvailable: access.pinAvailable() })
+      if (req.method === 'GET' && path === '/api/whoami') return json(res, 200, { control: access.canControl(req), pinAvailable: access.pinAvailable(), viaPin: access.viaPin(req) })
       if (req.method === 'GET' && path === '/api/events') {
         res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-cache', connection: 'keep-alive' })
         res.write(`event: status\ndata: ${JSON.stringify(app.dlz.status)}\n\n`)
@@ -362,7 +382,16 @@ export function startHttp(app: App, room: Room, access: Access, port: number, ho
       if (path === '/api/show/cancel-stop') { room.show.cancelStop(); return json(res, 200, { ok: true }) }
       if (path === '/api/show/save') {
         room.show.setShow(await body(req))
+        room.history.record('edited', room.show.show)
         return json(res, 200, { ok: true })
+      }
+      if (path === '/api/show/history/restore') {
+        const s = room.history.get(String((await body(req)).id ?? ''))
+        if (!s) return json(res, 200, { ok: false, reason: 'that entry is gone' })
+        room.history.record('edited', room.show.show)
+        room.show.setShow(s)
+        room.history.record('restored', room.show.show)
+        return json(res, 200, { ok: true, name: s.name })
       }
       if ((m = /^\/api\/assist\/(duck|zoom)\/(on|off)$/.exec(path))) { const r = app.setAssist(m[1] as 'duck' | 'zoom', m[2] === 'on'); pushRoom(); return json(res, 200, r) }
       if (path === '/api/loudness/reset') { room.loudness.reset(); pushRoom(); return json(res, 200, { ok: true }) }
@@ -398,13 +427,29 @@ export function startHttp(app: App, room: Room, access: Access, port: number, ho
         room.applyZoomFeed(scene, source); pushRoom()
         return json(res, 200, { ok: true, ...(await room.zoomFeed()) })
       }
+      if (req.method === 'POST' && path === '/api/screens/released') {
+        const b = (await body(req, 1_000)) as { monitors?: unknown }
+        room.screensReleased(Array.isArray(b.monitors) ? b.monitors.map(Number).filter((n) => Number.isInteger(n) && n >= 0 && n <= 16) : undefined)
+        return json(res, 200, { ok: true })
+      }
+      if (req.method === 'POST' && path === '/api/screens/identify') return json(res, 200, await room.identifyScreens())
+      if (req.method === 'POST' && path === '/api/screens/layout') {
+        const b = (await body(req, 2_500_000)) as { name?: unknown; monitors?: unknown; image?: unknown }
+        const ns = Array.isArray(b.monitors) ? [...new Set(b.monitors.map(Number))].filter((n) => Number.isInteger(n) && n >= 0 && n <= 16) : []
+        const image = b.image === null ? null : typeof b.image === 'string' ? b.image : undefined
+        const r = await room.saveScreenLayout(b.name, ns, image)
+        return json(res, 200, r.ok ? { ok: true, id: r.layout.id } : r)
+      }
+      if (req.method === 'POST' && path === '/api/screens/layout/delete') return json(res, 200, { ok: room.screens.remove(String((await body(req)).id ?? '')) })
+      if (req.method === 'POST' && path === '/api/screens/apply') return json(res, 200, await room.applyScreenLayout(String((await body(req)).id ?? ''), 'http://' + String(req.headers.host || 'localhost:8080')))
       if (req.method === 'POST' && path === '/api/obs/projector') {
         const b = (await body(req, 1_000)) as { monitors?: unknown }
         const ns = Array.isArray(b.monitors) ? [...new Set(b.monitors.map(Number))] : []
         if (!ns.length || ns.length > 8 || ns.some((n) => !Number.isInteger(n) || n < 0 || n > 16)) return json(res, 200, { ok: false, reason: 'pick at least one monitor' })
         const failed: string[] = []
-        for (const n of ns) { const r = await room.obsProjector(n); if (!r.ok) failed.push(`monitor ${n + 1}: ${r.reason}`) }
-        return json(res, 200, failed.length ? { ok: false, reason: failed.join('; ') } : { ok: true })
+        let already = 0
+        for (const n of ns) { const r = await room.obsProjector(n); if (!r.ok) failed.push(`monitor ${n + 1}: ${r.reason}`); else if (r.already) already++ }
+        return json(res, 200, failed.length ? { ok: false, reason: failed.join('; ') } : { ok: true, opened: ns.length - already, already })
       }
       if (req.method === 'POST' && path === '/api/obs/stream') {
         const b = (await body(req, 10_000)) as { server?: unknown; key?: unknown }

@@ -210,7 +210,7 @@ export function startHttp(app: App, room: Room, access: Access, port: number, ho
       if (req.method === 'GET' && path === '/api/obs/setup') {
         try { return json(res, 200, { ok: true, ...(await room.obsSetupCheck()) }) } catch (e) { return json(res, 200, { ok: false, reason: (e as Error).message }) }
       }
-      if (req.method === 'GET' && path === '/api/obs/zoomfeed') return json(res, 200, { ok: true, ...room.zoomFeed() })
+      if (req.method === 'GET' && path === '/api/obs/zoomfeed') return json(res, 200, { ok: true, ...(await room.zoomFeed()) })
       if (req.method === 'GET' && path === '/api/about') {
         const lan = Object.values(networkInterfaces()).flat().filter((i) => i && i.family === 'IPv4' && !i.internal).map((i) => i!.address)
         return json(res, 200, {
@@ -394,7 +394,7 @@ export function startHttp(app: App, room: Room, access: Access, port: number, ho
         const w = saveZoomFeed(roomPath, { scene, source })
         if (!w.ok) return json(res, 200, w)
         room.applyZoomFeed(scene, source); pushRoom()
-        return json(res, 200, { ok: true, ...room.zoomFeed() })
+        return json(res, 200, { ok: true, ...(await room.zoomFeed()) })
       }
       if (req.method === 'POST' && path === '/api/obs/stream') {
         const b = (await body(req, 10_000)) as { server?: unknown; key?: unknown }

@@ -248,17 +248,31 @@ export class Room {
     for (const s of this.show.show.steps) if (s.scene) set.add(s.scene)
     return [...set]
   }
+  /** The Zoom window source: the one set in the config, else a source called "Zoom window", else the first one named like Zoom or Teams. */
+  private async zoomSourceName(): Promise<{ name: string; found: boolean; inputs: string[] }> {
+    const inputs = await this.obs.inputNames()
+    const set = this.config.zoomSource
+    const name = set || inputs.find((n) => n === 'Zoom window') || inputs.find((n) => /zoom|teams/i.test(n)) || 'Zoom window'
+    return { name, found: inputs.includes(name), inputs }
+  }
   async refreshZoomLoop() {
     const vc = this.config.outputs.find((o) => o.kind === 'virtualcam')
-    const scene = vc?.showsScene, src = this.config.zoomSource || 'Zoom window'
+    const scene = vc?.showsScene
     let w = ''
     if (scene && this.obs.status === 'connected') {
+      const src = (await this.zoomSourceName()).name
       if (!this.obs.scenes.includes(scene)) w = `scene "${scene}" (sent to Zoom/Teams) is not in OBS`
       else if (await this.obs.sceneContains(scene, src)) w = `the scene sent to Zoom/Teams ("${scene}") contains the Zoom window ("${src}"): participants would see themselves`
     }
     if (w !== this.zoomLoopWarning) { this.zoomLoopWarning = w; if (w) this.log('warning: ' + w) }
   }
-  zoomFeed() { const vc = this.config.outputs.find((o) => o.kind === 'virtualcam'); return { scene: vc?.showsScene ?? '', source: this.config.zoomSource || 'Zoom window', warning: this.zoomLoopWarning, scenes: this.obs.scenes } }
+  async zoomFeed() {
+    const vc = this.config.outputs.find((o) => o.kind === 'virtualcam')
+    const z = this.obs.status === 'connected' ? await this.zoomSourceName() : { name: this.config.zoomSource || 'Zoom window', found: false, inputs: [] as string[] }
+    const withZoom: string[] = []
+    if (z.found) for (const s of this.obs.scenes) if (await this.obs.sceneContains(s, z.name)) withZoom.push(s)
+    return { scene: vc?.showsScene ?? '', source: z.name, sourceFound: z.found, sourceCustom: !!this.config.zoomSource, warning: this.zoomLoopWarning, scenes: this.obs.scenes, withZoom, connected: this.obs.status === 'connected' }
+  }
   applyZoomFeed(scene: string, source: string) {
     const vc = this.config.outputs.find((o) => o.kind === 'virtualcam')
     if (vc) vc.showsScene = scene || undefined

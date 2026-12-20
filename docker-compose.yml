@@ -1,0 +1,32 @@
+# One image, two ways to run it. Pick by what the container can reach.
+#
+# REMOTE (default): the container is on the network and talks to every device by address.
+#   Put the real addresses in config/room.json (or the Devices page) and set OBS_URL to the
+#   OBS machine's address, e.g. ws://192.168.1.50:4455. OBS must allow remote WebSocket
+#   connections (Tools > WebSocket Server Settings; set a password).
+#
+# LOCAL (Linux host sitting next to OBS): use `network_mode: host`, and 127.0.0.1 addresses work.
+services:
+  room-control:
+    build: .
+    ports: ["8080:8080"]
+    # network_mode: host        # LOCAL mode (Linux only); remove "ports" if you enable it
+    environment:
+      OBS_URL: ${OBS_URL:-ws://host.docker.internal:4455}
+      OBS_PASSWORD: ${OBS_PASSWORD:-}
+      APP_NAME: ${APP_NAME:-}               # product name shown in page titles; empty = public/brand.json (Cue Card)
+      CONTROL_PIN: ${CONTROL_PIN:-}
+      DLZ_DRY_RUN: ${DLZ_DRY_RUN:-1}        # set to 0 to let it write to the mixer
+      CAMERA_DRY_RUN: ${CAMERA_DRY_RUN:-1}   # set to 0 to let it move the real camera
+      CAMERA_USER: ${CAMERA_USER:-}
+      CAMERA_PASSWORD: ${CAMERA_PASSWORD:-}
+      WIRELESS_DRY_RUN: ${WIRELESS_DRY_RUN:-1}
+      # DLZ_HOST: 192.168.1.20
+      # CAMERA_HOST: 192.168.1.30
+    extra_hosts: ["host.docker.internal:host-gateway"]
+    volumes:
+      - ./config:/config
+      - ./data/shows:/app/shows
+      - ./data/presenters:/app/presenters
+      - ./data/state:/app/state
+    restart: unless-stopped

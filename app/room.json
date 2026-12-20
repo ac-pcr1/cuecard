@@ -5,12 +5,12 @@
   "camera": { "obsSource": "Camera", "label": "Bolin PTZ" },
   "outputs": [
     { "id": "zoom", "label": "Zoom / Teams", "kind": "virtualcam" },
-    { "id": "screens", "label": "Building screens (NDI)", "kind": "manual", "note": "OBS NDI output (DistroAV). On whenever OBS is running with NDI output enabled." },
-    { "id": "public", "label": "Public stream", "kind": "stream" },
-    { "id": "inhouse", "label": "In-house platform (SRT)", "kind": "manual", "note": "SRT push via Multiple RTMP Outputs plugin. Destination not set yet." }
+    { "id": "screens", "label": "NDI", "kind": "manual", "note": "OBS NDI output (DistroAV)" },
+    { "id": "public", "label": "Stream", "kind": "stream" },
+    { "id": "inhouse", "label": "SRT", "kind": "manual", "note": "OBS SRT output" }
   ],
   "loudness": { "targetLufs": -16, "toleranceLu": 2, "offsetDb": 0, "warnAfterSec": 10 },
-  "panic": { "obsScene": "Safe", "muteMics": ["i.0", "i.1", "i.2", "i.3"], "autoMixOff": true, "companion": [] },
+  "safe": { "obsScene": "Safe", "muteMics": ["i.0", "i.1", "i.2", "i.3"], "autoMixOff": true, "companion": [] },
   "control": {
     "remote": false,
     "pin": "",

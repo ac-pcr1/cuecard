@@ -3,11 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>DLZ auto-mix</title>
+<title>Auto-mix</title>
+<link rel="icon" type="image/svg+xml" href="/logo.svg">
+<script src="/brand.js"></script>
 <style>
   :root { color-scheme: light dark; --ok:#2e9e5b; --warn:#d08a00; --bad:#c0392b; --muted:#888; }
   body { font: 15px/1.4 system-ui, sans-serif; margin: 16px; max-width: 900px; }
   header { display:flex; gap:12px; align-items:center; flex-wrap:wrap; }
+  header a.pill, header a.pill:visited { color:inherit; text-decoration:none; padding:6px 12px; background:color-mix(in srgb, CanvasText 10%, transparent); border:1px solid color-mix(in srgb, CanvasText 22%, transparent); }
   .pill { padding:2px 10px; border-radius:999px; border:1px solid var(--muted); font-size:13px; }
   .ok { border-color:var(--ok); color:var(--ok); } .bad { border-color:var(--bad); color:var(--bad); } .warn { border-color:var(--warn); color:var(--warn); }
   button { font-size:16px; padding:10px 16px; border-radius:8px; border:1px solid var(--muted); background:transparent; cursor:pointer; }
@@ -24,6 +27,8 @@
 </head>
 <body>
 <header>
+  <img data-logo width="26" height="26" alt="" style="flex:none">
+  <a class="pill" href="/?operator=1">&#9664; Operator page</a>
   <strong>DLZ auto-mix</strong>
   <span id="conn" class="pill">connecting</span>
   <span id="dry" class="pill"></span>

@@ -1,8 +1,9 @@
 /** Ties the mixer app, OBS, Companion and the run of show together for the operator page. */
-import { existsSync } from 'node:fs'
+import { existsSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import type { App } from '../app.js'
 import { Obs } from '../obs/obs.js'
+import { CountdownStyleStore } from './countdown-style.js'
 import { ShowRunner } from '../show/show.js'
 import { Companion } from './companion.js'
 import type { RoomConfig } from './config.js'
@@ -10,24 +11,86 @@ import { Presenters } from './presenters.js'
 import { runCue } from './cues.js'
 import { MicCheck } from '../engine/miccheck.js'
 import { LoudnessMeter } from '../engine/loudness.js'
+import { DeviceRegistry } from './devices.js'
+import { ModeStore } from './mode.js'
+import { CameraControl, createDriver } from '../camera/camera.js'
+import { PresetBook } from '../camera/presets.js'
+import { WirelessControl, createWirelessDrivers } from '../wireless/wireless.js'
 
 export class Room {
   readonly obs: Obs
+  readonly countdownStyle: CountdownStyleStore
   readonly companion: Companion
   readonly show: ShowRunner
   readonly presenters: Presenters
   version = ''
   readonly micCheck = new MicCheck()
+  readonly devices = new DeviceRegistry()
+  readonly mode: ModeStore
+  readonly camera: CameraControl
+  readonly presetBook: PresetBook
+  readonly wireless: WirelessControl
   readonly loudness: LoudnessMeter
   cameraActive: boolean | null = null
   private poll: NodeJS.Timeout
   private checkTimer: NodeJS.Timeout
+  /** Set when the scene sent to Zoom/Teams contains the Zoom window (participants would see themselves). */
+  zoomLoopWarning = ''
+  private zoomTimer: NodeJS.Timeout
+  private zoomDebounce: NodeJS.Timeout | undefined
 
+  private profilesDir: string
   constructor(readonly app: App, readonly config: RoomConfig, profilesDir: string, showsDir: string, readonly log: (m: string) => void) {
+    this.profilesDir = profilesDir
+    this.countdownStyle = new CountdownStyleStore(join(showsDir, '..', 'state', 'countdown-style.json'))
     this.obs = new Obs(config.obs.url, config.obs.password, log)
+    this.obs.setManual(config.outputs)
+    this.obs.watch(config.outputs.flatMap((o) => (o.obsOutput ? [o.obsOutput] : [])), true)
     this.companion = new Companion(config.companion.url, log)
     this.presenters = new Presenters(join(showsDir, '..', 'presenters'))
     this.loudness = new LoudnessMeter(config.loudness)
+    this.camera = new CameraControl(createDriver(config.camera, log), { presets: config.camera.presets, dryRun: config.camera.dryRun, log })
+    this.presetBook = new PresetBook(join(showsDir, '..', 'state', 'camera-presets'))
+    this.wireless = new WirelessControl(createWirelessDrivers(config.wireless, log), { dryRun: config.wireless.dryRun, log })
+    this.mode = new ModeStore(join(showsDir, '..', 'state', 'mode.json'))
+    this.devices.register({
+      id: 'mixer', kind: 'mixer', label: 'Mixer (Mackie DLZ Creator)', editable: true,
+      address: () => (config.dlz.host ? `${config.dlz.host}:${config.dlz.port}` : ''),
+      status: () => (app.dlz.status === 'ready' ? 'connected' : app.dlz.status === 'disconnected' ? 'down' : 'connecting'),
+      dryRun: () => app.dlz.dryRun,
+    })
+    this.devices.register({
+      id: 'obs', kind: 'obs', label: 'OBS (video core)', editable: true,
+      address: () => config.obs.url,
+      status: () => (this.obs.status === 'connected' ? 'connected' : this.obs.status === 'connecting' ? 'connecting' : 'down'),
+      error: () => (this.obs.status === 'connected' ? '' : this.obs.lastError),
+    })
+    this.devices.register({
+      id: 'companion', kind: 'companion', label: 'Companion (buttons)', editable: true,
+      address: () => config.companion.url,
+      status: () => 'connected',
+      error: () => 'Not checked: Companion is only called when a step presses a button.',
+    })
+    this.devices.register({
+      id: 'camera', kind: 'camera', label: `${config.camera.label} (camera)`, editable: true,
+      address: () => (config.camera.host ? `${config.camera.host}:${config.camera.port}` : ''),
+      status: () => (this.camera.status === 'not-configured' ? 'down' : this.camera.status),
+      dryRun: () => this.camera.dryRun,
+    })
+    if (!config.wireless.receivers.length) this.devices.register({ id: 'wireless', kind: 'wireless', label: 'Wireless receivers', address: () => '', status: () => 'down' })
+    for (const r of config.wireless.receivers)
+      this.devices.register({
+        id: `wireless-${r.id}`, kind: 'wireless', label: `${r.label} (wireless)`, editable: true,
+        address: () => (r.host ? `${r.host}:${r.port}` : ''),
+        status: () => this.wireless.drivers.find((d) => d.id === r.id)?.status ?? 'down',
+        dryRun: () => this.wireless.dryRun,
+      })
+    this.devices.register({
+      id: 'dante', kind: 'dante', label: 'Dante audio network', manual: true,
+      address: () => '',
+      status: () => (config.dante.routes.length ? 'manual' : 'not-configured'),
+      info: () => (config.dante.routes.length ? `${config.dante.routes.length} route${config.dante.routes.length === 1 ? '' : 's'} recorded. Set in Dante Controller; the app does not change them.` : 'No routing recorded. Dante is set in Dante Controller; list the routes under "dante" in room.json.'),
+    })
     // program level = master meter (before the master fader) + master fader
     app.dlz.on('meters', (f) => {
       const m = f.levels['m']?.post
@@ -45,6 +108,7 @@ export class Room {
         metersArriving: () => Date.now() - app.dlz.lastMeterAt < 3000,
         obsConnected: () => this.obs.status === 'connected',
         obsScenes: () => this.obs.scenes,
+        zoomLoop: () => this.zoomLoopWarning,
         outputLive: (id) => {
           const o = config.outputs.find((x) => x.id === id)
           return !!o && this.obs.outputState(o) === 'live'
@@ -57,11 +121,16 @@ export class Room {
           const r = this.presenters.load(n, ch, (k, v) => app.manualSet(k, v))
           return app.dlz.dryRun && r.ok ? { ok: true, reason: 'dry run: logged, not sent' } : r
         },
+        cameraStatus: () => this.camera.status,
+        cameraPresets: () => config.camera.presets,
         runCue: async (c) => {
+          if (c.kind === 'cam') return c.action === 'home' ? this.camera.home() : this.camera.recall(c.n)
           if (app.dlz.status !== 'ready') return { ok: false, reason: 'mixer not connected' }
           const r = await runCue(c, target)
           return app.dlz.dryRun && r.ok ? { ok: true, reason: 'dry run: logged, not sent' } : r
         },
+        startOutput: (id) => this.outputs(id, true),
+        stopOutputs: () => this.stopAllOutputs(),
         setScene: (n) => this.obs.setScene(n),
         loadProfile: async (n) => {
           if (app.dlz.status !== 'ready') return { ok: false, reason: 'mixer not connected' }
@@ -78,11 +147,16 @@ export class Room {
     this.poll = setInterval(async () => {
       this.cameraActive = await this.obs.sourceActive(config.camera.obsSource)
     }, 2000)
+    const zl = () => void this.refreshZoomLoop()
+    this.zoomTimer = setInterval(zl, 10_000); this.zoomTimer.unref?.()
+    this.obs.on('changed', () => { clearTimeout(this.zoomDebounce); this.zoomDebounce = setTimeout(zl, 1500); this.zoomDebounce.unref?.() })
     this.checkTimer = setInterval(() => this.micCheck.tick(Date.now(), (k) => app.dlz.num(k)), 250)
   }
 
   start() {
     void this.obs.connect()
+    this.camera.driver?.connect()
+    this.wireless.connect()
   }
 
   state() {
@@ -98,11 +172,15 @@ export class Room {
       loudness: this.loudness.status(Date.now()),
       micCheck: this.micCheck.state(Date.now()),
       presenters: this.presenters.list(),
+      profiles: this.profileNames(),
       mics: mic.map((m) => ({ ch: m.ch, label: m.label, muted: this.app.dlz.num(`${m.ch}.mute`) === 1, handsOff: m.handsOff })),
-      obs: { status: this.obs.status, program: this.obs.program, scenes: this.obs.scenes, error: this.obs.status === 'connected' ? '' : this.obs.lastError },
-      camera: { label: this.config.camera.label, active: this.cameraActive },
+      obs: { status: this.obs.status, version: this.obs.obsVersion, simulated: this.obs.simulated, program: this.obs.program, scenes: this.obs.scenes, error: this.obs.status === 'connected' ? '' : this.obs.lastError },
+      camera: { label: this.config.camera.label, active: this.cameraActive, status: this.camera.status, lastPreset: this.camera.lastPreset, dryRun: this.camera.dryRun, presets: this.config.camera.presets },
       companion: { configured: this.companion.configured },
       outputs: this.config.outputs.map((o) => ({ id: o.id, label: o.label, kind: o.kind, note: o.note, state: this.obs.outputState(o) })),
+      wireless: { ...this.wireless.state(), dryRun: this.wireless.dryRun },
+      mode: this.mode.get(),
+      devices: this.devices.list(),
       show: this.show.state(),
     }
   }
@@ -129,6 +207,68 @@ export class Room {
     return this.obs.setOutput(o, on)
   }
 
+  /** The cleanup: stops every live OBS output one at a time and waits for OBS to confirm each. Zoom camera first, recording next, the public stream last. NDI and SRT (manual) can't be stopped from here. */
+  async stopAllOutputs() {
+    const done: { label: string; ok: boolean; reason?: string }[] = []
+    if (this.show.rehearsal) return { ok: true, stopped: done, note: 'rehearsal is on: nothing was stopped' }
+    const order = { virtualcam: 0, record: 1, stream: 2, manual: 9 } as const
+    const live = this.config.outputs.filter((o) => o.kind !== 'manual' && this.obs.outputState(o) === 'live').sort((a, b) => order[a.kind] - order[b.kind])
+    for (const o of live) {
+      const r = await this.obs.setOutput(o, false)
+      let ok = r.ok, reason = r.reason
+      if (ok) {
+        for (let t = 0; t < 40 && this.obs.outputState(o) === 'live'; t++) await new Promise((res) => setTimeout(res, 150))
+        if (this.obs.outputState(o) === 'live') { ok = false; reason = 'asked to stop but OBS still says it is live' }
+      }
+      done.push({ label: o.label, ok, reason })
+    }
+    return { ok: done.every((d) => d.ok), stopped: done }
+  }
+
+  /** Mix profiles on disk (profiles/<name>.json), for the show editor's drop-down. */
+  profileNames(): string[] {
+    try { return readdirSync(this.profilesDir).filter((f) => f.endsWith('.json')).map((f) => f.slice(0, -5)).filter((n) => /^[a-z0-9_-]{1,40}$/i.test(n)).sort() } catch { return [] }
+  }
+
+  /** One live frame of the camera's OBS source for the camera pages. */
+  async cameraLive(): Promise<{ image: string | null; error: string }> {
+    const image = await this.obs.screenshot(this.config.camera.obsSource, 480)
+    return { image, error: image ? '' : `no picture from OBS source "${this.config.camera.obsSource}"${this.obs.lastScreenshotError ? ': ' + this.obs.lastScreenshotError : ''}` }
+  }
+
+  /** Takes a small picture of the camera's OBS source and keeps it as the preview for a preset. */
+  async snapshotPreset(n: number): Promise<{ ok: boolean; reason?: string }> {
+    const img = await this.obs.screenshot(this.config.camera.obsSource, 320)
+    return this.presetBook.saveSnapshot(n, img) ? { ok: true } : { ok: false, reason: `no picture from OBS source "${this.config.camera.obsSource}"${this.obs.lastScreenshotError ? ': ' + this.obs.lastScreenshotError : ''}` }
+  }
+
+  /** Scenes the show uses: the standard five, the safe scene, and every scene a step names. */
+  private neededScenes() {
+    const set = new Set<string>(['Holding', 'Presenter', 'Slides', 'Wide', this.config.safe.obsScene || 'Safe'])
+    for (const s of this.show.show.steps) if (s.scene) set.add(s.scene)
+    return [...set]
+  }
+  async refreshZoomLoop() {
+    const vc = this.config.outputs.find((o) => o.kind === 'virtualcam')
+    const scene = vc?.showsScene, src = this.config.zoomSource || 'Zoom window'
+    let w = ''
+    if (scene && this.obs.status === 'connected') {
+      if (!this.obs.scenes.includes(scene)) w = `scene "${scene}" (sent to Zoom/Teams) is not in OBS`
+      else if (await this.obs.sceneContains(scene, src)) w = `the scene sent to Zoom/Teams ("${scene}") contains the Zoom window ("${src}"): participants would see themselves`
+    }
+    if (w !== this.zoomLoopWarning) { this.zoomLoopWarning = w; if (w) this.log('warning: ' + w) }
+  }
+  zoomFeed() { const vc = this.config.outputs.find((o) => o.kind === 'virtualcam'); return { scene: vc?.showsScene ?? '', source: this.config.zoomSource || 'Zoom window', warning: this.zoomLoopWarning, scenes: this.obs.scenes } }
+  applyZoomFeed(scene: string, source: string) {
+    const vc = this.config.outputs.find((o) => o.kind === 'virtualcam')
+    if (vc) vc.showsScene = scene || undefined
+    this.config.zoomSource = source || undefined
+    void this.refreshZoomLoop()
+  }
+  obsSetupCheck() { return this.obs.setupCheck(this.neededScenes(), this.config.camera.obsSource || 'Camera', 'Countdown') }
+  obsSetupFix(baseUrl: string) { return this.obs.setupFix(this.neededScenes(), 'Countdown', baseUrl.replace(/\/$/, '') + '/countdown', 'Holding') }
+  setStream(server: string, key: string) { return this.obs.setStreamCustom(server, key) }
+
   /** Program (what's on now) and the next step's scene, as small screenshots. */
   async previews() {
     const next = this.show.show.steps[this.show.index + 1]
@@ -140,6 +280,9 @@ export class Room {
   stop() {
     clearInterval(this.poll)
     clearInterval(this.checkTimer)
+    this.camera.stop()
+    this.camera.driver?.close()
+    this.wireless.close()
     this.obs.close()
   }
 }

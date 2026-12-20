@@ -1,0 +1,149 @@
+// Shared UI: design tokens, accessibility basics, busy buttons and the in-app dialogs
+// (uiConfirm / uiPrompt / uiAlert replace the browser's confirm / prompt / alert).
+//   uiConfirm(msg, {ok, danger}) -> Promise<boolean>     uiPrompt(msg, value, {password}) -> Promise<string|null>     uiAlert(msg) -> Promise<void>
+//   uiBusy(button, label, fn) -> runs fn() with the button locked and showing label; restores it after
+(() => {
+  const css = document.createElement('style')
+  css.textContent = `
+  :root { --dur-feedback:100ms; --dur-ui:200ms; --touch:44px; --focus:#3b82f6; }
+  /* visible keyboard focus everywhere */
+  :focus-visible { outline:2px solid var(--focus); outline-offset:2px; }
+  /* every control is at least a finger wide and tall; checkboxes get a bigger box and a bigger label area */
+  button, select { min-height:var(--touch); }
+  input:not([type=checkbox]):not([type=range]):not([type=color]):not([type=hidden]) { min-height:var(--touch); }
+  input[type=checkbox] { width:22px !important; height:22px !important; min-height:0 !important; flex:none; }
+  label:has(> input[type=checkbox]) { display:inline-flex; align-items:center; gap:8px; min-height:var(--touch); padding-right:6px; }
+  /* press and busy feedback within 100 ms */
+  button { transition:transform var(--dur-feedback), opacity var(--dur-feedback); }
+  button:active:not(:disabled) { transform:scale(.97); }
+  button[aria-busy=true] { opacity:.7; cursor:progress; pointer-events:none; }
+  button[aria-busy=true]::after { content:''; display:inline-block; width:.8em; height:.8em; margin-left:.5em; border:2px solid currentColor; border-right-color:transparent; border-radius:50%; animation:uiSpin .8s linear infinite; vertical-align:-.1em; }
+  /* header badges keep their place when hidden, so neighbours do not bounce (not on the operator page, where space is tighter) */
+  body:not(:has(#layout)) .tag[hidden] { display:inline-block !important; visibility:hidden; }
+  /* header links (back to the operator page, Help, ...) look the same on every page: no blue or purple link colours */
+  header:not(#status) a.pill, header:not(#status) a.pill:visited { color:inherit; text-decoration:none; padding:6px 12px; font-size:13px; min-height:0; }
+  @keyframes uiSpin { to { transform:rotate(360deg); } }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation:none !important; transition:none !important; scroll-behavior:auto !important; } }
+  .uiBack { position:fixed; inset:0; background:#000a; z-index:1000; display:flex; align-items:center; justify-content:center; padding:16px; }
+  .uiBox { position:relative; background:#161c24; color:#e8edf3; border:1px solid #2c3a4a; border-radius:12px; padding:18px; width:min(440px,100%); box-shadow:0 12px 40px #000c; font:16px system-ui,sans-serif; }
+  .uiBox p { margin:0 0 14px; padding-right:32px; white-space:pre-line; line-height:1.4; }
+  .uiBox input { width:100%; box-sizing:border-box; font-size:18px; padding:10px; margin:0 0 14px; background:#0d1218; color:#e8edf3; border:1px solid #2c3a4a; border-radius:8px; }
+  .uiBox .uiBtns { display:flex; gap:10px; justify-content:flex-end; }
+  .uiBox button { min-height:var(--touch); min-width:90px; font-size:16px; padding:0 16px; border-radius:8px; border:1px solid #2c3a4a; background:#222c38; color:#e8edf3; cursor:pointer; }
+  .uiBox button.uiOk { background:#1e3a8a; border-color:#3b82f6; font-weight:700; }
+  .uiBox button.uiDanger { background:#7a1f1b; border-color:#e5484d; }
+  .uiBox button.uiX { position:absolute; top:6px; right:6px; min-width:var(--touch); padding:0; font-size:22px; background:transparent; border-color:transparent; }`
+  document.head.appendChild(css)
+
+  window.uiBusy = async (btn, label, fn) => {
+    if (!btn || btn.getAttribute('aria-busy') === 'true') return
+    const old = btn.innerHTML, w = btn.offsetWidth
+    btn.setAttribute('aria-busy', 'true'); if (label) { btn.style.minWidth = w + 'px'; btn.textContent = label }
+    try { return await fn() } finally { btn.removeAttribute('aria-busy'); btn.style.minWidth = ''; btn.innerHTML = old }
+  }
+
+  let seq = 0
+  function dialog(msg, { input, value = '', password = false, ok = 'OK', cancel = 'Cancel', danger = false } = {}) {
+    return new Promise((resolve) => {
+      const opener = document.activeElement
+      const back = document.createElement('div'); back.className = 'uiBack'
+      const box = document.createElement('div'); box.className = 'uiBox'; box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true')
+      const id = 'uiMsg' + ++seq; box.setAttribute('aria-labelledby', id)
+      const p = document.createElement('p'); p.id = id; p.textContent = msg; box.appendChild(p)
+      const x = document.createElement('button'); x.className = 'uiX'; x.type = 'button'; x.setAttribute('aria-label', 'Close'); x.textContent = '\u00d7'; box.appendChild(x)
+      let inp = null
+      if (input) { inp = document.createElement('input'); inp.type = password ? 'password' : 'text'; inp.value = value; inp.autocomplete = 'off'; inp.setAttribute('aria-labelledby', id); box.appendChild(inp) }
+      const btns = document.createElement('div'); btns.className = 'uiBtns'
+      const c = document.createElement('button'); c.type = 'button'; c.textContent = cancel
+      const o = document.createElement('button'); o.type = 'button'; o.textContent = ok; o.className = 'uiOk' + (danger ? ' uiDanger' : '')
+      if (cancel) btns.appendChild(c); btns.appendChild(o); box.appendChild(btns); back.appendChild(box)
+      const done = (v) => { document.removeEventListener('keydown', key, true); back.remove(); try { opener?.focus() } catch {} resolve(v) }
+      const cancelled = () => done(input ? null : false)
+      const key = (e) => {
+        if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); cancelled() }
+        else if (e.key === 'Enter' && (input || e.target === o)) { e.preventDefault(); done(input ? inp.value : true) }
+        else if (e.key === 'Tab') { // keep focus inside the dialog
+          const f = [...box.querySelectorAll('button, input')].filter((n) => !n.disabled)
+          const first = f[0], last = f[f.length - 1]
+          if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus() }
+          else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus() }
+          else if (!box.contains(document.activeElement)) { e.preventDefault(); first.focus() }
+        }
+      }
+      c.onclick = cancelled; x.onclick = cancelled
+      o.onclick = () => done(input ? inp.value : true)
+      back.addEventListener('mousedown', (e) => { if (e.target === back) cancelled() })
+      document.addEventListener('keydown', key, true)
+      document.body.appendChild(back)
+      ;(inp || o).focus(); inp?.select()
+    })
+  }
+  window.uiConfirm = (msg, o = {}) => dialog(msg, o)
+  window.uiPrompt = (msg, value = '', o = {}) => dialog(msg, { ...o, input: true, value })
+  window.uiAlert = (msg) => dialog(msg, { cancel: '', ok: 'Got it' }).then(() => {})
+
+  // Joystick: drag the knob. 8 directions, dead zone in the middle, speed grows with how far you push and ramps up the longer you hold.
+  // opts: { maxSpeed(): number, move(pan, tilt, speed): Promise, enabled(): boolean }
+  window.uiJoystick = (joy, o) => {
+    if (!document.getElementById('joyCss')) {
+      const st = document.createElement('style'); st.id = 'joyCss'
+      st.textContent = '.joy{flex:none;width:clamp(110px,21vh,190px);height:clamp(110px,21vh,190px);border-radius:50%;background:radial-gradient(circle,#2a2f36 0 62%,#1d2127 63% 100%);border:2px solid var(--line);position:relative;touch-action:none;user-select:none;-webkit-user-select:none;margin:4px auto}.joy i{position:absolute;left:50%;top:50%;width:30%;height:30%;margin:-15% 0 0 -15%;border-radius:50%;background:#5b6472;border:2px solid #8b95a5;box-shadow:0 2px 8px #0008;pointer-events:none;transition:background var(--dur-feedback,100ms)}.joy.held i{background:#2f6df0;border-color:#a9c4ff}.joy.held{border-color:var(--accent)}.joy span{position:absolute;color:var(--muted);font-size:12px;pointer-events:none;opacity:.7}.joy .u{top:6px;left:calc(50% - 5px)}.joy .d{bottom:6px;left:calc(50% - 5px)}.joy .l{left:8px;top:calc(50% - 9px)}.joy .r{right:8px;top:calc(50% - 9px)}.joyLbl{flex:none;text-align:center;font-size:12px;font-weight:700;letter-spacing:.08em;color:var(--muted);text-transform:uppercase}.joyCap{flex:none;text-align:center;font-size:12px;color:var(--muted);margin-bottom:8px}'
+      document.head.appendChild(st)
+    }
+    joy.classList.add('joy'); joy.setAttribute('role', 'application'); joy.setAttribute('aria-label', 'Camera joystick. Drag to move.')
+    joy.innerHTML = '<span class="u">&#9650;</span><span class="d">&#9660;</span><span class="l">&#9664;</span><span class="r">&#9654;</span><i></i>'
+    joy.insertAdjacentHTML('beforebegin', '<div class="joyLbl" data-joy-for>' + (o.label || 'Head') + '</div>'); joy.insertAdjacentHTML('afterend', '<div class="joyCap" data-joy-for>' + (o.caption || 'pan \u00b7 tilt') + '</div>')
+    const grp = [joy.previousElementSibling, joy.nextElementSibling]
+    new MutationObserver(() => grp.forEach((g) => (g.hidden = getComputedStyle(joy).display === 'none'))).observe(document.body, { attributes: true, attributeFilter: ['class'] })
+    const knob = joy.querySelector('i'); let st = null
+    const send = () => {
+      if (!st) return
+      const held = (Date.now() - st.t0) / 1000, ramp = Math.min(1, 0.35 + held / 1.5)
+      const sp = Math.max(1, Math.round(o.maxSpeed() * st.mag * ramp)), key = st.pan + ',' + st.tilt + ',' + sp
+      if (key === st.last && Date.now() - st.at < 300) return
+      st.last = key; st.at = Date.now(); o.move(st.pan, st.tilt, sp)
+    }
+    const upd = (e) => {
+      const r = joy.getBoundingClientRect(), R = r.width / 2, K = knob.offsetWidth / 2
+      let dx = e.clientX - (r.left + R), dy = e.clientY - (r.top + R); const d = Math.hypot(dx, dy)
+      if (d > R - K) { dx *= (R - K) / d; dy *= (R - K) / d }
+      knob.style.transform = `translate(${dx}px,${dy}px)`
+      const mag = Math.min(1, d / (R - K))
+      if (mag < 0.2) { st.pan = 0; st.tilt = 0; st.mag = 0; st.t0 = Date.now(); return }
+      const a = Math.atan2(-dy, dx) * 180 / Math.PI
+      st.pan = Math.abs(a) < 67.5 ? 1 : Math.abs(a) > 112.5 ? -1 : 0
+      st.tilt = a > 22.5 && a < 157.5 ? 1 : a < -22.5 && a > -157.5 ? -1 : 0
+      st.mag = mag
+    }
+    const end = () => { if (!st) return; clearInterval(st.timer); st = null; joy.classList.remove('held'); knob.style.transform = ''; o.move(0, 0, 1) }
+    joy.addEventListener('pointerdown', (e) => { if (!o.enabled()) return; joy.setPointerCapture(e.pointerId); joy.classList.add('held'); st = { pan: 0, tilt: 0, mag: 0, t0: Date.now(), last: '', at: 0 }; upd(e); send(); st.timer = setInterval(send, 150) })
+    joy.addEventListener('pointermove', (e) => { if (st) { upd(e); send() } })
+    for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) joy.addEventListener(ev, end)
+    addEventListener('blur', end); document.addEventListener('visibilitychange', end)
+  }
+
+  // press-and-hold controls (camera, joystick, mute) must not pop the browser's right-click / long-press menu
+  document.addEventListener('contextmenu', (e) => { if (e.target.closest && e.target.closest('button, .joy, [role=button], input[type=range]')) e.preventDefault() })
+  { const st = document.createElement('style'); st.textContent = 'button,.joy,input[type=range]{-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}'; document.head.appendChild(st) }
+
+  // Info panel: uiPanel(title, html) -> { el, close, update(html) }. html must already be escaped. Esc, x and backdrop close it.
+  window.uiPanel = (title, html, { onClose } = {}) => {
+    const opener = document.activeElement
+    const back = document.createElement('div'); back.className = 'uiBack'
+    const box = document.createElement('div'); box.className = 'uiBox'; box.style.width = 'min(560px,100%)'; box.style.maxHeight = '90vh'; box.style.overflow = 'auto'
+    box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true'); box.setAttribute('aria-label', title)
+    const x = document.createElement('button'); x.className = 'uiX'; x.type = 'button'; x.setAttribute('aria-label', 'Close'); x.textContent = '\u00d7'
+    const body = document.createElement('div'); body.innerHTML = html
+    box.appendChild(x); box.appendChild(body); back.appendChild(box)
+    const close = () => { document.removeEventListener('keydown', key, true); back.remove(); try { opener?.focus() } catch {} onClose?.() }
+    const key = (e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close() } else if (e.key === 'Tab') {
+      const f = [...box.querySelectorAll('button, a[href], input')].filter((n) => !n.disabled), first = f[0], last = f[f.length - 1]
+      if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus() }
+      else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus() }
+      else if (!box.contains(document.activeElement)) { e.preventDefault(); first.focus() }
+    } }
+    x.onclick = close; back.addEventListener('mousedown', (e) => { if (e.target === back) close() })
+    document.addEventListener('keydown', key, true); document.body.appendChild(back); x.focus()
+    return { el: box, close, update: (h) => { if (h !== body.dataset.h) { body.dataset.h = h; body.innerHTML = h; return true } return false } }
+  }
+})()

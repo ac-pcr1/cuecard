@@ -1,4 +1,8 @@
-# DLZ room control
+<img src="public/logo-wordmark.svg" alt="Cue Card" height="48">
+
+# Cue Card (DLZ room control)
+
+The product name is set in one place: `APP_NAME` (env) or `app/public/brand.json`. Change it there and restart; page titles and the log pick it up from `/brand.js`. Folder and package names (`dlz-room-control`) are internal and do not need to change.
 
 Room control for the lunchroom / event space: auto-mix for the Mackie DLZ Creator, OBS outputs and previews, a run of show, and an operator page on the LAN. Runs on any box on the mixer's network. No AI, no cloud, no accounts. A Claude layer is available as a separate, optional module (`optional/mcp`).
 
@@ -8,10 +12,25 @@ Room control for the lunchroom / event space: auto-mix for the Mackie DLZ Creato
 
 Landscape tablet layout:
 - **Status strip**: Mixer, OBS, Camera, Zoom lights; MIXER DRY RUN and REHEARSAL tags; CONTROL or WATCH ONLY; who's talking; time of day.
-- **Run of show** (left): steps with a preflight light each; current step highlighted, next one dashed. Tap a step to jump to it (asks first). **Edit** opens the editor: title, notes, OBS scene, mix profile, length, Companion presses, outputs the step needs; add, delete, reorder; start from a template (one presenter, two presenters, presenter plus Zoom guest). **Rehearse** walks the steps with nothing going out (no scene changes, profiles, Companion presses, output starts or panic).
+- **Run of show** (left): steps with a preflight light each; current step highlighted, next one dashed. Tap a step to jump to it (asks first). **Edit** opens the editor: title, notes, OBS scene, mix profile, length, Companion presses, outputs the step needs; add, delete, reorder; start from a template (one presenter, two presenters, presenter plus Zoom guest). **Rehearse** walks the steps with nothing going out (no scene changes, profiles, Companion presses, output starts or the safe state).
 - **Middle**: Program preview and the next step's scene preview (OBS screenshots, about once a second), current step notes, what the last step fired, time in step and presenter countdown, the next step's preflight checks, and the four outputs with live/off lights and Start/Stop.
 - **Mics** (right): meters, current talker, per-mic mute, auto-mix on/off. **/mix** keeps the engineer page with faders, holds and the auto-mix log.
-- **Bottom**: wide **Next** bar (asks first if the next step's check is red), Back, and **Panic** (tap twice within 3 s): auto-mix off, mute the mics, OBS to the `Safe` scene, optional Companion presses; set in `room.json`.
+- **Bottom**: wide **Next** bar (asks first if the next step's check is red), Back, and **Safe** (tap twice within 3 s): auto-mix off, mute the mics, OBS to the `Safe` scene, optional Companion presses; set in `room.json`.
+
+## Devices page (`/devices`) and modes
+
+- **Devices** lists everything the room talks to (mixer, OBS, Companion, and placeholders for the camera, Shure wireless and Dante) with state, address, SIMULATED / DRY RUN tags and last error. Mixer, OBS and Companion addresses are editable there: **Test** does a one-off TCP connect, **Save addresses** writes `room.json` and applies on restart. With no mixer address set, `/` opens on Devices (`/?operator=1` skips it). `DLZ_HOST` is optional now; `dlz.host` / `dlz.port` in `room.json` work too.
+- **Simple / Advanced** (Mode button): Simple shows the operator page only; Advanced adds the Console and Devices links. `/console` redirects to `/` in Simple. The choice is kept in `state/mode.json` and never changes device state.
+- **Dante** shows as a manual row: the app can't change Dante routing, so the routes you set in Dante Controller are recorded under `dante.routes` in `room.json` and listed on the Devices page.
+- **KGO**: `ROOM_CONFIG=room.kgo.json` and the `kgo-presentation` show template; see `../docs/kgo-setup.md`.
+
+## Camera (`/camera`, Advanced mode)
+
+Pan/tilt/zoom (hold a button to move), focus, auto focus, home, and a preset grid with a confirmed Save. Starts in dry run: `CAMERA_DRY_RUN=0` to send. Each run-of-show step has a Camera preset picker (Edit): the preset is recalled right after the step's OBS scene, and preflight is red if the camera is down or the preset doesn't exist. The cues `cam preset N` and `cam home` still work. Movement stops by itself if the page goes quiet. Driver, commands and how to add another make: [CAMERA.md](CAMERA.md).
+
+## Wireless (`/wireless`, Advanced mode)
+
+Per-receiver, per-channel battery, RF level, audio level and a Mute button, for Shure receivers configured under `wireless` in room.json. Reading is live; Mute starts in dry run (`WIRELESS_DRY_RUN=0` to send). A Wireless pill on the operator page turns amber at 2 battery bars and red at 1 or when a receiver is unreachable. Details and the command strings (unconfirmed on real hardware): [WIRELESS.md](WIRELESS.md).
 
 ## Console page (`/console`): advanced DLZ control
 
@@ -65,6 +84,20 @@ All six follow the same rules as everything else: only a device with control can
 - **Show profiles** (`profiles/*.json`): who's on which mic, bed channel and level, duck depth, targets.
 - **Web page and API** (`src/server/`, `public/`): live meters, Auto on/off, profile picker, hands-off holds, a log of every change. The HTTP API is what Companion / Stream Deck buttons call.
 
+## What you need installed
+
+The full checklist with steps is in the app's **Help** page (`/help`, topic "What you need installed"). In short:
+
+- **This app**: [Docker Desktop](https://www.docker.com/products/docker-desktop/) (`docker compose up -d --build`), or Node 22.
+- **[OBS Studio](https://obsproject.com/download) 28+** with the WebSocket server on (port 4455). Required for pictures, scenes and every output.
+- **[DistroAV](https://github.com/DistroAV/DistroAV/releases)** plugin plus the NDI runtime from [NDI Tools](https://ndi.video/tools/), for the NDI output (use the installer, with OBS closed).
+- An **SRT output** in OBS ([Multiple RTMP Outputs plugin](https://github.com/sorayuki/obs-multi-rtmp/releases) or a custom output) with "SRT" in its name, for the SRT output.
+- A **stream service and key** in OBS (Settings, Stream). To try it without an account, run [MediaMTX](https://github.com/bluenviron/mediamtx): `docker run --rm -it -p 1935:1935 -p 8554:8554 bluenviron/mediamtx`, set OBS to Custom, `rtmp://localhost:1935/live`, key `test`, and watch `rtmp://localhost:1935/live/test` in [VLC](https://www.videolan.org/vlc/).
+- **Zoom / Teams**: choose "OBS Virtual Camera" as the camera.
+- The mixer, camera and Shure receivers reachable on the network (addresses on the Devices page).
+
+NDI and SRT are watched automatically when OBS has an output with NDI or SRT in its name; otherwise they stay MANUAL.
+
 ## Run
 
 ```bash
@@ -90,7 +123,7 @@ npm test   # meters, guard, engine, run of show, access, end-to-end against a fa
 | `DLZ_PROFILE` | default | Loaded once the mixer syncs |
 | `HTTP_PORT` | 8080 | Web page and API |
 | `HTTP_HOST` | 0.0.0.0 | All interfaces so LAN devices can watch; set the control-VLAN address to narrow it |
-| `ROOM_CONFIG` | room.json | OBS, Companion, outputs, panic, control |
+| `ROOM_CONFIG` | room.json | OBS, Companion, outputs, safe, control |
 | `OBS_URL`, `OBS_PASSWORD` | from room.json | obs-websocket 5 (OBS → Tools → WebSocket Server Settings) |
 | `COMPANION_URL` | from room.json | e.g. http://192.168.10.20:8000; empty means presses are skipped and logged |
 | `CONTROL_PIN` | none | Turns on control from other devices with this PIN |
@@ -101,14 +134,14 @@ npm test   # meters, guard, engine, run of show, access, end-to-end against a fa
 - `companion`: Companion's HTTP address. Steps press buttons by page/row/column (Companion 3 and later: `POST /api/location/<page>/<row>/<col>/press`).
 - `camera.obsSource`: the OBS source whose on-air state drives the Camera light.
 - `outputs`: `virtualcam` (Zoom/Teams), `stream` (OBS main stream output), `record`, or `manual` (shown with a note, not controlled). OBS does all encoding.
-- `panic`: the safe state.
+- `safe`: the safe state (older configs may call it `panic`; still read).
 - `loudness`: `targetLufs` (-16), `toleranceLu` (2), `offsetDb` (0), `warnAfterSec` (10).
 - `control`: `remote`, `pin`, `allowFrom`.
 
 ## What's stubbed in this rough-in
 
-- **Building screens (NDI)** and **In-house platform (SRT)** are `manual` outputs: shown with a note, no light or Start/Stop yet. NDI out is a DistroAV setting that's on whenever OBS runs; the SRT push goes through the Multiple RTMP Outputs plugin, which has no websocket control I can rely on, and the destination isn't known yet. If the public stream moves to that plugin instead, the SRT push can take OBS's main stream output and get a real light.
-- **Camera** light only says whether the `Camera` source is on program in OBS. No PTZ status or presets from the app; presets go through Companion presses on each step.
+- **NDI** and **SRT** are `manual` outputs: shown with a note, no light or Start/Stop yet. NDI out is a DistroAV setting that's on whenever OBS runs; the SRT push goes through the Multiple RTMP Outputs plugin, which has no websocket control I can rely on, and the destination isn't known yet. If the public stream moves to that plugin instead, the SRT push can take OBS's main stream output and get a real light.
+- **Camera** light says whether the `Camera` source is on program in OBS; the camera's own link state and presets are on `/camera` (see CAMERA.md; unconfirmed on a real Bolin).
 - **Zoom/Teams** light is OBS's Virtual Camera. Whether the meeting is actually joined, and the mix-minus, aren't checked.
 - **Previews** are OBS screenshots about once a second, not live video.
 - Mix-minus, NDI audio to OBS and Stream Deck page layouts are not built.
@@ -124,7 +157,7 @@ GETs are open to the LAN. Every POST needs control (this machine, `control.allow
 | GET | `/api/events` | Server-sent events: meters (~10 Hz), previews and room state (~1 Hz), changes |
 | POST | `/api/show/next`, `/api/show/back`, `/api/show/goto/<n>` | Run of show (`n` from 0) |
 | POST | `/api/show/rehearsal/on`, `/off` | Rehearsal |
-| POST | `/api/panic` | Safe state |
+| POST | `/api/safe` | Safe state |
 | POST | `/api/output/<id>/start`, `/stop` | e.g. `zoom`, `public` |
 | POST | `/api/mute/i.0/on`, `/off` | Mic mute |
 | POST | `/api/auto/on`, `/api/auto/off` | Auto-mix loop on/off |
@@ -164,3 +197,6 @@ DLZ_APP_URL=http://<app-box>:8080 node dist/index.js   # stdio MCP server for Cl
 
 - Bitfocus Companion DLZ module: https://github.com/bitfocus/companion-module-mackie-dlzcreator
 - DLZ Creator Modded notes: https://github.com/Oulsen/DLZ-Creator-Modded
+
+### Show-level outputs
+The show editor has "Outputs for the whole show" plus an optional "Start them automatically" box (off by default). Steps inherit the show outputs unless their own boxes differ. Auto-start only starts outputs, never stops them, and does not run in Rehearse.

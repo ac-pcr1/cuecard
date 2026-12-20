@@ -40,6 +40,11 @@ ${bars.map((c, k) => `<rect x="${(k * w) / 7}" y="0" width="${w / 7 + 1}" height
 }
 
 const wss = new WebSocketServer({ port: PORT, handleProtocols: (p) => (p.has('obswebsocket.json') ? 'obswebsocket.json' : false) })
+wss.on('error', (e) => {
+  if (e.code === 'EADDRINUSE') console.error(`\nPort ${PORT} is already in use, so something else (probably real OBS or another fake) is answering there. Nothing to do: the app will talk to that. Close it first if you want the fake.\n`)
+  else console.error(e)
+  process.exit(1)
+})
 const sockets = new Set()
 const event = (eventType, eventData) => {
   for (const s of sockets) s.send(JSON.stringify({ op: 5, d: { eventType, eventIntent: 0, eventData } }))
@@ -55,7 +60,20 @@ const setOut = (k, on) => {
   return true
 }
 
+// plugin-style outputs (what DistroAV / an SRT plugin would register)
+const plugin = { 'NDI Main Output': { kind: 'ndi_output', active: false }, 'SRT Output': { kind: 'srt_output', active: false } }
+const sceneItems = { 'Presenter + Zoom': ['Camera', 'Zoom window'], 'Presenter': ['Camera'], 'Two-shot': ['Camera'], 'Wide': ['Camera'], 'Slides': ['Slides PC'], 'Holding': [], 'Safe': [] }
 const handlers = {
+  GetSceneItemList: (d) => { if (!scenes.includes(d.sceneName)) throw 600; return { sceneItems: (sceneItems[d.sceneName] ?? []).map((sourceName, i) => ({ sourceName, sceneItemId: i + 1, isGroup: null })) } },
+  GetInputList: () => ({ inputs: inputs.map((inputName) => ({ inputName, inputKind: 'sim', unversionedInputKind: 'sim' })) }),
+  RemoveScene: (d) => { const i = scenes.indexOf(d.sceneName); if (i < 0) throw 600; scenes.splice(i, 1); event('SceneListChanged', {}) },
+  CreateScene: (d) => { if (scenes.includes(d.sceneName)) throw 601; scenes.push(d.sceneName); event('SceneListChanged', {}) },
+  CreateInput: (d) => { if (inputs.includes(d.inputName)) throw 601; if (!scenes.includes(d.sceneName)) throw 600; inputs.push(d.inputName) },
+  SetStreamServiceSettings: () => {},
+  GetOutputList: () => ({ outputs: Object.entries(plugin).map(([outputName, p]) => ({ outputName, outputKind: p.kind, outputActive: p.active })) }),
+  GetOutputStatus: (d) => { if (!plugin[d.outputName]) throw 600; return { outputActive: plugin[d.outputName].active } },
+  StartOutput: (d) => { if (!plugin[d.outputName]) throw 600; plugin[d.outputName].active = true },
+  StopOutput: (d) => { if (!plugin[d.outputName]) throw 600; plugin[d.outputName].active = false },
   GetVersion: () => ({ obsVersion: '31.0.0 (fake)', obsWebSocketVersion: '5.5.0', rpcVersion: 1, availableRequests: Object.keys(handlers), platform: 'sim' }),
   GetSceneList: () => ({ currentProgramSceneName: program, currentPreviewSceneName: preview, scenes: scenes.map((sceneName, sceneIndex) => ({ sceneName, sceneIndex })).reverse() }),
   GetCurrentProgramScene: () => ({ currentProgramSceneName: program, sceneName: program }),
@@ -67,7 +85,6 @@ const handlers = {
     console.log(`program scene -> ${program}`)
   },
   SetCurrentPreviewScene: (d) => { if (!scenes.includes(d.sceneName)) throw 600; preview = d.sceneName },
-  GetInputList: () => ({ inputs: inputs.map((inputName) => ({ inputName, inputKind: 'sim', unversionedInputKind: 'sim' })) }),
   GetSourceActive: (d) => {
     if (!inputs.includes(d.sourceName) && !scenes.includes(d.sourceName)) throw 600
     const onAir = d.sourceName === 'Camera' ? /presenter|two|wide/i.test(program) : d.sourceName === program

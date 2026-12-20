@@ -1,6 +1,6 @@
 {
   "name": "dlz-room-control",
-  "version": "0.3.0",
+  "version": "0.6.1",
   "private": true,
   "description": "LAN room control for the Mackie DLZ Creator: auto-mix, OBS outputs, run of show, operator page. No AI, no cloud.",
   "type": "module",

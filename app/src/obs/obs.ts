@@ -15,11 +15,21 @@ export class Obs extends EventEmitter<{ status: [ObsStatus]; changed: [] }> {
   scenes: string[] = []
   program = ''
   version = ''
+  /** What OBS says it is (e.g. "31.0.2", platform "windows"); the simulator says "(fake)" and "sim". */
+  obsVersion = ''
+  simulated = false
   lastError = ''
   private ws = new OBSWebSocket()
   private active: Record<string, boolean> = { stream: false, virtualcam: false, record: false }
   private retry: NodeJS.Timeout | null = null
   private stopped = false
+  private watchNames: string[] = []
+  private named: Record<string, boolean> = {}
+  private poll: NodeJS.Timeout | null = null
+  private explicitNames: string[] = []
+  private manualDefs: OutputDef[] = []
+  /** manual output id -> OBS output name, found by looking for the output's own name (NDI, SRT) in OBS's output list */
+  private resolved: Record<string, string> = {}
 
   constructor(private url: string, private password: string | undefined, private log: (m: string) => void) {
     super()
@@ -41,6 +51,7 @@ export class Obs extends EventEmitter<{ status: [ObsStatus]; changed: [] }> {
     try {
       const r = await this.ws.connect(this.url, this.password || undefined, { rpcVersion: 1 })
       this.version = r.obsWebSocketVersion
+      try { const v = await this.ws.call('GetVersion'); this.obsVersion = String(v.obsVersion ?? ''); this.simulated = /fake|sim/i.test(this.obsVersion + ' ' + String(v.platform ?? '')) } catch { /* keep what we know */ }
       this.lastError = ''
       await this.refresh()
       this.setStatus('connected')
@@ -78,16 +89,74 @@ export class Obs extends EventEmitter<{ status: [ObsStatus]; changed: [] }> {
     if (st.status === 'fulfilled') this.active.stream = st.value.outputActive
     if (vc.status === 'fulfilled') this.active.virtualcam = vc.value.outputActive
     if (rec.status === 'fulfilled') this.active.record = rec.value.outputActive
+    await this.resolveManual()
+  }
+
+  /** Tell it which outputs are manual, so their OBS output (e.g. "NDI Main Output") can be found and watched. */
+  setManual(defs: OutputDef[]) { this.manualDefs = defs.filter((d) => d.kind === 'manual') }
+
+  private async resolveManual() {
+    const want = this.manualDefs.filter((d) => !d.obsOutput)
+    this.resolved = {}
+    if (want.length) {
+      try {
+        const l = (await (this.ws as unknown as { call(r: string): Promise<{ outputs: Array<{ outputName: string; outputKind: string }> }> }).call('GetOutputList')).outputs
+        for (const d of want) {
+          const key = d.label.trim().toLowerCase()
+          const hit = l.filter((x) => x.outputName.toLowerCase().includes(key) || x.outputKind.toLowerCase().includes(key))
+          if (hit.length) { this.resolved[d.id] = hit[0].outputName; this.log(`obs: ${d.label} is OBS output "${hit[0].outputName}"`) }
+        }
+      } catch { /* older OBS or no plugin outputs: stays manual */ }
+    }
+    this.watch([...this.explicitNames, ...Object.values(this.resolved)])
+    await this.pollNamed()
+  }
+
+  /** The OBS output name watched for a manual output, if any. */
+  nameFor(o: OutputDef): string | undefined { return o.obsOutput || this.resolved[o.id] }
+
+  /** Watch plugin outputs by OBS output name (polled every 3 s while connected). */
+  watch(names: string[], explicit = false) {
+    this.watchNames = names
+    if (explicit) this.explicitNames = names
+    if (this.poll || !names.length) return
+    this.poll = setInterval(() => void this.pollNamed(), 3000)
+    this.poll.unref?.()
+  }
+
+  private async pollNamed() {
+    if (this.status !== 'connected') return
+    let changed = false
+    for (const n of this.watchNames) {
+      try {
+        const r = (await (this.ws as unknown as { call(r: string, d: object): Promise<{ outputActive: boolean }> }).call('GetOutputStatus', { outputName: n })).outputActive
+        if (this.named[n] !== r) { this.named[n] = r; changed = true }
+      } catch { if (n in this.named) { delete this.named[n]; changed = true } }
+    }
+    if (changed) this.emit('changed')
   }
 
   outputState(o: OutputDef): 'live' | 'off' | 'unknown' {
+    const nm = o.kind === 'manual' ? this.nameFor(o) : undefined
+    if (nm && this.status === 'connected') {
+      const v = this.named[nm]
+      return v === undefined ? 'unknown' : v ? 'live' : 'off'
+    }
     if (o.kind === 'manual' || this.status !== 'connected') return 'unknown'
     return this.active[o.kind] ? 'live' : 'off'
   }
 
   async setOutput(o: OutputDef, on: boolean): Promise<{ ok: boolean; reason?: string }> {
-    if (o.kind === 'manual') return { ok: false, reason: `${o.label} isn't controlled from here yet` }
     if (this.status !== 'connected') return { ok: false, reason: 'OBS not connected' }
+    if (o.kind === 'manual') {
+      const nm = this.nameFor(o)
+      if (!nm) return { ok: false, reason: `${o.label} isn't controlled from here: OBS has no output by that name` }
+      try {
+        await (this.ws as unknown as { call(r: string, d: object): Promise<unknown> }).call(on ? 'StartOutput' : 'StopOutput', { outputName: nm })
+        this.log(`obs: ${o.label} ${on ? 'start' : 'stop'}`)
+        return { ok: true }
+      } catch (e) { return { ok: false, reason: (e as Error).message } }
+    }
     const req = { stream: ['StartStream', 'StopStream'], virtualcam: ['StartVirtualCam', 'StopVirtualCam'], record: ['StartRecord', 'StopRecord'] }[o.kind]
     try {
       await this.ws.call((on ? req[0] : req[1]) as 'StartStream')
@@ -96,6 +165,61 @@ export class Obs extends EventEmitter<{ status: [ObsStatus]; changed: [] }> {
     } catch (e) {
       return { ok: false, reason: (e as Error).message }
     }
+  }
+
+  /** True if the scene shows the named source, looking inside nested scenes and groups. */
+  async sceneContains(scene: string, source: string, depth = 0): Promise<boolean> {
+    if (this.status !== 'connected' || depth > 4) return false
+    try {
+      const items = (await this.ws.call('GetSceneItemList', { sceneName: scene })).sceneItems as Array<{ sourceName: string; isGroup?: boolean | null }>
+      for (const it of items) {
+        if (it.sourceName === source) return true
+        if (this.scenes.includes(it.sourceName) && await this.sceneContains(it.sourceName, source, depth + 1)) return true
+      }
+    } catch { /* scene gone or request unsupported */ }
+    return false
+  }
+
+  /** What the show needs in OBS, and whether it is there. Read-only. */
+  async setupCheck(needScenes: string[], cameraSource: string, countdownName: string): Promise<{ scenes: Array<{ name: string; ok: boolean }>; camera: { name: string; ok: boolean }; countdown: { name: string; ok: boolean } }> {
+    if (this.status !== 'connected') throw new Error('OBS not connected')
+    await this.refreshScenes()
+    const inputs = ((await this.ws.call('GetInputList')).inputs as Array<{ inputName: string }>).map((i) => i.inputName)
+    return {
+      scenes: needScenes.map((name) => ({ name, ok: this.scenes.includes(name) })),
+      camera: { name: cameraSource, ok: inputs.includes(cameraSource) },
+      countdown: { name: countdownName, ok: inputs.includes(countdownName) },
+    }
+  }
+
+  /** Create what is missing: scenes, and a browser source for the viewer countdown (added to the first scene given). Never changes or deletes anything that exists. */
+  async setupFix(needScenes: string[], countdownName: string, countdownUrl: string, countdownScene: string): Promise<{ ok: boolean; created: string[]; failed: string[] }> {
+    const c = await this.setupCheck(needScenes, '', countdownName)
+    const created: string[] = [], failed: string[] = []
+    const call = this.ws as unknown as { call(r: string, d: object): Promise<unknown> }
+    for (const s of c.scenes.filter((x) => !x.ok)) {
+      try { await call.call('CreateScene', { sceneName: s.name }); created.push(`scene ${s.name}`) } catch (e) { failed.push(`scene ${s.name}: ${(e as Error).message}`) }
+    }
+    if (!c.countdown.ok) {
+      try {
+        await call.call('CreateInput', { sceneName: countdownScene, inputName: countdownName, inputKind: 'browser_source', inputSettings: { url: countdownUrl, width: 1920, height: 1080 }, sceneItemEnabled: true })
+        created.push(`browser source ${countdownName} (in ${countdownScene})`)
+      } catch (e) { failed.push(`browser source ${countdownName}: ${(e as Error).message}`) }
+    }
+    await this.refreshScenes()
+    if (created.length) this.log(`obs: setup created ${created.join(', ')}`)
+    return { ok: !failed.length, created, failed }
+  }
+
+  /** Point OBS's stream at a custom server and key. The key goes straight to OBS and is not kept here. */
+  async setStreamCustom(server: string, key: string): Promise<{ ok: boolean; reason?: string }> {
+    if (this.status !== 'connected') return { ok: false, reason: 'OBS not connected' }
+    if (this.active.stream) return { ok: false, reason: 'the stream is live: stop it first' }
+    try {
+      await (this.ws as unknown as { call(r: string, d: object): Promise<unknown> }).call('SetStreamServiceSettings', { streamServiceType: 'rtmp_custom', streamServiceSettings: { server, key, use_auth: false } })
+      this.log('obs: stream destination changed')
+      return { ok: true }
+    } catch (e) { return { ok: false, reason: (e as Error).message } }
   }
 
   async setScene(sceneName: string): Promise<{ ok: boolean; reason?: string }> {
@@ -120,12 +244,17 @@ export class Obs extends EventEmitter<{ status: [ObsStatus]; changed: [] }> {
   }
 
   /** Small JPEG of a scene for the previews, as a data URL. */
+  lastScreenshotError = ''
+
   async screenshot(sourceName: string, width = 480): Promise<string | null> {
-    if (this.status !== 'connected' || !sourceName) return null
+    this.lastScreenshotError = ''
+    if (this.status !== 'connected') { this.lastScreenshotError = 'OBS is not connected'; return null }
+    if (!sourceName) return null
     try {
       const r = await this.ws.call('GetSourceScreenshot', { sourceName, imageFormat: 'jpg', imageWidth: width, imageCompressionQuality: 60 })
       return r.imageData
-    } catch {
+    } catch (e) {
+      this.lastScreenshotError = (e as Error).message
       return null
     }
   }

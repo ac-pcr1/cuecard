@@ -5,16 +5,41 @@
  */
 import { randomBytes, timingSafeEqual } from 'node:crypto'
 import type { IncomingMessage } from 'node:http'
+import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
+import { dirname } from 'node:path'
 import type { RoomConfig } from '../room/config.js'
 
 const normalize = (a: string | undefined) => (a ?? '').replace(/^::ffff:/, '')
 export const isLoopback = (a: string) => a === '127.0.0.1' || a === '::1' || a.startsWith('127.')
 
 export class Access {
-  private tokens = new Set<string>()
+  /** Unlock tokens and when each expires. With a file they survive a restart. */
+  private tokens = new Map<string, number>()
   private fails = new Map<string, { n: number; until: number }>()
 
-  constructor(private control: RoomConfig['control']) {}
+  constructor(private control: RoomConfig['control'], private file?: string, readonly ttlMs = 12 * 3600_000) {
+    if (file && existsSync(file)) {
+      try { for (const [t, exp] of Object.entries(JSON.parse(readFileSync(file, 'utf8')) as Record<string, number>)) if (exp > Date.now()) this.tokens.set(t, exp) } catch { /* start clean */ }
+    }
+  }
+
+  private save() {
+    if (!this.file) return
+    try {
+      mkdirSync(dirname(this.file), { recursive: true })
+      const tmp = this.file + '.tmp'
+      writeFileSync(tmp, JSON.stringify(Object.fromEntries(this.tokens)))
+      renameSync(tmp, this.file)
+    } catch { /* unlock still works until restart */ }
+  }
+
+  private valid(t: string | undefined) {
+    if (!t) return false
+    const exp = this.tokens.get(t)
+    if (exp === undefined) return false
+    if (exp <= Date.now()) { this.tokens.delete(t); this.save(); return false }
+    return true
+  }
 
   remoteAddress(req: IncomingMessage) {
     return normalize(req.socket.remoteAddress)
@@ -26,7 +51,7 @@ export class Access {
     if (this.control.allowFrom.map(normalize).includes(a)) return true
     if (!this.control.remote) return false
     const t = /(?:^|;\s*)dlz_ctl=([a-f0-9]{32})/.exec(req.headers.cookie ?? '')?.[1]
-    return !!t && this.tokens.has(t)
+    return this.valid(t)
   }
 
   pinAvailable() {
@@ -48,12 +73,13 @@ export class Access {
     }
     this.fails.delete(a)
     const token = randomBytes(16).toString('hex')
-    this.tokens.add(token)
+    this.tokens.set(token, Date.now() + this.ttlMs)
+    this.save()
     return { ok: true, token }
   }
 
   lock(req: IncomingMessage) {
     const t = /(?:^|;\s*)dlz_ctl=([a-f0-9]{32})/.exec(req.headers.cookie ?? '')?.[1]
-    if (t) this.tokens.delete(t)
+    if (t && this.tokens.delete(t)) this.save()
   }
 }

@@ -8,10 +8,26 @@
  *
  *   GET  /                      operator page (run of show)
  *   GET  /mix                   engineer page (auto-mix detail)
+ *   GET  /devices               what the room talks to: state, addresses, test, save (always served)
+ *   GET  /                      goes to /devices while no mixer address is set (/?operator=1 skips that)
+ *   GET  /wireless              wireless receivers page (Advanced mode only)
+ *   GET  /camera                camera control page (Advanced mode only)
  *   GET  /console               advanced console: strips, sends, FX, pads, player, recorder
  *   GET  /api/console           what the console page shows
  *   GET  /api/status            mixer, engine and fader summary
  *   GET  /api/room              everything the operator page shows
+ *   GET  /api/camera            camera status, last preset, presets, control
+ *   POST /api/camera/move {pan,tilt,speed} | zoom {dir,speed} | focus {dir} | autofocus/(on|off) | home
+ *   POST /api/camera/preset/:n/recall | /save {confirm:true, name?}
+ *   GET  /api/camera/preset/:n.jpg   preview picture   POST /api/camera/preset/:n/name {name} | /snapshot | /delete (clears our name and picture; the position stays on the camera)
+ *   GET  /api/camera/groups | /api/camera/group/:id | /api/camera/position | /api/camera/presets   advanced (needs control: they show stream keys)
+ *   POST /api/camera/group/:id {values} | /api/camera/goto {pan,tilt,zoom}
+ *   GET  /api/wireless          receivers and channels (battery, RF, level, mute)
+ *   POST /api/wireless/:rx/:ch/mute/(on|off)
+ *   GET  /api/mode, POST /api/mode/(simple|advanced)   Simple hides the advanced pages (/console)
+ *   GET  /api/devices           everything the room talks to, with state and address
+ *   POST /api/devices/test      {host, port}  one-off TCP connect
+ *   POST /api/devices/save      {dlzHost?, dlzPort?, obsUrl?, companionUrl?} into room.json (applies on restart)
  *   GET  /api/whoami            {control, pinAvailable}
  *   POST /api/assist/(duck|zoom)/(on|off)   music ducking, Zoom guest leveling
  *   POST /api/loudness/reset
@@ -27,23 +43,39 @@
  *   POST /api/mute/:ch/on|off   mic mute (i.0 .. i.3)
  *   POST /api/snapshot/:name    recall a mixer snapshot
  *   POST /api/show/next|back    run of show; /api/show/goto/:n (0-based)
+ *   POST /api/countdown/style {style | reset:true}   how the countdown page looks (page: /countdown-look)
+ *   GET  /api/countdown           for the /countdown page (an OBS browser source); POST /api/show/cancel-stop
  *   POST /api/show/rehearsal/on|off
  *   POST /api/show/template/:name   replace the current show with a template
+ *   POST /api/show/saveas {name, show}  save a copy under its own name (never a template's); /api/show/saved/:slug loads one
+ *   GET  /api/show/export, /api/show/export/all   download the current show / every saved show as a JSON file to archive
+ *   GET  /api/obs/setup   POST /api/obs/setup/fix   what OBS is missing for the show / create it (scenes, countdown source)   POST /api/obs/stream {server,key}
+ *   GET  /api/backup/export     settings file (room settings, presenters, profiles, countdown look, camera presets; no passwords)
+ *   POST /api/backup/check|restore   describe / restore such a file (restart needed for room settings)
+ *   POST /api/show/import       an exported file (one show or a bundle): saved under My shows, templates untouched
  *   POST /api/show/save         body: the whole show {name, steps}
- *   POST /api/panic             drop to the safe state in room.json
- *   POST /api/output/:id/start|stop
+ *   POST /api/safe             drop to the safe state in room.json
+ *   POST /api/output/:id/start|stop   POST /api/outputs/stop-all   stop everything OBS is sending (the end-of-show cleanup)
  */
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http'
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
+import { networkInterfaces, hostname, platform, release } from 'node:os'
 import type { App } from '../app.js'
 import type { Room } from '../room/room.js'
 import type { Access } from './access.js'
 import { consoleState } from '../dlz/console.js'
+import { testConnect } from '../room/devices.js'
+import { saveAddresses, saveZoomFeed } from '../room/config.js'
+import { brandName, brandScript } from '../brand.js'
+import type { SettingsBackup } from '../room/backup.js'
 
-const PAGES: Record<string, string> = { '/': 'index.html', '/index.html': 'index.html', '/mix': 'mix.html', '/mix.html': 'mix.html', '/console': 'console.html', '/console.html': 'console.html' }
+const PAGES: Record<string, string> = { '/help': 'help.html', '/help.html': 'help.html', '/': 'index.html', '/index.html': 'index.html', '/mix': 'mix.html', '/mix.html': 'mix.html', '/console': 'console.html', '/console.html': 'console.html', '/devices': 'devices.html', '/devices.html': 'devices.html', '/camera': 'camera.html', '/camera.html': 'camera.html', '/wireless': 'wireless.html', '/wireless.html': 'wireless.html', '/countdown': 'countdown.html', '/countdown.html': 'countdown.html', '/countdown-look': 'countdown-look.html' }
 
-export function startHttp(app: App, room: Room, access: Access, port: number, host: string, publicDir: string) {
+/** Pages only served in Advanced mode. */
+const ADVANCED_PAGES = new Set(['/console', '/console.html', '/camera', '/camera.html', '/wireless', '/wireless.html'])
+
+export function startHttp(app: App, room: Room, access: Access, port: number, host: string, publicDir: string, roomPath = '', backup?: SettingsBackup) {
   const clients = new Set<ServerResponse>()
 
   const sse = (event: string, data: unknown) => {
@@ -78,6 +110,7 @@ export function startHttp(app: App, room: Room, access: Access, port: number, ho
   room.show.on('changed', pushRoom)
   room.obs.on('changed', pushRoom)
   room.obs.on('status', pushRoom)
+  for (const d of room.wireless.drivers) d.on('change', pushRoom)
   // mic check countdown: push room 4x a second while it runs
   const checkTimer = setInterval(() => { if (clients.size && room.micCheck.active) sse('room', room.state()) }, 250)
   // previews and the slower state (camera, meters-arriving) once a second while someone watches
@@ -97,28 +130,95 @@ export function startHttp(app: App, room: Room, access: Access, port: number, ho
     res.writeHead(code, { 'content-type': 'application/json', 'cache-control': 'no-store', ...headers })
     res.end(JSON.stringify(body))
   }
-  const readBody = (req: IncomingMessage) =>
+  const readBody = (req: IncomingMessage, max = 200_000) =>
     new Promise<string>((resolve, reject) => {
       let b = ''
       req.on('data', (c) => {
         b += c
-        if (b.length > 200_000) reject(new Error('body too large'))
+        if (b.length > max) reject(new Error('body too large'))
       })
       req.on('end', () => resolve(b))
     })
-  const body = async (req: IncomingMessage) => JSON.parse((await readBody(req)) || '{}')
+  const body = async (req: IncomingMessage, max = 200_000) => JSON.parse((await readBody(req, max)) || '{}')
 
   const server = createServer(async (req, res) => {
     const url = new URL(req.url ?? '/', 'http://x')
     const path = url.pathname
     try {
+      if (req.method === 'GET' && ADVANCED_PAGES.has(path) && room.mode.get() === 'simple') {
+        res.writeHead(302, { location: '/' })
+        return res.end()
+      }
+      if (req.method === 'GET' && path === '/' && !room.config.dlz.host && url.searchParams.get('operator') !== '1') {
+        res.writeHead(302, { location: '/devices' })
+        return res.end()
+      }
+      if (req.method === 'GET' && path === '/brand.js') {
+        res.writeHead(200, { 'content-type': 'text/javascript; charset=utf-8', 'cache-control': 'no-store' })
+        return res.end(brandScript(brandName(publicDir)))
+      }
+      if (req.method === 'GET' && (path === '/logo.svg' || path === '/logo-wordmark.svg')) {
+        res.writeHead(200, { 'content-type': 'image/svg+xml', 'cache-control': 'no-cache' })
+        return res.end(await readFile(join(publicDir, path.slice(1))))
+      }
+      if (req.method === 'GET' && path === '/ui.js') {
+        res.writeHead(200, { 'content-type': 'text/javascript; charset=utf-8', 'cache-control': 'no-store' })
+        return res.end(await readFile(join(publicDir, 'ui.js')))
+      }
       if (req.method === 'GET' && PAGES[path]) {
         res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' })
         return res.end(await readFile(join(publicDir, PAGES[path])))
       }
+      if (req.method === 'GET' && path === '/api/countdown') {
+        const sh = room.show.state(), st = sh.steps[sh.index]
+        const dur = st?.durationMin ? st.durationMin * 60000 : 0
+        return json(res, 200, { now: Date.now(), show: sh.name, title: st?.title ?? '', message: st?.message ?? '', endsAt: dur && sh.started && sh.clockRunning ? sh.stepStartedAt + dur : null, closing: !!st?.stopAfter, style: room.countdownStyle.style })
+      }
       if (req.method === 'GET' && path === '/api/status') return json(res, 200, app.status())
       if (req.method === 'GET' && path === '/api/room') return json(res, 200, { ...room.state(), control: access.canControl(req) })
       if (req.method === 'GET' && path === '/api/console') return json(res, 200, { ...consoleState(app.dlz), control: access.canControl(req) })
+      if (req.method === 'GET' && path === '/api/devices') return json(res, 200, { devices: room.devices.list(), dante: room.config.dante, control: access.canControl(req) })
+      if (req.method === 'GET' && path.startsWith('/api/camera/')) {
+        if (!access.canControl(req)) return json(res, 403, { ok: false, reason: 'camera settings need control' })
+        let gm: RegExpExecArray | null
+        if (path === '/api/camera/live') return json(res, 200, await room.cameraLive())
+        if (path === '/api/camera/groups') return json(res, 200, { groups: room.camera.groups() })
+        if (path === '/api/camera/position') return json(res, 200, await room.camera.position())
+        if (path === '/api/camera/presets') { const c = await room.camera.presetNames(); return json(res, 200, room.presetBook.list(room.state().camera.presets, Array.isArray(c) ? c : [])) }
+        if ((gm = /^\/api\/camera\/preset\/(\d{1,3})\.jpg$/.exec(path))) {
+          const img = room.presetBook.snapshot(Number(gm[1]))
+          if (!img) { res.statusCode = 404; return res.end() }
+          res.setHeader('content-type', img.type); res.setHeader('cache-control', 'private, max-age=3600')
+          return res.end(img.data)
+        }
+        if ((gm = /^\/api\/camera\/group\/([a-z0-9]{1,20})$/.exec(path))) return json(res, 200, await room.camera.readGroup(gm[1]))
+      }
+      if (req.method === 'GET' && path === '/api/camera') return json(res, 200, { ...room.state().camera, control: access.canControl(req) })
+      if (req.method === 'GET' && path === '/api/wireless') return json(res, 200, { ...room.state().wireless, control: access.canControl(req) })
+      if (req.method === 'GET' && path === '/api/mode') return json(res, 200, { mode: room.mode.get() })
+      if (req.method === 'GET' && (path === '/api/show/export' || path === '/api/show/export/all')) {
+        const all = path.endsWith('/all'), data = all ? room.show.exportAll() : room.show.exportCurrent()
+        const base = (all ? 'cue-card-all-shows' : 'cue-card-' + (room.show.show.name || 'show')).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60) || 'cue-card-show'
+        res.writeHead(200, { 'content-type': 'application/json; charset=utf-8', 'content-disposition': `attachment; filename="${base}-${new Date().toISOString().slice(0, 10)}.json"`, 'cache-control': 'no-store' })
+        return res.end(JSON.stringify(data, null, 2))
+      }
+      if (req.method === 'GET' && path === '/api/backup/export') {
+        if (!backup) return json(res, 404, { ok: false, reason: 'backup is not available' })
+        res.writeHead(200, { 'content-type': 'application/json; charset=utf-8', 'content-disposition': `attachment; filename="cue-card-settings-${new Date().toISOString().slice(0, 10)}.json"`, 'cache-control': 'no-store' })
+        return res.end(JSON.stringify(backup.export(room.version), null, 2))
+      }
+      if (req.method === 'GET' && path === '/api/obs/setup') {
+        try { return json(res, 200, { ok: true, ...(await room.obsSetupCheck()) }) } catch (e) { return json(res, 200, { ok: false, reason: (e as Error).message }) }
+      }
+      if (req.method === 'GET' && path === '/api/obs/zoomfeed') return json(res, 200, { ok: true, ...room.zoomFeed() })
+      if (req.method === 'GET' && path === '/api/about') {
+        const lan = Object.values(networkInterfaces()).flat().filter((i) => i && i.family === 'IPv4' && !i.internal).map((i) => i!.address)
+        return json(res, 200, {
+          name: brandName(publicDir), version: room.version, node: process.version, platform: `${platform()} ${release()}`, host: hostname(),
+          uptimeSec: Math.round(process.uptime()), startedAt: Date.now() - Math.round(process.uptime() * 1000), port, addresses: lan,
+          docker: process.env.ROOM_CONFIG === '/config/room.json', config: process.env.ROOM_CONFIG || '', build: process.env.BUILD_COMMIT || '',
+        })
+      }
       if (req.method === 'GET' && path === '/api/whoami') return json(res, 200, { control: access.canControl(req), pinAvailable: access.pinAvailable() })
       if (req.method === 'GET' && path === '/api/events') {
         res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-cache', connection: 'keep-alive' })
@@ -133,7 +233,7 @@ export function startHttp(app: App, room: Room, access: Access, port: number, ho
       if (path === '/api/unlock') {
         const r = access.unlock(req, String((await body(req)).pin ?? ''))
         if (!r.ok) return json(res, 403, r)
-        return json(res, 200, { ok: true }, { 'set-cookie': `dlz_ctl=${r.token}; HttpOnly; SameSite=Strict; Path=/` })
+        return json(res, 200, { ok: true }, { 'set-cookie': `dlz_ctl=${r.token}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${Math.round(access.ttlMs / 1000)}` })
       }
       if (path === '/api/lock') {
         access.lock(req)
@@ -141,7 +241,69 @@ export function startHttp(app: App, room: Room, access: Access, port: number, ho
       }
       if (!access.canControl(req)) return json(res, 403, { ok: false, reason: 'watch only: this device has no control' })
 
+      if (path === '/api/devices/test') {
+        const b = await body(req)
+        return json(res, 200, await testConnect(String(b.host ?? '').trim(), Number(b.port)))
+      }
+      if (path === '/api/devices/save') {
+        if (!roomPath) return json(res, 200, { ok: false, reason: 'no room config file to save to' })
+        const b = await body(req)
+        const r = saveAddresses(roomPath, {
+          dlzHost: typeof b.dlzHost === 'string' ? b.dlzHost : undefined,
+          dlzPort: b.dlzPort === undefined ? undefined : Number(b.dlzPort),
+          obsUrl: typeof b.obsUrl === 'string' ? b.obsUrl : undefined,
+          companionUrl: typeof b.companionUrl === 'string' ? b.companionUrl : undefined,
+          cameraHost: typeof b.cameraHost === 'string' ? b.cameraHost : undefined,
+          wirelessHosts: b.wirelessHosts && typeof b.wirelessHosts === 'object' && !Array.isArray(b.wirelessHosts) ? b.wirelessHosts : undefined,
+          cameraPort: b.cameraPort === undefined ? undefined : Number(b.cameraPort),
+        })
+        return json(res, 200, r.ok ? { ok: true, restartNeeded: true } : r)
+      }
+
+      if (path.startsWith('/api/camera/')) {
+        const cam = room.camera
+        const dir = (v: unknown) => (v === -1 || v === 0 || v === 1 ? v : null)
+        const bad = { ok: false, reason: 'direction must be -1, 0 or 1' }
+        let cm: RegExpExecArray | null
+        if (path === '/api/camera/move') { const b = await body(req); const p = dir(b.pan), t = dir(b.tilt); return json(res, 200, p === null || t === null ? bad : cam.move(p, t, b.speed)) }
+        if (path === '/api/camera/zoom') { const b = await body(req); const d = dir(b.dir); return json(res, 200, d === null ? bad : cam.zoom(d, b.speed)) }
+        if (path === '/api/camera/focus') { const d = dir((await body(req)).dir); return json(res, 200, d === null ? bad : cam.focus(d)) }
+        if ((cm = /^\/api\/camera\/autofocus\/(on|off)$/.exec(path))) return json(res, 200, cam.autoFocus(cm[1] === 'on'))
+        if (path === '/api/camera/home') return json(res, 200, cam.home())
+        if ((cm = /^\/api\/camera\/preset\/(\d{1,3})\/(name|snapshot|delete)$/.exec(path))) {
+          const n = Number(cm[1])
+          if (!Number.isInteger(n) || n < 1 || n > room.state().camera.presets) return json(res, 200, { ok: false, reason: 'no such preset' })
+          if (cm[2] === 'name') { const b = await body(req); return json(res, 200, room.presetBook.setName(n, String(b.name ?? '')) ? { ok: true } : { ok: false, reason: 'could not save the name' }) }
+          if (cm[2] === 'delete') return json(res, 200, room.presetBook.clear(n) ? { ok: true } : { ok: false, reason: 'could not delete' })
+          return json(res, 200, await room.snapshotPreset(n))
+        }
+        if (path === '/api/camera/goto') { const b = await body(req); return json(res, 200, await cam.goto({ pan: Number(b.pan), tilt: Number(b.tilt), zoom: Number(b.zoom) })) }
+        if ((cm = /^\/api\/camera\/group\/([a-z0-9]{1,20})$/.exec(path))) {
+          const b = await body(req)
+          if (!b.values || typeof b.values !== 'object' || Array.isArray(b.values)) return json(res, 200, { ok: false, reason: 'values must be an object' })
+          return json(res, 200, await cam.writeGroup(cm[1], b.values))
+        }
+        if ((cm = /^\/api\/camera\/preset\/(\d{1,3})\/(recall|save)$/.exec(path))) {
+          const n = Number(cm[1])
+          let r: { ok: boolean; reason?: string; dryRun?: boolean } & Record<string, unknown>
+          if (cm[2] === 'recall') r = cam.recall(n)
+          else {
+            const b = await body(req)
+            r = cam.save(n, b.confirm === true, b.name)
+            if (r.ok) {
+              if (typeof b.name === 'string') room.presetBook.setName(n, b.name)
+              const snap = await room.snapshotPreset(n)
+              if (!snap.ok) r = { ...r, note: snap.reason }
+            }
+          }
+          pushRoom()
+          return json(res, 200, r)
+        }
+      }
+
       let m: RegExpExecArray | null
+      if ((m = /^\/api\/wireless\/([a-z0-9_-]{1,20})\/(\d{1,3})\/mute\/(on|off)$/i.exec(path))) { const r = room.wireless.mute(m[1], Number(m[2]), m[3] === 'on'); pushRoom(); return json(res, 200, r) }
+      if ((m = /^\/api\/mode\/(simple|advanced)$/.exec(path))) { room.mode.set(m[1] as 'simple' | 'advanced'); pushRoom(); return json(res, 200, { ok: true, mode: room.mode.get() }) }
       if ((m = /^\/api\/auto\/(on|off)$/.exec(path))) return json(res, 200, app.setAuto(m[1] === 'on'))
       if ((m = /^\/api\/profile\/([a-z0-9_-]{1,40})$/i.exec(path))) return json(res, 200, await app.loadProfile(m[1]))
       if ((m = /^\/api\/release\/([a-z](?:\.\d)?)$/.exec(path))) {
@@ -164,7 +326,7 @@ export function startHttp(app: App, room: Room, access: Access, port: number, ho
       if ((m = /^\/api\/mute\/(i\.[0-3])\/(on|off)$/.exec(path))) {
         const r = app.manualSet(`${m[1]}.mute`, m[2] === 'on' ? 1 : 0)
         pushRoom()
-        return json(res, 200, r)
+        return json(res, 200, { ...r, dryRun: app.dlz.dryRun })
       }
       if (path === '/api/show/next') return json(res, 200, await room.show.next())
       if (path === '/api/show/back') return json(res, 200, await room.show.back())
@@ -177,6 +339,25 @@ export function startHttp(app: App, room: Room, access: Access, port: number, ho
         room.show.loadTemplate(m[1])
         return json(res, 200, { ok: true })
       }
+      if (req.method === 'POST' && (path === '/api/backup/check' || path === '/api/backup/restore')) {
+        if (!backup) return json(res, 200, { ok: false, reason: 'backup is not available', restored: [], skipped: [] })
+        let b: unknown; try { b = await body(req, 6_000_000) } catch (e) { return json(res, 200, { ok: false, reason: (e as Error).message, restored: [], skipped: [] }) }
+        return json(res, 200, path.endsWith('/check') ? backup.describe(b) : backup.restore(b))
+      }
+      if (req.method === 'POST' && path === '/api/show/import') {
+        let b: unknown; try { b = await body(req, 3_000_000) } catch (e) { return json(res, 200, { ok: false, reason: (e as Error).message, imported: [], replaced: [], skipped: [] }) }
+        const r = room.show.importShows(b); pushRoom(); return json(res, 200, r)
+      }
+      if (path === '/api/show/saveas') {
+        const b = await body(req)
+        try { return json(res, 200, room.show.saveAs(b.show as never, String(b.name ?? ''))) } catch (e) { return json(res, 200, { ok: false, reason: (e as Error).message }) }
+      }
+      if ((m = /^\/api\/show\/saved\/([a-z0-9_-]{1,40})$/i.exec(path))) {
+        try { room.show.loadSaved(m[1]); return json(res, 200, { ok: true }) } catch (e) { return json(res, 200, { ok: false, reason: (e as Error).message }) }
+      }
+      if (path === '/api/countdown/style') { const b = await body(req); return json(res, 200, { ok: true, style: b.reset === true ? room.countdownStyle.reset() : room.countdownStyle.set(b.style) }) }
+      if (path === '/api/show/start-clock') { room.show.startClock(); return json(res, 200, { ok: true }) }
+      if (path === '/api/show/cancel-stop') { room.show.cancelStop(); return json(res, 200, { ok: true }) }
       if (path === '/api/show/save') {
         room.show.setShow(await body(req))
         return json(res, 200, { ok: true })
@@ -203,7 +384,26 @@ export function startHttp(app: App, room: Room, access: Access, port: number, ho
         if (app.dlz.status !== 'ready') return json(res, 200, { ok: false, reason: 'mixer not connected' })
         return json(res, 200, { ...room.presenters.load(name, ch, (k, v) => app.manualSet(k, v)), dryRun: app.dlz.dryRun })
       }
-      if (path === '/api/panic') return json(res, 200, { ok: true, fired: await room.show.panic() })
+      if (req.method === 'POST' && path === '/api/obs/setup/fix') {
+        try { const host = String(req.headers.host || 'localhost:8080'); return json(res, 200, await room.obsSetupFix('http://' + host)) } catch (e) { return json(res, 200, { ok: false, created: [], failed: [(e as Error).message] }) }
+      }
+      if (req.method === 'POST' && path === '/api/obs/zoomfeed') {
+        if (!roomPath) return json(res, 200, { ok: false, reason: 'no room config file to save to' })
+        const b = (await body(req, 10_000)) as { scene?: unknown; source?: unknown }
+        const scene = typeof b.scene === 'string' ? b.scene.trim().slice(0, 120) : '', source = typeof b.source === 'string' ? b.source.trim().slice(0, 120) : ''
+        const w = saveZoomFeed(roomPath, { scene, source })
+        if (!w.ok) return json(res, 200, w)
+        room.applyZoomFeed(scene, source); pushRoom()
+        return json(res, 200, { ok: true, ...room.zoomFeed() })
+      }
+      if (req.method === 'POST' && path === '/api/obs/stream') {
+        const b = (await body(req, 10_000)) as { server?: unknown; key?: unknown }
+        const server = typeof b.server === 'string' ? b.server.trim() : '', key = typeof b.key === 'string' ? b.key : ''
+        if (!/^(rtmps?|srt):\/\/[^\s]{3,300}$/i.test(server)) return json(res, 200, { ok: false, reason: 'the server must start with rtmp://, rtmps:// or srt://' })
+        return json(res, 200, await room.setStream(server, key))
+      }
+      if (path === '/api/safe' || path === '/api/panic') return json(res, 200, { ok: true, fired: await room.show.safe() })
+      if (path === '/api/outputs/stop-all') { const r = await room.stopAllOutputs(); pushRoom(); return json(res, 200, r) }
       if ((m = /^\/api\/output\/([a-z0-9_-]{1,40})\/(start|stop)$/i.exec(path))) {
         const r = await room.outputs(m[1], m[2] === 'start')
         pushRoom()
@@ -218,7 +418,7 @@ export function startHttp(app: App, room: Room, access: Access, port: number, ho
   server.on('error', (e: NodeJS.ErrnoException) => {
     if (e.code === 'EADDRINUSE') {
       console.error(`\nPort ${port} is already in use: another copy of the app (an older one?) is probably still running.`)
-      console.error(`Close its "Room control app" window, or set HTTP_PORT to another port, then start this again.\n`)
+      console.error(`Close its "app" window, or set HTTP_PORT to another port, then start this again.\n`)
       process.exit(1)
     }
     throw e

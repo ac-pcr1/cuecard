@@ -1,0 +1,287 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Help</title>
+<link rel="icon" type="image/svg+xml" href="/logo.svg">
+<script src="/brand.js"></script>
+<script src="/ui.js"></script>
+<style>
+  :root { --bg:#101214; --panel:#1a1d21; --panel2:#23272c; --line:#33383f; --text:#e8eaed; --muted:#8b939c; --ok:#2ea85f; --warn:#e0a000; --bad:#d9443a; --accent:#3b82f6; }
+  * { box-sizing:border-box; }
+  html, body { margin:0; background:var(--bg); color:var(--text); font:16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; scroll-behavior:smooth; }
+  a { color:var(--accent); }
+  header { display:flex; align-items:center; gap:10px; flex-wrap:wrap; padding:10px 14px; position:sticky; top:0; background:var(--bg); border-bottom:1px solid var(--line); z-index:5; }
+  header h1 { font-size:18px; margin:0; }
+  .pill { display:inline-flex; align-items:center; padding:6px 12px; border-radius:999px; background:var(--panel2); border:1px solid var(--line); color:var(--text); text-decoration:none; font-size:14px; }
+  #q { flex:1; min-width:160px; max-width:340px; margin-left:auto; background:var(--panel2); color:var(--text); border:1px solid var(--line); border-radius:8px; padding:8px 10px; font:inherit; }
+  .wrap { display:grid; grid-template-columns:210px 1fr; gap:22px; max-width:1000px; margin:0 auto; padding:16px; }
+  nav { position:sticky; top:70px; align-self:start; display:flex; flex-direction:column; gap:2px; font-size:14px; }
+  nav a { color:var(--muted); text-decoration:none; padding:6px 8px; border-radius:6px; } nav a:hover { background:var(--panel2); color:var(--text); }
+  section { background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:14px 18px; margin-bottom:14px; scroll-margin-top:70px; }
+  section h2 { margin:0 0 6px; font-size:19px; } h3 { margin:14px 0 4px; font-size:15px; }
+  ul, ol { padding-left:22px; margin:6px 0; } li { margin:3px 0; }
+  .tip { background:#14283f; border-left:3px solid var(--accent); padding:8px 12px; border-radius:6px; margin:10px 0; }
+  .warn { background:#3a2b00; border-left:3px solid var(--warn); padding:8px 12px; border-radius:6px; margin:10px 0; }
+  code, kbd { background:var(--panel2); border:1px solid var(--line); border-radius:5px; padding:1px 6px; font:13px ui-monospace, Consolas, monospace; }
+  table { border-collapse:collapse; width:100%; font-size:14px; } td, th { border-bottom:1px solid var(--line); padding:6px 8px; text-align:left; vertical-align:top; }
+  .none { display:none; } mark { background:#5a4500; color:#fff; border-radius:3px; }
+  @media (max-width:760px) { .wrap { grid-template-columns:1fr; } nav { position:static; flex-direction:row; flex-wrap:wrap; } }
+  table.needs { border-collapse:collapse; width:100%; font-size:14px; } table.needs th, table.needs td { text-align:left; vertical-align:top; padding:6px 8px; border-bottom:1px solid var(--line); } table.needs th { color:var(--muted); font-weight:600; }
+</style>
+</head>
+<body>
+<header>
+  <img data-logo width="26" height="26" alt="" style="flex:none">
+  <a class="pill" href="/?operator=1">&#9664; Operator page</a>
+  <h1>Help</h1>
+  <input id="q" type="search" placeholder="Search the help" aria-label="Search the help">
+</header>
+<div class="wrap">
+<nav id="toc" aria-label="Help topics"></nav>
+<main id="topics">
+
+<section id="needs" data-t="What you need installed">
+  <h2>What you need installed and set up</h2>
+  <p>A checklist of everything outside this app. Only the first two are required to run a show with pictures; the rest depend on what you send out.</p>
+  <p class="muted">Links go to each vendor's own download page. Pages and versions change over time; if one has moved, search for the product name.</p>
+  <table class="needs">
+    <tr><th>Need</th><th>For</th><th>How</th></tr>
+    <tr><td><b>This app</b></td><td>Everything</td><td><a href="https://www.docker.com/products/docker-desktop/" target="_blank" rel="noopener">Docker Desktop</a> (recommended): <code>docker compose up -d --build</code>. Open <code>http://localhost:8080</code>.</td></tr>
+    <tr><td><b>OBS Studio 28 or newer</b></td><td>Pictures, scenes, all outputs</td><td>Download from <a href="https://obsproject.com/download" target="_blank" rel="noopener">obsproject.com/download</a>. Turn on <b>Tools &rarr; WebSocket Server Settings &rarr; Enable</b> (port 4455). See <a href="#obs">Before you start</a>.</td></tr>
+    <tr><td>The mixer (DLZ) on the network</td><td>Mic levels, mute, auto-mix</td><td>Enter its address on <b>Devices</b>.</td></tr>
+    <tr><td>The camera on the network</td><td>Camera control and presets</td><td>Address on <b>Devices</b>; live control needs the camera login. See <a href="#camera">Camera</a>.</td></tr>
+    <tr><td>Shure receivers</td><td>Battery and RF on the Wireless page</td><td>Addresses on <b>Devices</b>.</td></tr>
+    <tr><td><b>DistroAV</b> plugin and the NDI runtime</td><td>NDI output</td><td>Download <a href="https://github.com/DistroAV/DistroAV/releases" target="_blank" rel="noopener">DistroAV (Releases page)</a> and the NDI runtime from <a href="https://ndi.video/tools/" target="_blank" rel="noopener">NDI Tools</a>. Close OBS, run the DistroAV <b>installer</b> (not just the loose files), accept the NDI runtime if it asks, reopen OBS. Then <b>Tools &rarr; DistroAV NDI Settings &rarr; Main Output</b>, tick it, and give it a name.</td></tr>
+    <tr><td>An SRT output in OBS</td><td>SRT output</td><td>Usually the <a href="https://github.com/sorayuki/obs-multi-rtmp/releases" target="_blank" rel="noopener">Multiple RTMP Outputs plugin</a> or a custom output. Name it with "SRT" in it.</td></tr>
+    <tr><td>Zoom or Teams</td><td>Zoom / Teams output</td><td>In the app's device settings choose <b>OBS Virtual Camera</b> as the camera. Start the virtual camera before opening the app's camera list, or restart Zoom/Teams if it is not listed.</td></tr>
+    <tr><td>A stream service and key</td><td>Stream output</td><td>OBS <b>Settings &rarr; Stream</b>: pick the service and paste the key. The app only presses Start and Stop.</td></tr>
+    <tr><td>VLC, NDI Studio Monitor (optional)</td><td>Checking that outputs really arrive</td><td><a href="https://www.videolan.org/vlc/" target="_blank" rel="noopener">VLC</a> plays the stream; NDI Studio Monitor (part of <a href="https://ndi.video/tools/" target="_blank" rel="noopener">NDI Tools</a>) shows the NDI output.</td></tr>
+  </table>
+  <h3>Automatic setup helpers</h3>
+  <ul>
+    <li><b>Install the programs:</b> on Windows, <code>scripts\install-prereqs.ps1</code> installs OBS, Docker Desktop, NDI Tools and VLC with winget and opens the DistroAV download page. With <code>-EnableWebSocket</code> (OBS closed) it also switches on OBS's WebSocket server and prints the password.</li>
+    <li><b>Set up inside OBS:</b> <b>Devices &rarr; OBS setup</b> shows which scenes and sources are missing and <b>Create missing</b> adds the scenes and the viewer countdown source. It never changes or deletes what you already have. You still add the camera source yourself.</li>
+    <li><b>Stream destination:</b> the same section can send a server and key to OBS (kept in OBS, not here).</li>
+  </ul>
+  <h3>How NDI and SRT are watched</h3>
+  <p>If OBS has an output whose name or type contains <b>NDI</b> or <b>SRT</b>, the app finds it on its own. The card then shows LIVE or OFF and has Start and Stop. If OBS has no such output, the card shows MANUAL: check it in OBS. To pick an output by its exact OBS name instead, set <code>obsOutput</code> on that output in the room settings. The About panel and the app log show which OBS output was found.</p>
+  <h3>Trying the Stream output without an account</h3>
+  <ol>
+    <li>Run a throwaway server (<a href="https://github.com/bluenviron/mediamtx" target="_blank" rel="noopener">MediaMTX</a>) on the same computer: <code>docker run --rm -it -p 1935:1935 -p 8554:8554 bluenviron/mediamtx</code></li>
+    <li>OBS <b>Settings &rarr; Stream</b>: Service <b>Custom</b>, Server <code>rtmp://localhost:1935/live</code>, Stream key <code>test</code> (keep the key exactly as typed in both places).</li>
+    <li>Press <b>Start</b> on the Stream card: STARTING, then LIVE.</li>
+    <li>To see it: VLC &rarr; <b>Media &rarr; Open Network Stream</b> &rarr; <code>rtmp://localhost:1935/live/test</code>. Nothing leaves your computer.</li>
+  </ol>
+  <div class="tip">If OBS says "could not access specified channel or stream key", the service is still set to a real provider, or the key does not match. Check Service is Custom.</div>
+  <div class="tip">A LIVE light means OBS says the output is running. Whether Zoom, Teams, a viewer or a screen is really receiving it is checked on their side (Teams camera preview, VLC, NDI Studio Monitor). If the OBS pill reads <b>SIM</b>, the app is talking to the simulator, not real OBS.</div>
+</section>
+
+<section id="obs" data-t="Before you start: OBS">
+  <h2>Before you start: OBS must be running</h2>
+  <p>OBS is the video core. This app does not make the picture. It tells OBS what to do (switch scenes, start the stream or virtual camera) and shows you OBS's pictures. If OBS is not running or not set up as below, you will see <b>"OBS is not connected"</b> and scenes will not switch.</p>
+  <h3>1. Start OBS and turn on its remote control</h3>
+  <ol>
+    <li>Open OBS (version 28 or newer).</li>
+    <li>Go to <b>Tools &rarr; WebSocket Server Settings</b>. Tick <b>Enable WebSocket server</b>. The port is normally <code>4455</code>.</li>
+    <li>If you set a password, enter the same one in this app's settings (see below). A password is recommended.</li>
+  </ol>
+  <h3>2. Tell this app where OBS is</h3>
+  <ul>
+    <li>Open <b>Devices</b> (Pages menu, Advanced mode). Enter OBS's address as <code>ws://&lt;computer&gt;:4455</code>, press <b>Test</b>, then <b>Save addresses</b>, then restart the app.</li>
+    <li>If OBS is on the same computer as the app running in Docker, use <code>ws://host.docker.internal:4455</code>.</li>
+    <li>Put the OBS password in the settings file or the <code>OBS_PASSWORD</code> setting. It is never shown on the page.</li>
+  </ul>
+  <h3>3. Create the scenes and sources the show uses</h3>
+  <ul>
+    <li>Scene names must match the show <b>exactly</b>, including capital letters. The standard show uses: <code>Holding</code>, <code>Presenter</code>, <code>Slides</code>, <code>Wide</code> and <code>Safe</code> (the SAFE button switches to <code>Safe</code>).</li>
+    <li>If a step names a scene OBS doesn't have, its preflight light goes red (the check reads "Scene … not in OBS") and the step cannot switch to it.</li>
+    <li>For the live camera picture and the camera preset pictures, OBS needs a <b>source called <code>Camera</code></b> (the camera's video). If yours has a different name, change the camera's OBS source name in the room settings.</li>
+    <li>The Program and Next pictures on the operator page come from OBS too, so they stay blank until OBS is connected.</li>
+  </ul>
+  <h3>4. Set up what you want to send out</h3>
+  <ul>
+    <li><b>Zoom / Teams:</b> uses OBS's <b>Virtual Camera</b>. In Zoom or Teams, pick "OBS Virtual Camera" as the camera.</li>
+    <li><b>Stream:</b> set the stream service and key in OBS (<b>Settings &rarr; Stream</b>). The app only presses Start and Stop.</li>
+    <li><b>NDI and SRT:</b> set these up in OBS (NDI needs the DistroAV plugin; see <a href="#needs">What you need installed</a>). When OBS has an output with NDI or SRT in its name, the app watches it and the card gets Start and Stop. Otherwise the card is marked MANUAL.</li>
+    <li><b>Viewer countdown:</b> in OBS add a <b>Browser</b> source pointing at <code>http://&lt;this app&gt;:8080/countdown</code>.</li>
+  </ul>
+  <div class="tip">Quick check: open the About panel (click the logo). OBS should say <b>connected</b>, and the Program picture should show your current scene.</div>
+</section>
+
+<section id="start" data-t="Quick start">
+  <h2>Quick start</h2>
+  <ol>
+    <li>Make sure OBS is running and connected (see the section above).</li>
+    <li>Pick or load your show (the list on the left is the <b>run of show</b>).</li>
+    <li>Check the lights. A green dot beside a step means it is ready. A red dot says what is wrong. Tap the <b>health</b> button at the top left for detail.</li>
+    <li>Press <b>START SHOW</b> at the bottom. This runs step 1. Nothing runs before you do.</li>
+    <li>Press <b>NEXT</b> for each step after that. <b>Back</b> goes to the step before.</li>
+    <li>When the show is over, press <b>End show</b> to stop everything that is still live, or let the timed stop do it for you.</li>
+  </ol>
+  <div class="tip">Not sure yet? Switch on <b>Rehearse</b> first. Steps move forward and the clocks run, but nothing is sent to any equipment.</div>
+</section>
+
+<section id="step" data-t="Running the show">
+  <h2>Running the show</h2>
+  <ul>
+    <li><b>NEXT</b> shows what it will do: the scene, the camera preset, the audio profile and any outputs it will start.</li>
+    <li>The <b>time-left card</b> counts down the step. It turns amber in the last minute and red once you are over.</li>
+    <li>If the first step is set to <b>"I start the clock myself"</b>, press the green <b>Start clock</b> button when you are ready.</li>
+    <li><b>Keyboard:</b> <kbd>Ctrl</kbd>+<kbd>Space</kbd> is Next and <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Space</kbd> is Back, from anywhere on the page (the page must be the active window). They are ignored while you are typing in a box or while a dialog or the editor is open. Plain <kbd>Space</kbd> also presses the blue Next button when that button is selected.</li>
+    <li>You can tap any step in the list to jump to it. It asks first.</li>
+    <li><b>Next step check</b> lists problems before you press Next. A red check means the step may not work. You can still go on.</li>
+  </ul>
+</section>
+
+<section id="safe" data-t="SAFE button">
+  <h2>The SAFE button</h2>
+  <p>For when something goes wrong. Tap it once to arm it (it blinks), tap again within three seconds to fire it. It mutes the mics and switches to the safe scene. It does not stop the stream.</p>
+  <p>It does nothing in rehearsal.</p>
+</section>
+
+<section id="rehearsal" data-t="Rehearsal vs a real show">
+  <h2>Rehearsal and a real show</h2>
+  <p><b>Rehearsal</b> is a practice run. The show moves through its steps and the clocks and countdowns run, but nothing is sent to any equipment. Each step shows what it <i>would</i> have done, marked "rehearsal: not sent".</p>
+  <table>
+    <tr><th></th><th>Rehearsal</th><th>Real show</th></tr>
+    <tr><td>Steps, clocks, Next/Back</td><td>Work</td><td>Work</td></tr>
+    <tr><td>OBS scene, camera preset, mic loads, mixer cues, Companion</td><td>Not sent</td><td>Sent</td></tr>
+    <tr><td>Starting outputs</td><td>Refused</td><td>Works</td></tr>
+    <tr><td>End show and timed stop</td><td>Stop nothing</td><td>Stop live outputs</td></tr>
+    <tr><td>SAFE</td><td>Not sent</td><td>Sent</td></tr>
+  </table>
+  <div class="warn">Rehearsal does not stop anything that is already live, and it does not prove the equipment responds. For that, do a real run.</div>
+  <p>Rehearsal is different from <b>dry run</b>. Dry run belongs to one device (mixer, camera, wireless) and only logs its commands. You can rehearse with everything live, or run a real show with one device still in dry run.</p>
+</section>
+
+<section id="outputs" data-t="Outputs: streams and virtual camera">
+  <h2>Outputs (streams and virtual camera)</h2>
+  <ul>
+    <li>Outputs are set for the <b>whole show</b> in the editor. Cards marked "Part of this show" are the ones that show uses.</li>
+    <li><b>Start automatically</b> (in the editor) starts the needed outputs when a step begins. It only ever starts things.</li>
+    <li>Cards marked <b>MANUAL</b> (NDI, SRT) are started and stopped in OBS. The app cannot see them unless an OBS output name is set.</li>
+    <li><b>End show</b> stops every live output in a safe order: virtual camera, then recording, then the stream last. It asks first.</li>
+    <li>A step can also <b>stop automatically after its time is up</b> (last step only), with a Cancel button.</li>
+  </ul>
+</section>
+
+<section id="zoomfeed" data-t="Zoom or Teams in the presentation">
+  <h2>When the Zoom audience is part of the presentation</h2>
+  <p>No hardware matrix switcher is needed. The routing is done in two places: the mixer (audio) and OBS (video). The rule is simple: <b>what you send to Zoom must not contain Zoom itself.</b></p>
+  <h3>Audio: a mix-minus</h3>
+  <ul>
+    <li>Zoom participants' voices go to the room speakers and into the stream, so everyone hears them.</li>
+    <li>The audio you send <b>back to Zoom</b> is everything <b>except</b> the Zoom channel: room mics, music, playback. Without this, participants hear their own voice a moment later (echo).</li>
+    <li>This is a bus or matrix output on the <b>mixer</b> that leaves the Zoom channel out, feeding the computer's Zoom input. Check your mixer's manual for its Zoom/USB return or mix-minus option. The app does not set or check this for you.</li>
+  </ul>
+  <h3>Video: send a different scene to Zoom</h3>
+  <ul>
+    <li>The stream and the room screens can show a scene that includes the Zoom gallery (for example "Presenter + Zoom").</li>
+    <li>The OBS <b>Virtual Camera</b>, which is what Zoom/Teams sees, should send a scene <b>without</b> the Zoom window, or participants see themselves in a hall of mirrors. In OBS, Start Virtual Camera has an output type (Program, Preview or a chosen scene); pick that scene there.</li>
+    <li>The app cannot change that OBS setting, but it can warn you. On <b>Devices &rarr; OBS setup &rarr; Zoom / Teams feed</b>, choose the scene you send and name the Zoom window source (default "Zoom window"). If that scene, or a scene nested in it, contains the Zoom window, the Zoom / Teams light goes amber in the Next step check ("Zoom window is in the scene sent to it") and the problem is logged.</li>
+  </ul>
+  <h3>When a real matrix is worth it</h3>
+  <p>Only with many separate sources and displays that each need a different feed, such as several rooms. One presentation with Zoom in it is covered by the mixer and OBS.</p>
+  <div class="tip">The check only works if you tell the app which scene goes to Zoom. It reads OBS's scenes; it cannot see Zoom's own audio or who is in the meeting.</div>
+</section>
+
+<section id="countdown" data-t="Viewer countdown page">
+  <h2>Viewer countdown</h2>
+  <p>Add the page <code>/countdown</code> as a Browser source in OBS to show viewers a countdown and a message. Choose which step it starts on in the editor ("Viewer countdown starts on"). Colours, fonts and logo are set on <b>Countdown look</b> (Pages menu, Advanced mode).</p>
+</section>
+
+<section id="editor" data-t="Editing the show">
+  <h2>Editing the show</h2>
+  <ul>
+    <li>Press <b>Edit</b> (left of the step list). Drag a step by its handle to reorder, or use the arrow keys on the handle.</li>
+    <li>Tap a step to open it. Only one step is open at a time.</li>
+    <li><b>Save as…</b> keeps your own copy. Templates are never overwritten. If the show is already saved, a plain <b>Save</b> button updates it.</li>
+    <li>The audio mix profile is set once for the whole show.</li>
+  </ul>
+</section>
+
+<section id="archive" data-t="Archiving shows">
+  <h2>Saving, archiving and moving shows</h2>
+  <ul>
+    <li><b>Save as…</b> in the editor keeps a copy in <b>My shows</b> on this computer.</li>
+    <li>To keep a copy somewhere else (a shared drive, email, a backup), open <b>Edit</b>, then <b>Archive</b>:
+      <ul><li><b>Download this show</b> gives you one file.</li><li><b>Download all my shows</b> gives you every saved show in one file.</li></ul></li>
+    <li>To bring shows back, or move them to another computer, use <b>Import from file…</b>. Imported shows go under My shows. A show with the same name as one you already saved replaces it. Templates are never changed.</li>
+    <li>The files are plain text (JSON). Downloads contain what is saved, so save your changes first.</li>
+  </ul>
+</section>
+
+<section id="camera" data-t="Camera controls">
+  <h2>Camera</h2>
+  <ul>
+    <li><b>Joystick:</b> drag. A little push moves slowly. A bigger push, or holding, goes faster. The Speed slider sets the top speed. Release to stop. Switch to <b>Buttons</b> for an arrow pad.</li>
+    <li><b>T / W</b> are lens tele (zoom in) and wide (zoom out). <b>F / N</b> are focus far and near. <b>AF</b> is auto focus. <b>Home</b> sends the camera home.</li>
+    <li><b>Presets:</b> choose Recall, Rename, Save or Delete, then tap a preset. It goes back to Recall after each action. Delete clears the name and picture only. The camera keeps the position.</li>
+  </ul>
+  <div class="tip">If the camera does not move, look for a yellow <b>DRY RUN</b> tag. That means commands are only being logged.</div>
+</section>
+
+<section id="mics" data-t="Mics and mute">
+  <h2>Mics and mute</h2>
+  <ul>
+    <li>The <b>Mute</b> button turns red and shows "Muting…" until the mixer confirms.</li>
+    <li>If it says <b>"Dry run: the mute was not sent to the mixer"</b>, the mixer is in dry run. Nothing is being sent.</li>
+    <li><b>Mic check</b> listens to each mic and suggests a gain. Tap <b>Set gain</b> to apply it.</li>
+    <li><b>Auto-mix</b>, <b>music ducking</b> and <b>Zoom levelling</b> are buttons in Advanced mode. Each says what a tap does.</li>
+  </ul>
+</section>
+
+<section id="status" data-t="Status and the About panel">
+  <h2>Status and the About panel</h2>
+  <ul>
+    <li>The <b>health button</b> at the top left says "All systems OK" or how many things need attention. Tap it to show or hide the detail.</li>
+    <li>Tap the <b>logo</b> (top left) for the About panel: version, mixer, OBS, camera and wireless status (live or dry run), the loaded show, this computer's network address and how long the app has been running. <b>Copy details</b> puts it on the clipboard for support.</li>
+    <li>The tags: <b>MIXER DRY RUN</b> (nothing is sent to the mixer), <b>REHEARSAL</b>, and <b>CONTROL</b> or <b>WATCH ONLY</b>.</li>
+  </ul>
+</section>
+
+<section id="modes" data-t="Simple and Advanced mode">
+  <h2>Simple and Advanced mode</h2>
+  <p><b>Simple</b> shows only what you need to run the show. <b>Advanced</b> adds the Console, Camera, Wireless and Devices pages and the extra mixer tools. Switching only changes what you see, never any device.</p>
+  <p>Other devices on the network can watch the show but not control it, unless someone unlocks them with the PIN.</p>
+</section>
+
+<section id="trouble" data-t="Troubleshooting">
+  <h2>Troubleshooting</h2>
+  <table>
+    <tr><th>You see</th><th>Try</th></tr>
+    <tr><td>"OBS is not connected"</td><td>Check that OBS is running and <b>Tools &rarr; WebSocket Server Settings &rarr; Enable WebSocket server</b> is ticked. Then open <b>Devices</b>, check the address (<code>ws://host:4455</code>, or <code>ws://host.docker.internal:4455</code> from Docker) and password, and press Test. See "Before you start: OBS".</td></tr>
+    <tr><td>Mixer "not connected" or "no meters"</td><td>Check the mixer address on <b>Devices</b>. Make sure the mixer is on the same network.</td></tr>
+    <tr><td>A button does nothing, or "Dry run…"</td><td>That device is in dry run. Turn it off only when you are ready for real changes (see the setup guide).</td></tr>
+    <tr><td>"Watch only"</td><td>This device cannot control the show. Unlock it with the PIN, or use the computer that runs the app.</td></tr>
+    <tr><td>Changed an address but nothing happened</td><td>Addresses are applied after a restart: <code>docker compose up -d --force-recreate</code>.</td></tr>
+    <tr><td>Page looks old after an update</td><td>Hard-reload the page (Ctrl+Shift+R). Open the About panel to check the version.</td></tr>
+  </table>
+</section>
+
+</main>
+</div>
+<script>
+const topics = [...document.querySelectorAll('#topics section')]
+const toc = document.getElementById('toc')
+toc.innerHTML = topics.map((s) => `<a href="#${s.id}">${s.dataset.t}</a>`).join('')
+const q = document.getElementById('q'), orig = new Map(topics.map((s) => [s, s.innerHTML]))
+function mark(node, re) {
+  const w = document.createTreeWalker(node, NodeFilter.SHOW_TEXT), hits = []
+  for (let n = w.nextNode(); n; n = w.nextNode()) if (re.test(n.nodeValue)) hits.push(n)
+  for (const n of hits) { const sp = document.createElement('span'); sp.innerHTML = n.nodeValue.replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c])).replace(re, (m) => `<mark>${m}</mark>`); n.replaceWith(sp) }
+}
+q.addEventListener('input', () => {
+  const term = q.value.trim()
+  for (const s of topics) { s.innerHTML = orig.get(s); s.classList.remove('none') }
+  if (!term) return
+  const re = new RegExp(term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi')
+  let any = false
+  for (const s of topics) { if (new RegExp(re.source, 'i').test(s.textContent)) { mark(s, new RegExp(re.source, 'gi')); any = true } else s.classList.add('none') }
+  if (!any) topics[0].classList.remove('none')
+})
+</script>
+</body>
+</html>

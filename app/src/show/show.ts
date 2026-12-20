@@ -16,6 +16,8 @@ export type Step = {
   title: string
   notes?: string
   scene?: string
+  /** Camera preset to recall right after the OBS scene (1-based). */
+  camera?: number
   profile?: string
   /** Presenter profile per mic, e.g. {"i.0": "Dana"}. */
   presenters?: Record<string, string>
@@ -26,8 +28,25 @@ export type Step = {
   durationMin?: number
   /** Output ids expected live during this step (preflight warns if not). */
   needs?: string[]
+  /** Shown to viewers on the /countdown page (e.g. "Thank you for attending"). */
+  message?: string
+  /** When this step's time runs out, stop all live outputs cleanly (a closing step). Needs durationMin. Can be cancelled by the operator. */
+  stopAfter?: boolean
+  /** The step runs (scene, outputs) but its clock waits until the operator presses Start clock. */
+  holdClock?: boolean
 }
-export type Show = { name: string; steps: Step[] }
+export type Show = {
+  name: string
+  steps: Step[]
+  /** Outputs every step expects live, unless the step lists its own `needs`. */
+  outputs?: string[]
+  /** The step that starts the viewer countdown (its message is shown); the first step if unset. */
+  countdownStep?: string
+  /** Audio mix profile for the whole show, loaded when the show starts. */
+  profile?: string
+  /** Start the needed outputs that are not live when a step begins. Never stops one. Off unless set. */
+  autoStart?: boolean
+}
 export type Check = { label: string; result: 'ok' | 'warn' | 'fail'; detail?: string }
 export type Preflight = { light: 'green' | 'amber' | 'red'; checks: Check[] }
 export type Fired = { what: string; ok: boolean; reason?: string }
@@ -39,17 +58,24 @@ export interface ShowDeps {
   metersArriving(): boolean
   obsConnected(): boolean
   obsScenes(): string[]
+  /** Non-empty when the scene sent to Zoom/Teams contains the Zoom window. */
+  zoomLoop?(): string
   outputLive(id: string): boolean
   profileExists(name: string): boolean
   presenterExists(name: string): boolean
   loadPresenter(name: string, ch: string): { ok: boolean; reason?: string }
   runCue(cue: Cue): Promise<{ ok: boolean; reason?: string }>
   companionConfigured(): boolean
+  cameraStatus(): string
+  cameraPresets(): number
   setScene(name: string): Promise<{ ok: boolean; reason?: string }>
   loadProfile(name: string): Promise<{ ok: boolean; reason?: string }>
+  startOutput(id: string): Promise<{ ok: boolean; reason?: string }>
   press(p: CompanionPress): Promise<{ ok: boolean; reason?: string }>
   muteMic(ch: string): { ok: boolean; reason?: string }
   autoMixOff(): void
+  /** Clean end-of-show stop of every live output (optional; used by stopAfter steps). */
+  stopOutputs?(): Promise<unknown>
   log(m: string): void
 }
 
@@ -58,14 +84,24 @@ const clean = (s: unknown, max: number) => String(s ?? '').slice(0, max)
 export function validateShow(raw: any): Show {
   if (!raw || typeof raw !== 'object' || !Array.isArray(raw.steps)) throw new Error('show needs a steps list')
   if (raw.steps.length > 200) throw new Error('too many steps')
+  // Outputs are a whole-show setting. Older shows had per-step lists: fold them into the show's list and drop them.
+  const showOutputs: string[] = Array.isArray(raw.outputs) ? raw.outputs.map((n: unknown) => clean(n, 40)).filter(Boolean) : []
+  for (const st of raw.steps) if (Array.isArray(st?.needs)) for (const n of st.needs) { const id = clean(n, 40); if (id && !showOutputs.includes(id)) showOutputs.push(id) }
+  // The mix profile is a whole-show setting too: an older show's first per-step profile becomes the show's.
+  const okProfile = (p: unknown) => (typeof p === 'string' && /^[a-z0-9_-]{1,40}$/i.test(p) ? p : undefined)
+  const showProfile = okProfile(raw.profile) ?? raw.steps.map((st: any) => okProfile(st?.profile)).find(Boolean)
   return {
     name: clean(raw.name || 'Show', 80),
+    profile: showProfile,
+    countdownStep: clean(raw.countdownStep, 40).trim() || undefined,
+    outputs: showOutputs.slice(0, 8),
+    autoStart: raw.autoStart === true,
     steps: raw.steps.map((s: any, i: number) => ({
       id: clean(s.id || `s${Date.now().toString(36)}${i}`, 40),
       title: clean(s.title || `Step ${i + 1}`, 80),
       notes: clean(s.notes, 2000) || undefined,
       scene: clean(s.scene, 80) || undefined,
-      profile: /^[a-z0-9_-]{1,40}$/i.test(s.profile ?? '') ? s.profile : undefined,
+      camera: Number.isInteger(Number(s.camera)) && s.camera !== null && s.camera !== '' && Number(s.camera) >= 1 && Number(s.camera) <= 255 ? Number(s.camera) : undefined,
       presenters: s.presenters && typeof s.presenters === 'object' && !Array.isArray(s.presenters)
         ? Object.fromEntries(Object.entries(s.presenters).filter(([ch, n]) => /^i\.[0-3]$/.test(ch) && typeof n === 'string' && n.trim()).map(([ch, n]) => [ch, clean(n, 40)]))
         : undefined,
@@ -74,7 +110,9 @@ export function validateShow(raw: any): Show {
         ? s.companion.filter((p: any) => [p?.page, p?.row, p?.col].every((n) => Number.isInteger(n) && n >= 0)).slice(0, 16).map((p: any) => ({ page: p.page, row: p.row, col: p.col }))
         : undefined,
       durationMin: Number.isFinite(+s.durationMin) && +s.durationMin > 0 ? Math.min(600, +s.durationMin) : undefined,
-      needs: Array.isArray(s.needs) ? s.needs.map((n: unknown) => clean(n, 40)).slice(0, 8) : undefined,
+      message: clean(s.message, 200).trim() || undefined,
+      stopAfter: s.stopAfter === true ? true : undefined,
+      holdClock: s.holdClock === true ? true : undefined,
     })),
   }
 }
@@ -84,8 +122,15 @@ export class ShowRunner extends EventEmitter<{ changed: [] }> {
   index = 0
   stepStartedAt = Date.now()
   rehearsal = false
-  panicAt: number | null = null
+  safeAt: number | null = null
+  /** False until a step has been run: the first step is shown as ready, its clock not running, nothing fired. */
+  started = false
+  /** False while a hold-clock step waits for Start clock. */
+  clockRunning = true
   lastFired: Fired[] = []
+  /** The step run (index:start time) whose automatic stop has fired or was cancelled. */
+  private stopHandled = ''
+  private stopTimer: NodeJS.Timeout | null = null
 
   constructor(private deps: ShowDeps, private dir: string) {
     super()
@@ -93,6 +138,38 @@ export class ShowRunner extends EventEmitter<{ changed: [] }> {
     const cur = join(dir, 'current.json')
     if (existsSync(cur)) this.show = validateShow(JSON.parse(readFileSync(cur, 'utf8')))
     else if (this.templates().length) this.loadTemplate(this.templates()[0])
+    this.stopTimer = setInterval(() => void this.stopTick(), 1000)
+    this.stopTimer.unref?.()
+  }
+
+  private stopKey() { return `${this.index}:${this.stepStartedAt}` }
+
+  /** When the current step will stop the outputs by itself, or null. */
+  stopAt(): number | null {
+    const s = this.show.steps[this.index]
+    if (!this.started || !this.clockRunning || !s?.stopAfter || !s.durationMin || this.rehearsal || this.stopHandled === this.stopKey()) return null
+    return this.stepStartedAt + s.durationMin * 60000
+  }
+
+  /** Starts the current step's clock (for steps set to wait for the operator). */
+  startClock() {
+    if (!this.started || this.clockRunning) return
+    this.clockRunning = true
+    this.stepStartedAt = Date.now()
+    this.deps.log('step clock started')
+    this.emit('changed')
+  }
+
+  cancelStop() { this.stopHandled = this.stopKey(); this.deps.log('automatic stop cancelled'); this.emit('changed') }
+
+  private async stopTick() {
+    const at = this.stopAt()
+    if (at === null || Date.now() < at) return
+    this.stopHandled = this.stopKey()
+    this.deps.log('closing step ended: stopping all live outputs')
+    const r = await (this.deps.stopOutputs?.() ?? Promise.resolve(null)).catch((e) => ({ ok: false, error: String(e) }))
+    this.lastFired = [{ what: 'Stop all live outputs', ok: !!r && (r as { ok?: boolean }).ok !== false, reason: r ? undefined : 'not available' }]
+    this.emit('changed')
   }
 
   templates(): string[] {
@@ -104,12 +181,76 @@ export class ShowRunner extends EventEmitter<{ changed: [] }> {
     this.setShow(validateShow(JSON.parse(readFileSync(join(this.dir, 'templates', `${name}.json`), 'utf8'))))
   }
 
+  private slug(name: string) { return name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40) }
+
+  /** Shows someone saved with "Save as" (templates stay untouched). */
+  saved(): string[] {
+    const d = join(this.dir, 'saved')
+    return existsSync(d) ? readdirSync(d).filter((f) => f.endsWith('.json')).map((f) => f.slice(0, -5)).sort() : []
+  }
+
+  loadSaved(slug: string) {
+    if (!/^[a-z0-9_-]{1,40}$/i.test(slug)) throw new Error('bad show name')
+    this.setShow(validateShow(JSON.parse(readFileSync(join(this.dir, 'saved', `${slug}.json`), 'utf8'))))
+  }
+
+  /** Save a copy under its own name and make it the current show. Refuses names that belong to a template. */
+  saveAs(show: Show, name: string): { ok: boolean; reason?: string; slug?: string } {
+    const clean = name.replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, 60)
+    const slug = this.slug(clean)
+    if (!slug) return { ok: false, reason: 'give the show a name' }
+    if (this.templates().map((t) => t.toLowerCase()).includes(slug)) return { ok: false, reason: `"${clean}" is a template name. Pick a different name so the template stays as it is.` }
+    const v = validateShow({ ...show, name: clean })
+    mkdirSync(join(this.dir, 'saved'), { recursive: true })
+    writeFileSync(join(this.dir, 'saved', `${slug}.json`), JSON.stringify(v, null, 2))
+    this.setShow(v)
+    return { ok: true, slug }
+  }
+
+  /** A file to keep: the current show, or every saved show in one bundle. Plain JSON, safe to archive and re-import. */
+  exportCurrent() { return { format: 'cue-card-show', version: 1, exportedAt: new Date().toISOString(), show: this.show } }
+  exportAll() {
+    const shows = this.saved().map((s) => { try { return validateShow(JSON.parse(readFileSync(join(this.dir, 'saved', `${s}.json`), 'utf8'))) } catch { return null } }).filter((x): x is Show => !!x)
+    if (!shows.length) shows.push(this.show)
+    return { format: 'cue-card-shows', version: 1, exportedAt: new Date().toISOString(), shows }
+  }
+
+  /**
+   * Read an exported file (one show, a bundle, or a bare show) and save each show under My shows.
+   * Templates are never overwritten (a clash is skipped with a reason). Existing saved shows with the same name ARE replaced.
+   * A single show also becomes the current show.
+   */
+  importShows(data: unknown): { ok: boolean; reason?: string; imported: string[]; replaced: string[]; skipped: Array<{ name: string; reason: string }> } {
+    const out: { ok: boolean; reason?: string; imported: string[]; replaced: string[]; skipped: Array<{ name: string; reason: string }> } = { ok: true, imported: [] as string[], replaced: [] as string[], skipped: [] as Array<{ name: string; reason: string }> }
+    const d = data as { format?: string; shows?: unknown[]; show?: unknown; name?: unknown; steps?: unknown }
+    const list: unknown[] = Array.isArray(d?.shows) ? d.shows : d?.show ? [d.show] : d?.steps ? [d] : []
+    if (!list.length) return { ...out, ok: false, reason: 'that file does not look like an exported show' }
+    if (list.length > 100) return { ...out, ok: false, reason: 'too many shows in one file (limit 100)' }
+    const exists = new Set(this.saved())
+    let last: Show | null = null
+    for (const raw of list) {
+      const nm = String((raw as { name?: unknown })?.name ?? 'Untitled').replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, 60)
+      try {
+        const slug = this.slug(nm)
+        if (!slug) { out.skipped.push({ name: nm, reason: 'no name' }); continue }
+        if (this.templates().map((t) => t.toLowerCase()).includes(slug)) { out.skipped.push({ name: nm, reason: 'same name as a template' }); continue }
+        const v = validateShow({ ...(raw as object), name: nm })
+        mkdirSync(join(this.dir, 'saved'), { recursive: true })
+        writeFileSync(join(this.dir, 'saved', `${slug}.json`), JSON.stringify(v, null, 2))
+        ;(exists.has(slug) ? out.replaced : out.imported).push(nm); last = v
+      } catch (e) { out.skipped.push({ name: nm, reason: (e as Error).message }) }
+    }
+    if (list.length === 1 && last) this.setShow(last)
+    if (!out.imported.length && !out.replaced.length) out.ok = false, out.reason = out.skipped[0]?.reason ?? 'nothing to import'
+    return out
+  }
+
   setShow(show: Show) {
     const keepId = this.show.steps[this.index]?.id
     this.show = validateShow(show)
     const i = this.show.steps.findIndex((s) => s.id === keepId)
     if (i >= 0) this.index = i
-    else { this.index = 0; this.stepStartedAt = Date.now() }
+    else { this.index = 0; this.stepStartedAt = Date.now(); this.started = false; this.clockRunning = true }
     writeFileSync(join(this.dir, 'current.json'), JSON.stringify(this.show, null, 2))
     this.emit('changed')
   }
@@ -131,60 +272,91 @@ export class ShowRunner extends EventEmitter<{ changed: [] }> {
       else if (!d.obsScenes().includes(step.scene)) checks.push({ label: `Scene "${step.scene}"`, result: 'fail', detail: 'not in OBS' })
       else checks.push({ label: `Scene "${step.scene}"`, result: 'ok' })
     }
-    if (step.profile)
-      checks.push(d.profileExists(step.profile) ? { label: `Mix profile "${step.profile}"`, result: 'ok' } : { label: `Mix profile "${step.profile}"`, result: 'fail', detail: 'file missing' })
+    if (step.camera) {
+      checks.push({ label: `Camera preset ${step.camera}`, result: 'ok' })
+      this.cameraChecks(checks, step.camera)
+    }
+    if (this.show.profile && step === this.show.steps[0])
+      checks.push(d.profileExists(this.show.profile) ? { label: `Mix profile "${this.show.profile}"`, result: 'ok' } : { label: `Mix profile "${this.show.profile}"`, result: 'fail', detail: 'file missing' })
     for (const [ch, name] of Object.entries(step.presenters ?? {}))
       checks.push(d.presenterExists(name) ? { label: `${name} on ${ch}`, result: 'ok' } : { label: `${name} on ${ch}`, result: 'fail', detail: 'no saved presenter by that name' })
     ;(step.cues ?? []).forEach((line, i) => {
       const c = parseCue(line)
       checks.push(typeof c === 'string' ? { label: `Cue ${i + 1} "${line}"`, result: 'fail', detail: c } : { label: `Cue: ${describeCue(c)}`, result: 'ok' })
+      if (typeof c !== 'string' && c.kind === 'cam') this.cameraChecks(checks, c.action === 'preset' ? c.n : null)
     })
     if (step.companion?.length)
       checks.push(d.companionConfigured() ? { label: 'Companion', result: 'ok' } : { label: 'Companion', result: 'warn', detail: 'not set: button presses will be skipped' })
-    for (const id of step.needs ?? []) {
+    for (const id of this.needs(step)) {
       const o = d.room.outputs.find((x) => x.id === id)
       const label = o?.label ?? id
       if (!o) checks.push({ label, result: 'warn', detail: 'unknown output' })
-      else if (o.kind === 'manual') checks.push({ label, result: 'warn', detail: 'check by eye: not monitored here' })
-      else checks.push(d.outputLive(id) ? { label, result: 'ok' } : { label, result: 'warn', detail: 'not live' })
+      else if (o.kind === 'virtualcam' && d.zoomLoop?.()) checks.push({ label, result: 'warn', detail: 'Zoom window is in the scene sent to it: participants would see themselves' })
+      else if (d.outputLive(id)) checks.push({ label, result: 'ok', detail: 'active' })
+      else if (o.kind === 'manual') checks.push({ label, result: 'warn', detail: 'not monitored here' })
+      else if (this.show.autoStart) checks.push({ label, result: 'ok', detail: 'will start when this step begins' })
+      else checks.push({ label, result: 'warn', detail: 'not live' })
     }
     const light = checks.some((c) => c.result === 'fail') ? 'red' : checks.some((c) => c.result === 'warn') ? 'amber' : 'green'
     return { light, checks }
   }
 
+  /** A step's own list wins (even an empty one); otherwise the show's outputs apply. */
+  private needs(step: Step): string[] {
+    return step.needs ?? this.show.outputs ?? []
+  }
+
+  /** Adds a failing check if the camera is down or the preset doesn't exist. */
+  private cameraChecks(checks: Check[], preset: number | null) {
+    const d = this.deps
+    if (d.cameraStatus() !== 'connected') checks.push({ label: 'Camera', result: 'fail', detail: 'camera not connected' })
+    else if (preset !== null && preset > d.cameraPresets()) checks.push({ label: 'Camera', result: 'fail', detail: `preset ${preset} is beyond the camera's ${d.cameraPresets()} presets` })
+  }
+
   async next() {
-    return this.goTo(this.index + 1)
+    return this.goTo(this.started ? this.index + 1 : this.index)
   }
 
   async back() {
+    if (!this.started) return { ok: false, reason: 'the show has not started' }
     return this.goTo(this.index - 1)
   }
 
   async goTo(i: number): Promise<{ ok: boolean; reason?: string; fired?: Fired[] }> {
     const step = this.show.steps[i]
     if (!step) return { ok: false, reason: 'no such step' }
+    const wasStarted = this.started
     this.index = i
+    this.started = true
+    this.clockRunning = !step.holdClock
     this.stepStartedAt = Date.now()
-    this.panicAt = null
-    this.lastFired = await this.fire(step)
+    this.safeAt = null
+    this.lastFired = await this.fire(step, wasStarted)
     this.deps.log(`step ${i + 1} "${step.title}"${this.rehearsal ? ' (rehearsal)' : ''}`)
     this.emit('changed')
     return { ok: true, fired: this.lastFired }
   }
 
-  private async fire(step: Step): Promise<Fired[]> {
+  private async fire(step: Step, wasStarted: boolean): Promise<Fired[]> {
     const d = this.deps
     const out: Fired[] = []
     const plan: Array<[string, () => Promise<{ ok: boolean; reason?: string }>]> = []
     if (step.scene) plan.push([`OBS scene ${step.scene}`, () => d.setScene(step.scene!)])
+    if (step.camera) plan.push([`Camera preset ${step.camera}`, () => d.runCue({ kind: 'cam', action: 'preset', n: step.camera! })])
     for (const [ch, name] of Object.entries(step.presenters ?? {})) plan.push([`Presenter ${name} on ${ch}`, async () => d.loadPresenter(name, ch)])
-    if (step.profile) plan.push([`Mix profile ${step.profile}`, () => d.loadProfile(step.profile!)])
+    if (this.show.profile && !wasStarted) plan.push([`Mix profile ${this.show.profile}`, () => d.loadProfile(this.show.profile!)])
     for (const line of step.cues ?? []) {
       const c = parseCue(line)
       if (typeof c === 'string') plan.push([`Cue "${line}"`, async () => ({ ok: false, reason: c })])
       else plan.push([`Cue: ${describeCue(c)}`, () => d.runCue(c)])
     }
     for (const p of step.companion ?? []) plan.push([`Companion ${p.page}/${p.row}/${p.col}`, () => d.press(p)])
+    // last, so a stream never opens on the previous scene; only ever starts, never stops
+    if (this.show.autoStart)
+      for (const id of this.needs(step)) {
+        const o = d.room.outputs.find((x) => x.id === id)
+        if (o && o.kind !== 'manual' && !d.outputLive(id)) plan.push([`Start ${o.label}`, () => d.startOutput(id)])
+      }
     for (const [what, run] of plan) {
       if (this.rehearsal) { out.push({ what, ok: true, reason: 'rehearsal: not sent' }); continue }
       const r = await run().catch((e) => ({ ok: false, reason: (e as Error).message }))
@@ -193,20 +365,20 @@ export class ShowRunner extends EventEmitter<{ changed: [] }> {
     return out
   }
 
-  async panic(): Promise<Fired[]> {
+  async safe(): Promise<Fired[]> {
     const d = this.deps
-    const p = d.room.panic
-    this.panicAt = Date.now()
+    const p = d.room.safe
+    this.safeAt = Date.now()
     const out: Fired[] = []
     if (this.rehearsal) {
-      out.push({ what: 'Panic', ok: true, reason: 'rehearsal: not sent' })
+      out.push({ what: 'Safe', ok: true, reason: 'rehearsal: not sent' })
     } else {
       if (p.autoMixOff) { d.autoMixOff(); out.push({ what: 'Auto-mix off', ok: true }) }
       for (const ch of p.muteMics) { const r = d.muteMic(ch); out.push({ what: `Mute ${ch}`, ...r }) }
       if (p.obsScene) out.push({ what: `OBS scene ${p.obsScene}`, ...(await d.setScene(p.obsScene)) })
       for (const c of p.companion) out.push({ what: `Companion ${c.page}/${c.row}/${c.col}`, ...(await d.press(c)) })
     }
-    d.log(`PANIC: ${out.map((f) => `${f.what} ${f.ok ? 'ok' : 'FAILED ' + f.reason}`).join('; ')}`)
+    d.log(`SAFE: ${out.map((f) => `${f.what} ${f.ok ? 'ok' : 'FAILED ' + f.reason}`).join('; ')}`)
     this.lastFired = out
     this.emit('changed')
     return out
@@ -214,16 +386,24 @@ export class ShowRunner extends EventEmitter<{ changed: [] }> {
 
   state() {
     const cur = this.show.steps[this.index]
-    const nxt = this.show.steps[this.index + 1]
+    const nxt = this.show.steps[this.started ? this.index + 1 : this.index]
     return {
       name: this.show.name,
+      outputs: this.show.outputs ?? [],
+      profile: this.show.profile ?? '',
+      countdownStep: this.show.countdownStep ?? '',
+      autoStart: !!this.show.autoStart,
       steps: this.show.steps,
       index: this.index,
+      started: this.started,
+      clockRunning: this.clockRunning,
       stepStartedAt: this.stepStartedAt,
+      stopAt: this.stopAt(),
       rehearsal: this.rehearsal,
-      panicAt: this.panicAt,
+      safeAt: this.safeAt,
       lastFired: this.lastFired,
       templates: this.templates(),
+      savedShows: this.saved(),
       preflight: { current: this.preflight(cur), next: nxt ? this.preflight(nxt) : null },
       lights: this.show.steps.map((s) => this.preflight(s).light),
     }

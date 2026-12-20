@@ -1,5 +1,5 @@
 name: Release
-# Push a tag like v0.6.1 to build the Docker image and publish a GitHub release.
+# Push a tag like v0.6.1 to build the Docker image, publish a GitHub release, and attach the Windows program (zip).
 on:
   push:
     tags: ['v*']
@@ -41,3 +41,35 @@ jobs:
       - uses: softprops/action-gh-release@v2
         with:
           body_path: notes.md
+  windows:
+    needs: release
+    runs-on: windows-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Build the Windows program
+        working-directory: app
+        shell: pwsh
+        run: |
+          npm ci
+          npm run build
+          node scripts/build-exe.mjs
+          $dir = Get-ChildItem exe -Directory | Select-Object -First 1
+          Compress-Archive -Path "$($dir.FullName)\*" -DestinationPath "exe\$($dir.Name).zip"
+          "ZIP=app/exe/$($dir.Name).zip" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+      - name: Start it once to check it runs
+        working-directory: app
+        shell: pwsh
+        run: |
+          $dir = Get-ChildItem exe -Directory | Select-Object -First 1
+          $env:HTTP_PORT = '8099'
+          $p = Start-Process -FilePath "$($dir.FullName)\cuecard.exe" -WorkingDirectory $dir.FullName -PassThru
+          Start-Sleep -Seconds 6
+          try { $r = Invoke-WebRequest -UseBasicParsing http://127.0.0.1:8099/ ; if ($r.StatusCode -ne 200) { throw "HTTP $($r.StatusCode)" } } finally { Stop-Process -Id $p.Id -Force }
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: ${{ env.ZIP }}

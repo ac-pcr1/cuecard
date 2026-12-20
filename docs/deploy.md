@@ -46,6 +46,10 @@ git push origin v0.7.0
 
 The **Release** workflow checks the tag matches `package.json`, runs the tests, builds the image, pushes it to `ghcr.io/<owner>/cuecard` (as the version and as `latest`), and creates a GitHub release with the changelog section as notes.
 
+## Windows program (no Docker)
+
+Each release has `cuecard-<version>-windows.zip`: unzip it anywhere, double-click `start.bat`, open http://localhost:8080. Shows, settings and state are saved in the folders next to `cuecard.exe`. To update, unzip the newer version over the old one but keep `room.json`, `shows`, `presenters` and `state`. It is built by the Release workflow with `app/scripts/build-exe.mjs` (Node single-executable). Windows may show a SmartScreen warning because the program is not code-signed: More info, Run anyway.
+
 ## Setting up a new Windows machine
 
 `scripts\install-prereqs.ps1` installs OBS, Docker Desktop, NDI Tools and VLC with winget (skipping anything already there), and points you to the DistroAV installer. Add `-EnableWebSocket` (with OBS closed) to switch on OBS's WebSocket server on port 4455 with a generated password, which it prints once. It was not run on a real machine yet, so check each program opens afterwards.

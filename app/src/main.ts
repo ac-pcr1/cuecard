@@ -17,6 +17,7 @@
  */
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
+import { isSea } from 'node:sea'
 import { dirname, join, resolve } from 'node:path'
 import { networkInterfaces } from 'node:os'
 import { App } from './app.js'
@@ -27,7 +28,8 @@ import { Room } from './room/room.js'
 import { brandName } from './brand.js'
 import { SettingsBackup } from './room/backup.js'
 
-const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..')
+// Packaged executable: the folders (public, shows, profiles, ...) sit next to the .exe, or in CUECARD_HOME.
+const root = isSea() ? (process.env.CUECARD_HOME ?? dirname(process.execPath)) : join(dirname(fileURLToPath(import.meta.url)), '..', '..')
 const version = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')).version as string
 const log = (msg: string) => console.log(new Date().toISOString(), msg)
 const dryRun = process.env.DLZ_DRY_RUN !== '0'

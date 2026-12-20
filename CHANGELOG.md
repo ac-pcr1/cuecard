@@ -4,6 +4,8 @@
 
 ## 0.7.0
 
+- **Windows program:** releases now include `cuecard-<version>-windows.zip`: unzip, double-click `start.bat`, no Docker needed. See docs/deploy.md.
+
 - **Simple / Advanced wording:** one wording table (`copy.json`); help text, prompts and status messages are full sentences in Simple and short technical notes in Advanced. Toggling takes effect at once.
 
 - Camera page: the Advanced panel now says why it is empty (watch only, camera not connected, or no advanced settings) and hides again in Simple. Preset hint and prompts, and the Next step check details, have short Advanced wording.

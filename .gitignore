@@ -2,3 +2,5 @@ node_modules/
 dist/
 state/
 .superpowers/
+
+app/exe/

@@ -18,6 +18,8 @@
   },
   "devDependencies": {
     "@types/node": "^22.10.0",
+    "esbuild": "^0.28.2",
+    "postject": "^1.0.0-alpha.6",
     "socket.io": "^4.8.1",
     "typescript": "^5.9.0"
   }

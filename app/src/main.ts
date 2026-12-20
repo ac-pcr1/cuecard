@@ -18,6 +18,7 @@
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { isSea } from 'node:sea'
+import { ScreenCloser } from './screenclose.js'
 import { spawn } from 'node:child_process'
 import { dirname, join, resolve } from 'node:path'
 import { networkInterfaces } from 'node:os'
@@ -42,6 +43,7 @@ const app = new App({ host, port: config.dlz.port, dryRun, profilesDir })
 const room = new Room(app, config, profilesDir, join(root, 'shows'), log)
 room.version = version
 room.update.start(version)
+room.closer = new ScreenCloser(join(root, 'state', 'screen-close.json'), [join(root, 'close-room-screens.ps1'), join(root, 'scripts', 'close-room-screens.ps1')])
 const access = new Access(config.control, join(root, 'state', 'unlock.json'))
 
 app.start()

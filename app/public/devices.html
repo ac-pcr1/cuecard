@@ -13,7 +13,7 @@
     --ok:#2ea85f; --warn:#e0a000; --bad:#d9443a; --accent:#3b82f6; }
   * { box-sizing:border-box; }
   html, body { margin:0; background:var(--bg); color:var(--text); font:15px/1.35 system-ui, -apple-system, "Segoe UI", sans-serif; }
-  button, a.btn, input { font:inherit; color:inherit; background:var(--panel2); border:1px solid var(--line); border-radius:8px; padding:7px 11px; }
+  button, a.btn, input, select { font:inherit; color:inherit; background:var(--panel2); border:1px solid var(--line); border-radius:8px; padding:7px 11px; }
   button { cursor:pointer; touch-action:manipulation; } button:disabled, input:disabled { opacity:.4; cursor:default; }
   a { color:inherit; text-decoration:none; }
   header { display:flex; gap:8px; align-items:center; flex-wrap:wrap; padding:10px; }
@@ -87,6 +87,25 @@
         <a href="/help#needs">Full checklist in Help</a>
       </div></details>
     </div>
+    <div class="card" id="pres">
+      <div class="chead"><h2>Presentation</h2><span id="prRes" class="res"></span></div>
+      <div class="sub">Get a presenter&rsquo;s slides into OBS as a scene called <b>Presentation</b>. Use that scene in a show step.</div>
+      <div class="sect" style="border-top:0;margin-top:0;padding-top:0">
+        <label class="muted" style="display:block;margin-bottom:6px">Where do the slides come from?
+          <select id="prType" class="ctl" style="width:100%;margin-top:4px">
+            <option value="slides">PowerPoint on this PC (slide show window)</option>
+            <option value="screen">A whole screen of this PC</option>
+            <option value="ndi">A laptop over NDI</option>
+            <option value="device">A capture card or USB device</option>
+          </select></label>
+        <div class="foot" style="margin-top:0"><button id="prFind" type="button" class="ctl primary">Set up and find</button></div>
+        <div id="prPick" hidden style="margin-top:10px">
+          <label class="muted" style="display:block">Choose one <select id="prItem" class="ctl" style="width:100%;margin-top:4px"></select></label>
+          <div class="foot"><button id="prUse" type="button" class="ctl primary">Use this</button><button id="prRe" type="button" class="ctl">Refresh list</button></div>
+        </div>
+        <div class="muted" id="prNote" style="font-size:12px;margin-top:8px">For PowerPoint, start the slide show first so it appears in the list. The source follows PowerPoint, so any file works without choosing again.</div>
+      </div>
+    </div>
     <div class="card" id="screens">
       <div class="chead"><h2>Room screens</h2><span id="osProjRes" class="res"></span></div>
       <div class="sub"><span data-say="dev.90">Show what is live, fullscreen, on monitors of the OBS PC. Not the control surface&rsquo;s display</span>.</div>
@@ -98,6 +117,10 @@
       <div class="sect"><h3>2 &middot; Open on the ticked screens</h3>
         <div class="foot" style="margin-top:0"><button id="osProj" type="button" class="ctl primary">Open on ticked screens</button><button id="osClosedAll" type="button" class="ctl">Mark all closed</button></div>
         <details class="how" style="margin-top:8px"><summary>Closing a screen</summary><div><span data-say="dev.98">Cue Card cannot close a projector. Click that screen, press <b>Esc</b>, then press <b>Mark closed</b> so Cue Card knows. A screen marked open is skipped when you open it again, so windows do not stack</span>.</div></details>
+      </div>
+      <div class="sect" id="osCloseBox" hidden><h3>Close the screens</h3>
+        <div class="foot" style="margin-top:0"><button id="osCloseAll" type="button" class="ctl">Close all room screens</button><label style="display:inline-flex;align-items:center;gap:6px"><input type="checkbox" id="osAutoClose" class="ctl" style="width:auto"> Also close them when End show runs</label></div>
+        <div class="muted" style="font-size:12px;margin-top:6px">Windows program only. Closes OBS's projector windows and nothing else.</div>
       </div>
       <div class="sect"><h3>3 &middot; Save as a configuration</h3>
         <div class="field"><input id="lyName" type="text" placeholder="Configuration name (e.g. Lunchroom)"><label class="muted" style="display:inline-flex;gap:6px;align-items:center">Picture <input id="lyImg" type="file" accept="image/png,image/jpeg,image/webp" style="min-width:0"></label></div>
@@ -319,6 +342,7 @@ async function osMons() {
       ${l.image ? `<img src="/screen-image/${esc(l.id)}?v=${l.rev}" alt="" style="height:36px;border-radius:4px">` : '<span style="width:64px"></span>'}
       <span class="grow"><b>${esc(l.name)}</b><br><span class="muted">${l.found}/${l.screens} screens found${l.missing.length ? ' (missing: ' + esc(l.missing.join('; ')) + ')' : ''}</span></span>
       <button type="button" class="ctl primary" data-apply="${esc(l.id)}">Apply</button><button type="button" class="ctl" data-lyname="${esc(l.name)}">Edit</button><button type="button" class="ctl" data-del="${esc(l.id)}">Delete</button></div>`).join('') || '<span class="muted">No saved configurations yet.</span>'
+  $('osCloseBox').hidden = !r.canClose; $('osAutoClose').checked = !!r.autoClose
   gate()
 }
 const ticked = () => [...document.querySelectorAll('[data-mon]:checked')].map((c) => Number(c.dataset.mon))
@@ -326,6 +350,8 @@ const say = (ok, t) => { const o = $('osProjRes'); o.className = 'res ' + (ok ? 
 $('osMonRe').onclick = osMons
 const released = async (mons) => { await fetch('/api/screens/released', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(mons ? { monitors: mons } : {}) }); osMons() }
 $('osClosedAll').onclick = () => released()
+$('osCloseAll').onclick = async () => { const r = await post('/api/screens/close-all'); say(r.ok, r.ok ? 'Closed ' + r.closed + ' screen window' + (r.closed === 1 ? '' : 's') : (r.reason || 'Could not close')); osMons() }
+$('osAutoClose').onchange = async () => { const r = await post('/api/screens/auto-close', { on: $('osAutoClose').checked }); if (!r.ok) { $('osAutoClose').checked = !$('osAutoClose').checked; say(false, r.reason || 'Not saved') } }
 $('osMon').onclick = (e) => { const b = e.target.closest('[data-closed]'); if (b) { e.preventDefault(); released([Number(b.dataset.closed)]) } }
 const opened = (r, n) => (r.already ? (r.opened ? 'Opened ' + r.opened + '; ' : '') + r.already + ' already open (skipped). ' : 'Opened on ' + (r.opened ?? n) + ' screen' + ((r.opened ?? n) === 1 ? '' : 's') + '. ')
 $('osIdent').onclick = () => uiBusy($('osIdent'), 'Showing', async () => {
@@ -423,6 +449,22 @@ $('zfCap').onclick = (e) => {
   $('zfSave').click()
 }
 zfLoad(); setInterval(zfLoad, 8000)
+// ---- presentation helper ----
+const prSay = (ok, t) => { const o = $('prRes'); o.className = 'res ' + (ok ? 'ok' : 'no'); o.textContent = t }
+async function prFind() {
+  prSay(true, 'Working\u2026')
+  const r = await post('/api/obs/presentation/prepare', { type: $('prType').value })
+  if (!r.ok) { $('prPick').hidden = true; return prSay(false, r.reason || 'Could not set up') }
+  const items = r.items || []
+  $('prItem').innerHTML = items.map((i) => '<option value="' + esc(i.value) + '">' + esc(i.name) + '</option>').join('')
+  if ($('prType').value === 'slides') { const k = items.find((i) => /slide show/i.test(i.name)); if (k) $('prItem').value = k.value }
+  $('prPick').hidden = !items.length
+  prSay(!!items.length, items.length ? 'Scene Presentation is ready. Pick the source below.' : 'Scene is ready, but nothing was found to pick. Start the slide show (or the sender) and Refresh.')
+  if (items.length === 1) $('prUse').focus()
+}
+$('prFind').onclick = prFind
+$('prRe').onclick = prFind
+$('prUse').onclick = async () => { const r = await post('/api/obs/presentation/use', { type: $('prType').value, value: $('prItem').value }); prSay(r.ok, r.ok ? 'Done. Use the scene Presentation in a step.' : (r.reason || 'Not saved')) }
 // ---- updates ----
 let upAbout = null
 const upHow = () => upAbout?.docker ? 'In the cuecard folder run: git pull, then docker compose up -d --build.' : upAbout?.packaged ? 'Download the new Windows zip and unzip it over this folder. Keep room.json, shows, presenters and state.' : 'Get the new version and restart.'

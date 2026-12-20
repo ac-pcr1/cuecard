@@ -68,7 +68,15 @@ const kinds = {}
 const handlers = {
   GetSceneItemList: (d) => { if (!scenes.includes(d.sceneName)) throw 600; return { sceneItems: (sceneItems[d.sceneName] ?? []).map((sourceName, i) => ({ sourceName, sceneItemId: i + 1, isGroup: null })) } },
   GetInputList: () => ({ inputs: inputs.map((inputName) => ({ inputName, inputKind: kinds[inputName] ?? (/Slides PC|Zoom window/.test(inputName) ? 'window_capture' : 'sim'), unversionedInputKind: 'sim' })) }),
-  GetInputKindList: () => ({ inputKinds: ['browser_source', 'text_gdiplus_v3', 'color_source_v3'] }),
+  GetInputKindList: () => ({ inputKinds: ['browser_source', 'text_gdiplus_v3', 'color_source_v3', 'window_capture', 'monitor_capture', 'dshow_input', 'ndi_source'] }),
+  GetInputPropertiesListPropertyItems: (d) => {
+    if (!inputs.includes(d.inputName)) throw 600
+    const k = kinds[d.inputName]
+    const items = { window_capture: [['[POWERPNT.EXE]: PowerPoint Slide Show - Gala.pptx', 'PowerPoint Slide Show - Gala.pptx:screenClass:POWERPNT.EXE'], ['Notepad', 'Untitled - Notepad:Notepad:notepad.exe']], monitor_capture: [['Display 1', '0'], ['Display 2', '1']], ndi_source: [['LAPTOP (NDI Screen Capture)', 'LAPTOP (NDI Screen Capture)']], dshow_input: [['USB Capture HDMI', 'USB Capture HDMI:abc']] }[k] || []
+    const prop = { window_capture: 'window', monitor_capture: 'monitor_id', ndi_source: 'ndi_source_name', dshow_input: 'video_device_id' }[k]
+    if (d.propertyName !== prop) throw 600
+    return { propertyItems: items.map(([itemName, itemValue]) => ({ itemName, itemEnabled: true, itemValue })) }
+  },
   RemoveInput: (d) => { const i = inputs.indexOf(d.inputName); if (i < 0) throw 600; inputs.splice(i, 1); delete kinds[d.inputName] },
   RemoveScene: (d) => { const i = scenes.indexOf(d.sceneName); if (i < 0) throw 600; scenes.splice(i, 1); event('SceneListChanged', {}) },
   CreateScene: (d) => { if (scenes.includes(d.sceneName)) throw 601; scenes.push(d.sceneName); event('SceneListChanged', {}) },

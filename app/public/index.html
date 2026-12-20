@@ -780,6 +780,7 @@ $('endShow').onclick = async () => {
   if (!control) return
   if (!await uiConfirm(`Stop these now?\n${$('endShow').dataset.live}\n\nNDI and SRT can't be stopped from here; turn those off in OBS.`, { ok: 'Stop live outputs', danger: true })) return
   const r = await uiBusy($('endShow'), 'Stopping outputs', () => post('/api/outputs/stop-all'))
+  if (r.screens && !r.screens.ok) toast('Room screens: ' + (r.screens.reason || 'could not close'))
   if (!r.ok) await uiAlert(r.note || 'Some did not stop: ' + (r.stopped || []).filter((s) => !s.ok).map((s) => `${s.label} (${s.reason})`).join(', '))
 }
 $('pLoud').onclick = async () => { if (control && await uiConfirm('Reset the integrated loudness reading?', { ok: 'Reset loudness' })) post('/api/loudness/reset') }

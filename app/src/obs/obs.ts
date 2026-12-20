@@ -9,6 +9,16 @@ import OBSWebSocket from 'obs-websocket-js/json'
 import type { OutputDef } from '../room/config.js'
 import type { Monitor } from '../room/screens.js'
 
+export type PresType = 'slides' | 'screen' | 'ndi' | 'device'
+export const PRES_SCENE = 'Presentation'
+export const PRES_INPUT = 'Presentation source'
+/** kind = OBS source kind; props = the setting that names the choice (newer OBS first); extra = settings applied with it. */
+const PRES: Record<PresType, { kind: string; props: string[]; label: string; extra: Record<string, unknown> }> = {
+  slides: { kind: 'window_capture', props: ['window'], label: 'Window Capture', extra: { priority: 2 } }, // priority 2 = follow the program (any PowerPoint slide show)
+  screen: { kind: 'monitor_capture', props: ['monitor_id', 'monitor'], label: 'Display Capture', extra: {} },
+  ndi: { kind: 'ndi_source', props: ['ndi_source_name'], label: 'NDI Source', extra: {} },
+  device: { kind: 'dshow_input', props: ['video_device_id'], label: 'Video Capture Device', extra: {} },
+}
 export const ROOM_SCENE = 'Room screens'
 export const ROOM_IMAGE = 'Room image'
 
@@ -235,6 +245,55 @@ export class Obs extends EventEmitter<{ status: [ObsStatus]; changed: [] }> {
     await this.refreshScenes()
     if (created.length) this.log(`obs: setup created ${created.join(', ')}`)
     return { ok: !failed.length, created, failed }
+  }
+
+  /** The presentation helper: one scene and one source Cue Card owns, pointed at slides, a screen, NDI or a capture card. */
+  async presentationState(): Promise<{ ok: boolean; reason?: string; scene: string; source: string; sceneOk: boolean; kind: string; available: Record<PresType, boolean> }> {
+    const base = { scene: PRES_SCENE, source: PRES_INPUT, sceneOk: false, kind: '', available: { slides: false, screen: false, ndi: false, device: false } }
+    if (this.status !== 'connected') return { ok: false, reason: 'OBS not connected', ...base }
+    try {
+      await this.refreshScenes()
+      const have = new Set(((await this.ws.call('GetInputKindList')).inputKinds as string[]) ?? [])
+      const inputs = (await this.ws.call('GetInputList')).inputs as Array<{ inputName: string; inputKind: string }>
+      return { ok: true, ...base, sceneOk: this.scenes.includes(PRES_SCENE), kind: inputs.find((i) => i.inputName === PRES_INPUT)?.inputKind ?? '',
+        available: Object.fromEntries((Object.keys(PRES) as PresType[]).map((t) => [t, have.has(PRES[t].kind)])) as Record<PresType, boolean> }
+    } catch (e) { return { ok: false, reason: (e as Error).message, ...base } }
+  }
+
+  /** Make the scene and the source (of the right kind) if needed, and list what can be chosen: windows, screens, NDI senders or devices. */
+  async presentationPrepare(type: PresType): Promise<{ ok: boolean; reason?: string; items?: Array<{ name: string; value: string }> }> {
+    const def = PRES[type]
+    if (!def) return { ok: false, reason: 'unknown source type' }
+    const st = await this.presentationState()
+    if (!st.ok) return { ok: false, reason: st.reason }
+    if (!st.available[type]) return { ok: false, reason: `This OBS has no "${def.label}" source${type === 'ndi' ? ' (NDI needs the DistroAV plugin)' : ''}` }
+    const call = this.ws as unknown as { call(r: string, d?: object): Promise<any> }
+    try {
+      if (!st.sceneOk) await call.call('CreateScene', { sceneName: PRES_SCENE })
+      if (st.kind && st.kind !== def.kind) await call.call('RemoveInput', { inputName: PRES_INPUT })
+      if (st.kind !== def.kind) await call.call('CreateInput', { sceneName: PRES_SCENE, inputName: PRES_INPUT, inputKind: def.kind, sceneItemEnabled: true })
+      await this.refreshScenes()
+      let items: Array<{ itemName: string; itemValue: unknown }> = []
+      let prop = ''
+      for (const pn of def.props) { try { items = (await call.call('GetInputPropertiesListPropertyItems', { inputName: PRES_INPUT, propertyName: pn })).propertyItems; prop = pn; break } catch { /* try the next name */ } }
+      if (!prop) return { ok: false, reason: 'OBS did not list the choices for this source' }
+      return { ok: true, items: items.map((i) => ({ name: String(i.itemName), value: String(i.itemValue) })) }
+    } catch (e) { return { ok: false, reason: (e as Error).message } }
+  }
+
+  /** Point the presentation source at the chosen window, screen, NDI sender or device. */
+  async presentationUse(type: PresType, value: string): Promise<{ ok: boolean; reason?: string }> {
+    const def = PRES[type]
+    if (!def || !value) return { ok: false, reason: 'nothing chosen' }
+    if (this.status !== 'connected') return { ok: false, reason: 'OBS not connected' }
+    const call = this.ws as unknown as { call(r: string, d?: object): Promise<any> }
+    try {
+      let prop = def.props[0]
+      for (const pn of def.props) { try { await call.call('GetInputPropertiesListPropertyItems', { inputName: PRES_INPUT, propertyName: pn }); prop = pn; break } catch { /* next */ } }
+      await call.call('SetInputSettings', { inputName: PRES_INPUT, inputSettings: { [prop]: prop === 'monitor' ? Number(value) : value, ...def.extra }, overlay: true })
+      this.log(`obs: presentation source set (${type})`)
+      return { ok: true }
+    } catch (e) { return { ok: false, reason: (e as Error).message } }
   }
 
   /** Point OBS's stream at a custom server and key. The key goes straight to OBS and is not kept here. */

@@ -52,6 +52,7 @@
  *   GET  /api/show/export, /api/show/export/all   download the current show / every saved show as a JSON file to archive
  *   GET  /api/screens   POST /api/screens/identify | /layout {name,monitors,image} | /layout/delete {id} | /apply {id} | /released {monitors?}   saved display layouts (fingerprinted monitors + picture); GET /screen-image/<id>, /screen-show/<id> (OBS browser source)
  *   POST /api/obs/projector {monitors:[...]}   list monitors / open the fullscreen program projector on each
+ *   GET  /api/obs/presentation   POST /api/obs/presentation/prepare {type} | /use {type,value}   the Presentation scene: slides, screen, NDI or capture card
  *   GET  /api/obs/setup   POST /api/obs/setup/fix   what OBS is missing for the show / create it (scenes, countdown source)   POST /api/obs/stream {server,key}
  *   GET  /api/show/history   POST /api/show/history/restore {id}   GET /api/show/history/<id>   shows that were saved, edited, imported or run, with a snapshot of each to go back to
  *   GET  /api/backup/export     settings file (room settings, presenters, profiles, countdown look, camera presets; no passwords)
@@ -59,6 +60,7 @@
  *   POST /api/show/import       an exported file (one show or a bundle): saved under My shows, templates untouched
  *   POST /api/show/save         body: the whole show {name, steps}
  *   POST /api/safe             drop to the safe state in room.json
+ *   POST /api/screens/close-all | /api/screens/auto-close {"on":true}   Windows program: close OBS's room-screen windows (also on End show, if auto-close is on)
  *   POST /api/output/:id/start|stop   POST /api/outputs/stop-all   stop everything OBS is sending (the end-of-show cleanup)
  */
 import { isSea } from 'node:sea'
@@ -226,6 +228,7 @@ export function startHttp(app: App, room: Room, access: Access, port: number, ho
         res.writeHead(200, { 'content-type': 'application/json; charset=utf-8', 'content-disposition': `attachment; filename="cue-card-settings-${new Date().toISOString().slice(0, 10)}.json"`, 'cache-control': 'no-store' })
         return res.end(JSON.stringify(backup.export(room.version), null, 2))
       }
+      if (req.method === 'GET' && path === '/api/obs/presentation') return json(res, 200, await room.presentationState())
       if (req.method === 'GET' && path === '/api/obs/setup') {
         try { return json(res, 200, { ok: true, ...(await room.obsSetupCheck()) }) } catch (e) { return json(res, 200, { ok: false, reason: (e as Error).message }) }
       }
@@ -480,7 +483,15 @@ export function startHttp(app: App, room: Room, access: Access, port: number, ho
         return json(res, 200, await room.setStream(server, key))
       }
       if (path === '/api/safe' || path === '/api/panic') return json(res, 200, { ok: true, fired: await room.show.safe() })
-      if (path === '/api/outputs/stop-all') { const r = await room.stopAllOutputs(); pushRoom(); return json(res, 200, r) }
+      if (path === '/api/outputs/stop-all') {
+        const r = await room.stopAllOutputs()
+        const screens = room.closer.autoClose && !room.show.rehearsal ? await room.closeRoomScreens() : undefined
+        pushRoom(); return json(res, 200, { ...r, screens })
+      }
+      if (path === '/api/obs/presentation/prepare') { const b = await body(req); return json(res, 200, await room.presentationPrepare(String(b.type) as 'slides')) }
+      if (path === '/api/obs/presentation/use') { const b = await body(req); return json(res, 200, await room.presentationUse(String(b.type) as 'slides', String(b.value ?? ''))) }
+      if (path === '/api/screens/close-all') { const r = await room.closeRoomScreens(); pushRoom(); return json(res, 200, r) }
+      if (path === '/api/screens/auto-close') { room.closer.setAutoClose((await body(req)).on === true); return json(res, 200, { ok: true, autoClose: room.closer.autoClose }) }
       if ((m = /^\/api\/output\/([a-z0-9_-]{1,40})\/(start|stop)$/i.exec(path))) {
         const r = await room.outputs(m[1], m[2] === 'start')
         pushRoom()

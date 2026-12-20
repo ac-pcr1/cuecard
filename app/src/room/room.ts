@@ -2,7 +2,7 @@
 import { existsSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import type { App } from '../app.js'
-import { Obs } from '../obs/obs.js'
+import { Obs, type PresType } from '../obs/obs.js'
 import { CountdownStyleStore } from './countdown-style.js'
 import { ShowHistory } from '../show/history.js'
 import { ScreenLayouts, fingerprintOf, matchScreens, describeFp } from './screens.js'
@@ -16,6 +16,7 @@ import { LoudnessMeter } from '../engine/loudness.js'
 import { DeviceRegistry } from './devices.js'
 import { ModeStore } from './mode.js'
 import { UpdateCheck } from '../update.js'
+import { ScreenCloser } from '../screenclose.js'
 import { CameraControl, createDriver } from '../camera/camera.js'
 import { PresetBook } from '../camera/presets.js'
 import { WirelessControl, createWirelessDrivers } from '../wireless/wireless.js'
@@ -33,6 +34,8 @@ export class Room {
   readonly devices = new DeviceRegistry()
   readonly mode: ModeStore
   readonly update: UpdateCheck
+  /** Windows program: closes OBS's room-screen windows. Paths are set by main.ts. */
+  closer: ScreenCloser
   readonly camera: CameraControl
   readonly presetBook: PresetBook
   readonly wireless: WirelessControl
@@ -60,6 +63,7 @@ export class Room {
     this.presetBook = new PresetBook(join(showsDir, '..', 'state', 'camera-presets'))
     this.wireless = new WirelessControl(createWirelessDrivers(config.wireless, log), { dryRun: config.wireless.dryRun, log })
     this.mode = new ModeStore(join(showsDir, '..', 'state', 'mode.json'))
+    this.closer = new ScreenCloser(join(showsDir, '..', 'state', 'screen-close.json'), [])
     this.update = new UpdateCheck(join(showsDir, '..', 'state', 'update.json'), undefined, undefined, log)
     this.devices.register({
       id: 'mixer', kind: 'mixer', label: 'Mixer (Mackie DLZ Creator)', editable: true,
@@ -291,6 +295,9 @@ export class Room {
     this.config.zoomSource = source || undefined
     void this.refreshZoomLoop()
   }
+  presentationState() { return this.obs.presentationState() }
+  presentationPrepare(type: PresType) { return this.obs.presentationPrepare(type) }
+  presentationUse(type: PresType, value: string) { return this.obs.presentationUse(type, value) }
   obsSetupCheck() { return this.obs.setupCheck(this.neededScenes(), this.config.camera.obsSource || 'Camera', 'Countdown') }
   obsSetupFix(baseUrl: string) { return this.obs.setupFix(this.neededScenes(), 'Countdown', baseUrl.replace(/\/$/, '') + '/countdown', 'Holding') }
   /** Monitors now plus the saved layouts and whether each layout's screens are all found. */
@@ -298,6 +305,7 @@ export class Room {
     const monitors = await this.obs.monitors()
     return {
       connected: this.obs.status === 'connected',
+      canClose: this.closer.available, autoClose: this.closer.autoClose,
       monitors: monitors.map((m) => ({ ...m, open: this.obs.projectors.get(m.index) ?? { program: false, identify: false } })),
       layouts: this.screens.layouts.map((l) => { const m = matchScreens(l.screens, monitors); return { id: l.id, name: l.name, image: l.image, rev: l.rev, screens: l.screens.length, found: m.indices.length, missing: m.missing.map(describeFp) } }),
     }
@@ -341,6 +349,12 @@ export class Room {
     return { ok: !notes.length && !missing.length, opened: m.indices.length - already, already, missing, reason: [...notes, ...(missing.length ? [`not found: ${missing.join('; ')}`] : [])].join('; ') || undefined }
   }
   obsProjector(index: number) { return this.obs.openProjector(index) }
+  /** Close OBS's room-screen windows (Windows program) and forget them. */
+  async closeRoomScreens() {
+    const r = await this.closer.close()
+    if (r.ok) this.obs.markReleased()
+    return r
+  }
   screensReleased(monitors?: number[]) { this.obs.markReleased(monitors) }
   setStream(server: string, key: string) { return this.obs.setStreamCustom(server, key) }
 

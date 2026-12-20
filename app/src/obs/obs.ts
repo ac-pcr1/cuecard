@@ -14,6 +14,9 @@ export class Obs extends EventEmitter<{ status: [ObsStatus]; changed: [] }> {
   status: ObsStatus = 'disconnected'
   scenes: string[] = []
   program = ''
+  /** Studio Mode: OBS shows a preview next to program, and a transition sends preview to program. */
+  studio = false
+  preview = ''
   version = ''
   /** What OBS says it is (e.g. "31.0.2", platform "windows"); the simulator says "(fake)" and "sim". */
   obsVersion = ''
@@ -39,6 +42,8 @@ export class Obs extends EventEmitter<{ status: [ObsStatus]; changed: [] }> {
       this.scheduleRetry()
     })
     this.ws.on('CurrentProgramSceneChanged', (d) => { this.program = d.sceneName; this.emit('changed') })
+    this.ws.on('CurrentPreviewSceneChanged', (d) => { this.preview = d.sceneName; this.emit('changed') })
+    this.ws.on('StudioModeStateChanged', (d) => { this.studio = d.studioModeEnabled; this.emit('changed') })
     this.ws.on('SceneListChanged', () => this.refreshScenes())
     this.ws.on('StreamStateChanged', (d) => { this.active.stream = d.outputActive; this.emit('changed') })
     this.ws.on('VirtualcamStateChanged', (d) => { this.active.virtualcam = d.outputActive; this.emit('changed') })
@@ -80,6 +85,8 @@ export class Obs extends EventEmitter<{ status: [ObsStatus]; changed: [] }> {
     const l = await this.ws.call('GetSceneList')
     this.scenes = (l.scenes as Array<{ sceneName: string; sceneIndex: number }>).sort((a, b) => b.sceneIndex - a.sceneIndex).map((s) => s.sceneName)
     this.program = l.currentProgramSceneName
+    this.preview = l.currentPreviewSceneName ?? ''
+    try { this.studio = (await this.ws.call('GetStudioModeEnabled')).studioModeEnabled } catch { /* keep what we know */ }
     this.emit('changed')
   }
 
@@ -244,6 +251,37 @@ export class Obs extends EventEmitter<{ status: [ObsStatus]; changed: [] }> {
     } catch (e) {
       return { ok: false, reason: (e as Error).message }
     }
+  }
+
+  private async ensureStudio(): Promise<void> {
+    if (this.studio) return
+    await this.ws.call('SetStudioModeEnabled', { studioModeEnabled: true })
+    this.studio = true
+  }
+
+  /** Studio Mode: put a scene in preview without touching program. */
+  async stageScene(sceneName: string): Promise<{ ok: boolean; reason?: string }> {
+    if (this.status !== 'connected') return { ok: false, reason: 'OBS not connected' }
+    if (!this.scenes.includes(sceneName)) return { ok: false, reason: `no OBS scene "${sceneName}"` }
+    try {
+      await this.ensureStudio()
+      if (this.preview !== sceneName) await this.ws.call('SetCurrentPreviewScene', { sceneName })
+      this.preview = sceneName
+      this.log(`obs: preview scene ${sceneName}`)
+      return { ok: true }
+    } catch (e) { return { ok: false, reason: (e as Error).message } }
+  }
+
+  /** Studio Mode: send a scene to program through OBS's transition (stages it first if it isn't in preview). */
+  async takeScene(sceneName: string): Promise<{ ok: boolean; reason?: string }> {
+    if (this.program === sceneName && this.status === 'connected') return { ok: true }
+    const s = await this.stageScene(sceneName)
+    if (!s.ok) return s
+    try {
+      await this.ws.call('TriggerStudioModeTransition')
+      this.log(`obs: took ${sceneName} to program`)
+      return { ok: true }
+    } catch (e) { return { ok: false, reason: (e as Error).message } }
   }
 
   async sourceActive(sourceName: string): Promise<boolean | null> {

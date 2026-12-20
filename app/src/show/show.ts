@@ -46,6 +46,8 @@ export type Show = {
   profile?: string
   /** Start the needed outputs that are not live when a step begins. Never stops one. Off unless set. */
   autoStart?: boolean
+  /** Use OBS Studio Mode: the next step's scene waits in preview and Next takes it to program. Default on. */
+  previewFirst?: boolean
 }
 export type Check = { label: string; result: 'ok' | 'warn' | 'fail'; detail?: string }
 export type Preflight = { light: 'green' | 'amber' | 'red'; checks: Check[] }
@@ -69,6 +71,9 @@ export interface ShowDeps {
   cameraStatus(): string
   cameraPresets(): number
   setScene(name: string): Promise<{ ok: boolean; reason?: string }>
+  /** Studio Mode: put a scene in OBS preview / take a scene to program through the transition. */
+  stageScene?(name: string): Promise<{ ok: boolean; reason?: string }>
+  takeScene?(name: string): Promise<{ ok: boolean; reason?: string }>
   loadProfile(name: string): Promise<{ ok: boolean; reason?: string }>
   startOutput(id: string): Promise<{ ok: boolean; reason?: string }>
   press(p: CompanionPress): Promise<{ ok: boolean; reason?: string }>
@@ -96,6 +101,7 @@ export function validateShow(raw: any): Show {
     countdownStep: clean(raw.countdownStep, 40).trim() || undefined,
     outputs: showOutputs.slice(0, 8),
     autoStart: raw.autoStart === true,
+    previewFirst: raw.previewFirst !== false,
     steps: raw.steps.map((s: any, i: number) => ({
       id: clean(s.id || `s${Date.now().toString(36)}${i}`, 40),
       title: clean(s.title || `Step ${i + 1}`, 80),
@@ -332,16 +338,28 @@ export class ShowRunner extends EventEmitter<{ changed: [] }> {
     this.stepStartedAt = Date.now()
     this.safeAt = null
     this.lastFired = await this.fire(step, wasStarted)
+    await this.stageNext(i)
     this.deps.log(`step ${i + 1} "${step.title}"${this.rehearsal ? ' (rehearsal)' : ''}`)
     this.emit('changed')
     return { ok: true, fired: this.lastFired }
+  }
+
+  /** Studio Mode: line up the following step's scene in preview so Next just takes it. */
+  private async stageNext(i: number) {
+    const d = this.deps
+    if (this.rehearsal || this.show.previewFirst === false || !d.stageScene) return
+    const scene = this.show.steps[i + 1]?.scene
+    if (!scene) return
+    const r = await d.stageScene(scene).catch((e) => ({ ok: false, reason: (e as Error).message }))
+    if (!r.ok) d.log(`preview: ${scene}: ${r.reason}`)
   }
 
   private async fire(step: Step, wasStarted: boolean): Promise<Fired[]> {
     const d = this.deps
     const out: Fired[] = []
     const plan: Array<[string, () => Promise<{ ok: boolean; reason?: string }>]> = []
-    if (step.scene) plan.push([`OBS scene ${step.scene}`, () => d.setScene(step.scene!)])
+    const take = this.show.previewFirst !== false && d.takeScene
+    if (step.scene) plan.push([`OBS scene ${step.scene}`, () => (take ? d.takeScene!(step.scene!) : d.setScene(step.scene!))])
     if (step.camera) plan.push([`Camera preset ${step.camera}`, () => d.runCue({ kind: 'cam', action: 'preset', n: step.camera! })])
     for (const [ch, name] of Object.entries(step.presenters ?? {})) plan.push([`Presenter ${name} on ${ch}`, async () => d.loadPresenter(name, ch)])
     if (this.show.profile && !wasStarted) plan.push([`Mix profile ${this.show.profile}`, () => d.loadProfile(this.show.profile!)])
@@ -393,6 +411,7 @@ export class ShowRunner extends EventEmitter<{ changed: [] }> {
       profile: this.show.profile ?? '',
       countdownStep: this.show.countdownStep ?? '',
       autoStart: !!this.show.autoStart,
+      previewFirst: this.show.previewFirst !== false,
       steps: this.show.steps,
       index: this.index,
       started: this.started,

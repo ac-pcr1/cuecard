@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **Preview first (OBS Studio Mode):** a show's Next now stages the following scene in OBS preview and takes it to program with OBS's transition, so the operator can check the next page before it goes live. On by default; untick "Preview first" in the show editor for straight cuts. SAFE still cuts straight to program. The simulator supports Studio Mode.
+
 ## 0.6.2
 
 - **Zoom/Teams in the presentation:** Devices page now has tabs (Devices, OBS setup, Zoom / Teams, Backup). The Zoom / Teams tab draws the picture and sound flow, finds the Zoom/Teams window source in OBS (offering capture sources as one-click choices), and marks scenes that contain it so they cannot be sent to Zoom/Teams. The Next step check warns if the scene sent to Zoom/Teams contains its own window.

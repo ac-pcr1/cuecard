@@ -132,6 +132,8 @@ export class Room {
         startOutput: (id) => this.outputs(id, true),
         stopOutputs: () => this.stopAllOutputs(),
         setScene: (n) => this.obs.setScene(n),
+        stageScene: (n) => this.obs.stageScene(n),
+        takeScene: (n) => this.obs.takeScene(n),
         loadProfile: async (n) => {
           if (app.dlz.status !== 'ready') return { ok: false, reason: 'mixer not connected' }
           const r = await app.loadProfile(n)
@@ -174,7 +176,7 @@ export class Room {
       presenters: this.presenters.list(),
       profiles: this.profileNames(),
       mics: mic.map((m) => ({ ch: m.ch, label: m.label, muted: this.app.dlz.num(`${m.ch}.mute`) === 1, handsOff: m.handsOff })),
-      obs: { status: this.obs.status, version: this.obs.obsVersion, simulated: this.obs.simulated, program: this.obs.program, scenes: this.obs.scenes, error: this.obs.status === 'connected' ? '' : this.obs.lastError },
+      obs: { status: this.obs.status, version: this.obs.obsVersion, simulated: this.obs.simulated, program: this.obs.program, preview: this.obs.preview, studio: this.obs.studio, scenes: this.obs.scenes, error: this.obs.status === 'connected' ? '' : this.obs.lastError },
       camera: { label: this.config.camera.label, active: this.cameraActive, status: this.camera.status, lastPreset: this.camera.lastPreset, dryRun: this.camera.dryRun, presets: this.config.camera.presets },
       companion: { configured: this.companion.configured },
       outputs: this.config.outputs.map((o) => ({ id: o.id, label: o.label, kind: o.kind, note: o.note, state: this.obs.outputState(o) })),

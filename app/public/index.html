@@ -843,6 +843,7 @@ function edRender() {
     `<label style="display:block;margin:4px 0">Viewer countdown starts on: <select id="edCdStep" style="width:auto">${draft.steps.map((st, k) => `<option value="${esc(st.id)}" ${(draft.countdownStep ? draft.countdownStep === st.id : k === 0) ? 'selected' : ''}>${k + 1}. ${esc(st.title)}</option>`).join('')}</select> <span class="muted">(its message shows on the countdown page; the last step can also carry a closing message)</span></label>` +
     outs.map((o) => `<label style="margin-right:12px"><input type="checkbox" data-showout="${esc(o.id)}" ${(draft.outputs || []).includes(o.id) ? 'checked' : ''} style="width:auto"> ${esc(o.label)}</label>`).join('') +
     `<br><label><input type="checkbox" id="edAuto" ${draft.autoStart ? 'checked' : ''} style="width:auto"> Start them automatically when a step begins (only starts, never stops; skips ones already live and manual ones)</label>` +
+    `<br><label><input type="checkbox" id="edPrev" ${draft.previewFirst !== false ? 'checked' : ''} style="width:auto"> Preview first (OBS Studio Mode): the next scene waits in OBS preview, and Next takes it to program. Off: Next cuts straight to the scene.</label>` +
     `<div class="muted" style="font-size:12px">Off: they are only checked, and the step's light goes amber if one is not live. On: includes the stream, which goes live when the first step that needs it begins.</div>`
   $('edRows').classList.toggle('hasOpen', draft.steps.some((s) => edOpen.has(s.id)))
   const last = draft.steps.length - 1
@@ -895,13 +896,14 @@ function edRead() {
   // show-level last: the steps above were compared against the previous show outputs
   draft.outputs = [...document.querySelectorAll('[data-showout]:checked')].map((c) => c.dataset.showout)
   draft.autoStart = !!$('edAuto')?.checked
+  draft.previewFirst = !!$('edPrev')?.checked
   draft.profile = $('edProfile')?.value || undefined
   draft.countdownStep = $('edCdStep')?.value && $('edCdStep').value !== draft.steps[0]?.id ? $('edCdStep').value : undefined
 }
 $('edOuts').onchange = () => { edRead(); edRender() }
 $('editBtn').onclick = async () => {
   await loadCamNames()
-  draft = JSON.parse(JSON.stringify({ name: R.show.name, steps: R.show.steps, outputs: R.show.outputs, autoStart: R.show.autoStart, profile: R.show.profile || undefined, countdownStep: R.show.countdownStep || undefined }))
+  draft = JSON.parse(JSON.stringify({ name: R.show.name, steps: R.show.steps, outputs: R.show.outputs, autoStart: R.show.autoStart, previewFirst: R.show.previewFirst, profile: R.show.profile || undefined, countdownStep: R.show.countdownStep || undefined }))
   $('tplSel').innerHTML = `<optgroup label="Templates">${R.show.templates.map((t) => `<option value="t:${esc(t)}">${esc(t)}</option>`).join('')}</optgroup>` +
     (R.show.savedShows?.length ? `<optgroup label="My shows">${R.show.savedShows.map((t) => `<option value="s:${esc(t)}">${esc(t)}</option>`).join('')}</optgroup>` : '')
   edRender(); edRead(); edSnap = JSON.stringify(draft); edQuickShow(); $('editor').classList.add('open')

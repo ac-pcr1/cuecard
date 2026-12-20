@@ -29,6 +29,7 @@ test('every wording key used in the code exists in the table', () => {
   const files = [...readdirSync(pub).filter((f) => /\.(html|js)$/.test(f)).map((f) => join(pub, f)), join(process.cwd(), 'src/server/http.ts')]
   const used = new Set<string>()
   for (const f of files) for (const m of readFileSync(f, 'utf8').matchAll(/\b(?:uiT|T)\('([a-z][\w.]*)'\s*[,)]/g)) used.add(m[1])
+  for (const f of files) for (const m of readFileSync(f, 'utf8').matchAll(/data-say="([\w.]+)"/g)) used.add(m[1])
   assert.ok(used.size >= 5, 'found the keys in use')
   for (const k of used) assert.ok(table[k], `copy.json is missing "${k}"`)
 })

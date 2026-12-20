@@ -196,9 +196,12 @@
     try {
       const [w, m, c] = await Promise.all([fetch('/api/whoami').then((r) => r.json()), fetch('/api/mode').then((r) => r.json()), Object.keys(table).length ? Promise.resolve(null) : fetch('/copy.json').then((r) => r.json())])
       if (c) table = Object.fromEntries(Object.entries(c).filter(([k, v]) => !k.startsWith('_') && v && v.simple !== undefined))
-      mode = m.mode === 'advanced' ? 'advanced' : 'simple'; who = w; paint()
+      mode = m.mode === 'advanced' ? 'advanced' : 'simple'; who = w; paint(); say()
     } catch { last = ''; who = null; bar.className = 'watch'; bar.textContent = 'Cannot reach Cue Card' }
   }
+  // Static page text: a span with a data-say attribute shows the simple or advanced wording for the current mode.
+  const say = () => document.querySelectorAll('[data-say]').forEach((el) => { const e = table[el.dataset.say]; if (e && el._said !== mode) { el._said = mode; el.innerHTML = e[mode] } })
+  new MutationObserver(say).observe(document.documentElement, { childList: true, subtree: true })
   window.uiRefreshWording = check
   check(); setInterval(check, 5000)
 })()

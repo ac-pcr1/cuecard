@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Devices page and show editor help text now follows the Simple/Advanced toggle: full sentences in Simple, short technical notes in Advanced.
+
 - Back button restyled as an outlined blue button to match Next and SAFE.
 
 - Header health badge is now a compact ⚠ count (or OK); in test mode (mixer dry run or simulated OBS) problems show amber instead of red.

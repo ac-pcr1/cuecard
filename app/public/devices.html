@@ -76,10 +76,10 @@
       <div class="foot"><button id="osFix" type="button" class="ctl primary" hidden>Create missing</button><button id="osRe" type="button">Check again</button></div>
       <details class="how"><summary>Things only you can set up (with steps)</summary><div>
         <ul>
-          <li><b>OBS WebSocket:</b> OBS &rarr; Tools &rarr; WebSocket Server Settings &rarr; Enable (port 4455, set a password). The installer script can do this for you.</li>
+          <li><b>OBS WebSocket:</b> <span data-say="dev.79">OBS &rarr; Tools &rarr; WebSocket Server Settings &rarr; Enable (port 4455, set a password). The installer script can do this for you</span>.</li>
           <li><b>Camera source:</b> add a source named exactly as shown above (the camera as NDI, SRT, or a capture device).</li>
           <li><b>NDI:</b> install <a href="https://github.com/DistroAV/DistroAV/releases" target="_blank" rel="noopener">DistroAV</a> and <a href="https://ndi.video/tools/" target="_blank" rel="noopener">NDI Tools</a>, then OBS &rarr; Tools &rarr; DistroAV NDI Settings &rarr; Main Output.</li>
-          <li><b>SRT:</b> OBS &rarr; Settings &rarr; Output (Advanced) &rarr; Recording &rarr; Custom Output (FFmpeg), URL <code>srt://&hellip;</code>, container mpegts. See Help.</li>
+          <li><b>SRT:</b> <span data-say="dev.82">OBS &rarr; Settings &rarr; Output (Advanced) &rarr; Recording &rarr; Custom Output (FFmpeg), URL <code>srt://&hellip;</code>, container mpegts. See Help</span>.</li>
           <li><b>Zoom / Teams:</b> pick &ldquo;OBS Virtual Camera&rdquo; as the camera inside Zoom or Teams.</li>
         </ul>
         <a href="/help#needs">Full checklist in Help</a>
@@ -87,7 +87,7 @@
     </div>
     <div class="card" id="screens">
       <div class="chead"><h2>Room screens</h2><span id="osProjRes" class="res"></span></div>
-      <div class="sub">Show what is live, fullscreen, on monitors of the OBS PC. Not the control surface&rsquo;s display.</div>
+      <div class="sub"><span data-say="dev.90">Show what is live, fullscreen, on monitors of the OBS PC. Not the control surface&rsquo;s display</span>.</div>
       <div class="sect" style="border-top:0;margin-top:0;padding-top:0"><h3>1 &middot; Find and choose the screens</h3>
         <div id="osMon" class="chk"></div>
         <div class="foot"><button id="osIdent" type="button" class="ctl">Identify screens</button><button id="osMonRe" type="button">Refresh</button></div>
@@ -95,12 +95,12 @@
       </div>
       <div class="sect"><h3>2 &middot; Open on the ticked screens</h3>
         <div class="foot" style="margin-top:0"><button id="osProj" type="button" class="ctl primary">Open on ticked screens</button><button id="osClosedAll" type="button" class="ctl">Mark all closed</button></div>
-        <details class="how" style="margin-top:8px"><summary>Closing a screen</summary><div>Cue Card cannot close a projector. Click that screen, press <b>Esc</b>, then press <b>Mark closed</b> so Cue Card knows. A screen marked open is skipped when you open it again, so windows do not stack.</div></details>
+        <details class="how" style="margin-top:8px"><summary>Closing a screen</summary><div><span data-say="dev.98">Cue Card cannot close a projector. Click that screen, press <b>Esc</b>, then press <b>Mark closed</b> so Cue Card knows. A screen marked open is skipped when you open it again, so windows do not stack</span>.</div></details>
       </div>
       <div class="sect"><h3>3 &middot; Save as a configuration</h3>
         <div class="field"><input id="lyName" type="text" placeholder="Configuration name (e.g. Lunchroom)"><label class="muted" style="display:inline-flex;gap:6px;align-items:center">Picture <input id="lyImg" type="file" accept="image/png,image/jpeg,image/webp" style="min-width:0"></label></div>
         <div class="foot" style="margin-top:8px"><button id="lySave" type="button" class="ctl primary">Save configuration</button></div>
-        <div class="muted" style="font-size:12px;margin-top:6px">The picture shows on the room screens when the OBS scene <b>Room screens</b> is live (use it as a step&rsquo;s scene, or in a Holding step). Saving without a picture keeps the one already saved.</div>
+        <div class="muted" style="font-size:12px;margin-top:6px"><span data-say="dev.103">The picture shows on the room screens when the OBS scene <b>Room screens</b> is live (use it as a step&rsquo;s scene, or in a Holding step). Saving without a picture keeps the one already saved</span>.</div>
         <div id="lyList" class="list" style="margin-top:8px"></div>
       </div>
     </div>
@@ -115,18 +115,18 @@
   <section class="tabp" data-p="zoom" id="zf" hidden>
     <div class="card">
       <div class="chead"><h2>Scene that Zoom / Teams sees</h2><span id="zfRes" class="res"></span></div>
-      <div class="sub">Zoom/Teams participants are part of the show. The scene sent to them must not contain the Zoom/Teams window, or they would see themselves.</div>
+      <div class="sub"><span data-say="dev.118">Zoom/Teams participants are part of the show. The scene sent to them must not contain the Zoom/Teams window, or they would see themselves</span>.</div>
       <div class="field"><select id="zfScene" aria-label="Scene that Zoom / Teams sees" style="flex:1;min-width:220px"></select><span id="zfBadge" class="zbadge">not checked</span></div>
       <div class="foot"><button id="zfSave" type="button" class="ctl primary">Save</button></div>
-      <details class="how"><summary>In OBS</summary><div>Make the Virtual Camera send this scene (Start Virtual Camera &rarr; Output Type). Scenes that contain the Zoom/Teams window are marked and can&rsquo;t be chosen. In Zoom or Teams, pick &ldquo;OBS Virtual Camera&rdquo; as the camera.</div></details>
+      <details class="how"><summary>In OBS</summary><div><span data-say="dev.121">Make the Virtual Camera send this scene (Start Virtual Camera &rarr; Output Type). Scenes that contain the Zoom/Teams window are marked and can&rsquo;t be chosen. In Zoom or Teams, pick &ldquo;OBS Virtual Camera&rdquo; as the camera</span>.</div></details>
     </div>
     <div class="card">
       <div class="chead"><h2>Zoom / Teams window</h2></div>
-      <div class="sub">The window source in OBS that shows Zoom or Teams, so Cue Card can keep it out of the scene above.</div>
+      <div class="sub"><span data-say="dev.125">The window source in OBS that shows Zoom or Teams, so Cue Card can keep it out of the scene above</span>.</div>
       <div id="zfSrc" class="muted"></div>
       <div id="zfCap" class="edit" hidden></div>
       <div class="field"><input id="zfSrcIn" type="text" placeholder="auto"></div>
-      <div class="muted" style="font-size:12px;margin-top:6px">Leave empty to find it automatically (a source named &ldquo;Zoom window&rdquo; or containing Zoom or Teams). Press Save above to apply.</div>
+      <div class="muted" style="font-size:12px;margin-top:6px"><span data-say="dev.129">Leave empty to find it automatically (a source named &ldquo;Zoom window&rdquo; or containing Zoom or Teams). Press Save abo</span>ve to apply.</div>
       <details class="how"><summary>What the app sees in OBS</summary><div>
         <div><b>Sources:</b> <span id="zfSeen"></span></div><div style="margin-top:2px"><b>Scenes:</b> <span id="zfSeenScenes"></span></div>
         <div style="margin-top:2px">The Zoom/Teams window must be in the <b>Sources</b> list (a Window Capture), not only a scene.</div>
@@ -148,23 +148,23 @@
       <div class="sub" id="flowSub"></div>
       <div id="flowBox"></div>
       <div class="legend"><span><i style="background:var(--ok)"></i>connected / live</span><span><i style="background:var(--muted)"></i>off or not set up</span><span><i style="background:var(--bad)"></i>not reachable</span><span>dashed line = Cue Card controlling it</span></div>
-      <details class="how"><summary>About this diagram</summary><div>Drawn from your Cue Card settings and what Cue Card can see right now. It shows the path the app expects; the cabling inside your rack is not checked. Switch between Picture and Sound.</div></details>
+      <details class="how"><summary>About this diagram</summary><div><span data-say="dev.151">Drawn from your Cue Card settings and what Cue Card can see right now. It shows the path the app expects; the cabling inside your rack is not checked. Switch between Picture and Soun</span>d.</div></details>
     </div>
   </section>
   <section class="tabp" data-p="backup" id="bk" hidden>
     <div class="card">
       <div class="chead"><h2>Settings backup</h2><span id="bkRes" class="res"></span></div>
-      <div class="sub">Room settings and device addresses, presenters, mix profiles, countdown look, camera preset names and pictures, and saved room-screen layouts. Passwords and PINs are not included; the ones you have now are kept on restore.</div>
+      <div class="sub">Room settings<span data-say="dev.157"> and device addresses, presenters, mix profiles, countdown look, camera preset names and pictures, and saved room-screen layouts. Passwords and PINs are not included; the ones you have now are</span> kept on restore.</div>
       <div class="foot"><a class="btn primary" id="bkDown" href="/api/backup/export" download>Download settings backup</a><button id="bkUp" type="button" class="ctl">Restore from file&hellip;</button><input id="bkFile" type="file" accept="application/json,.json" hidden></div>
     </div>
     <div class="card">
       <div class="chead"><h2>Shows</h2><span id="shRes" class="res"></span></div>
-      <div class="sub">Every show you have saved, in one file you can keep or move to another computer. Importing adds them back; a show with the same name is replaced, templates are never touched.</div>
+      <div class="sub"><span data-say="dev.162">Every show you have saved, in one file you can keep or move to another computer. Importing adds them back; a show with the same name is replaced, templates are never </span>touched.</div>
       <div class="foot"><a class="btn primary" href="/api/show/export/all" download>Download all my shows</a><button id="shUp" type="button" class="ctl">Import shows file&hellip;</button><input id="shFile" type="file" accept="application/json,.json" hidden></div>
     </div>
     <div class="card">
       <div class="chead"><h2>Show history</h2><span id="hiRes" class="res"></span></div>
-      <div class="sub">Every time a show was run, saved, edited or imported. Restore puts that version back as the current show (your current one is kept in this list first).</div>
+      <div class="sub"><span data-say="dev.167">Every time a show was run, saved, edited or imported. Restore puts that version back as the current show (your current one is kept in this list first)</span>.</div>
       <div id="hiList" class="list"><span class="muted">Loading&hellip;</span></div>
       <div class="foot"><button id="hiMore" type="button" hidden>Show older</button></div>
     </div>
@@ -393,7 +393,7 @@ async function zfLoad() {
   else if (r.warning) { bd.className = 'zbadge bad'; bd.textContent = 'Zoom/Teams window is in it' }
   else if (!r.sourceFound) { bd.className = 'zbadge'; bd.textContent = 'Zoom/Teams window not found in OBS' }
   else { bd.className = 'zbadge ok'; bd.textContent = 'OK' }
-  $('zfSrc').innerHTML = !r.connected ? 'OBS is not connected.' : r.sourceFound ? 'Zoom/Teams window source found in OBS: <b>' + esc(r.source) + '</b>' : (r.sourceIsScene ? '&ldquo;' + esc(r.source) + '&rdquo; is a <b>scene</b> in OBS, not a <b>source</b>. Open that scene, press + under Sources, choose <b>Window Capture</b>, pick the Zoom/Teams window and name it something different, like &ldquo;Zoom capture&rdquo; (OBS does not allow a scene and a source with the same name). It is found automatically.' : 'No Zoom/Teams window source found in OBS (looked for &ldquo;' + esc(r.source) + '&rdquo;). In OBS add a <b>Window Capture</b> of the Zoom or Teams window (under Sources, +), name it with Zoom or Teams in it, then check again.')
+  $('zfSrc').innerHTML = !r.connected ? 'OBS is not connected.' : r.sourceFound ? 'Zoom/Teams window source found in OBS: <b>' + esc(r.source) + '</b>' : (r.sourceIsScene ? '&ldquo;' + esc(r.source) + '&rdquo; is a <b>scene</b> in OBS, not a <b>source</b>. <span data-say="dev.396">Open that scene, press + under Sources, choose <b>Window Capture</b>, pick the Zoom/Teams window and name it something different, like &ldquo;Zoom capture&rdquo; (OBS does not allow a scene and a source with the same name). It is found automatically</span>.' : 'No Zoom/Teams window source found in OBS (looked for &ldquo;' + esc(r.source) + '&rdquo;). In OBS add a <b>Window Capture</b> of the Zoom or Teams window (under Sources, +), name it with Zoom or Teams in it, then check again.')
   if (!zfSrcDirty && document.activeElement !== $('zfSrcIn')) $('zfSrcIn').value = r.sourceCustom ? r.source : ''
   const cap = $('zfCap'); const cs = r.sourceFound ? [] : (r.captures || [])
   cap.hidden = !cs.length

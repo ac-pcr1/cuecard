@@ -390,7 +390,7 @@
       <a class="ctl" id="expAll" href="/api/show/export/all" download style="padding:10px 14px;border:1px solid var(--line);border-radius:8px;color:inherit;text-decoration:none">Download all my shows</a>
       <button id="impBtn" type="button">Import from file…</button><input id="impFile" type="file" accept="application/json,.json" hidden>
     </div>
-    <div class="muted" style="font-size:12px">Downloads are plain files you can keep anywhere. Importing saves them under My shows; templates are never changed. Changes you have not saved are not in the download.</div></details>
+    <div class="muted" style="font-size:12px"><span data-say="op.393">Downloads are plain files you can keep anywhere. Importing saves them under My shows; templates are never changed. Changes you have not saved are not in the downloa</span>d.</div></details>
   <label class="muted" style="font-size:12px">Show name <input id="edName"></label>
   <div id="edOuts" style="margin:8px 0 2px; font-size:13px"></div>
   <div class="edScroll">
@@ -405,7 +405,7 @@
 <div id="micCheck" class="overlay"><div class="box" id="mcBox">
   <div class="head" style="border:0; padding:0 0 8px"><h2>Mic check</h2><span class="muted" id="mcHint" style="font-size:13px"></span></div>
   <table><tbody id="mcRows"></tbody></table>
-  <p class="muted" style="font-size:12px">Have the person talk at their normal level while the mic listens. Dead means nothing came through; hot means peaks near clipping. "Set gain" writes the suggested input gain (through dry run if it's on).</p>
+  <p class="muted" style="font-size:12px"><span data-say="op.408">Have the person talk at their normal level while the mic listens. Dead means nothing came through; hot means peaks near clipping. "Set gain" writes the suggested input gain (through dry run if it's on</span>).</p>
   <div style="display:flex; gap:8px; justify-content:flex-end"><button id="mcListen" style="background:var(--ok); border-color:var(--ok); color:#fff">Listen</button><button id="mcNext">Next mic</button><button id="mcClose">Done</button></div>
 </div></div>
 <div id="toast"></div>
@@ -852,9 +852,9 @@ function edRender() {
     `<label style="display:block;margin:4px 0">Audio mix profile for the show: <select id="edProfile" style="width:auto"><option value="">(keep the current mix)</option>${[...new Set([...(R.profiles || []), ...(draft.profile ? [draft.profile] : [])])].map((n) => `<option value="${esc(n)}" ${n === draft.profile ? 'selected' : ''}>${esc(n)}${(R.profiles || []).includes(n) ? '' : ' (not found)'}</option>`).join('')}</select> <span class="muted">loaded when the show starts</span></label>` +
     `<label style="display:block;margin:4px 0">Viewer countdown starts on: <select id="edCdStep" style="width:auto">${draft.steps.map((st, k) => `<option value="${esc(st.id)}" ${(draft.countdownStep ? draft.countdownStep === st.id : k === 0) ? 'selected' : ''}>${k + 1}. ${esc(st.title)}</option>`).join('')}</select> <span class="muted">(its message shows on the countdown page; the last step can also carry a closing message)</span></label>` +
     outs.map((o) => `<label style="margin-right:12px"><input type="checkbox" data-showout="${esc(o.id)}" ${(draft.outputs || []).includes(o.id) ? 'checked' : ''} style="width:auto"> ${esc(o.label)}</label>`).join('') +
-    `<br><label><input type="checkbox" id="edAuto" ${draft.autoStart ? 'checked' : ''} style="width:auto"> Start them automatically when a step begins (only starts, never stops; skips ones already live and manual ones)</label>` +
-    `<br><label><input type="checkbox" id="edPrev" ${draft.previewFirst !== false ? 'checked' : ''} style="width:auto"> Preview first (OBS Studio Mode): the next scene waits in OBS preview, and Next takes it to program. Off: Next cuts straight to the scene.</label>` +
-    `<div class="muted" style="font-size:12px">Off: they are only checked, and the step's light goes amber if one is not live. On: includes the stream, which goes live when the first step that needs it begins.</div>`
+    `<br><label><input type="checkbox" id="edAuto" ${draft.autoStart ? 'checked' : ''} style="width:auto"> <span data-say="op.855">Start them automatically when a step begins (only starts, never stops; skips ones already live and manual one</span>s)</label>` +
+    `<br><label><input type="checkbox" id="edPrev" ${draft.previewFirst !== false ? 'checked' : ''} style="width:auto"> Preview first (<span data-say="op.856">OBS Studio Mode): the next scene waits in OBS preview, and Next takes it to program. Off: Next cuts straight to the scene</span>.</label>` +
+    `<div class="muted" style="font-size:12px">Off: <span data-say="op.857">they are only checked, and the step's light goes amber if one is not live. On: includes the stream, which goes live when the first step that needs it begins</span>.</div>`
   $('edRows').classList.toggle('hasOpen', draft.steps.some((s) => edOpen.has(s.id)))
   const last = draft.steps.length - 1
   const isCd = (st, k) => (draft.countdownStep ? draft.countdownStep === st.id : k === 0)

@@ -53,7 +53,7 @@
     <div id="osList" class="muted">Checking OBS&hellip;</div>
     <div class="edit"><button id="osFix" type="button" class="ctl" hidden>Create missing</button><button id="osRe" type="button">Check again</button><span id="osRes" class="res"></span></div>
     <div style="margin-top:12px"><b>Room screens</b> <span class="muted">(fullscreen picture of what is live, on a monitor of the OBS PC)</span>
-      <div class="edit"><span id="osMon"></span><button id="osProj" type="button" class="ctl">Open on ticked screens</button><button id="osMonRe" type="button">Refresh</button><span id="osProjRes" class="res"></span></div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:6px"><span id="osMon" style="display:flex;gap:14px;flex-wrap:wrap"></span><button id="osProj" type="button" class="ctl">Open on ticked screens</button><button id="osMonRe" type="button">Refresh</button><span id="osProjRes" class="res"></span></div>
       <div class="muted" style="font-size:12px">Tick the room screens (not the control surface's display). Each gets its own fullscreen projector of the program picture. Close one in OBS with Esc. Your ticks are remembered on this browser.</div>
     </div>
     <details style="margin-top:10px"><summary class="muted" style="cursor:pointer">Things only you can set up (with steps)</summary>
@@ -237,7 +237,7 @@ $('osStream').onclick = () => uiBusy($('osStream'), 'Sending', async () => {
 async function osMons() {
   const r = await fetch('/api/obs/monitors').then((x) => x.json()).catch(() => ({ monitors: [] }))
   let saved = []; try { saved = JSON.parse(localStorage.getItem('roomScreens') || '[]') } catch {}
-  $('osMon').innerHTML = r.monitors.length ? r.monitors.map((m) => `<label style="margin-right:12px"><input type="checkbox" data-mon="${m.index}" ${saved.includes(m.index) ? 'checked' : ''} style="width:auto"> ${esc(m.name)}</label>`).join('') : '<span class="muted">(OBS not connected)</span>'
+  $('osMon').innerHTML = r.monitors.length ? r.monitors.map((m) => `<label style="display:inline-flex;gap:6px;align-items:center"><input type="checkbox" data-mon="${m.index}" ${saved.includes(m.index) ? 'checked' : ''} style="width:auto"> ${esc(m.name)}</label>`).join('') : '<span class="muted">(OBS not connected)</span>'
 }
 $('osMonRe').onclick = osMons
 $('osProj').onclick = () => uiBusy($('osProj'), 'Opening', async () => {

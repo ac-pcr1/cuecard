@@ -28,8 +28,6 @@
   .res { font-size:13px; } .res.ok { color:#7ee2a8; } .res.no { color:#ff9a93; }
   .zr { display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin:4px 0; } .zb { background:var(--panel2); border:1px solid var(--line); border-radius:8px; padding:6px 10px; font-size:13px; min-width:150px; } .zb small { display:block; color:var(--muted); font-size:11px; } .za { color:var(--muted); } .zr > .zb:first-child { width:270px; box-sizing:border-box; } #zfScene { background:var(--panel2); color:inherit; border:1px solid var(--line); border-radius:8px; padding:8px; min-height:var(--touch); }
   .zbadge { font-size:12px; font-weight:700; padding:3px 8px; border-radius:6px; background:#3a3f46; color:#cfd6de; } .zbadge.ok { background:#14391f; color:#7ee2a8; } .zbadge.bad { background:#4a1714; color:#ffd9d6; }
-  #tabs { display:flex; gap:6px; margin:6px 0 12px; flex-wrap:wrap; } #tabs button { background:var(--panel2); border:1px solid var(--line); border-radius:999px; padding:8px 16px; color:inherit; cursor:pointer; font-size:14px; } #tabs button.on { background:#1e3a8a; border-color:#3b82f6; font-weight:700; }
-  .tabp[hidden] { display:none !important; }
   #bar { display:flex; gap:8px; align-items:center; margin:12px 0; }
 </style>
 </head>
@@ -44,14 +42,29 @@
   <span id="ctl" class="tag">WATCH ONLY</span>
 </header>
 <main>
-  <nav id="tabs" aria-label="Devices sections"><button data-p="devices" class="on">Devices</button><button data-p="obs">OBS setup</button><button data-p="zoom">Zoom / Teams</button><button data-p="backup">Backup</button></nav>
-  <div class="tabp" data-p="devices"><div id="list"></div>
-  <div id="bar"><button id="save" disabled>Save addresses</button><span id="saveRes" class="res"></span></div></div>
-  <section class="dev tabp" data-p="obs" id="obsSetup" hidden style="display:block">
+  <div id="list"></div>
+  <div id="bar"><button id="save" disabled>Save addresses</button><span id="saveRes" class="res"></span></div>
+  <section class="dev" id="obsSetup" style="display:block;margin-top:18px">
     <div class="name">OBS setup</div>
     <div class="muted" style="margin:2px 0 8px">What the show needs inside OBS. <b>Create missing</b> adds scenes and the countdown browser source. It never changes or deletes anything you already have.</div>
     <div id="osList" class="muted">Checking OBS&hellip;</div>
     <div class="edit"><button id="osFix" type="button" class="ctl" hidden>Create missing</button><button id="osRe" type="button">Check again</button><span id="osRes" class="res"></span></div>
+    <div id="zf" style="margin-top:12px">
+      <div class="name" style="font-size:15px">Zoom / Teams in the presentation</div>
+      <div class="muted" style="margin:2px 0 8px">Zoom participants are part of the show. This is how the pictures and sound should flow so nobody sees or hears themselves.</div>
+      <div id="zfMap">
+        <div class="zr"><div class="zb">OBS <b>Program</b><small>the whole show, Zoom participants visible</small></div><span class="za">&rarr;</span><div class="zb">Stream, NDI, SRT, room screens</div></div>
+        <div class="zr"><div class="zb">OBS <b>Virtual Camera</b><small id="zfSc">scene: not set</small></div><span class="za">&rarr;</span><div class="zb">Zoom / Teams<small>must not contain the Zoom window</small></div><span id="zfBadge" class="zbadge">not checked</span></div>
+        <div class="zr"><div class="zb">Mixer: room mics, music (<b>not</b> Zoom)</div><span class="za">&rarr;</span><div class="zb">Zoom return<small>a mix-minus, set on the mixer (not checked here)</small></div></div>
+        <div class="zr"><div class="zb">Zoom participants&rsquo; voices</div><span class="za">&rarr;</span><div class="zb">Room speakers and the stream, via the mixer</div></div>
+      </div>
+      <div class="edit" style="margin-top:10px"><label class="muted">Scene that Zoom / Teams sees <select id="zfScene"></select></label><button id="zfSave" type="button" class="ctl">Save</button><span id="zfRes" class="res"></span></div>
+      <div class="muted" style="font-size:12px;margin-top:4px">In OBS, make the Virtual Camera send this scene (Start Virtual Camera &rarr; Output Type). Scenes that contain the Zoom window are marked and can&rsquo;t be chosen.</div>
+      <div id="zfSrc" class="muted" style="margin-top:6px"></div>
+      <details style="margin-top:4px"><summary class="muted" style="cursor:pointer;font-size:12px">Zoom window source name</summary>
+        <div class="edit"><input id="zfSrcIn" placeholder="auto" style="min-width:200px"><span class="muted" style="font-size:12px">Leave empty to find it automatically (a source named &ldquo;Zoom window&rdquo; or containing Zoom or Teams).</span></div>
+      </details>
+    </div>
     <details style="margin-top:10px"><summary class="muted" style="cursor:pointer">Things only you can set up (with steps)</summary>
       <ul class="muted" style="margin:6px 0 0;padding-left:18px;line-height:1.5">
         <li><b>OBS WebSocket:</b> OBS &rarr; Tools &rarr; WebSocket Server Settings &rarr; Enable (port 4455, set a password). The installer script can do this for you.</li>
@@ -68,25 +81,7 @@
       <div id="osStreamRes" class="res"></div>
     </details>
   </section>
-  <section class="dev tabp" data-p="zoom" hidden style="display:block">
-    <div id="zf">
-      <div class="name" style="font-size:15px">Zoom / Teams in the presentation</div>
-      <div class="muted" style="margin:2px 0 8px">Zoom participants are part of the show. This is how the pictures and sound should flow so nobody sees or hears themselves.</div>
-      <div id="zfMap">
-        <div class="zr"><div class="zb">OBS <b>Program</b><small>the whole show, Zoom participants visible</small></div><span class="za">&rarr;</span><div class="zb">Stream, NDI, SRT, room screens</div></div>
-        <div class="zr"><div class="zb">OBS <b>Virtual Camera</b><small id="zfSc">scene: not set</small></div><span class="za">&rarr;</span><div class="zb">Zoom / Teams<small>must not contain the Zoom window</small></div><span id="zfBadge" class="zbadge">not checked</span></div>
-        <div class="zr"><div class="zb">Mixer: room mics, music (<b>not</b> Zoom)</div><span class="za">&rarr;</span><div class="zb">Zoom return<small>a mix-minus, set on the mixer (not checked here)</small></div></div>
-        <div class="zr"><div class="zb">Zoom participants&rsquo; voices</div><span class="za">&rarr;</span><div class="zb">Room speakers and the stream, via the mixer</div></div>
-      </div>
-      <div class="edit" style="margin-top:10px"><label class="muted">Scene that Zoom / Teams sees <select id="zfScene"></select></label><button id="zfSave" type="button" class="ctl">Save</button><span id="zfRes" class="res"></span></div>
-      <div class="muted" style="font-size:12px;margin-top:4px">In OBS, make the Virtual Camera send this scene (Start Virtual Camera &rarr; Output Type). Scenes that contain the Zoom window are marked and can&rsquo;t be chosen.</div>
-      <div id="zfSrc" class="muted" style="margin-top:6px"></div>
-      <details style="margin-top:4px"><summary class="muted" style="cursor:pointer;font-size:12px">Zoom window source name</summary>
-        <div class="edit"><input id="zfSrcIn" placeholder="auto" style="min-width:200px"><span class="muted" style="font-size:12px">Leave empty to find it automatically (a source named &ldquo;Zoom window&rdquo; or containing Zoom or Teams).</span></div>
-      </details>
-    </div>
-  </section>
-  <section class="dev tabp" data-p="backup" id="bk" hidden style="display:block">
+  <section class="dev" id="bk" style="display:block;margin-top:18px">
     <div class="name">Backup and restore</div>
     <div class="muted" style="margin:2px 0 8px">Settings backup: room settings, presenters, mix profiles, countdown look and camera preset names and pictures. Shows are separate (Edit, then Archive). Passwords and PINs are not included; the ones you have now are kept on restore.</div>
     <div class="edit">
@@ -226,15 +221,6 @@ $('osStream').onclick = () => uiBusy($('osStream'), 'Sending', async () => {
 })
 osCheck()
 
-function showTab(p) {
-  if (!document.querySelector('.tabp[data-p="' + p + '"]')) p = 'devices'
-  document.querySelectorAll('.tabp').forEach((e) => { e.hidden = e.dataset.p !== p })
-  document.querySelectorAll('#tabs button').forEach((b) => b.classList.toggle('on', b.dataset.p === p))
-  history.replaceState(null, '', '#' + p)
-}
-document.querySelectorAll('#tabs button').forEach((b) => { b.onclick = () => showTab(b.dataset.p) })
-showTab(location.hash.slice(1) || 'devices')
-window.onhashchange = () => showTab(location.hash.slice(1) || 'devices')
 let zfDirty = false
 $('zfScene').onchange = () => { zfDirty = true }
 async function zfLoad() {
@@ -250,7 +236,7 @@ async function zfLoad() {
   else if (r.warning) { bd.className = 'zbadge bad'; bd.textContent = 'Zoom window is in it' }
   else if (!r.sourceFound) { bd.className = 'zbadge'; bd.textContent = 'Zoom window not found in OBS' }
   else { bd.className = 'zbadge ok'; bd.textContent = 'OK' }
-  $('zfSrc').innerHTML = !r.connected ? 'OBS is not connected.' : r.sourceFound ? 'Zoom window source found in OBS: <b>' + esc(r.source) + '</b>' : (r.sourceIsScene ? '&ldquo;' + esc(r.source) + '&rdquo; is a <b>scene</b> in OBS, not a <b>source</b>. Open that scene, press + under Sources, choose <b>Window Capture</b>, pick the Zoom window and name it something different, like &ldquo;Zoom capture&rdquo; (OBS does not allow a scene and a source with the same name). It is found automatically.' : 'No Zoom window source found in OBS (looked for &ldquo;' + esc(r.source) + '&rdquo;). In OBS add a <b>Window Capture</b> of the Zoom or Teams window (under Sources, +), name it with Zoom or Teams in it, then check again.')
+  $('zfSrc').innerHTML = !r.connected ? 'OBS is not connected.' : r.sourceFound ? 'Zoom window source found in OBS: <b>' + esc(r.source) + '</b>' : 'No Zoom window source found in OBS (looked for &ldquo;' + esc(r.source) + '&rdquo;). In OBS add a <b>Window Capture</b> of the Zoom or Teams window, then check again.'
   $('zfSrcIn').value = r.sourceCustom ? r.source : ''
   const o = $('zfRes'); o.className = 'res ' + (r.warning ? 'no' : 'ok'); o.textContent = r.warning || ''
 }

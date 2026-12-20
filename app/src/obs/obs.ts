@@ -167,6 +167,12 @@ export class Obs extends EventEmitter<{ status: [ObsStatus]; changed: [] }> {
     }
   }
 
+  /** Names of all inputs (sources) in OBS. */
+  async inputNames(): Promise<string[]> {
+    if (this.status !== 'connected') return []
+    try { return ((await this.ws.call('GetInputList')).inputs as Array<{ inputName: string }>).map((i) => i.inputName) } catch { return [] }
+  }
+
   /** True if the scene shows the named source, looking inside nested scenes and groups. */
   async sceneContains(scene: string, source: string, depth = 0): Promise<boolean> {
     if (this.status !== 'connected' || depth > 4) return false

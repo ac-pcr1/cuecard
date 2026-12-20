@@ -155,7 +155,8 @@
   :root { --modebar:26px; }
   html { padding-top:var(--modebar); box-sizing:border-box; }
   #modeBar { position:fixed; top:0; left:0; right:0; height:var(--modebar); z-index:2000; display:flex; align-items:center; justify-content:center; gap:10px;
-    font:600 13px/1 system-ui, -apple-system, "Segoe UI", sans-serif; letter-spacing:.02em; }
+    font:600 13px/1 system-ui, -apple-system, "Segoe UI", sans-serif; letter-spacing:.02em; white-space:nowrap; overflow:hidden; padding:0 8px; }
+  #modeBar span { overflow:hidden; text-overflow:ellipsis; }
   #modeBar.ctl { background:#14532d; color:#bbf7d0; }
   #modeBar.watch { background:repeating-linear-gradient(135deg,#b45309 0 14px,#92400e 14px 28px); color:#fff; }
   #modeBar button { min-height:0; height:20px; padding:0 10px; font-size:12px; border-radius:10px; border:1px solid #fff8; background:#0006; color:#fff; cursor:pointer; }`
@@ -169,7 +170,10 @@
     if (key === last) return
     last = key
     bar.className = w.control ? 'ctl' : 'watch'
-    bar.textContent = w.control ? '\u25CF CONTROL \u2013 this device can change the room' : 'WATCH ONLY \u2013 this device can look but not change anything. Buttons here will not work.'
+    const t = document.createElement('span')
+    t.textContent = w.control ? '\u25CF CONTROL \u2013 this device can change the room' : 'WATCH ONLY \u2013 this device cannot change anything'
+    t.title = w.control ? '' : 'This device can look but not change anything, so buttons here will not work.'
+    bar.replaceChildren(t)
     if (!w.control && w.pinAvailable) {
       const b = document.createElement('button'); b.textContent = 'Unlock'
       b.onclick = async () => {

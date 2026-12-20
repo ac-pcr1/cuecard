@@ -45,24 +45,25 @@
 <section id="needs" data-t="What you need installed">
   <h2>What you need installed and set up</h2>
   <p>A checklist of everything outside this app. Only the first two are required to run a show with pictures; the rest depend on what you send out.</p>
+  <p class="muted">Links go to each vendor's own download page. Pages and versions change over time; if one has moved, search for the product name.</p>
   <table class="needs">
     <tr><th>Need</th><th>For</th><th>How</th></tr>
-    <tr><td><b>This app</b></td><td>Everything</td><td>Docker Desktop (recommended): <code>docker compose up -d --build</code>. Open <code>http://localhost:8080</code>.</td></tr>
-    <tr><td><b>OBS Studio 28 or newer</b></td><td>Pictures, scenes, all outputs</td><td>Install from obsproject.com. Turn on <b>Tools &rarr; WebSocket Server Settings &rarr; Enable</b> (port 4455). See <a href="#obs">Before you start</a>.</td></tr>
+    <tr><td><b>This app</b></td><td>Everything</td><td><a href="https://www.docker.com/products/docker-desktop/" target="_blank" rel="noopener">Docker Desktop</a> (recommended): <code>docker compose up -d --build</code>. Open <code>http://localhost:8080</code>.</td></tr>
+    <tr><td><b>OBS Studio 28 or newer</b></td><td>Pictures, scenes, all outputs</td><td>Download from <a href="https://obsproject.com/download" target="_blank" rel="noopener">obsproject.com/download</a>. Turn on <b>Tools &rarr; WebSocket Server Settings &rarr; Enable</b> (port 4455). See <a href="#obs">Before you start</a>.</td></tr>
     <tr><td>The mixer (DLZ) on the network</td><td>Mic levels, mute, auto-mix</td><td>Enter its address on <b>Devices</b>.</td></tr>
     <tr><td>The camera on the network</td><td>Camera control and presets</td><td>Address on <b>Devices</b>; live control needs the camera login. See <a href="#camera">Camera</a>.</td></tr>
     <tr><td>Shure receivers</td><td>Battery and RF on the Wireless page</td><td>Addresses on <b>Devices</b>.</td></tr>
-    <tr><td><b>DistroAV</b> plugin and the NDI runtime</td><td>NDI output</td><td>Close OBS, run the DistroAV <b>installer</b> (not just the loose files), accept the NDI runtime if it asks, reopen OBS. Then <b>Tools &rarr; DistroAV NDI Settings &rarr; Main Output</b>, tick it, and give it a name.</td></tr>
-    <tr><td>An SRT output in OBS</td><td>SRT output</td><td>Usually the Multiple RTMP Outputs plugin or a custom output. Name it with "SRT" in it.</td></tr>
+    <tr><td><b>DistroAV</b> plugin and the NDI runtime</td><td>NDI output</td><td>Download <a href="https://github.com/DistroAV/DistroAV/releases" target="_blank" rel="noopener">DistroAV (Releases page)</a> and the NDI runtime from <a href="https://ndi.video/tools/" target="_blank" rel="noopener">NDI Tools</a>. Close OBS, run the DistroAV <b>installer</b> (not just the loose files), accept the NDI runtime if it asks, reopen OBS. Then <b>Tools &rarr; DistroAV NDI Settings &rarr; Main Output</b>, tick it, and give it a name.</td></tr>
+    <tr><td>An SRT output in OBS</td><td>SRT output</td><td>Usually the <a href="https://github.com/sorayuki/obs-multi-rtmp/releases" target="_blank" rel="noopener">Multiple RTMP Outputs plugin</a> or a custom output. Name it with "SRT" in it.</td></tr>
     <tr><td>Zoom or Teams</td><td>Zoom / Teams output</td><td>In the app's device settings choose <b>OBS Virtual Camera</b> as the camera. Start the virtual camera before opening the app's camera list, or restart Zoom/Teams if it is not listed.</td></tr>
     <tr><td>A stream service and key</td><td>Stream output</td><td>OBS <b>Settings &rarr; Stream</b>: pick the service and paste the key. The app only presses Start and Stop.</td></tr>
-    <tr><td>VLC, NDI Studio Monitor (optional)</td><td>Checking that outputs really arrive</td><td>VLC plays the stream; NDI Studio Monitor (from NDI Tools) shows the NDI output.</td></tr>
+    <tr><td>VLC, NDI Studio Monitor (optional)</td><td>Checking that outputs really arrive</td><td><a href="https://www.videolan.org/vlc/" target="_blank" rel="noopener">VLC</a> plays the stream; NDI Studio Monitor (part of <a href="https://ndi.video/tools/" target="_blank" rel="noopener">NDI Tools</a>) shows the NDI output.</td></tr>
   </table>
   <h3>How NDI and SRT are watched</h3>
   <p>If OBS has an output whose name or type contains <b>NDI</b> or <b>SRT</b>, the app finds it on its own. The card then shows LIVE or OFF and has Start and Stop. If OBS has no such output, the card shows MANUAL: check it in OBS. To pick an output by its exact OBS name instead, set <code>obsOutput</code> on that output in the room settings. The About panel and the app log show which OBS output was found.</p>
   <h3>Trying the Stream output without an account</h3>
   <ol>
-    <li>Run a throwaway server on the same computer: <code>docker run --rm -it -p 1935:1935 -p 8554:8554 bluenviron/mediamtx</code></li>
+    <li>Run a throwaway server (<a href="https://github.com/bluenviron/mediamtx" target="_blank" rel="noopener">MediaMTX</a>) on the same computer: <code>docker run --rm -it -p 1935:1935 -p 8554:8554 bluenviron/mediamtx</code></li>
     <li>OBS <b>Settings &rarr; Stream</b>: Service <b>Custom</b>, Server <code>rtmp://localhost:1935/live</code>, Stream key <code>test</code> (keep the key exactly as typed in both places).</li>
     <li>Press <b>Start</b> on the Stream card: STARTING, then LIVE.</li>
     <li>To see it: VLC &rarr; <b>Media &rarr; Open Network Stream</b> &rarr; <code>rtmp://localhost:1935/live/test</code>. Nothing leaves your computer.</li>

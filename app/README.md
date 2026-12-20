@@ -88,11 +88,11 @@ All six follow the same rules as everything else: only a device with control can
 
 The full checklist with steps is in the app's **Help** page (`/help`, topic "What you need installed"). In short:
 
-- **This app**: Docker Desktop (`docker compose up -d --build`), or Node 22.
-- **OBS Studio 28+** with the WebSocket server on (port 4455). Required for pictures, scenes and every output.
-- **DistroAV** plugin plus the NDI runtime, for the NDI output (use the installer, with OBS closed).
-- An **SRT output** in OBS (plugin or custom output) with "SRT" in its name, for the SRT output.
-- A **stream service and key** in OBS (Settings, Stream). To try it without an account, run `docker run --rm -it -p 1935:1935 -p 8554:8554 bluenviron/mediamtx`, set OBS to Custom, `rtmp://localhost:1935/live`, key `test`, and watch `rtmp://localhost:1935/live/test` in VLC.
+- **This app**: [Docker Desktop](https://www.docker.com/products/docker-desktop/) (`docker compose up -d --build`), or Node 22.
+- **[OBS Studio](https://obsproject.com/download) 28+** with the WebSocket server on (port 4455). Required for pictures, scenes and every output.
+- **[DistroAV](https://github.com/DistroAV/DistroAV/releases)** plugin plus the NDI runtime from [NDI Tools](https://ndi.video/tools/), for the NDI output (use the installer, with OBS closed).
+- An **SRT output** in OBS ([Multiple RTMP Outputs plugin](https://github.com/sorayuki/obs-multi-rtmp/releases) or a custom output) with "SRT" in its name, for the SRT output.
+- A **stream service and key** in OBS (Settings, Stream). To try it without an account, run [MediaMTX](https://github.com/bluenviron/mediamtx): `docker run --rm -it -p 1935:1935 -p 8554:8554 bluenviron/mediamtx`, set OBS to Custom, `rtmp://localhost:1935/live`, key `test`, and watch `rtmp://localhost:1935/live/test` in [VLC](https://www.videolan.org/vlc/).
 - **Zoom / Teams**: choose "OBS Virtual Camera" as the camera.
 - The mixer, camera and Shure receivers reachable on the network (addresses on the Devices page).
 

@@ -11,14 +11,15 @@
   button, select, input { font:inherit; color:inherit; background:var(--panel2); border:1px solid var(--line); border-radius:8px; padding:8px 12px; }
   button { cursor:pointer; min-height:40px; } button.pri { background:var(--ok); border-color:var(--ok); color:#fff; font-weight:700; }
   .pill { display:inline-flex; align-items:center; padding:4px 10px; border-radius:999px; background:var(--panel2); border:1px solid var(--line); font-size:13px; cursor:pointer; }
-  main { display:grid; grid-template-columns:minmax(300px,380px) 1fr; gap:14px; padding:0 10px 14px; align-items:start; }
-  form { background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:12px; display:grid; gap:10px; }
-  label { display:grid; grid-template-columns:120px 1fr; gap:8px; align-items:center; } label.chk { grid-template-columns:auto 1fr; }
+  main { display:grid; grid-template-columns:minmax(300px,380px) minmax(0,1fr); gap:14px; padding:0 10px 14px; align-items:start; }
+  form { min-width:0; background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:12px; display:grid; gap:10px; }
+  label { display:grid; grid-template-columns:110px minmax(0,1fr); gap:8px; align-items:center; min-width:0; } label > input, label > select { min-width:0; width:100%; max-width:100%; } label.chk { grid-template-columns:auto minmax(0,1fr); } label.chk > input { width:22px; }
   input[type=color] { padding:2px; height:40px; width:100%; } input[type=range] { padding:0; width:100%; }
   .row { display:flex; gap:8px; flex-wrap:wrap; }
   #pv { width:100%; aspect-ratio:16/9; border:1px solid var(--line); border-radius:8px; background:#000; }
+  input[type=file] { font-size:13px; padding:6px; } input[type=file]::file-selector-button { margin-right:8px; }
   .muted { color:var(--muted); font-size:13px; }
-  @media (max-width:760px) { main { grid-template-columns:1fr; } }
+  @media (max-width:760px) { main { grid-template-columns:minmax(0,1fr); } }
 </style></head><body>
 <header>
   <img data-logo width="26" height="26" alt="" style="flex:none">

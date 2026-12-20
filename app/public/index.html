@@ -48,7 +48,9 @@
   #status .pill.warn { background:#463500; border-color:var(--warn); color:#ffe9b0; }
   #pillRow { display:contents; }
   #pillRow.min .pill:not(.warn):not(.bad):not(.live) { display:none; }
-  #health { cursor:pointer; color:inherit; }
+  #status #health { cursor:pointer; background:none; border:0; padding:3px 4px; min-height:0; font-size:15px; font-weight:700; gap:4px; }
+  #status #health .dot { display:none; }
+  #status #health.ok { color:var(--ok); } #status #health.warn { color:var(--warn); } #status #health.bad { color:#ff8a84; }
   .pill { display:inline-flex; align-items:center; gap:6px; padding:3px 8px; border-radius:999px; background:var(--panel2); border:1px solid var(--line); font-size:12px; white-space:nowrap; }
   .dot { width:9px; height:9px; border-radius:50%; background:var(--muted); flex:none; }
   .ok .dot { background:var(--ok); } .warn .dot { background:var(--warn); } .bad .dot { background:var(--bad); } .live .dot { background:var(--live); box-shadow:0 0 6px var(--live); }
@@ -569,7 +571,7 @@ function render(r) {
     const bad = ps.filter((e) => e.classList.contains('bad')).length, warn = ps.filter((e) => e.classList.contains('warn')).length
     const test = !!(r.mixer.dryRun || r.obs.simulated), n = bad + warn
     const h = $('health'); h.className = 'pill ' + (n ? (bad && !test ? 'bad' : 'warn') : 'ok')
-    $('healthTxt').textContent = n ? '\u26A0 ' + n : 'OK'
+    $('healthTxt').textContent = n ? '\u26A0 ' + n : '\u2713'
     h.title = n ? (n + (n > 1 ? ' things need' : ' thing needs') + ' attention' + (test && bad ? ' (test mode: shown as a caution)' : '') + '. Tap for details.') : 'All systems OK'
     $('pillRow').classList.add('min') }
   $('tagDry').hidden = !r.mixer.dryRun

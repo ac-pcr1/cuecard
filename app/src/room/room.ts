@@ -40,7 +40,8 @@ export class Room {
     this.profilesDir = profilesDir
     this.countdownStyle = new CountdownStyleStore(join(showsDir, '..', 'state', 'countdown-style.json'))
     this.obs = new Obs(config.obs.url, config.obs.password, log)
-    this.obs.watch(config.outputs.flatMap((o) => (o.obsOutput ? [o.obsOutput] : [])))
+    this.obs.setManual(config.outputs)
+    this.obs.watch(config.outputs.flatMap((o) => (o.obsOutput ? [o.obsOutput] : [])), true)
     this.companion = new Companion(config.companion.url, log)
     this.presenters = new Presenters(join(showsDir, '..', 'presenters'))
     this.loudness = new LoudnessMeter(config.loudness)
@@ -165,7 +166,7 @@ export class Room {
       presenters: this.presenters.list(),
       profiles: this.profileNames(),
       mics: mic.map((m) => ({ ch: m.ch, label: m.label, muted: this.app.dlz.num(`${m.ch}.mute`) === 1, handsOff: m.handsOff })),
-      obs: { status: this.obs.status, program: this.obs.program, scenes: this.obs.scenes, error: this.obs.status === 'connected' ? '' : this.obs.lastError },
+      obs: { status: this.obs.status, version: this.obs.obsVersion, simulated: this.obs.simulated, program: this.obs.program, scenes: this.obs.scenes, error: this.obs.status === 'connected' ? '' : this.obs.lastError },
       camera: { label: this.config.camera.label, active: this.cameraActive, status: this.camera.status, lastPreset: this.camera.lastPreset, dryRun: this.camera.dryRun, presets: this.config.camera.presets },
       companion: { configured: this.companion.configured },
       outputs: this.config.outputs.map((o) => ({ id: o.id, label: o.label, kind: o.kind, note: o.note, state: this.obs.outputState(o) })),

@@ -60,7 +60,13 @@ const setOut = (k, on) => {
   return true
 }
 
+// plugin-style outputs (what DistroAV / an SRT plugin would register)
+const plugin = { 'NDI Main Output': { kind: 'ndi_output', active: false }, 'SRT Output': { kind: 'srt_output', active: false } }
 const handlers = {
+  GetOutputList: () => ({ outputs: Object.entries(plugin).map(([outputName, p]) => ({ outputName, outputKind: p.kind, outputActive: p.active })) }),
+  GetOutputStatus: (d) => { if (!plugin[d.outputName]) throw 600; return { outputActive: plugin[d.outputName].active } },
+  StartOutput: (d) => { if (!plugin[d.outputName]) throw 600; plugin[d.outputName].active = true },
+  StopOutput: (d) => { if (!plugin[d.outputName]) throw 600; plugin[d.outputName].active = false },
   GetVersion: () => ({ obsVersion: '31.0.0 (fake)', obsWebSocketVersion: '5.5.0', rpcVersion: 1, availableRequests: Object.keys(handlers), platform: 'sim' }),
   GetSceneList: () => ({ currentProgramSceneName: program, currentPreviewSceneName: preview, scenes: scenes.map((sceneName, sceneIndex) => ({ sceneName, sceneIndex })).reverse() }),
   GetCurrentProgramScene: () => ({ currentProgramSceneName: program, sceneName: program }),

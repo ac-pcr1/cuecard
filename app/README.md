@@ -126,7 +126,7 @@ npm test   # meters, guard, engine, run of show, access, end-to-end against a fa
 
 ## What's stubbed in this rough-in
 
-- **NDI** and **SRT stream** are `manual` outputs: shown with a note, no light or Start/Stop yet. NDI out is a DistroAV setting that's on whenever OBS runs; the SRT push goes through the Multiple RTMP Outputs plugin, which has no websocket control I can rely on, and the destination isn't known yet. If the public stream moves to that plugin instead, the SRT push can take OBS's main stream output and get a real light.
+- **NDI** and **SRT** are `manual` outputs: shown with a note, no light or Start/Stop yet. NDI out is a DistroAV setting that's on whenever OBS runs; the SRT push goes through the Multiple RTMP Outputs plugin, which has no websocket control I can rely on, and the destination isn't known yet. If the public stream moves to that plugin instead, the SRT push can take OBS's main stream output and get a real light.
 - **Camera** light says whether the `Camera` source is on program in OBS; the camera's own link state and presets are on `/camera` (see CAMERA.md; unconfirmed on a real Bolin).
 - **Zoom/Teams** light is OBS's Virtual Camera. Whether the meeting is actually joined, and the mix-minus, aren't checked.
 - **Previews** are OBS screenshots about once a second, not live video.

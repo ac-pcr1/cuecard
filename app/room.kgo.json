@@ -41,7 +41,7 @@
     },
     {
       "id": "inhouse",
-      "label": "SRT stream",
+      "label": "SRT",
       "kind": "manual",
       "note": "OBS SRT output"
     }

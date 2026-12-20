@@ -92,7 +92,7 @@ export function loadRoom(path: string): RoomConfig {
     control: { ...DEFAULT_ROOM.control, ...raw.control },
   }
   // Older seeded files carry the original wording for two outputs; show the short names unless someone changed them.
-  const RENAME: Record<string, [string, string]> = { 'Building screens (NDI)': ['NDI', 'OBS NDI output (DistroAV)'], 'In-house platform (SRT)': ['SRT stream', 'OBS SRT output'], 'Public stream': ['Stream', ''] }
+  const RENAME: Record<string, [string, string]> = { 'Building screens (NDI)': ['NDI', 'OBS NDI output (DistroAV)'], 'In-house platform (SRT)': ['SRT', 'OBS SRT output'], 'SRT stream': ['SRT', 'OBS SRT output'], 'Public stream': ['Stream', ''] }
   c.outputs = (c.outputs ?? []).map((o) => { const r = RENAME[o.label]; return r ? { ...o, label: r[0], ...(r[1] ? { note: r[1] } : {}) } : o })
   if (process.env.DLZ_HOST) c.dlz.host = process.env.DLZ_HOST
   if (process.env.DLZ_PORT) c.dlz.port = Number(process.env.DLZ_PORT)

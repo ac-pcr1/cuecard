@@ -62,7 +62,7 @@ test('old seeded output names are shown with the short names; custom ones are le
     { id: 'x', label: 'My own', kind: 'manual', note: 'keep' },
   ] }))
   const o = loadRoom(p).outputs
-  assert.deepEqual(o.map((x) => x.label), ['NDI', 'SRT stream', 'Stream', 'My own'])
+  assert.deepEqual(o.map((x) => x.label), ['NDI', 'SRT', 'Stream', 'My own'])
   assert.equal(o[0].note, 'OBS NDI output (DistroAV)')
   assert.equal(o[3].note, 'keep')
 })

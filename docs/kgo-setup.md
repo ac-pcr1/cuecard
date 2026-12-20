@@ -67,7 +67,7 @@ Dry run stays on for mixer, camera and wireless until you set the `*_DRY_RUN=0` 
 
 ## Output lights (NDI, SRT)
 
-Zoom (virtual camera) and the stream are read straight from OBS. The NDI and SRT plugin outputs show **NOT MONITORED** until you give the output its OBS name: add `"obsOutput": "<name>"` to that entry in `outputs` in `room.json`. The name is the one the plugin registers in OBS (check the plugin's docs or OBS's output list). The light then shows LIVE or OFF, polled every 3 seconds.
+Zoom (virtual camera) and the stream are read straight from OBS. NDI and SRT are found automatically when OBS has an output with that name or type in it (for example "NDI Main Output"); then they show LIVE/OFF and get Start/Stop. If OBS has none, they show **MANUAL** until you give the output its OBS name: add `"obsOutput": "<name>"` to that entry in `outputs` in `room.json`. The name is the one the plugin registers in OBS (check the plugin's docs or OBS's output list). The light then shows LIVE or OFF, polled every 3 seconds.
 
 ## Saving shows
 

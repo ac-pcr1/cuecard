@@ -15,6 +15,9 @@ export class Obs extends EventEmitter<{ status: [ObsStatus]; changed: [] }> {
   scenes: string[] = []
   program = ''
   version = ''
+  /** What OBS says it is (e.g. "31.0.2", platform "windows"); the simulator says "(fake)" and "sim". */
+  obsVersion = ''
+  simulated = false
   lastError = ''
   private ws = new OBSWebSocket()
   private active: Record<string, boolean> = { stream: false, virtualcam: false, record: false }
@@ -23,6 +26,10 @@ export class Obs extends EventEmitter<{ status: [ObsStatus]; changed: [] }> {
   private watchNames: string[] = []
   private named: Record<string, boolean> = {}
   private poll: NodeJS.Timeout | null = null
+  private explicitNames: string[] = []
+  private manualDefs: OutputDef[] = []
+  /** manual output id -> OBS output name, found by looking for the output's own name (NDI, SRT) in OBS's output list */
+  private resolved: Record<string, string> = {}
 
   constructor(private url: string, private password: string | undefined, private log: (m: string) => void) {
     super()
@@ -44,6 +51,7 @@ export class Obs extends EventEmitter<{ status: [ObsStatus]; changed: [] }> {
     try {
       const r = await this.ws.connect(this.url, this.password || undefined, { rpcVersion: 1 })
       this.version = r.obsWebSocketVersion
+      try { const v = await this.ws.call('GetVersion'); this.obsVersion = String(v.obsVersion ?? ''); this.simulated = /fake|sim/i.test(this.obsVersion + ' ' + String(v.platform ?? '')) } catch { /* keep what we know */ }
       this.lastError = ''
       await this.refresh()
       this.setStatus('connected')
@@ -81,11 +89,36 @@ export class Obs extends EventEmitter<{ status: [ObsStatus]; changed: [] }> {
     if (st.status === 'fulfilled') this.active.stream = st.value.outputActive
     if (vc.status === 'fulfilled') this.active.virtualcam = vc.value.outputActive
     if (rec.status === 'fulfilled') this.active.record = rec.value.outputActive
+    await this.resolveManual()
   }
 
+  /** Tell it which outputs are manual, so their OBS output (e.g. "NDI Main Output") can be found and watched. */
+  setManual(defs: OutputDef[]) { this.manualDefs = defs.filter((d) => d.kind === 'manual') }
+
+  private async resolveManual() {
+    const want = this.manualDefs.filter((d) => !d.obsOutput)
+    this.resolved = {}
+    if (want.length) {
+      try {
+        const l = (await (this.ws as unknown as { call(r: string): Promise<{ outputs: Array<{ outputName: string; outputKind: string }> }> }).call('GetOutputList')).outputs
+        for (const d of want) {
+          const key = d.label.trim().toLowerCase()
+          const hit = l.filter((x) => x.outputName.toLowerCase().includes(key) || x.outputKind.toLowerCase().includes(key))
+          if (hit.length) { this.resolved[d.id] = hit[0].outputName; this.log(`obs: ${d.label} is OBS output "${hit[0].outputName}"`) }
+        }
+      } catch { /* older OBS or no plugin outputs: stays manual */ }
+    }
+    this.watch([...this.explicitNames, ...Object.values(this.resolved)])
+    await this.pollNamed()
+  }
+
+  /** The OBS output name watched for a manual output, if any. */
+  nameFor(o: OutputDef): string | undefined { return o.obsOutput || this.resolved[o.id] }
+
   /** Watch plugin outputs by OBS output name (polled every 3 s while connected). */
-  watch(names: string[]) {
+  watch(names: string[], explicit = false) {
     this.watchNames = names
+    if (explicit) this.explicitNames = names
     if (this.poll || !names.length) return
     this.poll = setInterval(() => void this.pollNamed(), 3000)
     this.poll.unref?.()
@@ -104,8 +137,9 @@ export class Obs extends EventEmitter<{ status: [ObsStatus]; changed: [] }> {
   }
 
   outputState(o: OutputDef): 'live' | 'off' | 'unknown' {
-    if (o.kind === 'manual' && o.obsOutput && this.status === 'connected') {
-      const v = this.named[o.obsOutput]
+    const nm = o.kind === 'manual' ? this.nameFor(o) : undefined
+    if (nm && this.status === 'connected') {
+      const v = this.named[nm]
       return v === undefined ? 'unknown' : v ? 'live' : 'off'
     }
     if (o.kind === 'manual' || this.status !== 'connected') return 'unknown'
@@ -113,8 +147,16 @@ export class Obs extends EventEmitter<{ status: [ObsStatus]; changed: [] }> {
   }
 
   async setOutput(o: OutputDef, on: boolean): Promise<{ ok: boolean; reason?: string }> {
-    if (o.kind === 'manual') return { ok: false, reason: `${o.label} isn't controlled from here yet` }
     if (this.status !== 'connected') return { ok: false, reason: 'OBS not connected' }
+    if (o.kind === 'manual') {
+      const nm = this.nameFor(o)
+      if (!nm) return { ok: false, reason: `${o.label} isn't controlled from here: OBS has no output by that name` }
+      try {
+        await (this.ws as unknown as { call(r: string, d: object): Promise<unknown> }).call(on ? 'StartOutput' : 'StopOutput', { outputName: nm })
+        this.log(`obs: ${o.label} ${on ? 'start' : 'stop'}`)
+        return { ok: true }
+      } catch (e) { return { ok: false, reason: (e as Error).message } }
+    }
     const req = { stream: ['StartStream', 'StopStream'], virtualcam: ['StartVirtualCam', 'StopVirtualCam'], record: ['StartRecord', 'StopRecord'] }[o.kind]
     try {
       await this.ws.call((on ? req[0] : req[1]) as 'StartStream')

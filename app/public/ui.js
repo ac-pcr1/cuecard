@@ -166,7 +166,7 @@
   document.body.prepend(bar)
   let last = ''
   const paint = (w) => {
-    const key = w.control + '|' + w.pinAvailable
+    const key = w.control + '|' + w.pinAvailable + '|' + w.viaPin
     if (key === last) return
     last = key
     bar.className = w.control ? 'ctl' : 'watch'
@@ -174,6 +174,11 @@
     t.textContent = w.control ? '\u25CF CONTROL \u2013 this device can change the room' : 'WATCH ONLY \u2013 this device cannot change anything'
     t.title = w.control ? '' : 'This device can look but not change anything, so buttons here will not work.'
     bar.replaceChildren(t)
+    if (w.control && w.viaPin) {
+      const l = document.createElement('button'); l.textContent = 'Lock'; l.title = 'Give up control on this device (it goes back to watch only)'
+      l.onclick = async () => { await fetch('/api/lock', { method: 'POST' }); location.reload() }
+      bar.appendChild(l)
+    }
     if (!w.control && w.pinAvailable) {
       const b = document.createElement('button'); b.textContent = 'Unlock'
       b.onclick = async () => {

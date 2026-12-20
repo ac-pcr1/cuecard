@@ -28,7 +28,7 @@
  *   GET  /api/devices           everything the room talks to, with state and address
  *   POST /api/devices/test      {host, port}  one-off TCP connect
  *   POST /api/devices/save      {dlzHost?, dlzPort?, obsUrl?, companionUrl?} into room.json (applies on restart)
- *   GET  /api/whoami            {control, pinAvailable}
+ *   GET  /api/whoami            {control, pinAvailable, viaPin}
  *   POST /api/assist/(duck|zoom)/(on|off)   music ducking, Zoom guest leveling
  *   POST /api/loudness/reset
  *   POST /api/miccheck/(start|listen|next|stop), /goto/:n, /apply/:ch
@@ -241,7 +241,7 @@ export function startHttp(app: App, room: Room, access: Access, port: number, ho
           docker: process.env.ROOM_CONFIG === '/config/room.json', config: process.env.ROOM_CONFIG || '', build: process.env.BUILD_COMMIT || '',
         })
       }
-      if (req.method === 'GET' && path === '/api/whoami') return json(res, 200, { control: access.canControl(req), pinAvailable: access.pinAvailable() })
+      if (req.method === 'GET' && path === '/api/whoami') return json(res, 200, { control: access.canControl(req), pinAvailable: access.pinAvailable(), viaPin: access.viaPin(req) })
       if (req.method === 'GET' && path === '/api/events') {
         res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-cache', connection: 'keep-alive' })
         res.write(`event: status\ndata: ${JSON.stringify(app.dlz.status)}\n\n`)

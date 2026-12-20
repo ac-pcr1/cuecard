@@ -54,6 +54,13 @@ export class Access {
     return this.valid(t)
   }
 
+  /** True when this device has control only because it unlocked with the PIN (so Lock means something). */
+  viaPin(req: IncomingMessage): boolean {
+    const a = this.remoteAddress(req)
+    if (isLoopback(a) || this.control.allowFrom.map(normalize).includes(a)) return false
+    return this.valid(/(?:^|;\s*)dlz_ctl=([a-f0-9]{32})/.exec(req.headers.cookie ?? '')?.[1])
+  }
+
   pinAvailable() {
     return this.control.remote && this.control.pin.length >= 4
   }

@@ -147,3 +147,39 @@
     return { el: box, close, update: (h) => { if (h !== body.dataset.h) { body.dataset.h = h; body.innerHTML = h; return true } return false } }
   }
 })()
+
+// Mode bar on every page: green CONTROL when this device can change the room, amber WATCH ONLY when it cannot.
+;(() => {
+  const css = document.createElement('style')
+  css.textContent = `
+  :root { --modebar:26px; }
+  html { padding-top:var(--modebar); box-sizing:border-box; }
+  #modeBar { position:fixed; top:0; left:0; right:0; height:var(--modebar); z-index:2000; display:flex; align-items:center; justify-content:center; gap:10px;
+    font:600 13px/1 system-ui, -apple-system, "Segoe UI", sans-serif; letter-spacing:.02em; }
+  #modeBar.ctl { background:#14532d; color:#bbf7d0; }
+  #modeBar.watch { background:repeating-linear-gradient(135deg,#b45309 0 14px,#92400e 14px 28px); color:#fff; }
+  #modeBar button { min-height:0; height:20px; padding:0 10px; font-size:12px; border-radius:10px; border:1px solid #fff8; background:#0006; color:#fff; cursor:pointer; }`
+  document.head.appendChild(css)
+  const bar = document.createElement('div')
+  bar.id = 'modeBar'; bar.setAttribute('role', 'status')
+  document.body.prepend(bar)
+  let last = ''
+  const paint = (w) => {
+    const key = w.control + '|' + w.pinAvailable
+    if (key === last) return
+    last = key
+    bar.className = w.control ? 'ctl' : 'watch'
+    bar.textContent = w.control ? '\u25CF CONTROL \u2013 this device can change the room' : 'WATCH ONLY \u2013 this device can look but not change anything. Buttons here will not work.'
+    if (!w.control && w.pinAvailable) {
+      const b = document.createElement('button'); b.textContent = 'Unlock'
+      b.onclick = async () => {
+        const pin = await uiPrompt('Control PIN', '', { password: true }); if (!pin) return
+        const r = await fetch('/api/unlock', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ pin }) }).then((x) => x.json())
+        if (r.ok) location.reload(); else await uiAlert(r.reason || 'Wrong PIN')
+      }
+      bar.appendChild(b)
+    }
+  }
+  const check = () => fetch('/api/whoami').then((r) => r.json()).then(paint).catch(() => { last = ''; bar.className = 'watch'; bar.textContent = 'Cannot reach Cue Card' })
+  check(); setInterval(check, 10000)
+})()

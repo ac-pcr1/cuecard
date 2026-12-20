@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.6.2
+
+- **Zoom/Teams in the presentation:** Devices page now has tabs (Devices, OBS setup, Zoom / Teams, Backup). The Zoom / Teams tab draws the picture and sound flow, finds the Zoom/Teams window source in OBS (offering capture sources as one-click choices), and marks scenes that contain it so they cannot be sent to Zoom/Teams. The Next step check warns if the scene sent to Zoom/Teams contains its own window.
+- **OBS setup helper** on Devices: shows what is missing in OBS and creates missing scenes and the countdown source; Windows install script `scripts\install-prereqs.ps1`.
+- **Fixes:** the Zoom/Teams source name field no longer resets while typing; the Countdown look form no longer overruns its panel; "Zoom / Teams" is named together everywhere; the release image build no longer fails on the empty presenters folder.
+- 0.6.1 was tagged but its image build failed, so there is no 0.6.1 release; use 0.6.2.
+
 ## 0.6.1
 
 Cue Card (the room control app): operator page, devices, camera, wireless, countdown, help.

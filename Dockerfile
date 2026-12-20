@@ -15,7 +15,8 @@ COPY --from=build /app/dist ./dist
 COPY --from=build /app/public ./public
 # defaults, copied into the mounted folders on first start if they are empty
 COPY app/shows ./shows.default
-COPY app/presenters ./presenters.default
+# presenters start empty (an empty folder is not in git, so there is nothing to copy)
+RUN mkdir -p presenters.default
 COPY app/profiles ./profiles
 COPY app/room.kgo.json /defaults/room.json
 COPY docker-entrypoint.sh /entrypoint.sh

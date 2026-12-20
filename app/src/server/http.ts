@@ -52,6 +52,7 @@
  *   GET  /api/screens   POST /api/screens/identify | /layout {name,monitors,image} | /layout/delete {id} | /apply {id} | /released {monitors?}   saved display layouts (fingerprinted monitors + picture); GET /screen-image/<id>, /screen-show/<id> (OBS browser source)
  *   POST /api/obs/projector {monitors:[...]}   list monitors / open the fullscreen program projector on each
  *   GET  /api/obs/setup   POST /api/obs/setup/fix   what OBS is missing for the show / create it (scenes, countdown source)   POST /api/obs/stream {server,key}
+ *   GET  /api/show/history   POST /api/show/history/restore {id}   GET /api/show/history/<id>   shows that were saved, edited, imported or run, with a snapshot of each to go back to
  *   GET  /api/backup/export     settings file (room settings, presenters, profiles, countdown look, camera presets; no passwords)
  *   POST /api/backup/check|restore   describe / restore such a file (restart needed for room settings)
  *   POST /api/show/import       an exported file (one show or a bundle): saved under My shows, templates untouched
@@ -211,6 +212,13 @@ export function startHttp(app: App, room: Room, access: Access, port: number, ho
       }
       if (req.method === 'GET' && path === '/api/obs/setup') {
         try { return json(res, 200, { ok: true, ...(await room.obsSetupCheck()) }) } catch (e) { return json(res, 200, { ok: false, reason: (e as Error).message }) }
+      }
+      if (req.method === 'GET' && path === '/api/show/history') return json(res, 200, { ok: true, entries: room.history.list() })
+      if (req.method === 'GET' && path.startsWith('/api/show/history/')) {
+        const s = room.history.get(path.slice('/api/show/history/'.length))
+        if (!s) return json(res, 404, { ok: false, reason: 'no such entry' })
+        res.writeHead(200, { 'content-type': 'application/json', 'content-disposition': `attachment; filename="${s.name.replace(/[^A-Za-z0-9 _.-]/g, '').trim() || 'show'}.json"` })
+        return res.end(JSON.stringify({ format: 'cue-card-show', version: 1, exportedAt: new Date().toISOString(), show: s }, null, 2))
       }
       if (req.method === 'GET' && path === '/api/screens') return json(res, 200, { ok: true, ...(await room.screensState()) })
       if (req.method === 'GET' && path.startsWith('/screen-image/')) {
@@ -374,7 +382,16 @@ export function startHttp(app: App, room: Room, access: Access, port: number, ho
       if (path === '/api/show/cancel-stop') { room.show.cancelStop(); return json(res, 200, { ok: true }) }
       if (path === '/api/show/save') {
         room.show.setShow(await body(req))
+        room.history.record('edited', room.show.show)
         return json(res, 200, { ok: true })
+      }
+      if (path === '/api/show/history/restore') {
+        const s = room.history.get(String((await body(req)).id ?? ''))
+        if (!s) return json(res, 200, { ok: false, reason: 'that entry is gone' })
+        room.history.record('edited', room.show.show)
+        room.show.setShow(s)
+        room.history.record('restored', room.show.show)
+        return json(res, 200, { ok: true, name: s.name })
       }
       if ((m = /^\/api\/assist\/(duck|zoom)\/(on|off)$/.exec(path))) { const r = app.setAssist(m[1] as 'duck' | 'zoom', m[2] === 'on'); pushRoom(); return json(res, 200, r) }
       if (path === '/api/loudness/reset') { room.loudness.reset(); pushRoom(); return json(res, 200, { ok: true }) }

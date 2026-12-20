@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import type { App } from '../app.js'
 import { Obs } from '../obs/obs.js'
 import { CountdownStyleStore } from './countdown-style.js'
+import { ShowHistory } from '../show/history.js'
 import { ScreenLayouts, fingerprintOf, matchScreens, describeFp } from './screens.js'
 import { ShowRunner } from '../show/show.js'
 import { Companion } from './companion.js'
@@ -22,6 +23,7 @@ export class Room {
   readonly obs: Obs
   readonly countdownStyle: CountdownStyleStore
   readonly screens: ScreenLayouts
+  readonly history: ShowHistory
   readonly companion: Companion
   readonly show: ShowRunner
   readonly presenters: Presenters
@@ -149,6 +151,8 @@ export class Room {
       },
       showsDir,
     )
+    this.history = new ShowHistory(join(showsDir, '..', 'state', 'show-history'))
+    this.show.history = this.history
     this.poll = setInterval(async () => {
       this.cameraActive = await this.obs.sourceActive(config.camera.obsSource)
     }, 2000)

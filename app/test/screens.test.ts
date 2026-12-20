@@ -48,3 +48,56 @@ test('layouts save, replace by name, keep or drop the image, survive a reload', 
   assert.ok(s.remove('lunchroom'))
   assert.equal(s.layouts.length, 0)
 })
+
+import { ShowHistory } from '../src/show/history.js'
+import { validateShow } from '../src/show/show.js'
+import { SettingsBackup } from '../src/room/backup.js'
+import { writeFileSync, mkdirSync, readFileSync, readdirSync } from 'node:fs'
+
+const mkShow = (name: string, titles: string[]) => validateShow({ name, steps: titles.map((t, i) => ({ id: `s${i}`, title: t })) })
+
+test('show history: newest first, restores the exact show, collapses quick edits, shares snapshots', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'hist-'))
+  const h = new ShowHistory(dir)
+  const t0 = Date.parse('2026-12-20T10:00:00Z')
+  h.record('saved', mkShow('Gala', ['Open', 'Talk']), t0)
+  h.record('edited', mkShow('Gala', ['Open', 'Talk', 'Q&A']), t0 + 60_000)
+  h.record('edited', mkShow('Gala', ['Open', 'Talk', 'Q&A', 'Close']), t0 + 120_000)
+  h.record('started', mkShow('Gala', ['Open', 'Talk', 'Q&A', 'Close']), t0 + 3_600_000)
+  assert.deepEqual(h.list().map((e) => e.event), ['started', 'edited', 'saved'], 'two quick edits became one entry')
+  assert.equal(h.list()[1].steps, 4)
+  assert.equal(h.list()[0].hash, h.list()[1].hash, 'same content, one snapshot')
+  assert.equal(readdirSync(dir).filter((f) => f.endsWith('.json') && f !== 'index.json').length, 2)
+  assert.deepEqual(h.get(h.list()[2].id)!.steps.map((s) => s.title), ['Open', 'Talk'])
+  assert.equal(h.get('nope'), null)
+  const again = new ShowHistory(dir)
+  assert.equal(again.list().length, 3, 'survives a reload')
+})
+
+test('show history: only keeps snapshots that an entry still points at', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'hist-'))
+  const h = new ShowHistory(dir)
+  for (let i = 0; i < 305; i++) h.record('saved', mkShow('S' + i, ['a']), 1_000_000 + i * 1_000_000)
+  assert.equal(h.list().length, 300)
+  assert.equal(readdirSync(dir).filter((f) => f !== 'index.json').length, 300)
+})
+
+test('settings backup carries saved screen layouts and pictures, and restores them', () => {
+  const root = mkdtempSync(join(tmpdir(), 'bk-'))
+  const state = join(root, 'state')
+  const mk = () => new SettingsBackup({ roomPath: join(root, 'room.json'), profilesDir: join(root, 'profiles'), presentersDir: join(root, 'presenters'), stateDir: state })
+  writeFileSync(join(root, 'room.json'), '{}')
+  const sl = new ScreenLayouts(state)
+  const img = 'data:image/png;base64,iVBORw0KGgo='
+  sl.save('Lunchroom', [fingerprintOf(B)], img)
+  const file = mk().export('t')
+  assert.equal(file.screenLayouts?.layouts.length, 1)
+  assert.equal(file.screenLayouts?.images['lunchroom'], img)
+  assert.ok(mk().describe(file).summary?.some((s) => /screen layout/.test(s)))
+  const root2 = mkdtempSync(join(tmpdir(), 'bk-'))
+  const r = new SettingsBackup({ roomPath: join(root2, 'room.json'), profilesDir: join(root2, 'p'), presentersDir: join(root2, 'q'), stateDir: join(root2, 'state') }).restore(JSON.parse(JSON.stringify(file)))
+  assert.ok(r.ok && r.restored.some((s) => /screen layout/.test(s)))
+  const back = new ScreenLayouts(join(root2, 'state'))
+  assert.equal(back.layouts[0].name, 'Lunchroom')
+  assert.equal(back.image('lunchroom'), img)
+})

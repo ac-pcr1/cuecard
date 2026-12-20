@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 0.7.0
+
+- **Simple / Advanced wording:** one wording table (`copy.json`); help text, prompts and status messages are full sentences in Simple and short technical notes in Advanced. Toggling takes effect at once.
+
 - Camera page: the Advanced panel now says why it is empty (watch only, camera not connected, or no advanced settings) and hides again in Simple. Preset hint and prompts, and the Next step check details, have short Advanced wording.
 
 - Output cards ("Part of this show: not live yet (starts with the first step that needs it)") follow the Simple/Advanced wording; the toggle now changes wording at once instead of within 5 seconds.

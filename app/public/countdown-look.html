@@ -95,7 +95,7 @@ const say = (t) => { $('msg').textContent = t; setTimeout(() => { if ($('msg').t
 async function post(body) { return fetch('/api/countdown/style', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }).then((r) => r.json()).catch(() => ({ ok: false })) }
 async function save(s) {
   const r = await post({ style: s })
-  if (!r.ok) return await uiAlert('Could not save. If this page is watch-only, unlock first (button at the top).')
+  if (!r.ok) return await uiAlert('Could not save: watch only. Unlock first (button at the top).')
   fill(r.style); say('Saved'); $('pv').contentWindow.location.reload()
 }
 $('save').onclick = () => save(read())

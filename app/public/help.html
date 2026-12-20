@@ -245,7 +245,7 @@
 <section id="modes" data-t="Simple and Advanced mode">
   <h2>Simple and Advanced mode</h2>
   <p><b>Simple</b> shows only what you need to run the show. <b>Advanced</b> adds the Console, Camera, Wireless and Devices pages and the extra mixer tools. Switching only changes what you see, never any device.</p>
-  <p>Other devices on the network can watch the show but not control it, unless someone unlocks them with the PIN.</p>
+  <p>Other devices on the network can watch the show but not make changes, unless someone unlocks them with the PIN. The bar at the top of every page shows which: <b>CONTROL</b> or <b>WATCH ONLY</b>.</p>
 </section>
 
 <section id="trouble" data-t="Troubleshooting">
@@ -255,7 +255,7 @@
     <tr><td>"OBS is not connected"</td><td>Check that OBS is running and <b>Tools &rarr; WebSocket Server Settings &rarr; Enable WebSocket server</b> is ticked. Then open <b>Devices</b>, check the address (<code>ws://host:4455</code>, or <code>ws://host.docker.internal:4455</code> from Docker) and password, and press Test. See "Before you start: OBS".</td></tr>
     <tr><td>Mixer "not connected" or "no meters"</td><td>Check the mixer address on <b>Devices</b>. Make sure the mixer is on the same network.</td></tr>
     <tr><td>A button does nothing, or "Dry run…"</td><td>That device is in dry run. Turn it off only when you are ready for real changes (see the setup guide).</td></tr>
-    <tr><td>"Watch only"</td><td>This device cannot control the show. Unlock it with the PIN, or use the computer that runs the app.</td></tr>
+    <tr><td>"Watch only"</td><td>This device cannot make changes. Unlock with the PIN, or use the computer that runs the app.</td></tr>
     <tr><td>Changed an address but nothing happened</td><td>Addresses are applied after a restart: <code>docker compose up -d --force-recreate</code>.</td></tr>
     <tr><td>Page looks old after an update</td><td>Hard-reload the page (Ctrl+Shift+R). Open the About panel to check the version.</td></tr>
   </table>

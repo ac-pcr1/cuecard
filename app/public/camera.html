@@ -120,7 +120,7 @@ async function post(path, body) {
   let r
   try { r = await fetch(path, { method: 'POST', body: JSON.stringify(body || {}) }) } catch { return { ok: false, reason: "Can't reach the app: check it is running, then tap again" } }
   const j = await r.json().catch(() => ({ ok: false, reason: 'HTTP ' + r.status }))
-  if (r.status === 403) j.reason = 'Watch only: this device has no control'
+  if (r.status === 403) j.reason = 'Watch only \u2013 cannot make changes'
   return j
 }
 function say(r, okText) { const m = $('msg'); m.className = r.ok ? 'ok' : ''; m.textContent = r.ok ? (r.dryRun ? 'Dry run: not sent' : (okText || '') + (r.note ? ' (' + r.note + ')' : '')) : (r.reason || 'Refused') }
@@ -159,7 +159,7 @@ async function refresh() { render(await (await fetch('/api/camera')).json()); la
 // live picture of the camera's OBS source, about once a second
 async function liveTick() {
   if (document.hidden) return
-  const r = await fetch('/api/camera/live').then((x) => (x.status === 403 ? { error: 'Unlock to see the live picture' } : x.json())).catch(() => ({ error: 'no answer' }))
+  const r = await fetch('/api/camera/live').then((x) => (x.status === 403 ? { error: 'Watch only \u2013 unlock to view' } : x.json())).catch(() => ({ error: 'no answer' }))
   if (r.image) { $('live').src = r.image; $('liveMsg').hidden = true } else { $('liveMsg').hidden = false; $('liveMsg').textContent = r.error || 'no picture' }
 }
 liveTick(); setInterval(liveTick, 1000)

@@ -424,7 +424,7 @@ async function post(path, body) {
     return { ok: false, reason: "Can't reach the app" }
   }
   const j = await r.json().catch(() => ({}))
-  if (r.status === 403) toast(j.reason || 'Watch only')
+  if (r.status === 403) toast(j.reason || 'Watch only \u2013 cannot make changes')
   else if (j && j.ok === false) toast(j.reason || 'Refused')
   else if (j && j.error) toast(j.error)
   return j
@@ -500,7 +500,7 @@ $('cPresets').addEventListener('click', async (e) => {
 })
 async function camLiveTick() {
   if (document.hidden || $('tabCamera').hidden) return
-  const r = await fetch('/api/camera/live').then((x) => (x.status === 403 ? { error: 'Unlock to see the live picture' } : x.json())).catch(() => ({ error: 'no answer' }))
+  const r = await fetch('/api/camera/live').then((x) => (x.status === 403 ? { error: 'Watch only \u2013 unlock to view' } : x.json())).catch(() => ({ error: 'no answer' }))
   if (r.image) { $('cLive').src = r.image; $('cLiveMsg').hidden = true } else { $('cLiveMsg').hidden = false; $('cLiveMsg').textContent = r.error || 'no picture' }
 }
 setInterval(camLiveTick, 1000)
@@ -1037,7 +1037,7 @@ $('tplLoad').onclick = async () => {
     </table>
     ${sec('Show')}<table style="width:100%;font-size:14px">
       ${row('Loaded', E(r.show.name))}${row('Step', r.show.started ? (r.show.index + 1) + ' of ' + r.show.steps.length + ' · ' + E(r.show.steps[r.show.index]?.title) : 'not started')}
-      ${row('Rehearsal', r.show.rehearsal ? 'on' : 'off')}${row('Mode', E(r.mode))}${row('This device', control ? 'full control' : 'watch only')}
+      ${row('Rehearsal', r.show.rehearsal ? 'on' : 'off')}${row('Mode', E(r.mode))}${row('This device', control ? 'control' : 'watch only')}
     </table>
     ${sec('This computer')}<table style="width:100%;font-size:14px">
       ${row('Running for', E(up(about.uptimeSec + Math.round((Date.now() - about.fetched) / 1000))))}${row('Runs in', about.docker ? 'Docker' : 'plain Node')}

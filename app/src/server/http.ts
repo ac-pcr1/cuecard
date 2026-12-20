@@ -182,7 +182,7 @@ export function startHttp(app: App, room: Room, access: Access, port: number, ho
       if (req.method === 'GET' && path === '/api/console') return json(res, 200, { ...consoleState(app.dlz), control: access.canControl(req) })
       if (req.method === 'GET' && path === '/api/devices') return json(res, 200, { devices: room.devices.list(), dante: room.config.dante, control: access.canControl(req) })
       if (req.method === 'GET' && path.startsWith('/api/camera/')) {
-        if (!access.canControl(req)) return json(res, 403, { ok: false, reason: 'camera settings need control' })
+        if (!access.canControl(req)) return json(res, 403, { ok: false, reason: 'Watch only \u2013 cannot make changes' })
         let gm: RegExpExecArray | null
         if (path === '/api/camera/live') return json(res, 200, await room.cameraLive())
         if (path === '/api/camera/groups') return json(res, 200, { groups: room.camera.groups() })
@@ -261,7 +261,7 @@ export function startHttp(app: App, room: Room, access: Access, port: number, ho
         access.lock(req)
         return json(res, 200, { ok: true }, { 'set-cookie': 'dlz_ctl=; Max-Age=0; Path=/' })
       }
-      if (!access.canControl(req)) return json(res, 403, { ok: false, reason: 'watch only: this device has no control' })
+      if (!access.canControl(req)) return json(res, 403, { ok: false, reason: 'Watch only \u2013 cannot make changes' })
 
       if (path === '/api/devices/test') {
         const b = await body(req)

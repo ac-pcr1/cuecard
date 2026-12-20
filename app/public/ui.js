@@ -148,7 +148,7 @@
   }
 })()
 
-// Mode bar on every page: green CONTROL when this device can change the room, amber WATCH ONLY when it cannot.
+// Mode bar on every page: green CONTROL, or amber WATCH ONLY when this device cannot make changes.
 ;(() => {
   const css = document.createElement('style')
   css.textContent = `
@@ -171,8 +171,7 @@
     last = key
     bar.className = w.control ? 'ctl' : 'watch'
     const t = document.createElement('span')
-    t.textContent = w.control ? '\u25CF CONTROL \u2013 this device can change the room' : 'WATCH ONLY \u2013 this device cannot change anything'
-    t.title = w.control ? '' : 'This device can look but not change anything, so buttons here will not work.'
+    t.textContent = w.control ? '\u25CF CONTROL' : 'WATCH ONLY \u2013 cannot make changes'
     bar.replaceChildren(t)
     if (w.control && w.viaPin) {
       const l = document.createElement('button'); l.textContent = 'Lock'; l.title = 'Give up control on this device (it goes back to watch only)'

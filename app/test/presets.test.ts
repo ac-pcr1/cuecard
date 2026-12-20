@@ -51,3 +51,10 @@ test('countdown style is cleaned: bad colours, sizes and logos fall back', () =>
   assert.equal(s.logo, '')
   assert.equal(s.showName, false)
 })
+
+test('countdown palette: cleaned, capped, and kept on reset', () => {
+  const s = cleanStyle({ palette: ['#ABCDEF', 'bad', '#abcdef', '#112233'] })
+  assert.deepEqual(s.palette, ['#abcdef', '#112233'])
+  assert.equal(cleanStyle({ palette: Array.from({ length: 30 }, (_, i) => '#' + String(i).padStart(2, '0') + '0000') }).palette.length, 16)
+  assert.deepEqual(cleanStyle({}, s).palette, s.palette)
+})

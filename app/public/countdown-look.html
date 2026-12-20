@@ -14,7 +14,8 @@
   main { display:grid; grid-template-columns:minmax(300px,380px) minmax(0,1fr); gap:14px; padding:0 10px 14px; align-items:start; }
   form { min-width:0; background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:12px; display:grid; gap:10px; }
   label { display:grid; grid-template-columns:110px minmax(0,1fr); gap:8px; align-items:center; min-width:0; } label > input, label > select { min-width:0; width:100%; max-width:100%; } label.chk { grid-template-columns:auto minmax(0,1fr); } label.chk > input { width:22px; }
-  input[type=color] { padding:2px; height:40px; width:100%; } input[type=range] { padding:0; width:100%; }
+  input[type=color] { padding:2px; height:40px; width:100%; }
+  .cw { display:flex; flex-wrap:wrap; gap:6px; align-items:center; min-width:0; } .cw input[type=color] { width:40px; height:32px; flex:none; } .sw { width:28px; height:28px; min-height:0; padding:0; border-radius:50%; border:2px solid var(--line); position:relative; flex:none; } .sw.on { outline:2px solid var(--text); outline-offset:1px; } .editing .sw { border-style:dashed; } .sw .x { position:absolute; top:-7px; right:-7px; width:16px; height:16px; line-height:14px; border-radius:50%; background:#c0392b; color:#fff; font-size:12px; text-align:center; display:none; } .editing .sw .x { display:block; } .sw.add { background:var(--panel2); color:var(--text); font-size:18px; line-height:22px; display:none; } .editing .sw.add { display:inline-block; } input[type=range] { padding:0; width:100%; }
   .row { display:flex; gap:8px; flex-wrap:wrap; }
   #pv { width:100%; aspect-ratio:16/9; border:1px solid var(--line); border-radius:8px; background:#000; }
   input[type=file] { font-size:13px; padding:6px; } input[type=file]::file-selector-button { margin-right:8px; }
@@ -29,11 +30,12 @@
   <a class="pill" href="/?operator=1">&#9664; Operator page</a><h1>Countdown look</h1></header>
 <main>
 <form id="f" onsubmit="return false">
-  <h2>Colours</h2>
-  <label>Background <input type="color" name="bg"></label>
-  <label>Text <input type="color" name="text"></label>
-  <label>Timer colour <input type="color" name="accent"></label>
-  <label>Small text <input type="color" name="muted"></label>
+  <h2>Colours <button type="button" class="pill" id="favEdit" style="text-transform:none;letter-spacing:0">Edit favourites</button></h2>
+  <div class="muted" id="favHint">Tap a favourite to use it. The small box is for a one-off colour.</div>
+  <label>Background <div class="cw" data-for="bg"><input type="color" name="bg" title="One-off colour"></div></label>
+  <label>Text <div class="cw" data-for="text"><input type="color" name="text" title="One-off colour"></div></label>
+  <label>Timer colour <div class="cw" data-for="accent"><input type="color" name="accent" title="One-off colour"></div></label>
+  <label>Small text <div class="cw" data-for="muted"><input type="color" name="muted" title="One-off colour"></div></label>
   <h2>Sizes <span class="muted">(pixels on a 1920 &times; 1080 picture; it scales with the OBS canvas)</span></h2>
   <div class="sz"><span>Title</span><input type="range" name="titleScale" min="50" max="200" data-base="115.2"><span class="pxw"><input type="number" class="px" data-for="titleScale" min="58" max="230" step="1" aria-label="Title size in pixels"> px</span></div>
   <div class="sz"><span>Timer</span><input type="range" name="timerScale" min="50" max="200" data-base="326.4"><span class="pxw"><input type="number" class="px" data-for="timerScale" min="163" max="653" step="1" aria-label="Timer size in pixels"> px</span></div>
@@ -57,7 +59,27 @@ let st = null
 const fields = () => [...f.querySelectorAll('[name]')]
 const px = (el) => Math.round(Number(el.dataset.base) * Number(el.value) / (el.name === 'logoSize' ? 1 : 100))
 function syncPx() { for (const n of f.querySelectorAll('input.px')) { const r = f.querySelector('[name="' + n.dataset.for + '"]'); if (document.activeElement !== n) n.value = px(r) } }
-function fill(s) { st = s; for (const el of fields()) { const v = s[el.name]; if (el.type === 'checkbox') el.checked = !!v; else el.value = v } syncPx() }
+const FAVC = ['bg', 'text', 'accent', 'muted']
+let editFav = false
+const picker = document.createElement('input'); picker.type = 'color'; picker.style.cssText = 'position:fixed;left:-99px;opacity:0'; document.body.appendChild(picker)
+function pickColour(start) { return new Promise((res) => { picker.value = start || '#ffffff'; picker.oninput = null; picker.onchange = () => res(picker.value); picker.click() }) }
+async function savePalette() { const r = await post({ style: { palette: st.palette } }); if (r.ok) st.palette = r.style.palette; drawFav() }
+function drawFav() {
+  f.classList.toggle('editing', editFav)
+  $('favEdit').textContent = editFav ? 'Done' : 'Edit favourites'
+  $('favHint').textContent = editFav ? 'Tap a swatch to change it, x to remove it, + to add a favourite.' : 'Tap a favourite to use it. The small box is for a one-off colour.'
+  for (const n of FAVC) {
+    const box = f.querySelector('.cw[data-for="' + n + '"]'), inp = box.querySelector('input'); box.querySelectorAll('.sw').forEach((b) => b.remove())
+    const mk = (i, c) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'sw' + (c === inp.value && !editFav ? ' on' : ''); b.style.background = c; b.title = c
+      b.onclick = async () => { if (!editFav) { inp.value = c; drawFav(); return } const v = await pickColour(c); if (v) { st.palette[i] = v; await savePalette() } }
+      const x = document.createElement('span'); x.className = 'x'; x.textContent = '\u00d7'; x.onclick = (e) => { e.stopPropagation(); st.palette.splice(i, 1); savePalette() }; b.appendChild(x); box.appendChild(b) }
+    ;(st.palette || []).forEach((c, i) => mk(i, c))
+    if ((st.palette || []).length < 16) { const a = document.createElement('button'); a.type = 'button'; a.className = 'sw add'; a.textContent = '+'; a.title = 'Add a favourite'; a.onclick = async () => { const v = await pickColour(inp.value); if (v && !st.palette.includes(v)) { st.palette.push(v); await savePalette() } }; box.appendChild(a) }
+  }
+}
+$('favEdit').onclick = () => { editFav = !editFav; drawFav() }
+f.addEventListener('input', (e) => { if (e.target.matches('input[type=color][name]')) drawFav() })
+function fill(s) { st = s; if (!st.palette) st.palette = []; for (const el of fields()) { const v = s[el.name]; if (el.type === 'checkbox') el.checked = !!v; else el.value = v } syncPx(); drawFav() }
 f.addEventListener('input', (e) => {
   const t = e.target
   if (t.matches('input[type=range]')) syncPx()

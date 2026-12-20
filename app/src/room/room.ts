@@ -234,6 +234,16 @@ export class Room {
     return this.presetBook.saveSnapshot(n, img) ? { ok: true } : { ok: false, reason: `no picture from OBS source "${this.config.camera.obsSource}"${this.obs.lastScreenshotError ? ': ' + this.obs.lastScreenshotError : ''}` }
   }
 
+  /** Scenes the show uses: the standard five, the safe scene, and every scene a step names. */
+  private neededScenes() {
+    const set = new Set<string>(['Holding', 'Presenter', 'Slides', 'Wide', this.config.safe.obsScene || 'Safe'])
+    for (const s of this.show.show.steps) if (s.scene) set.add(s.scene)
+    return [...set]
+  }
+  obsSetupCheck() { return this.obs.setupCheck(this.neededScenes(), this.config.camera.obsSource || 'Camera', 'Countdown') }
+  obsSetupFix(baseUrl: string) { return this.obs.setupFix(this.neededScenes(), 'Countdown', baseUrl.replace(/\/$/, '') + '/countdown', 'Holding') }
+  setStream(server: string, key: string) { return this.obs.setStreamCustom(server, key) }
+
   /** Program (what's on now) and the next step's scene, as small screenshots. */
   async previews() {
     const next = this.show.show.steps[this.show.index + 1]

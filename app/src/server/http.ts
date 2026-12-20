@@ -49,6 +49,7 @@
  *   POST /api/show/template/:name   replace the current show with a template
  *   POST /api/show/saveas {name, show}  save a copy under its own name (never a template's); /api/show/saved/:slug loads one
  *   GET  /api/show/export, /api/show/export/all   download the current show / every saved show as a JSON file to archive
+ *   GET  /api/obs/setup   POST /api/obs/setup/fix   what OBS is missing for the show / create it (scenes, countdown source)   POST /api/obs/stream {server,key}
  *   GET  /api/backup/export     settings file (room settings, presenters, profiles, countdown look, camera presets; no passwords)
  *   POST /api/backup/check|restore   describe / restore such a file (restart needed for room settings)
  *   POST /api/show/import       an exported file (one show or a bundle): saved under My shows, templates untouched
@@ -205,6 +206,9 @@ export function startHttp(app: App, room: Room, access: Access, port: number, ho
         if (!backup) return json(res, 404, { ok: false, reason: 'backup is not available' })
         res.writeHead(200, { 'content-type': 'application/json; charset=utf-8', 'content-disposition': `attachment; filename="cue-card-settings-${new Date().toISOString().slice(0, 10)}.json"`, 'cache-control': 'no-store' })
         return res.end(JSON.stringify(backup.export(room.version), null, 2))
+      }
+      if (req.method === 'GET' && path === '/api/obs/setup') {
+        try { return json(res, 200, { ok: true, ...(await room.obsSetupCheck()) }) } catch (e) { return json(res, 200, { ok: false, reason: (e as Error).message }) }
       }
       if (req.method === 'GET' && path === '/api/about') {
         const lan = Object.values(networkInterfaces()).flat().filter((i) => i && i.family === 'IPv4' && !i.internal).map((i) => i!.address)
@@ -378,6 +382,15 @@ export function startHttp(app: App, room: Room, access: Access, port: number, ho
         }
         if (app.dlz.status !== 'ready') return json(res, 200, { ok: false, reason: 'mixer not connected' })
         return json(res, 200, { ...room.presenters.load(name, ch, (k, v) => app.manualSet(k, v)), dryRun: app.dlz.dryRun })
+      }
+      if (req.method === 'POST' && path === '/api/obs/setup/fix') {
+        try { const host = String(req.headers.host || 'localhost:8080'); return json(res, 200, await room.obsSetupFix('http://' + host)) } catch (e) { return json(res, 200, { ok: false, created: [], failed: [(e as Error).message] }) }
+      }
+      if (req.method === 'POST' && path === '/api/obs/stream') {
+        const b = (await body(req, 10_000)) as { server?: unknown; key?: unknown }
+        const server = typeof b.server === 'string' ? b.server.trim() : '', key = typeof b.key === 'string' ? b.key : ''
+        if (!/^(rtmps?|srt):\/\/[^\s]{3,300}$/i.test(server)) return json(res, 200, { ok: false, reason: 'the server must start with rtmp://, rtmps:// or srt://' })
+        return json(res, 200, await room.setStream(server, key))
       }
       if (path === '/api/safe' || path === '/api/panic') return json(res, 200, { ok: true, fired: await room.show.safe() })
       if (path === '/api/outputs/stop-all') { const r = await room.stopAllOutputs(); pushRoom(); return json(res, 200, r) }

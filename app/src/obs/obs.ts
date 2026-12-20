@@ -167,6 +167,48 @@ export class Obs extends EventEmitter<{ status: [ObsStatus]; changed: [] }> {
     }
   }
 
+  /** What the show needs in OBS, and whether it is there. Read-only. */
+  async setupCheck(needScenes: string[], cameraSource: string, countdownName: string): Promise<{ scenes: Array<{ name: string; ok: boolean }>; camera: { name: string; ok: boolean }; countdown: { name: string; ok: boolean } }> {
+    if (this.status !== 'connected') throw new Error('OBS not connected')
+    await this.refreshScenes()
+    const inputs = ((await this.ws.call('GetInputList')).inputs as Array<{ inputName: string }>).map((i) => i.inputName)
+    return {
+      scenes: needScenes.map((name) => ({ name, ok: this.scenes.includes(name) })),
+      camera: { name: cameraSource, ok: inputs.includes(cameraSource) },
+      countdown: { name: countdownName, ok: inputs.includes(countdownName) },
+    }
+  }
+
+  /** Create what is missing: scenes, and a browser source for the viewer countdown (added to the first scene given). Never changes or deletes anything that exists. */
+  async setupFix(needScenes: string[], countdownName: string, countdownUrl: string, countdownScene: string): Promise<{ ok: boolean; created: string[]; failed: string[] }> {
+    const c = await this.setupCheck(needScenes, '', countdownName)
+    const created: string[] = [], failed: string[] = []
+    const call = this.ws as unknown as { call(r: string, d: object): Promise<unknown> }
+    for (const s of c.scenes.filter((x) => !x.ok)) {
+      try { await call.call('CreateScene', { sceneName: s.name }); created.push(`scene ${s.name}`) } catch (e) { failed.push(`scene ${s.name}: ${(e as Error).message}`) }
+    }
+    if (!c.countdown.ok) {
+      try {
+        await call.call('CreateInput', { sceneName: countdownScene, inputName: countdownName, inputKind: 'browser_source', inputSettings: { url: countdownUrl, width: 1920, height: 1080 }, sceneItemEnabled: true })
+        created.push(`browser source ${countdownName} (in ${countdownScene})`)
+      } catch (e) { failed.push(`browser source ${countdownName}: ${(e as Error).message}`) }
+    }
+    await this.refreshScenes()
+    if (created.length) this.log(`obs: setup created ${created.join(', ')}`)
+    return { ok: !failed.length, created, failed }
+  }
+
+  /** Point OBS's stream at a custom server and key. The key goes straight to OBS and is not kept here. */
+  async setStreamCustom(server: string, key: string): Promise<{ ok: boolean; reason?: string }> {
+    if (this.status !== 'connected') return { ok: false, reason: 'OBS not connected' }
+    if (this.active.stream) return { ok: false, reason: 'the stream is live: stop it first' }
+    try {
+      await (this.ws as unknown as { call(r: string, d: object): Promise<unknown> }).call('SetStreamServiceSettings', { streamServiceType: 'rtmp_custom', streamServiceSettings: { server, key, use_auth: false } })
+      this.log('obs: stream destination changed')
+      return { ok: true }
+    } catch (e) { return { ok: false, reason: (e as Error).message } }
+  }
+
   async setScene(sceneName: string): Promise<{ ok: boolean; reason?: string }> {
     if (this.status !== 'connected') return { ok: false, reason: 'OBS not connected' }
     if (!this.scenes.includes(sceneName)) return { ok: false, reason: `no OBS scene "${sceneName}"` }

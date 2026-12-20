@@ -59,6 +59,12 @@
     <tr><td>A stream service and key</td><td>Stream output</td><td>OBS <b>Settings &rarr; Stream</b>: pick the service and paste the key. The app only presses Start and Stop.</td></tr>
     <tr><td>VLC, NDI Studio Monitor (optional)</td><td>Checking that outputs really arrive</td><td><a href="https://www.videolan.org/vlc/" target="_blank" rel="noopener">VLC</a> plays the stream; NDI Studio Monitor (part of <a href="https://ndi.video/tools/" target="_blank" rel="noopener">NDI Tools</a>) shows the NDI output.</td></tr>
   </table>
+  <h3>Automatic setup helpers</h3>
+  <ul>
+    <li><b>Install the programs:</b> on Windows, <code>scripts\install-prereqs.ps1</code> installs OBS, Docker Desktop, NDI Tools and VLC with winget and opens the DistroAV download page. With <code>-EnableWebSocket</code> (OBS closed) it also switches on OBS's WebSocket server and prints the password.</li>
+    <li><b>Set up inside OBS:</b> <b>Devices &rarr; OBS setup</b> shows which scenes and sources are missing and <b>Create missing</b> adds the scenes and the viewer countdown source. It never changes or deletes what you already have. You still add the camera source yourself.</li>
+    <li><b>Stream destination:</b> the same section can send a server and key to OBS (kept in OBS, not here).</li>
+  </ul>
   <h3>How NDI and SRT are watched</h3>
   <p>If OBS has an output whose name or type contains <b>NDI</b> or <b>SRT</b>, the app finds it on its own. The card then shows LIVE or OFF and has Start and Stop. If OBS has no such output, the card shows MANUAL: check it in OBS. To pick an output by its exact OBS name instead, set <code>obsOutput</code> on that output in the room settings. The About panel and the app log show which OBS output was found.</p>
   <h3>Trying the Stream output without an account</h3>

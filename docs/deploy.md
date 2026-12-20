@@ -45,3 +45,13 @@ git push origin v0.6.1
 ```
 
 The **Release** workflow checks the tag matches `package.json`, runs the tests, builds the image, pushes it to `ghcr.io/<owner>/dlz-room-control` (as the version and as `latest`), and creates a GitHub release with the changelog section as notes.
+
+## Setting up a new Windows machine
+
+`scripts\install-prereqs.ps1` installs OBS, Docker Desktop, NDI Tools and VLC with winget (skipping anything already there), and points you to the DistroAV installer. Add `-EnableWebSocket` (with OBS closed) to switch on OBS's WebSocket server on port 4455 with a generated password, which it prints once. It was not run on a real machine yet, so check each program opens afterwards.
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\install-prereqs.ps1 -EnableWebSocket
+```
+
+Then open Cue Card, **Devices**, **OBS setup**, and press **Create missing** to add the scenes and the countdown source inside OBS.

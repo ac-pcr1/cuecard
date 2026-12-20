@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Update check:** Devices > Backup > Updates can look for a newer GitHub release once a day (off by default; "Check now" always works). The About panel shows when one is available and how to update. It never installs anything and sends nothing about the room.
+
 ## 0.7.0
 
 - **Windows program:** releases now include `cuecard-<version>-windows.zip`: unzip, double-click `start.bat`, no Docker needed. See docs/deploy.md.

@@ -24,6 +24,7 @@
  *   POST /api/camera/group/:id {values} | /api/camera/goto {pan,tilt,zoom}
  *   GET  /api/wireless          receivers and channels (battery, RF, level, mute)
  *   POST /api/wireless/:rx/:ch/mute/(on|off)
+ *   GET  /api/update   POST /api/update/check | /api/update/enabled {"on":true}   newer-release check (off until turned on)
  *   GET  /api/mode, POST /api/mode/(simple|advanced)   Simple hides the advanced pages (/console)
  *   GET  /api/devices           everything the room talks to, with state and address
  *   POST /api/devices/test      {host, port}  one-off TCP connect
@@ -60,6 +61,7 @@
  *   POST /api/safe             drop to the safe state in room.json
  *   POST /api/output/:id/start|stop   POST /api/outputs/stop-all   stop everything OBS is sending (the end-of-show cleanup)
  */
+import { isSea } from 'node:sea'
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http'
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
@@ -201,6 +203,7 @@ export function startHttp(app: App, room: Room, access: Access, port: number, ho
       }
       if (req.method === 'GET' && path === '/api/camera') return json(res, 200, { ...room.state().camera, control: access.canControl(req) })
       if (req.method === 'GET' && path === '/api/wireless') return json(res, 200, { ...room.state().wireless, control: access.canControl(req) })
+      if (req.method === 'GET' && path === '/api/update') return json(res, 200, room.update.state())
       if (req.method === 'GET' && path === '/api/mode') return json(res, 200, { mode: room.mode.get() })
       if (req.method === 'GET' && (path === '/api/show/export' || path === '/api/show/export/all')) {
         const all = path.endsWith('/all'), data = all ? room.show.exportAll() : room.show.exportCurrent()
@@ -241,7 +244,7 @@ export function startHttp(app: App, room: Room, access: Access, port: number, ho
         return json(res, 200, {
           name: brandName(publicDir), version: room.version, node: process.version, platform: `${platform()} ${release()}`, host: hostname(),
           uptimeSec: Math.round(process.uptime()), startedAt: Date.now() - Math.round(process.uptime() * 1000), port, addresses: lan,
-          docker: process.env.ROOM_CONFIG === '/config/room.json', config: process.env.ROOM_CONFIG || '', build: process.env.BUILD_COMMIT || '',
+          docker: process.env.ROOM_CONFIG === '/config/room.json', packaged: isSea(), config: process.env.ROOM_CONFIG || '', build: process.env.BUILD_COMMIT || '',
         })
       }
       if (req.method === 'GET' && path === '/api/whoami') return json(res, 200, { control: access.canControl(req), pinAvailable: access.pinAvailable(), via: access.via(req) })
@@ -332,6 +335,8 @@ export function startHttp(app: App, room: Room, access: Access, port: number, ho
 
       let m: RegExpExecArray | null
       if ((m = /^\/api\/wireless\/([a-z0-9_-]{1,20})\/(\d{1,3})\/mute\/(on|off)$/i.exec(path))) { const r = room.wireless.mute(m[1], Number(m[2]), m[3] === 'on'); pushRoom(); return json(res, 200, r) }
+      if (path === '/api/update/check') return json(res, 200, { ok: true, ...(await room.update.check()) })
+      if (path === '/api/update/enabled') { room.update.setEnabled((await body(req)).on === true); return json(res, 200, { ok: true, ...room.update.state() }) }
       if ((m = /^\/api\/mode\/(simple|advanced)$/.exec(path))) { room.mode.set(m[1] as 'simple' | 'advanced'); pushRoom(); return json(res, 200, { ok: true, mode: room.mode.get() }) }
       if ((m = /^\/api\/auto\/(on|off)$/.exec(path))) return json(res, 200, app.setAuto(m[1] === 'on'))
       if ((m = /^\/api\/profile\/([a-z0-9_-]{1,40})$/i.exec(path))) return json(res, 200, await app.loadProfile(m[1]))

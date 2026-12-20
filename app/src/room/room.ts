@@ -15,6 +15,7 @@ import { MicCheck } from '../engine/miccheck.js'
 import { LoudnessMeter } from '../engine/loudness.js'
 import { DeviceRegistry } from './devices.js'
 import { ModeStore } from './mode.js'
+import { UpdateCheck } from '../update.js'
 import { CameraControl, createDriver } from '../camera/camera.js'
 import { PresetBook } from '../camera/presets.js'
 import { WirelessControl, createWirelessDrivers } from '../wireless/wireless.js'
@@ -31,6 +32,7 @@ export class Room {
   readonly micCheck = new MicCheck()
   readonly devices = new DeviceRegistry()
   readonly mode: ModeStore
+  readonly update: UpdateCheck
   readonly camera: CameraControl
   readonly presetBook: PresetBook
   readonly wireless: WirelessControl
@@ -58,6 +60,7 @@ export class Room {
     this.presetBook = new PresetBook(join(showsDir, '..', 'state', 'camera-presets'))
     this.wireless = new WirelessControl(createWirelessDrivers(config.wireless, log), { dryRun: config.wireless.dryRun, log })
     this.mode = new ModeStore(join(showsDir, '..', 'state', 'mode.json'))
+    this.update = new UpdateCheck(join(showsDir, '..', 'state', 'update.json'), undefined, undefined, log)
     this.devices.register({
       id: 'mixer', kind: 'mixer', label: 'Mixer (Mackie DLZ Creator)', editable: true,
       address: () => (config.dlz.host ? `${config.dlz.host}:${config.dlz.port}` : ''),

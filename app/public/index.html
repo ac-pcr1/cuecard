@@ -1051,7 +1051,7 @@ $('tplLoad').onclick = async () => {
     </table>
     ${sec('This computer')}<table style="width:100%;font-size:14px">
       ${row('Running for', E(up(about.uptimeSec + Math.round((Date.now() - about.fetched) / 1000))))}${row('Runs in', about.docker ? 'Docker' : 'plain Node')}
-      ${row('Node', E(about.node))}${row('System', E(about.platform))}${row('Address', urls.length ? urls.map((u) => `<a href="${E(u)}" style="color:var(--accent)">${E(u)}</a>`).join('<br>') : 'no network address found')}
+      ${row('Updates', about.update ? (about.update.newer ? '<b style="color:var(--warn,#f0b429)">' + E(about.update.latest) + ' available</b>' + (about.update.url ? ' · <a href="' + E(about.update.url) + '" style="color:var(--accent)" target="_blank" rel="noopener">release page</a>' : '') : about.update.latest ? 'up to date' : about.update.enabled ? 'not checked yet' : 'check is off (Devices, Backup)') : '')}${row('Node', E(about.node))}${row('System', E(about.platform))}${row('Address', urls.length ? urls.map((u) => `<a href="${E(u)}" style="color:var(--accent)">${E(u)}</a>`).join('<br>') : 'no network address found')}
     </table>
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:16px"><a href="/help" style="padding:10px 14px;border:1px solid var(--line);border-radius:8px;color:inherit;text-decoration:none;display:inline-flex;align-items:center;background:var(--panel2)">Help and manual</a><a href="/devices" style="padding:10px 14px;border:1px solid var(--line);border-radius:8px;color:inherit;text-decoration:none;display:inline-flex;align-items:center;background:var(--panel2)">Devices</a><button id="aboutCopy" type="button" style="padding:10px 14px;background:var(--panel2);color:inherit;border:1px solid var(--line);border-radius:8px">Copy details</button></div>`
   }
@@ -1060,7 +1060,7 @@ $('tplLoad').onclick = async () => {
   $('aboutBtn').onclick = async () => {
     if (panel) return
     about = null; panel = uiPanel('About and status', html(), { onClose: () => { panel = null; clearInterval(timer) } })
-    const load = async () => { try { about = await fetch('/api/about').then((x) => x.json()); about.fetched = Date.now(); draw() } catch {} }
+    const load = async () => { try { about = await fetch('/api/about').then((x) => x.json()); about.update = await fetch('/api/update').then((x) => x.json()).catch(() => null); about.fetched = Date.now(); draw() } catch {} }
     await load(); timer = setInterval(draw, 1000)
   }
 }

@@ -168,6 +168,12 @@
       <div id="hiList" class="list"><span class="muted">Loading&hellip;</span></div>
       <div class="foot"><button id="hiMore" type="button" hidden>Show older</button></div>
     </div>
+    <div class="card">
+      <div class="chead"><h2>Updates</h2><span id="upRes" class="res"></span></div>
+      <div class="sub">Looks for a newer release on GitHub once a day. Off by default. Sends nothing about your room and never installs anything.</div>
+      <div id="upInfo" class="list"><span class="muted">Loading&hellip;</span></div>
+      <div class="foot"><label style="display:inline-flex;align-items:center;gap:6px"><input type="checkbox" id="upOn" class="ctl" style="width:auto"> Check daily</label><button id="upNow" type="button" class="ctl">Check now</button></div>
+    </div>
   </section>
 </main>
 <script src="/ui.js"></script>
@@ -415,6 +421,25 @@ $('zfCap').onclick = (e) => {
   $('zfSave').click()
 }
 zfLoad(); setInterval(zfLoad, 8000)
+// ---- updates ----
+let upAbout = null
+const upHow = () => upAbout?.docker ? 'In the cuecard folder run: git pull, then docker compose up -d --build.' : upAbout?.packaged ? 'Download the new Windows zip and unzip it over this folder. Keep room.json, shows, presenters and state.' : 'Get the new version and restart.'
+async function upLoad() {
+  try {
+    upAbout = upAbout || await (await fetch('/api/about')).json()
+    const u = await (await fetch('/api/update')).json()
+    $('upOn').checked = u.enabled
+    const when = u.checkedAt ? ' (checked ' + new Date(u.checkedAt).toLocaleString() + ')' : ''
+    $('upInfo').innerHTML = u.newer
+      ? '<div><b style="color:var(--warn)">Version ' + esc(u.latest) + ' is available</b> (you have ' + esc(u.current) + '). ' + (u.url ? '<a href="' + esc(u.url) + '" target="_blank" rel="noopener">Release page</a>' : '') + '</div><div class="muted">' + esc(upHow()) + '</div>'
+      : u.error ? '<div class="muted">' + esc(u.error) + when + '</div>'
+      : u.latest ? '<div>Up to date: ' + esc(u.current) + when + '</div>'
+      : '<div class="muted">Not checked yet. Running ' + esc(u.current) + '.</div>'
+  } catch { $('upInfo').textContent = 'Could not read the update status.' }
+}
+$('upOn').onchange = async () => { const r = await post('/api/update/enabled', { on: $('upOn').checked }); if (!r.ok) { $('upOn').checked = !$('upOn').checked; $('upRes').textContent = r.reason || '' } setTimeout(upLoad, 1500) }
+$('upNow').onclick = async () => { $('upRes').textContent = 'Checking\u2026'; await post('/api/update/check'); $('upRes').textContent = ''; upLoad() }
+upLoad()
 $('bkUp').onclick = () => $('bkFile').click()
 $('bkFile').onchange = async () => {
   const f = $('bkFile').files[0]; $('bkFile').value = ''

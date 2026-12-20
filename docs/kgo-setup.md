@@ -103,3 +103,13 @@ docker compose up -d --force-recreate
 ```
 
 Back to dry run: set `CAMERA_DRY_RUN=1` (or delete the line) and run the same command. The camera page shows a yellow "DRY RUN" tag while it is on. Set the camera's address on the Devices page (HTTP port 80 on the Bolin) and Save first.
+
+## Trying the Stream output without an account
+
+Run a throwaway streaming server on the same computer (Docker), point OBS at it, and watch the result in VLC. Nothing leaves the machine.
+
+```bash
+docker run --rm -it -p 1935:1935 -p 8554:8554 bluenviron/mediamtx
+```
+
+In OBS: **Settings, Stream**, Service **Custom**, Server `rtmp://localhost:1935/live`, Stream key `test`. Then press **Start** on the Stream card (it should go STARTING, then LIVE). To watch it, open VLC, **Media, Open Network Stream**, and enter `rtmp://localhost:1935/live/test` (or `rtsp://localhost:8554/live/test`). Press Ctrl+C in the Docker window to stop the server.

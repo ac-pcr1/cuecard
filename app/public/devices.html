@@ -71,24 +71,24 @@
   <section class="dev tabp" data-p="zoom" hidden style="display:block">
     <div id="zf">
       <div class="name" style="font-size:15px">Zoom / Teams in the presentation</div>
-      <div class="muted" style="margin:2px 0 8px">Zoom participants are part of the show. This is how the pictures and sound should flow so nobody sees or hears themselves.</div>
+      <div class="muted" style="margin:2px 0 8px">Zoom/Teams participants are part of the show. This is how the pictures and sound should flow so nobody sees or hears themselves.</div>
       <div id="zfMap">
-        <div class="zr"><div class="zb">OBS <b>Program</b><small>the whole show, Zoom participants visible</small></div><span class="za">&rarr;</span><div class="zb">Stream, NDI, SRT, room screens</div></div>
-        <div class="zr"><div class="zb">OBS <b>Virtual Camera</b><small id="zfSc">scene: not set</small></div><span class="za">&rarr;</span><div class="zb">Zoom / Teams<small>must not contain the Zoom window</small></div><span id="zfBadge" class="zbadge">not checked</span></div>
-        <div class="zr"><div class="zb">Mixer: room mics, music (<b>not</b> Zoom)</div><span class="za">&rarr;</span><div class="zb">Zoom return<small>a mix-minus, set on the mixer (not checked here)</small></div></div>
-        <div class="zr"><div class="zb">Zoom participants&rsquo; voices</div><span class="za">&rarr;</span><div class="zb">Room speakers and the stream, via the mixer</div></div>
+        <div class="zr"><div class="zb">OBS <b>Program</b><small>the whole show, Zoom/Teams participants visible</small></div><span class="za">&rarr;</span><div class="zb">Stream, NDI, SRT, room screens</div></div>
+        <div class="zr"><div class="zb">OBS <b>Virtual Camera</b><small id="zfSc">scene: not set</small></div><span class="za">&rarr;</span><div class="zb">Zoom / Teams<small>must not contain the Zoom/Teams window</small></div><span id="zfBadge" class="zbadge">not checked</span></div>
+        <div class="zr"><div class="zb">Mixer: room mics, music (<b>not</b> Zoom/Teams)</div><span class="za">&rarr;</span><div class="zb">Zoom/Teams return<small>a mix-minus, set on the mixer (not checked here)</small></div></div>
+        <div class="zr"><div class="zb">Zoom/Teams participants&rsquo; voices</div><span class="za">&rarr;</span><div class="zb">Room speakers and the stream, via the mixer</div></div>
       </div>
       <div class="edit" style="margin-top:10px"><label class="muted">Scene that Zoom / Teams sees <select id="zfScene"></select></label><button id="zfSave" type="button" class="ctl">Save</button><span id="zfRes" class="res"></span></div>
-      <div class="muted" style="font-size:12px;margin-top:4px">In OBS, make the Virtual Camera send this scene (Start Virtual Camera &rarr; Output Type). Scenes that contain the Zoom window are marked and can&rsquo;t be chosen.</div>
+      <div class="muted" style="font-size:12px;margin-top:4px">In OBS, make the Virtual Camera send this scene (Start Virtual Camera &rarr; Output Type). Scenes that contain the Zoom/Teams window are marked and can&rsquo;t be chosen.</div>
       <div id="zfSrc" class="muted" style="margin-top:6px"></div>
       <div id="zfCap" class="edit" hidden></div>
-      <details style="margin-top:4px"><summary class="muted" style="cursor:pointer;font-size:12px">Zoom window source name</summary>
+      <details style="margin-top:4px"><summary class="muted" style="cursor:pointer;font-size:12px">Zoom/Teams window source name</summary>
         <div class="edit"><input id="zfSrcIn" placeholder="auto" style="min-width:200px"><span class="muted" style="font-size:12px">Leave empty to find it automatically (a source named &ldquo;Zoom window&rdquo; or containing Zoom or Teams).</span></div>
       </details>
       <details style="margin-top:4px"><summary class="muted" style="cursor:pointer;font-size:12px">What the app sees in OBS</summary>
         <div class="muted" style="font-size:12px;margin-top:4px"><b>Sources:</b> <span id="zfSeen"></span></div>
         <div class="muted" style="font-size:12px;margin-top:2px"><b>Scenes:</b> <span id="zfSeenScenes"></span></div>
-        <div class="muted" style="font-size:12px;margin-top:2px">The Zoom window must be in the <b>Sources</b> list (a Window Capture), not only a scene.</div>
+        <div class="muted" style="font-size:12px;margin-top:2px">The Zoom/Teams window must be in the <b>Sources</b> list (a Window Capture), not only a scene.</div>
       </details>
     </div>
   </section>
@@ -241,23 +241,24 @@ function showTab(p) {
 document.querySelectorAll('#tabs button').forEach((b) => { b.onclick = () => showTab(b.dataset.p) })
 showTab(location.hash.slice(1) || 'devices')
 window.onhashchange = () => showTab(location.hash.slice(1) || 'devices')
-let zfDirty = false
+let zfDirty = false, zfSrcDirty = false
+$('zfSrcIn').oninput = () => { zfSrcDirty = true }
 $('zfScene').onchange = () => { zfDirty = true }
 async function zfLoad() {
   const r = await fetch('/api/obs/zoomfeed').then((x) => x.json()).catch(() => null); if (!r || !r.ok) return
   const sel = $('zfScene'), bad = new Set(r.withZoom || [])
   const keep = zfDirty ? sel.value : null
-  sel.innerHTML = '<option value="">(not set)</option>' + r.scenes.map((s) => '<option value="' + esc(s) + '"' + (s === r.scene ? ' selected' : '') + (bad.has(s) && s !== r.scene ? ' disabled' : '') + '>' + esc(s) + (bad.has(s) ? ' (has the Zoom window)' : '') + '</option>').join('')
+  sel.innerHTML = '<option value="">(not set)</option>' + r.scenes.map((s) => '<option value="' + esc(s) + '"' + (s === r.scene ? ' selected' : '') + (bad.has(s) && s !== r.scene ? ' disabled' : '') + '>' + esc(s) + (bad.has(s) ? ' (has the Zoom/Teams window)' : '') + '</option>').join('')
   if (r.scene && !r.scenes.includes(r.scene)) sel.insertAdjacentHTML('beforeend', '<option selected value="' + esc(r.scene) + '">' + esc(r.scene) + ' (not in OBS)</option>')
   if (keep !== null) sel.value = keep
   $('zfSc').textContent = r.scene ? 'scene: ' + r.scene : 'scene: not set'
   const bd = $('zfBadge')
   if (!r.scene) { bd.className = 'zbadge'; bd.textContent = 'not checked' }
-  else if (r.warning) { bd.className = 'zbadge bad'; bd.textContent = 'Zoom window is in it' }
-  else if (!r.sourceFound) { bd.className = 'zbadge'; bd.textContent = 'Zoom window not found in OBS' }
+  else if (r.warning) { bd.className = 'zbadge bad'; bd.textContent = 'Zoom/Teams window is in it' }
+  else if (!r.sourceFound) { bd.className = 'zbadge'; bd.textContent = 'Zoom/Teams window not found in OBS' }
   else { bd.className = 'zbadge ok'; bd.textContent = 'OK' }
-  $('zfSrc').innerHTML = !r.connected ? 'OBS is not connected.' : r.sourceFound ? 'Zoom window source found in OBS: <b>' + esc(r.source) + '</b>' : (r.sourceIsScene ? '&ldquo;' + esc(r.source) + '&rdquo; is a <b>scene</b> in OBS, not a <b>source</b>. Open that scene, press + under Sources, choose <b>Window Capture</b>, pick the Zoom window and name it something different, like &ldquo;Zoom capture&rdquo; (OBS does not allow a scene and a source with the same name). It is found automatically.' : 'No Zoom window source found in OBS (looked for &ldquo;' + esc(r.source) + '&rdquo;). In OBS add a <b>Window Capture</b> of the Zoom or Teams window (under Sources, +), name it with Zoom or Teams in it, then check again.')
-  $('zfSrcIn').value = r.sourceCustom ? r.source : ''
+  $('zfSrc').innerHTML = !r.connected ? 'OBS is not connected.' : r.sourceFound ? 'Zoom/Teams window source found in OBS: <b>' + esc(r.source) + '</b>' : (r.sourceIsScene ? '&ldquo;' + esc(r.source) + '&rdquo; is a <b>scene</b> in OBS, not a <b>source</b>. Open that scene, press + under Sources, choose <b>Window Capture</b>, pick the Zoom/Teams window and name it something different, like &ldquo;Zoom capture&rdquo; (OBS does not allow a scene and a source with the same name). It is found automatically.' : 'No Zoom/Teams window source found in OBS (looked for &ldquo;' + esc(r.source) + '&rdquo;). In OBS add a <b>Window Capture</b> of the Zoom or Teams window (under Sources, +), name it with Zoom or Teams in it, then check again.')
+  if (!zfSrcDirty && document.activeElement !== $('zfSrcIn')) $('zfSrcIn').value = r.sourceCustom ? r.source : ''
   const cap = $('zfCap'); const cs = r.sourceFound ? [] : (r.captures || [])
   cap.hidden = !cs.length
   cap.innerHTML = cs.length ? '<span class="muted">Found a capture source in OBS. Is this the Zoom or Teams window?</span> ' + cs.map((c) => '<button type="button" class="ctl zfUse" data-n="' + esc(c) + '">Yes, use &ldquo;' + esc(c) + '&rdquo;</button>').join(' ') : ''
@@ -268,13 +269,13 @@ async function zfLoad() {
 $('zfSave').onclick = () => uiBusy($('zfSave'), 'Saving', async () => {
   const r = await fetch('/api/obs/zoomfeed', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ scene: $('zfScene').value, source: $('zfSrcIn').value }) }).then((x) => x.json()).catch(() => ({ ok: false, reason: 'cannot reach the app' }))
   if (!r.ok) { const o = $('zfRes'); o.className = 'res no'; o.textContent = r.reason || 'Not saved'; return }
-  zfDirty = false
+  zfDirty = false; zfSrcDirty = false
   await new Promise((res) => setTimeout(res, 1200)); await zfLoad()
   const o = $('zfRes'); if (!o.textContent) { o.className = 'res ok'; o.textContent = 'Saved' }
 })
 $('zfCap').onclick = (e) => {
   const b = e.target.closest('.zfUse'); if (!b) return
-  $('zfSrcIn').value = b.dataset.n; zfDirty = false
+  $('zfSrcIn').value = b.dataset.n; zfDirty = false; zfSrcDirty = false
   $('zfSave').click()
 }
 zfLoad(); setInterval(zfLoad, 8000)

@@ -34,7 +34,7 @@ export class Room {
   cameraActive: boolean | null = null
   private poll: NodeJS.Timeout
   private checkTimer: NodeJS.Timeout
-  /** Set when the scene sent to Zoom/Teams contains the Zoom window (participants would see themselves). */
+  /** Set when the scene sent to Zoom/Teams contains the Zoom/Teams window (participants would see themselves). */
   zoomLoopWarning = ''
   private zoomTimer: NodeJS.Timeout
   private zoomDebounce: NodeJS.Timeout | undefined
@@ -262,7 +262,7 @@ export class Room {
     if (scene && this.obs.status === 'connected') {
       const src = (await this.zoomSourceName()).name
       if (!this.obs.scenes.includes(scene)) w = `scene "${scene}" (sent to Zoom/Teams) is not in OBS`
-      else if (await this.obs.sceneContains(scene, src)) w = `the scene sent to Zoom/Teams ("${scene}") contains the Zoom window ("${src}"): participants would see themselves`
+      else if (await this.obs.sceneContains(scene, src)) w = `the scene sent to Zoom/Teams ("${scene}") contains the Zoom/Teams window ("${src}"): participants would see themselves`
     }
     if (w !== this.zoomLoopWarning) { this.zoomLoopWarning = w; if (w) this.log('warning: ' + w) }
   }

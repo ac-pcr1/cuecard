@@ -804,7 +804,20 @@ document.addEventListener('click', async (e) => {
     const out = R.outputs.find((x) => x.id === o.dataset.out)
     const on = o.dataset.on === '1'
     if (!await uiConfirm(`${on ? 'Start' : 'Stop'} ${out.label}?`, { ok: `${on ? 'Start' : 'Stop'} ${out.label}`, danger: !on })) return
-    await uiBusy(o, on ? 'Starting' : 'Stopping', () => post(`/api/output/${o.dataset.out}/${on ? 'start' : 'stop'}`))
+    await uiBusy(o, on ? 'Starting' : 'Stopping', async () => {
+      const r = await post(`/api/output/${o.dataset.out}/${on ? 'start' : 'stop'}`)
+      if (!r || r.ok === false) { if (r && r.reason) await uiAlert(`${out.label} did not ${on ? 'start' : 'stop'}.\n\nOBS said: ${r.reason}`); return r }
+      if (r.dryRun) return r
+      // OBS accepted the command; wait for it to say the output really changed
+      for (let t = 0; t < 30; t++) {
+        if (R.outputs.find((x) => x.id === out.id)?.state === (on ? 'live' : 'off')) return r
+        await new Promise((res) => setTimeout(res, 400))
+      }
+      await uiAlert(on
+        ? `OBS accepted the command, but ${out.label} did not go live.\n\nCheck in OBS: Settings, Stream (service and key), and the OBS log for a connection error.`
+        : `OBS accepted the command, but ${out.label} is still live.`)
+      return r
+    })
   }
 })
 $('unlockBtn').onclick = async () => {

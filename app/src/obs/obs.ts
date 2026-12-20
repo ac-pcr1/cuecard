@@ -7,6 +7,10 @@
 import { EventEmitter } from 'node:events'
 import OBSWebSocket from 'obs-websocket-js/json'
 import type { OutputDef } from '../room/config.js'
+import type { Monitor } from '../room/screens.js'
+
+export const ROOM_SCENE = 'Room screens'
+export const ROOM_IMAGE = 'Room image'
 
 export type ObsStatus = 'disconnected' | 'connecting' | 'connected'
 
@@ -284,13 +288,47 @@ export class Obs extends EventEmitter<{ status: [ObsStatus]; changed: [] }> {
     } catch (e) { return { ok: false, reason: (e as Error).message } }
   }
 
-  /** Monitors OBS can open a projector on (index is what OpenVideoMixProjector wants). */
-  async monitors(): Promise<Array<{ index: number; name: string }>> {
+  /** Monitors OBS can open a projector on (index is what the projector requests want). */
+  async monitors(): Promise<Monitor[]> {
     if (this.status !== 'connected') return []
     try {
-      const l = (await (this.ws as unknown as { call(r: string): Promise<{ monitors: Array<{ monitorIndex: number; monitorName: string; monitorWidth: number; monitorHeight: number }> }> }).call('GetMonitorList')).monitors
-      return l.map((m) => ({ index: m.monitorIndex, name: `${m.monitorName || 'Display ' + (m.monitorIndex + 1)} (${m.monitorWidth}x${m.monitorHeight})` }))
+      const l = (await (this.ws as unknown as { call(r: string): Promise<{ monitors: Array<{ monitorIndex: number; monitorName: string; monitorWidth: number; monitorHeight: number; monitorPositionX?: number; monitorPositionY?: number }> }> }).call('GetMonitorList')).monitors
+      return l.map((m) => {
+        const name = m.monitorName || `Display ${m.monitorIndex + 1}`
+        return { index: m.monitorIndex, name, width: m.monitorWidth, height: m.monitorHeight, x: m.monitorPositionX ?? 0, y: m.monitorPositionY ?? 0, label: `${name} (${m.monitorWidth}x${m.monitorHeight})` }
+      })
     } catch { return [] }
+  }
+
+  /**
+   * The "Room screens" scene: holds the idle picture (browser source "Room image", shown when the
+   * scene is live) and one hidden "Identify N" browser source per monitor (projected on its screen to tell them apart).
+   * Only adds or updates these; touches nothing else.
+   */
+  async ensureRoomScene(imageUrl: string | null, identify: Array<{ name: string; url: string }>): Promise<{ ok: boolean; reason?: string }> {
+    if (this.status !== 'connected') return { ok: false, reason: 'OBS not connected' }
+    const call = this.ws as unknown as { call(r: string, d?: object): Promise<any> }
+    try {
+      if (!this.scenes.includes(ROOM_SCENE)) { await call.call('CreateScene', { sceneName: ROOM_SCENE }); await this.refreshScenes() }
+      const have = new Set<string>(((await call.call('GetInputList')).inputs as Array<{ inputName: string }>).map((i) => i.inputName))
+      const put = async (inputName: string, url: string, enabled: boolean) => {
+        const settings = { url, width: 1920, height: 1080 }
+        if (have.has(inputName)) await call.call('SetInputSettings', { inputName, inputSettings: settings })
+        else await call.call('CreateInput', { sceneName: ROOM_SCENE, inputName, inputKind: 'browser_source', inputSettings: settings, sceneItemEnabled: enabled })
+      }
+      if (imageUrl) await put(ROOM_IMAGE, imageUrl, true)
+      for (const i of identify) await put(i.name, i.url, false)
+      return { ok: true }
+    } catch (e) { return { ok: false, reason: (e as Error).message } }
+  }
+
+  /** Fullscreen projector of one OBS source (or scene) on a monitor. */
+  async openSourceProjector(sourceName: string, monitorIndex: number): Promise<{ ok: boolean; reason?: string }> {
+    if (this.status !== 'connected') return { ok: false, reason: 'OBS not connected' }
+    try {
+      await (this.ws as unknown as { call(r: string, d: object): Promise<unknown> }).call('OpenSourceProjector', { sourceName, monitorIndex })
+      return { ok: true }
+    } catch (e) { return { ok: false, reason: (e as Error).message } }
   }
 
   /** Open a fullscreen projector of OBS's program output on a monitor (the room screens). */

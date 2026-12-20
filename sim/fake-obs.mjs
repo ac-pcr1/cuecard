@@ -87,6 +87,8 @@ const handlers = {
   },
   GetMonitorList: () => ({ monitors: [{ monitorName: 'Sim display 1', monitorIndex: 0, monitorWidth: 1920, monitorHeight: 1080, monitorPositionX: 0, monitorPositionY: 0 }, { monitorName: 'Sim display 2', monitorIndex: 1, monitorWidth: 1920, monitorHeight: 1080, monitorPositionX: 1920, monitorPositionY: 0 }] }),
   OpenVideoMixProjector: (d) => { console.log(`projector ${d.videoMixType} on monitor ${d.monitorIndex}`) },
+  SetInputSettings: (d) => { if (!inputs.includes(d.inputName)) throw 600; console.log(`input ${d.inputName} -> ${JSON.stringify(d.inputSettings)}`) },
+  OpenSourceProjector: (d) => { if (!inputs.includes(d.sourceName) && !scenes.includes(d.sourceName)) throw 600; console.log(`source projector ${d.sourceName} on monitor ${d.monitorIndex}`) },
   GetStudioModeEnabled: () => ({ studioModeEnabled: studio }),
   SetStudioModeEnabled: (d) => { studio = !!d.studioModeEnabled; event('StudioModeStateChanged', { studioModeEnabled: studio }) },
   TriggerStudioModeTransition: () => {

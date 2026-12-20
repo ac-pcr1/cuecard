@@ -52,9 +52,18 @@
     <div class="muted" style="margin:2px 0 8px">What the show needs inside OBS. <b>Create missing</b> adds scenes and the countdown browser source. It never changes or deletes anything you already have.</div>
     <div id="osList" class="muted">Checking OBS&hellip;</div>
     <div class="edit"><button id="osFix" type="button" class="ctl" hidden>Create missing</button><button id="osRe" type="button">Check again</button><span id="osRes" class="res"></span></div>
-    <div style="margin-top:12px"><b>Room screens</b> <span class="muted">(fullscreen picture of what is live, on a monitor of the OBS PC)</span>
-      <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:6px"><span id="osMon" style="display:flex;gap:14px;flex-wrap:wrap"></span><button id="osProj" type="button" class="ctl">Open on ticked screens</button><button id="osMonRe" type="button">Refresh</button><span id="osProjRes" class="res"></span></div>
-      <div class="muted" style="font-size:12px">Tick the room screens (not the control surface's display). Each gets its own fullscreen projector of the program picture. Close one in OBS with Esc. Your ticks are remembered on this browser.</div>
+    <div id="screens" style="margin-top:12px"><b>Room screens</b> <span class="muted">(fullscreen picture of what is live, on monitors of the OBS PC)</span>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:6px"><span id="osMon" style="display:flex;gap:14px;flex-wrap:wrap"></span><button id="osIdent" type="button">Identify screens</button><button id="osMonRe" type="button">Refresh</button></div>
+      <div class="muted" style="font-size:12px">Identify puts a big number on every monitor so you can see which is which. Tick the room screens (not the control surface's display), then open them or save them as a configuration. Esc closes a projector in OBS.</div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:8px">
+        <input id="lyName" placeholder="Configuration name (e.g. Lunchroom)" style="min-width:220px">
+        <label class="muted" style="display:inline-flex;gap:6px;align-items:center">Picture <input id="lyImg" type="file" accept="image/png,image/jpeg,image/webp" style="min-width:0"></label>
+        <button id="lySave" type="button" class="ctl">Save configuration</button>
+        <button id="osProj" type="button" class="ctl">Open on ticked screens</button>
+        <span id="osProjRes" class="res"></span>
+      </div>
+      <div class="muted" style="font-size:12px">The picture is shown on the room screens when the OBS scene <b>Room screens</b> is live (use it as a step's scene, or in a Holding step). Leave it empty to keep the saved one when you save again.</div>
+      <div id="lyList" style="margin-top:8px"></div>
     </div>
     <details style="margin-top:10px"><summary class="muted" style="cursor:pointer">Things only you can set up (with steps)</summary>
       <ul class="muted" style="margin:6px 0 0;padding-left:18px;line-height:1.5">
@@ -234,20 +243,62 @@ $('osStream').onclick = () => uiBusy($('osStream'), 'Sending', async () => {
   const o = $('osStreamRes'); o.className = 'res ' + (r.ok ? 'ok' : 'no'); o.textContent = r.ok ? 'OBS stream destination set.' : (r.reason || 'Refused')
   if (r.ok) $('osKey').value = ''
 })
+let lyImage
 async function osMons() {
-  const r = await fetch('/api/obs/monitors').then((x) => x.json()).catch(() => ({ monitors: [] }))
+  const r = await fetch('/api/screens').then((x) => x.json()).catch(() => ({ monitors: [], layouts: [] }))
   let saved = []; try { saved = JSON.parse(localStorage.getItem('roomScreens') || '[]') } catch {}
-  $('osMon').innerHTML = r.monitors.length ? r.monitors.map((m) => `<label style="display:inline-flex;gap:6px;align-items:center"><input type="checkbox" data-mon="${m.index}" ${saved.includes(m.index) ? 'checked' : ''} style="width:auto"> ${esc(m.name)}</label>`).join('') : '<span class="muted">(OBS not connected)</span>'
+  $('osMon').innerHTML = r.monitors.length ? r.monitors.map((m) => `<label style="display:inline-flex;gap:6px;align-items:center"><input type="checkbox" data-mon="${m.index}" ${saved.includes(m.index) ? 'checked' : ''} style="width:auto"> <b>${m.index + 1}</b> ${esc(m.label)}</label>`).join('') : '<span class="muted">(OBS not connected)</span>'
+  $('lyList').innerHTML = (r.layouts || []).map((l) => `<div style="display:flex;gap:8px;align-items:center;margin:4px 0;flex-wrap:wrap">
+      ${l.image ? `<img src="/screen-image/${esc(l.id)}?v=${l.rev}" alt="" style="height:36px;border-radius:4px">` : '<span style="width:64px"></span>'}
+      <b>${esc(l.name)}</b> <span class="muted">${l.found}/${l.screens} screens found${l.missing.length ? ' (missing: ' + esc(l.missing.join('; ')) + ')' : ''}</span>
+      <button type="button" class="ctl" data-apply="${esc(l.id)}">Apply</button><button type="button" data-lyname="${esc(l.name)}">Edit</button><button type="button" data-del="${esc(l.id)}">Delete</button></div>`).join('') || '<span class="muted">No saved configurations yet.</span>'
 }
+const ticked = () => [...document.querySelectorAll('[data-mon]:checked')].map((c) => Number(c.dataset.mon))
+const say = (ok, t) => { const o = $('osProjRes'); o.className = 'res ' + (ok ? 'ok' : 'no'); o.textContent = t }
 $('osMonRe').onclick = osMons
+$('osIdent').onclick = () => uiBusy($('osIdent'), 'Showing', async () => {
+  const r = await fetch('/api/screens/identify', { method: 'POST' }).then((x) => x.json()).catch(() => ({ ok: false, reason: 'cannot reach the app' }))
+  say(r.ok, r.ok ? 'Numbers shown on every screen (Esc closes each in OBS).' : (r.reason || 'Refused'))
+})
 $('osProj').onclick = () => uiBusy($('osProj'), 'Opening', async () => {
-  const mons = [...document.querySelectorAll('[data-mon]:checked')].map((c) => Number(c.dataset.mon))
-  const o = $('osProjRes')
-  if (!mons.length) { o.className = 'res no'; o.textContent = 'Tick at least one screen'; return }
+  const mons = ticked()
+  if (!mons.length) return say(false, 'Tick at least one screen')
   localStorage.setItem('roomScreens', JSON.stringify(mons))
   const r = await fetch('/api/obs/projector', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ monitors: mons }) }).then((x) => x.json()).catch(() => ({ ok: false, reason: 'cannot reach the app' }))
-  o.className = 'res ' + (r.ok ? 'ok' : 'no'); o.textContent = r.ok ? 'Opened on ' + mons.length + ' screen' + (mons.length > 1 ? 's' : '') + '.' : (r.reason || 'Refused')
+  say(r.ok, r.ok ? 'Opened on ' + mons.length + ' screen' + (mons.length > 1 ? 's' : '') + '.' : (r.reason || 'Refused'))
 })
+// shrink a chosen picture to at most 1920 wide, as a jpeg or png data URL
+function readImage(file) {
+  return new Promise((res, rej) => {
+    const fr = new FileReader()
+    fr.onerror = () => rej(new Error('cannot read the file'))
+    fr.onload = () => { const im = new Image(); im.onerror = () => rej(new Error('that is not a picture')); im.onload = () => {
+      const k = Math.min(1, 1920 / im.width), c = document.createElement('canvas'); c.width = Math.round(im.width * k); c.height = Math.round(im.height * k)
+      c.getContext('2d').drawImage(im, 0, 0, c.width, c.height)
+      res(file.type === 'image/png' && file.size < 900000 ? c.toDataURL('image/png') : c.toDataURL('image/jpeg', 0.85))
+    }; im.src = fr.result }
+    fr.readAsDataURL(file)
+  })
+}
+$('lyImg').onchange = async () => { lyImage = undefined; const f = $('lyImg').files[0]; if (!f) return; try { lyImage = await readImage(f) } catch (e) { say(false, e.message); $('lyImg').value = '' } }
+$('lySave').onclick = () => uiBusy($('lySave'), 'Saving', async () => {
+  const mons = ticked()
+  if (!$('lyName').value.trim()) return say(false, 'Give the configuration a name')
+  if (!mons.length) return say(false, 'Tick the room screens first')
+  localStorage.setItem('roomScreens', JSON.stringify(mons))
+  const r = await fetch('/api/screens/layout', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name: $('lyName').value, monitors: mons, image: lyImage }) }).then((x) => x.json()).catch(() => ({ ok: false, reason: 'cannot reach the app' }))
+  say(r.ok, r.ok ? 'Saved.' : (r.reason || 'Refused'))
+  if (r.ok) { $('lyImg').value = ''; lyImage = undefined; osMons() }
+})
+$('lyList').onclick = (e) => {
+  const t = e.target.closest('button'); if (!t) return
+  if (t.dataset.apply) uiBusy(t, 'Applying', async () => {
+    const r = await fetch('/api/screens/apply', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id: t.dataset.apply }) }).then((x) => x.json()).catch(() => ({ ok: false, reason: 'cannot reach the app' }))
+    say(r.ok, r.ok ? 'Opened on ' + r.opened + ' screen' + (r.opened === 1 ? '' : 's') + '.' : (r.reason || 'Refused'))
+  })
+  else if (t.dataset.lyname) { $('lyName').value = t.dataset.lyname; say(true, 'Tick the screens, then Save to replace it.') }
+  else if (t.dataset.del) uiBusy(t, 'Deleting', async () => { await fetch('/api/screens/layout/delete', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id: t.dataset.del }) }); osMons() })
+}
 osCheck(); osMons()
 
 function showTab(p) {

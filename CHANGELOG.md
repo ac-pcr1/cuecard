@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Operator page header: a Devices link with a status dot (red when the mixer or OBS is unreachable).
+
 - Wording table (`app/public/copy.json`): control/watch-only messages now come in a plain (Simple) and a technical (Advanced) form and follow the Simple/Advanced toggle. Short state labels throughout.
 
 - **Devices page tidy-up:** every tab is now a stack of cards with the same pattern (title, one-line description, controls, footer with the main action left and the status right); long explanations moved into "How this works" folds. Room screens is three steps (find and choose, open, save). In watch mode the action buttons are switched off.

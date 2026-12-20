@@ -282,6 +282,7 @@
     <span class="pill" id="pTalker"><span class="dot"></span><span id="talker">No one talking</span></span>
     <span id="tod" class="tab">--:--:--</span>
     <span id="ver" class="muted advOnly" style="font-size:10px"></span>
+    <a id="devBtn" class="pill" href="/devices" title="Devices: what is connected" style="text-decoration:none;color:inherit"><span class="dot"></span><span>Devices</span></a>
     <a id="helpBtn" class="pill" href="/help" title="Help and manual" aria-label="Help" style="font-weight:700;text-decoration:none;color:inherit;justify-content:center;min-width:34px">?</a>
     <span id="modeSeg" class="seg" title="Simple: just run the show. Advanced: adds the control pages and setup tools.">
       <button id="mSimple" data-mode="simple">Simple</button><button id="mAdv" data-mode="advanced">Advanced</button>
@@ -504,6 +505,9 @@ async function camLiveTick() {
   if (r.image) { $('cLive').src = r.image; $('cLiveMsg').hidden = true } else { $('cLiveMsg').hidden = false; $('cLiveMsg').textContent = r.error || 'no picture' }
 }
 setInterval(camLiveTick, 1000)
+{ const dv = () => { const bad = ['pMixer', 'pObs'].map($).some((e) => e.classList.contains('bad')), d = $('devBtn')
+    d.classList.toggle('bad', bad); d.classList.toggle('ok', !bad); d.title = bad ? 'Devices: mixer or OBS not reachable' : 'Devices: what is connected' }
+  setInterval(dv, 1000) }
 function renderWl(w) {
   const bars = (n) => (n === null || n === undefined ? '<span class="muted">?</span>' : `<span class="b ${n <= 1 ? 'low' : n === 2 ? 'mid' : ''}" title="${n} of 5">${'&#9646;'.repeat(n)}<span style="opacity:.25">${'&#9646;'.repeat(5 - n)}</span></span>`)
   const rx = w?.receivers ?? []

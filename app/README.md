@@ -84,6 +84,20 @@ All six follow the same rules as everything else: only a device with control can
 - **Show profiles** (`profiles/*.json`): who's on which mic, bed channel and level, duck depth, targets.
 - **Web page and API** (`src/server/`, `public/`): live meters, Auto on/off, profile picker, hands-off holds, a log of every change. The HTTP API is what Companion / Stream Deck buttons call.
 
+## What you need installed
+
+The full checklist with steps is in the app's **Help** page (`/help`, topic "What you need installed"). In short:
+
+- **This app**: Docker Desktop (`docker compose up -d --build`), or Node 22.
+- **OBS Studio 28+** with the WebSocket server on (port 4455). Required for pictures, scenes and every output.
+- **DistroAV** plugin plus the NDI runtime, for the NDI output (use the installer, with OBS closed).
+- An **SRT output** in OBS (plugin or custom output) with "SRT" in its name, for the SRT output.
+- A **stream service and key** in OBS (Settings, Stream). To try it without an account, run `docker run --rm -it -p 1935:1935 -p 8554:8554 bluenviron/mediamtx`, set OBS to Custom, `rtmp://localhost:1935/live`, key `test`, and watch `rtmp://localhost:1935/live/test` in VLC.
+- **Zoom / Teams**: choose "OBS Virtual Camera" as the camera.
+- The mixer, camera and Shure receivers reachable on the network (addresses on the Devices page).
+
+NDI and SRT are watched automatically when OBS has an output with NDI or SRT in its name; otherwise they stay MANUAL.
+
 ## Run
 
 ```bash

@@ -256,7 +256,7 @@
   #status #ver { min-width:3.5em; }
   @media (min-width:1100px) { #status #pTalker { flex:0 1 172px; min-width:56px; } #status #pTalker #talker { min-width:0; } }
   #pTalker { width:auto; } #pTalker #talker { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-  #health { min-width:132px; } #health #healthTxt { white-space:nowrap; }
+  #health #healthTxt { white-space:nowrap; }
   .mic button, .ms button { min-width:4.6em; }
   .tab, #cdBig, #inStep { font-variant-numeric:tabular-nums; }
   @media (min-width:1100px) { #tagReh[hidden] { display:inline-block !important; visibility:hidden; } }
@@ -566,8 +566,10 @@ function render(r) {
   $('pZoom').hidden = !zoom
   { const ps = ['pMixer','pObs','pWl','pCam','pZoom'].map($).filter((e) => !e.hidden)
     const bad = ps.filter((e) => e.classList.contains('bad')).length, warn = ps.filter((e) => e.classList.contains('warn')).length
-    const h = $('health'); h.className = 'pill ' + (bad ? 'bad' : warn ? 'warn' : 'ok')
-    $('healthTxt').textContent = bad ? bad + ' problem' + (bad > 1 ? 's' : '') : warn ? warn + ' to check' : 'All systems OK'
+    const test = !!(r.mixer.dryRun || r.obs.simulated), n = bad + warn
+    const h = $('health'); h.className = 'pill ' + (n ? (bad && !test ? 'bad' : 'warn') : 'ok')
+    $('healthTxt').textContent = n ? '\u26A0 ' + n : 'OK'
+    h.title = n ? (n + (n > 1 ? ' things need' : ' thing needs') + ' attention' + (test && bad ? ' (test mode: shown as a caution)' : '') + '. Tap for details.') : 'All systems OK'
     $('pillRow').classList.add('min') }
   $('tagDry').hidden = !r.mixer.dryRun
   $('tagReh').hidden = !r.show.rehearsal

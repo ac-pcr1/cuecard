@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Header health badge is now a compact ⚠ count (or OK); in test mode (mixer dry run or simulated OBS) problems show amber instead of red.
+
 - Operator page header: a Devices link with a status dot (red when the mixer or OBS is unreachable).
 
 - Wording table (`app/public/copy.json`): control/watch-only messages now come in a plain (Simple) and a technical (Advanced) form and follow the Simple/Advanced toggle. Short state labels throughout.

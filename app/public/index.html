@@ -607,7 +607,7 @@ function render(r) {
       nx.scene && ['Scene', nx.scene], nx.camera && ['Camera preset', '#' + nx.camera + (camNames[nx.camera] ? ' ' + camNames[nx.camera] : '')],
       !sh.started && sh.profile && ['Mix profile', sh.profile], Object.keys(nx.presenters || {}).length && ['Presenters', Object.values(nx.presenters).join(', ')],
       nx.cues?.length && ['Mixer cues', nx.cues.length + ''], nx.companion?.length && ['Companion', nx.companion.length + ' press' + (nx.companion.length > 1 ? 'es' : '')],
-      needs.length && [sh.autoStart ? 'Starts outputs' : 'Needs live', needs.map((id) => r.outputs.find((o) => o.id === id)?.label || id).join(', ')],
+      needs.length && [sh.autoStart ? 'Outputs' : 'Needs live', needs.map((id) => r.outputs.find((o) => o.id === id)?.label || id).join(', ')],
       nx.durationMin && ['Planned', nx.durationMin + ' min'],
     ].filter(Boolean) : []
     $('whenNext').innerHTML = nx ? `<h3>When you press Next: ${esc(nx.title)}</h3><ul>${items.map(([k, v]) => `<li><span class="t">${esc(k)}</span>${esc(v)}</li>`).join('') || '<li class="muted">Nothing set for this step</li>'}</ul>` : '<h3>This is the last step</h3>' }

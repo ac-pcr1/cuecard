@@ -78,7 +78,7 @@
 </style>
 </head>
 <body class="watch">
-<header>
+<header data-help="/help#mics">
   <img data-logo width="26" height="26" alt="" style="flex:none">
   <a class="pill" href="/?operator=1">&#9664; Run show</a>
   <h1>Console</h1>
@@ -86,7 +86,7 @@
   <span id="tagDry" class="tag dry" hidden title="Changes are logged by the app and not sent to the mixer">MIXER DRY RUN</span>
   <span id="tagMode" class="tag watch">WATCH ONLY</span>
   <button id="unlockBtn" hidden>Unlock</button>
-  <label id="layer" class="muted" data-feat="aux">Faders:
+  <label id="layer" class="muted" data-feat="aux" style="margin-left:auto">Faders:
     <select id="layerSel">
       <option value="main">Main mix</option>
       <option value="aux.0">Phones 1 sends</option><option value="aux.1">Phones 2 sends</option>
@@ -327,7 +327,7 @@ function render(c) {
   pill('pMixer', mx === 'ready' ? 'ok' : mx === 'disconnected' ? 'bad' : 'warn', mx === 'ready' ? `Mixer OK (${c.model})` : 'Mixer ' + mx)
   $('tagDry').hidden = !c.dryRun
   document.body.classList.toggle('watch', !control)
-  $('tagMode').className = 'tag ' + (control ? 'ctl' : 'watch'); $('tagMode').textContent = control ? 'CONTROL' : 'WATCH ONLY'
+  $('tagMode').className = 'tag watch'; $('tagMode').textContent = 'WATCH ONLY'; $('tagMode').hidden = !!control
   $('unlockBtn').hidden = control || !pinAvailable
   updateStrips()
   document.querySelectorAll('#banks [data-bank]').forEach((b) => b.classList.toggle('on', Number(b.dataset.bank) === c.pads.bank))

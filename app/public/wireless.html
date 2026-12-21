@@ -33,7 +33,7 @@
 </style>
 </head>
 <body>
-<header>
+<header data-help="/help#mics">
   <img data-logo width="26" height="26" alt="" style="flex:none">
   <a class="pill" href="/?operator=1">&#9664; Run show</a>
   <h1>Wireless</h1>
@@ -63,7 +63,7 @@ function render(w) {
       <div>${c.rfDbm === null ? '<span class="muted">no RF</span>' : c.rfDbm + ' dBm ' + esc(c.antenna)}<div class="muted">RF</div></div>
       <div>${c.audioDb === null ? '<span class="muted">no signal</span>' : `<div class="meter"><i style="width:${Math.max(0, Math.min(100, (c.audioDb + 60) / 60 * 100))}%"></i></div>`}</div>
       <button data-rx="${esc(r.id)}" data-ch="${c.ch}" data-muted="${c.muted === true}" class="${c.muted ? 'on' : ''}" ${control ? '' : 'disabled'}>${c.muted ? 'Muted' : 'Mute'}</button></div>`).join('') + '</section>').join('')
-  $('ctl').textContent = control ? 'CONTROL' : 'WATCH ONLY'
+  $('ctl').textContent = 'WATCH ONLY'; $('ctl').classList.toggle('hideok', !!control)
 }
 async function refresh() { const w = await (await fetch('/api/wireless')).json(); control = w.control; render(w) }
 $('list').addEventListener('click', async (e) => {
@@ -78,16 +78,7 @@ refresh(); setInterval(refresh, 3000)
 </script>
 <script>
 // "Watch only" pages get an Unlock button when a PIN is set (the operator page has one too).
-fetch('/api/whoami').then((r) => r.json()).then((w) => {
-  if (w.control || !w.pinAvailable) return
-  const b = document.createElement('button'); b.className = 'pill'; b.textContent = 'Unlock'
-  b.onclick = async () => {
-    const pin = await uiPrompt('Control PIN', '', { password: true }); if (!pin) return
-    const r = await fetch('/api/unlock', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ pin }) }).then((x) => x.json())
-    if (r.ok) location.reload(); else await uiAlert(r.reason || 'Wrong PIN')
-  }
-  ;(document.querySelector('header') || document.body).appendChild(b)
-}).catch(() => {})
+uiUnlockButton()
 </script>
 </body>
 </html>

@@ -27,7 +27,7 @@
   .muted { color:var(--muted); font-size:13px; }
   @media (max-width:760px) { main { grid-template-columns:minmax(0,1fr); } }
 </style></head><body>
-<header>
+<header data-help="/help">
   <img data-logo width="26" height="26" alt="" style="flex:none">
   <a class="pill" href="/?operator=1">&#9664; Run show</a><h1>Countdown look</h1></header>
 <main>
@@ -115,14 +115,5 @@ $('logoFile').onchange = async (e) => {
   st = { ...read(), logo: out }; save(st)
 }
 fetch('/api/countdown').then((r) => r.json()).then((d) => fill(d.style))
-fetch('/api/whoami').then((r) => r.json()).then((w) => {
-  if (w.control || !w.pinAvailable) return
-  const b = document.createElement('button'); b.className = 'pill'; b.textContent = 'Unlock'
-  b.onclick = async () => {
-    const pin = await uiPrompt('Control PIN', '', { password: true }); if (!pin) return
-    const r = await fetch('/api/unlock', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ pin }) }).then((x) => x.json())
-    if (r.ok) location.reload(); else await uiAlert(r.reason || 'Wrong PIN')
-  }
-  document.querySelector('header').appendChild(b)
-}).catch(() => {})
+uiUnlockButton()
 </script></body></html>

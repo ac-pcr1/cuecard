@@ -70,13 +70,10 @@
 </style>
 </head>
 <body>
-<header>
+<header data-help="/help#trouble">
   <img data-logo width="26" height="26" alt="" style="flex:none">
   <a class="pill" href="/?operator=1">&#9664; Run show</a>
   <h1>Setup</h1>
-  <a class="pill" href="/help#trouble">? Help</a>
-  <a class="pill" id="consoleLink" href="/console" hidden>Console &#9654;</a>
-  <button id="modeBtn" class="pill" title="Simple shows the operator page only. Advanced adds the full control pages.">Mode</button>
   <span id="ctl" class="tag">WATCH ONLY</span>
 </header>
 <main>
@@ -339,9 +336,7 @@ function render(devs) {
   $('dryLine').innerHTML = can.length ? (dry.length ? `Dry run (logged, not sent) for: <b>${dry.map((d) => esc(d.label.replace(/ \(.*\)$/, ''))).join(', ')}</b>.` : '') + (live.length ? ` <b class="live">LIVE:</b> ${live.map((d) => esc(d.label.replace(/ \(.*\)$/, ''))).join(', ')}.` : '') : ''
   document.querySelectorAll('.edit input, .edit button, #save').forEach((e) => (e.disabled = !control))
   gate()
-  $('ctl').textContent = control ? 'CONTROL' : 'WATCH ONLY'
-  $('modeBtn').textContent = 'Mode: ' + (mode === 'advanced' ? 'Advanced' : 'Simple')
-  $('consoleLink').hidden = mode !== 'advanced'
+  $('ctl').textContent = 'WATCH ONLY'; $('ctl').classList.toggle('hideok', !!control)
 }
 
 async function refresh() {
@@ -384,7 +379,6 @@ $('save').onclick = async () => {
 let dirty = false
 document.addEventListener('input', (e) => { if (!e.target.closest('.edit')) return; dirty = true; $('saveRes').className = 'res'; $('saveRes').style.color = '#f0c36d'; $('saveRes').textContent = 'Unsaved changes' })
 addEventListener('beforeunload', (e) => { if (dirty) e.preventDefault() })
-$('modeBtn').onclick = async () => { await post('/api/mode/' + (mode === 'advanced' ? 'simple' : 'advanced')); await window.uiRefreshWording?.(); refresh() }
 new EventSource('/api/events').addEventListener('room', (e) => { const r = JSON.parse(e.data); mode = r.mode; render(r.devices) })
 refresh(); setInterval(refresh, 3000)
 
@@ -884,16 +878,7 @@ $('shFile').onchange = async () => {
 </script>
 <script>
 // "Watch only" pages get an Unlock button when a PIN is set (the operator page has one too).
-fetch('/api/whoami').then((r) => r.json()).then((w) => {
-  if (w.control || !w.pinAvailable) return
-  const b = document.createElement('button'); b.className = 'pill'; b.textContent = 'Unlock'
-  b.onclick = async () => {
-    const pin = await uiPrompt('Control PIN', '', { password: true }); if (!pin) return
-    const r = await fetch('/api/unlock', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ pin }) }).then((x) => x.json())
-    if (r.ok) location.reload(); else await uiAlert(r.reason || 'Wrong PIN')
-  }
-  ;(document.querySelector('header') || document.body).appendChild(b)
-}).catch(() => {})
+uiUnlockButton()
 </script>
 </body>
 </html>

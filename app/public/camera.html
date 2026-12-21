@@ -70,13 +70,12 @@
 </style>
 </head>
 <body>
-<header>
+<header data-help="/help#camera">
   <img data-logo width="26" height="26" alt="" style="flex:none">
   <a class="pill" href="/?operator=1">&#9664; Run show</a>
   <h1>Camera</h1>
   <div id="camPick" class="cpick" hidden></div>
   <a class="pill" href="/devices">Setup &#9654;</a>
-  <a class="pill" href="/help#camera">? Help</a>
   <span id="pStatus" class="pill"><span class="dot"></span><span id="stat">Camera</span></span>
   <span id="tagDry" class="tag dry" hidden>DRY RUN: nothing is sent</span>
   <span id="ctl" class="tag">WATCH ONLY</span>
@@ -134,7 +133,7 @@ function render(c) {
   $('pStatus').className = 'pill ' + cls
   $('stat').textContent = c.label + ': ' + ({ connected: 'connected', connecting: 'connecting', down: 'not reachable', 'not-configured': 'not set up' }[c.status] || c.status)
   $('tagDry').hidden = !c.dryRun
-  $('ctl').textContent = c.control ? 'CONTROL' : 'WATCH ONLY'
+  $('ctl').textContent = 'WATCH ONLY'; $('ctl').classList.toggle('hideok', !!c.control)
   const box = $('presets')
   if (box.childElementCount !== c.presets) box.innerHTML = Array.from({ length: c.presets }, (_, i) => `<button data-p="${i + 1}">${i + 1}</button>`).join('')
   for (const b of box.children) b.classList.toggle('on', Number(b.dataset.p) === c.lastPreset)
@@ -298,16 +297,7 @@ refresh(); setInterval(refresh, 3000)
 </script>
 <script>
 // "Watch only" pages get an Unlock button when a PIN is set (the operator page has one too).
-fetch('/api/whoami').then((r) => r.json()).then((w) => {
-  if (w.control || !w.pinAvailable) return
-  const b = document.createElement('button'); b.className = 'pill'; b.textContent = 'Unlock'
-  b.onclick = async () => {
-    const pin = await uiPrompt('Control PIN', '', { password: true }); if (!pin) return
-    const r = await fetch('/api/unlock', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ pin }) }).then((x) => x.json())
-    if (r.ok) location.reload(); else await uiAlert(r.reason || 'Wrong PIN')
-  }
-  ;(document.querySelector('header') || document.body).appendChild(b)
-}).catch(() => {})
+uiUnlockButton()
 </script>
 </body>
 </html>

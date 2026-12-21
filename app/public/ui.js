@@ -270,3 +270,40 @@ window.uiCamPicker = (box, cameras, onChange) => {
     return { busy: () => !ask.hidden, set(v) { sel.value = v; cur = v; hide() }, reset() { hide(); done.textContent = '' } }
   }
 })()
+
+// Unlock button for "Watch only" pages: shown while this device has no control and a PIN exists.
+// Re-checks every 5 s, so a missed first check (app restarting) or an expired PIN session fixes itself.
+window.uiUnlockButton = () => {
+  let btn = null
+  const check = async () => {
+    try {
+      const w = await fetch('/api/whoami').then((r) => r.json())
+      const need = !w.control && w.pinAvailable
+      if (need && !btn) {
+        btn = document.createElement('button'); btn.className = 'pill'; btn.textContent = 'Unlock'
+        btn.onclick = async () => {
+          const pin = await uiPrompt('Control PIN', '', { password: true }); if (!pin) return
+          const r = await fetch('/api/unlock', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ pin }) }).then((x) => x.json())
+          if (r.ok) location.reload(); else await uiAlert(r.reason || 'Wrong PIN')
+        }
+        ;(document.querySelector('header') || document.body).appendChild(btn)
+      } else if (!need && btn) { btn.remove(); btn = null }
+    } catch {}
+  }
+  check(); setInterval(check, 5000)
+}
+
+// Standard page header: <header data-help="/help#topic"> gets a round help icon at the far right.
+(() => {
+  const css = document.createElement('style')
+  css.textContent = `
+  .helpIcon { margin-left:auto; flex:none; width:34px; height:34px; box-sizing:border-box; border-radius:50%; display:inline-flex; align-items:center; justify-content:center; background:var(--panel2,#1c2025); border:2px solid var(--accent,#3b82f6); color:var(--accent,#3b82f6); text-decoration:none; }
+  .helpIcon svg { width:20px; height:20px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; } .helpIcon:hover { background:var(--accent,#3b82f6); color:#fff; }
+  header .tag.hideok { display:none; }`
+  document.head.appendChild(css)
+  document.querySelectorAll('header[data-help]').forEach((h) => {
+    const a = document.createElement('a'); a.className = 'helpIcon'; a.href = h.dataset.help; a.title = 'Help and manual'; a.setAttribute('aria-label', 'Help and manual')
+    a.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="M9.3 9.2a2.8 2.8 0 1 1 4.1 2.5c-.9.5-1.4 1.1-1.4 2.1"/><circle cx="12" cy="17" r=".6" fill="currentColor"/></svg>'
+    h.appendChild(a)
+  })
+})()

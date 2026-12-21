@@ -226,7 +226,14 @@
 <section id="presenter" data-t="Presenter monitor">
   <h2>Presenter (confidence) monitor</h2>
   <p>Open <code>/presenter</code> full screen (F11) on a room monitor or any extra screen, or add it to OBS as a Browser source. It shows the step's time left (amber under 2 minutes, flashing red <b>+m:ss</b> when over), the step name, the step's message, what is <b>Next</b>, the clock and when the show ends. It is view-only and needs no PIN.</p>
-  <p><b>With the picture:</b> open <code>/presenter?video=1</code> instead. The timer moves to the left and the Program picture (what viewers see) sits on the right, so the presenter can check their own slides, camera and any error scene. It is a still picture refreshed about once a second, not smooth video: good for checking <i>what</i> is showing, not for lip-sync.</p>
+  <p><b>Layouts</b> (open <code>/presenter?layout=NAME</code>, or press <b>L</b> / <b>1-4</b> / double-click on the page to switch; it remembers the last one on that screen):</p>
+  <ul>
+    <li><code>timer</code> (1): the timer only. Least distracting.</li>
+    <li><code>side</code> (2): timer on the left, Program picture on the right.</li>
+    <li><code>corner</code> (3): big timer with a small picture in the corner.</li>
+    <li><code>picture</code> (4): large Program picture with a slim timer bar. Best for checking slides.</li>
+  </ul>
+  <p>The picture is what viewers see, refreshed about once a second. Frames dissolve into each other so it does not jerk, but it is still a slow picture, not smooth video: good for checking <i>what</i> is showing, not for lip-sync or motion. If a presenter needs smooth video, send OBS's Program output to their screen as a projector instead and keep the timer on a separate screen.</p>
   <p>To put it on a room monitor: open the page in a browser window, drag it to that monitor and press F11. The mouse pointer hides itself.</p>
 </section>
 

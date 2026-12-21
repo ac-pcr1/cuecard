@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- Presenter monitor: `/presenter?video=1` adds the Program picture (what viewers see, refreshed about once a second).
+- Presenter monitor layouts: `/presenter?layout=timer|side|corner|picture` (press L, 1-4 or double-click to switch; remembered per screen). Picture frames crossfade.
 
 - New **Presenter monitor** page `/presenter` (confidence monitor): step time left with amber/over-time colours, step title and message, next step, clock, show end time.
 

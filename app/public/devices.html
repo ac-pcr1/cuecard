@@ -67,7 +67,7 @@
   <span id="ctl" class="tag">WATCH ONLY</span>
 </header>
 <main>
-  <nav id="tabs" aria-label="Setup sections"><button data-p="devices" class="on">Devices</button><button data-p="mixer">Mixer</button><button data-p="cameras">Cameras</button><button data-p="wireless">Wireless</button><button data-p="obs">OBS setup</button><button data-p="zoom">Zoom / Teams</button><button data-p="flow">Signal flow</button><button data-p="backup">Backup</button></nav>
+  <nav id="tabs" aria-label="Setup sections"><button data-p="devices" class="on">Devices</button><button data-p="mixer">Mixer</button><button data-p="cameras">Cameras</button><button data-p="wireless">Wireless</button><button data-p="obs">OBS setup</button><button data-p="zoom">Zoom / Teams</button><button data-p="flow">Signal flow</button><button data-p="shows">Shows</button><button data-p="recordings">Recordings</button><button data-p="backup">Backup</button></nav>
   <div class="tabp" data-p="devices"><div id="list"></div>
   <div id="bar"><button id="save" disabled>Save addresses</button><span id="saveRes" class="res"></span></div>
   </div>
@@ -223,13 +223,14 @@
       <div class="sub">Room settings<span data-say="dev.157"> and device addresses, presenters, mix profiles, countdown look, camera preset names and pictures, and saved room-screen layouts. Passwords and PINs are not included; the ones you have now are</span> kept on restore.</div>
       <div class="foot"><a class="btn primary" id="bkDown" href="/api/backup/export" download>Download settings backup</a><button id="bkUp" type="button" class="ctl">Restore from file&hellip;</button><input id="bkFile" type="file" accept="application/json,.json" hidden></div>
     </div>
-    <div class="card" id="runCard">
-      <div class="chead"><h2>Show recordings</h2><span id="runRes" class="res"></span></div>
-      <label style="display:flex;gap:8px;align-items:center;margin-bottom:6px"><input type="checkbox" id="runOn"> <b>Record shows</b> <span class="muted">(off unless you switch it on; the Record button on the operator page does the same)</span></label>
-      <div class="sub">A timed log of every show and rehearsal: each step and what it fired, SAFE, outputs going live or off, the OBS scene, mics and faders moved on the desk by hand, and notes you add with the <b>Note</b> button. The last 60 are kept.</div>
-      <div id="runList" class="list"><span class="muted">None yet. Switch Record shows on, then they appear once a show or rehearsal starts.</span></div>
-      <div id="runView" hidden style="margin-top:10px"></div>
+    <div class="card">
+      <div class="chead"><h2>Updates</h2><span id="upRes" class="res"></span></div>
+      <div class="sub">Looks for a newer release on GitHub once a day. Off by default. Sends nothing about your room and never installs anything.</div>
+      <div id="upInfo" class="list"><span class="muted">Loading&hellip;</span></div>
+      <div class="foot"><label style="display:inline-flex;align-items:center;gap:6px"><input type="checkbox" id="upOn" class="ctl" style="width:auto"> Check daily</label><button id="upNow" type="button" class="ctl">Check now</button></div>
     </div>
+  </section>
+  <section class="tabp" data-p="shows" hidden>
     <div class="card">
       <div class="chead"><h2>Shows</h2><span id="shRes" class="res"></span></div>
       <div class="sub"><span data-say="dev.162">Every show you have saved, in one file you can keep or move to another computer. Importing adds them back; a show with the same name is replaced, templates are never </span>touched.</div>
@@ -241,11 +242,14 @@
       <div id="hiList" class="list"><span class="muted">Loading&hellip;</span></div>
       <div class="foot"><button id="hiMore" type="button" hidden>Show older</button></div>
     </div>
-    <div class="card">
-      <div class="chead"><h2>Updates</h2><span id="upRes" class="res"></span></div>
-      <div class="sub">Looks for a newer release on GitHub once a day. Off by default. Sends nothing about your room and never installs anything.</div>
-      <div id="upInfo" class="list"><span class="muted">Loading&hellip;</span></div>
-      <div class="foot"><label style="display:inline-flex;align-items:center;gap:6px"><input type="checkbox" id="upOn" class="ctl" style="width:auto"> Check daily</label><button id="upNow" type="button" class="ctl">Check now</button></div>
+  </section>
+  <section class="tabp" data-p="recordings" hidden>
+    <div class="card" id="runCard">
+      <div class="chead"><h2>Show recordings</h2><span id="runRes" class="res"></span></div>
+      <label style="display:flex;gap:8px;align-items:center;margin-bottom:6px"><input type="checkbox" id="runOn"> <b>Record shows</b> <span class="muted">(off unless you switch it on; the Record button on the operator page does the same)</span></label>
+      <div class="sub">A timed log of every show and rehearsal: each step and what it fired, SAFE, outputs going live or off, the OBS scene, mics and faders moved on the desk by hand, and notes you add with the <b>Note</b> button. The last 60 are kept.</div>
+      <div id="runList" class="list"><span class="muted">None yet. Switch Record shows on, then they appear once a show or rehearsal starts.</span></div>
+      <div id="runView" hidden style="margin-top:10px"></div>
     </div>
   </section>
 </main>
@@ -424,7 +428,7 @@ $('runList').onclick = async (e) => {
     ${rows ? `<table style="width:100%;font-size:13px;margin-bottom:10px"><tr><th align="left">Step</th><th align="left">Planned</th><th align="left">Actual</th><th align="left">Over / under</th></tr>${rows}</table>` : ''}
     <table style="width:100%;font-size:13px"><tr><th align="left" style="width:70px">Elapsed</th><th align="left" style="width:90px">Time</th><th align="left">What</th></tr>${r.events.map((e) => `<tr><td>${mm(e.ms)}</td><td class="muted">${esc(new Date(e.at).toLocaleTimeString())}</td><td>${esc(e.text)}</td></tr>`).join('')}</table>`
 }
-runsLoad(); setInterval(() => { if (!document.querySelector('.tabp[data-p="backup"]')?.hidden) runsLoad() }, 5000)
+runsLoad(); setInterval(() => { if (!document.querySelector('.tabp[data-p="recordings"]')?.hidden) runsLoad() }, 5000)
 let mxMakes = [], mxCur = null
 const MX_KEYS = [['i.0', 'Mic 1'], ['i.1', 'Mic 2'], ['i.2', 'Mic 3'], ['i.3', 'Mic 4'], ['p.0', 'Music'], ['p.1', 'Zoom (far end)'], ['p.2', 'Player 3'], ['m', 'Main']]
 function mxDrawMap(map) {
@@ -816,7 +820,7 @@ const when = (iso) => new Date(iso).toLocaleString([], { weekday: 'short', day: 
 const EV = { started: ['run', 'Run'], saved: ['saved', 'Saved'], edited: ['edited', 'Edited'], imported: ['imported', 'Imported'], restored: ['restored', 'Restored'] }
 let hiAll = [], hiShown = 20
 async function hiLoad() {
-  if (document.querySelector('.tabp[data-p="backup"]')?.hidden) return
+  if (document.querySelector('.tabp[data-p="shows"]')?.hidden) return
   const r = await fetch('/api/show/history').then((x) => x.json()).catch(() => null)
   if (!r) { $('hiList').innerHTML = '<span class="muted">Cannot reach the app.</span>'; return }
   hiAll = r.entries

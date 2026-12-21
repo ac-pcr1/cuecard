@@ -1,0 +1,94 @@
+{
+  "name": "Town Hall - 30 min",
+  "outputs": [],
+  "autoStart": false,
+  "previewFirst": true,
+  "steps": [
+    {
+      "id": "smxx4m15g0",
+      "title": "Doors and walk-in",
+      "notes": "Holding slide, walk-in music. Wide shot of the hall.",
+      "scene": "Holding",
+      "camera": 1,
+      "durationMin": 8,
+      "message": "Town hall - doors are open"
+    },
+    {
+      "id": "smxx4m15g1",
+      "title": "Chair opens",
+      "notes": "Chair on preset 2. Welcome, ground rules, how to ask a question.",
+      "scene": "Presenter",
+      "camera": 2,
+      "durationMin": 3,
+      "message": "Welcome to the town hall"
+    },
+    {
+      "id": "smxx4m15g2",
+      "title": "Leadership update",
+      "notes": "Presenter on preset 3, leadership update with key numbers. Cut to Slides for the numbers slide.",
+      "scene": "Presenter",
+      "camera": 3,
+      "durationMin": 6,
+      "message": "Leadership update"
+    },
+    {
+      "id": "smxx4m15g3",
+      "title": "Numbers slide",
+      "notes": "Slides full screen for the quarterly numbers, then back to Presenter.",
+      "scene": "Slides",
+      "durationMin": 2
+    },
+    {
+      "id": "smxx4m15g4",
+      "title": "Open floor 1",
+      "notes": "Audience on preset 5. Roving mic: keep the mic channel for the speaker raised and the rest down.",
+      "scene": "Wide",
+      "camera": 5,
+      "durationMin": 5,
+      "message": "Open floor"
+    },
+    {
+      "id": "smxx4m15g5",
+      "title": "Answer",
+      "notes": "Close-up on the lectern while leadership answers.",
+      "scene": "Presenter",
+      "camera": 4,
+      "durationMin": 3
+    },
+    {
+      "id": "smxx4m15g6",
+      "title": "Open floor 2",
+      "notes": "Audience wide shot for the second round of questions.",
+      "scene": "Wide",
+      "camera": 5,
+      "durationMin": 5,
+      "message": "More questions"
+    },
+    {
+      "id": "smxx4m15g7",
+      "title": "Answer",
+      "notes": "Presenter on preset 3.",
+      "scene": "Presenter",
+      "camera": 3,
+      "durationMin": 3
+    },
+    {
+      "id": "smxx4m15g8",
+      "title": "Chair closes",
+      "notes": "Chair thanks everyone and announces the next town hall date.",
+      "scene": "Presenter",
+      "camera": 2,
+      "durationMin": 2,
+      "message": "Thank you for coming"
+    },
+    {
+      "id": "smxx4m15g9",
+      "title": "Holding and strike",
+      "notes": "Holding slide stays up. Stop the stream last.",
+      "scene": "Holding",
+      "camera": 1,
+      "durationMin": 5,
+      "message": "See you next time"
+    }
+  ]
+}

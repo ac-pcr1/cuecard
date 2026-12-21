@@ -13,6 +13,8 @@ const normalize = (a: string | undefined) => (a ?? '').replace(/^::ffff:/, '')
 export const isLoopback = (a: string) => a === '127.0.0.1' || a === '::1' || a.startsWith('127.')
 
 export class Access {
+  /** Public demo (DEMO=1): everyone may control. The demo talks only to the bundled simulators. */
+  demo = false
   /** Unlock tokens and when each expires. With a file they survive a restart. */
   private tokens = new Map<string, number>()
   private fails = new Map<string, { n: number; until: number }>()
@@ -46,6 +48,7 @@ export class Access {
   }
 
   canControl(req: IncomingMessage): boolean {
+    if (this.demo) return true
     const a = this.remoteAddress(req)
     if (isLoopback(a)) return true
     if (this.control.allowFrom.map(normalize).includes(a)) return true
@@ -56,6 +59,7 @@ export class Access {
 
   /** Why this device has control: this machine, an allowed address, or a PIN session ('' when it has none). */
   via(req: IncomingMessage): 'local' | 'allowFrom' | 'pin' | '' {
+    if (this.demo) return 'local'
     const a = this.remoteAddress(req)
     if (isLoopback(a)) return 'local'
     if (this.control.allowFrom.map(normalize).includes(a)) return 'allowFrom'

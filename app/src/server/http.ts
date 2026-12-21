@@ -92,6 +92,8 @@ const PAGES: Record<string, string> = { '/help': 'help.html', '/help.html': 'hel
 /** Pages only served in Advanced mode. */
 const ADVANCED_PAGES = new Set(['/console', '/console.html', '/camera', '/camera.html', '/wireless', '/wireless.html'])
 
+const DEMO_BLOCKED = /^\/api\/(devices\/(test|save)|mixer|cameras|wireless\/receivers|backup\/restore|obs\/stream|obs\/teststream\/.+|obs\/presenter-screen|update\/.+|screens\/.+|quiet|show\/import|show\/history\/restore)$/
+
 export function startHttp(app: App, room: Room, access: Access, port: number, host: string, publicDir: string, roomPath = '', backup?: SettingsBackup) {
   const clients = new Set<ServerResponse>()
   const copyT = loadCopy(publicDir)
@@ -341,6 +343,9 @@ export function startHttp(app: App, room: Room, access: Access, port: number, ho
         console.warn(`[access] refused ${req.method} ${path} from ${req.socket.remoteAddress} (watch only). If this is Companion, add its address to control.allowFrom.`)
         return json(res, 403, { ok: false, reason: T('err.watch') })
       }
+
+      // A public demo can be driven by anyone, so settings that point the app at other machines or change the host stay off.
+      if (access.demo && req.method === 'POST' && DEMO_BLOCKED.test(path)) return json(res, 403, { ok: false, reason: 'Not available in the demo' })
 
       if (path === '/api/devices/test') {
         const b = await body(req)

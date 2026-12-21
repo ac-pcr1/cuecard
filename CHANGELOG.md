@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **Stream Deck / Companion wizard** (Setup > Stream Deck): builds importable Companion pages from the current show: Show (Next, Back, SAFE, Resume, rehearse and auto-mix switches, one button per step), Mics (mute and unmute each, plus all), Camera (Home and presets, per camera), Outputs (start and stop, plus stop all). Pages over 32 buttons split into more pages. Each page can also be listed button by button with its address, as a fallback if a Companion version refuses the import. Best effort: the import format has not been tried against a real Companion yet.
 - **Phone and tablet bottom bar**: on phones Back shrinks to an arrow so Next keeps its title and SAFE stays reachable, and the buttons sit on a solid strip so scrolled content no longer shows through them. Tablet layouts (landscape and portrait) were checked and need no change.
 - **start-app-window.bat** now starts the server in a minimised "Cue Card server" window, waits until it answers, then opens the app window (Edge, or Chrome if Edge is missing). It also honours `HTTP_PORT` and has the same optional `set` lines as `start.bat`.
 ## 0.8.2

@@ -77,7 +77,7 @@
   <span id="ctl" class="tag">WATCH ONLY</span>
 </header>
 <main>
-  <nav id="tabs" aria-label="Setup sections"><b>Equipment</b><button data-p="devices" class="on">Devices</button><button data-p="mixer">Mixer</button><button data-p="cameras">Cameras</button><button data-p="wireless">Wireless</button><b>Show</b><button data-p="obs">OBS setup</button><button data-p="zoom">Zoom / Teams</button><button data-p="shows">Shows</button><button data-p="recordings">Recordings</button><b>System</b><button data-p="flow">Signal flow</button><button data-p="backup">Backup</button></nav>
+  <nav id="tabs" aria-label="Setup sections"><b>Equipment</b><button data-p="devices" class="on">Devices</button><button data-p="mixer">Mixer</button><button data-p="cameras">Cameras</button><button data-p="wireless">Wireless</button><button data-p="companion">Stream Deck</button><b>Show</b><button data-p="obs">OBS setup</button><button data-p="zoom">Zoom / Teams</button><button data-p="shows">Shows</button><button data-p="recordings">Recordings</button><b>System</b><button data-p="flow">Signal flow</button><button data-p="backup">Backup</button></nav>
   <div class="tabp" data-p="devices"><div id="list"></div>
   <div id="bar"><button id="save" disabled>Save addresses</button><span id="saveRes" class="res"></span></div>
   </div>
@@ -107,6 +107,19 @@
     <div class="foot"><button id="rxAdd" type="button" class="ctl">Add a receiver</button><button id="rxSave" type="button" class="ctl primary">Save receivers</button></div>
     <div class="muted" style="font-size:12px;margin-top:6px">Only the makes listed are built in. Sennheiser, Audio-Technica and others are not yet: their mics can still be mixed through the console, but Cue Card will not show their battery or RF. Adding a make is one small file (see <code>docs/adding-a-driver.md</code>).</div>
   </div></div>
+  <section class="tabp" data-p="companion" hidden><div class="card" id="cpCard">
+    <div class="chead"><h2>Stream Deck / Companion</h2></div>
+    <div class="sub">Builds ready-made button pages for Bitfocus Companion from your current show, mics, cameras and outputs: Next, Back, SAFE, a button for every step, mute and unmute per mic, camera presets, and output start and stop. Open this tab again after you change the show to rebuild the pages.</div>
+    <div class="field"><label class="muted" style="display:block;width:100%">Address Companion uses to reach Cue Card
+      <input id="cpBase" placeholder="http://192.168.1.20:8080" style="width:100%;margin-top:4px"></label></div>
+    <div class="muted" style="font-size:12px;margin:-4px 0 10px">If Companion runs on this same computer, <code>http://localhost:8080</code> works. Otherwise use this computer's address, and add Companion's address to <code>control.allowFrom</code> in room.json so its button presses are allowed.</div>
+    <div id="cpPages"></div>
+    <details class="how"><summary>How to use the pages</summary><div>
+      <ol><li>In Companion, open <b>Import / Export</b> and choose <b>Import page</b>; pick a downloaded <code>.companionconfig</code> file and a page number.</li>
+      <li>If Companion asks about the connection, let it create <b>Generic: HTTP Requests</b> named "Cue Card" with the address above.</li>
+      <li>The buttons appear on that page. Stream Deck keys follow Companion's page layout.</li>
+      <li>If the import is refused (Companion versions differ), open <b>Show the buttons</b> below: each line is the button label and the address to call with POST from a Generic: HTTP Requests action.</li></ol></div></details>
+  </div></section>
   <section class="tabp" data-p="obs" id="obsSetup" hidden>
     <div class="card">
       <div class="chead"><h2>Scenes and sources</h2><span id="osRes" class="res"></span></div>
@@ -879,6 +892,25 @@ $('shFile').onchange = async () => {
 <script>
 // "Watch only" pages get an Unlock button when a PIN is set (the operator page has one too).
 uiUnlockButton()
+
+// ---- Stream Deck / Companion wizard
+{
+  const base = $('cpBase'), host = location.hostname
+  fetch('/api/about').then((r) => r.json()).then((a) => { if (!base.value) base.value = (host === 'localhost' || host === '127.0.0.1') && a.addresses?.[0] ? `http://${a.addresses[0]}:${a.port}` : location.origin }).catch(() => { base.value = location.origin })
+  const eh = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]))
+  const load = async () => {
+    const r = await fetch('/api/companion/plan').then((x) => x.json())
+    $('cpPages').innerHTML = r.pages.map((p) => `<div class="sect" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><b>${eh(p.name)}</b><span class="muted">${p.buttons.length} button${p.buttons.length === 1 ? "" : "s"}</span><span style="flex:1"></span><button type="button" class="ctl primary" data-dl="${eh(p.id)}">Download</button></div>
+      <details class="how"><summary>Show the buttons</summary><div><table style="font-size:12px;border-collapse:collapse">${p.buttons.map((b) => `<tr><td style="padding:2px 10px 2px 0"><b>${eh(b.label)}</b></td><td class="muted">${b.paths.map((x) => 'POST ' + eh(x)).join('<br>')}</td></tr>`).join('')}</table></div></details>`).join('')
+  }
+  $('cpPages').onclick = (e) => {
+    const b = e.target.closest('[data-dl]'); if (!b) return
+    const v = base.value.trim(); if (!/^https?:\/\/\S+$/.test(v)) return uiAlert('Type the address Companion uses to reach Cue Card first, like http://192.168.1.20:8080')
+    location.href = '/api/companion/export?page=' + encodeURIComponent(b.dataset.dl) + '&base=' + encodeURIComponent(v)
+  }
+  document.querySelectorAll('#tabs button').forEach((b) => b.addEventListener('click', () => { if (b.dataset.p === 'companion') load() }))
+  if (location.hash === '#companion') load()
+}
 </script>
 </body>
 </html>

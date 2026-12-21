@@ -70,6 +70,7 @@ import { isSea } from 'node:sea'
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http'
 import { readFile } from 'node:fs/promises'
 import { readFileSync } from 'node:fs'
+import { buildPlan, toCompanionPage } from '../companion-export.js'
 import { join } from 'node:path'
 import { networkInterfaces, hostname, platform, release } from 'node:os'
 import type { App } from '../app.js'
@@ -300,6 +301,15 @@ export function startHttp(app: App, room: Room, access: Access, port: number, ho
           uptimeSec: Math.round(process.uptime()), startedAt: Date.now() - Math.round(process.uptime() * 1000), port, addresses: lan,
           docker: process.env.ROOM_CONFIG === '/config/room.json', packaged: isSea(), config: process.env.ROOM_CONFIG || '', build: process.env.BUILD_COMMIT || '',
         })
+      }
+      if (req.method === 'GET' && path === '/api/companion/plan') return json(res, 200, { pages: buildPlan(room.state() as any) })
+      if (req.method === 'GET' && path === '/api/companion/export') {
+        const u = new URL(req.url ?? '', 'http://x'), id = u.searchParams.get('page') ?? '', base = (u.searchParams.get('base') ?? '').trim()
+        if (!/^https?:\/\/[^\s]+$/.test(base)) return json(res, 400, { ok: false, reason: 'give the address Companion uses to reach Cue Card, like http://192.168.1.20:8080' })
+        const page = buildPlan(room.state() as any).find((p) => p.id === id)
+        if (!page) return json(res, 404, { ok: false, reason: 'no such page' })
+        res.writeHead(200, { 'content-type': 'application/json', 'content-disposition': `attachment; filename="cuecard-${id}.companionconfig"` })
+        return res.end(JSON.stringify(toCompanionPage(page, base), null, 1))
       }
       if (req.method === 'GET' && path === '/api/whoami') return json(res, 200, { control: access.canControl(req), pinAvailable: access.pinAvailable(), via: access.via(req) })
       if (req.method === 'GET' && path === '/copy.json') {

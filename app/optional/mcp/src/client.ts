@@ -2,12 +2,12 @@
  * Small HTTP client and summarisers for the Cue Card MCP server. Everything goes through the app's HTTP API,
  * so the app's access rules, preflight and dry-run apply to Claude exactly as they do to a button.
  */
-export type Api = (path: string, post?: boolean) => Promise<any>
+export type Api = (path: string, post?: boolean, body?: unknown) => Promise<any>
 
 export function makeApi(base: string, fetchFn: typeof fetch = fetch, token?: string): Api {
-  return async (path, post = false) => {
+  return async (path, post = false, body?: unknown) => {
     try {
-      const res = await fetchFn(base.replace(/\/$/, '') + path, { method: post ? 'POST' : 'GET', headers: { 'content-type': 'application/json', ...(token ? { authorization: `Bearer ${token}` } : {}) }, body: post ? '{}' : undefined })
+      const res = await fetchFn(base.replace(/\/$/, '') + path, { method: post ? 'POST' : 'GET', headers: { 'content-type': 'application/json', ...(token ? { authorization: `Bearer ${token}` } : {}) }, body: post ? JSON.stringify(body ?? {}) : undefined })
       const j: any = await res.json().catch(() => ({}))
       if (!res.ok) return { ok: false, status: res.status, reason: j.reason ?? `Cue Card answered ${res.status}` }
       return j
@@ -49,7 +49,8 @@ export function checkGoto(room: any, number: number, title?: string): string | n
   return null
 }
 
-export type Scope = 'read' | 'show.step'
+export type Scope = 'read' | 'show.step' | 'mixer.trim' | 'show.edit'
+const KNOWN: readonly string[] = ['read', 'show.step', 'mixer.trim', 'show.edit']
 
 /**
  * What this server may offer, from the app's own answer to /api/whoami. A token's scopes win; with no token the
@@ -59,7 +60,8 @@ export type Scope = 'read' | 'show.step'
 export function scopesFor(who: any, hasToken: boolean): Scope[] {
   if (hasToken) {
     const s = who?.token?.scope
-    return Array.isArray(s) ? (s.filter((x: unknown) => x === 'read' || x === 'show.step') as Scope[]) : []
+    return Array.isArray(s) ? (s.filter((x: unknown) => typeof x === 'string' && KNOWN.includes(x)) as Scope[]) : []
   }
+  // No token: a caller the app lets control is offered the stepping tools only; writes need a scoped token.
   return who && who.control === true ? ['read', 'show.step'] : ['read']
 }

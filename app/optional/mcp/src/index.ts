@@ -1,19 +1,20 @@
 #!/usr/bin/env node
 /**
  * Optional Claude layer for Cue Card. Deliberately narrow: Claude can read the room and step the run of show
- * (next, back, go to a step). It cannot touch faders, mutes, SAFE, cameras or outputs.
+ * (next, back, go to a step), and with a scoped token also trim or mute mics and create shows. It cannot touch
+ * SAFE, cameras, outputs or devices, whatever the token.
  * It only calls the app's HTTP API, so access rules, preflight and dry-run apply as they do to a button.
  * Remove this folder and the app runs unchanged.
  *
  *   CUECARD_URL=http://192.168.10.20:8080 CUECARD_TOKEN=<token> node dist/index.js   (stdio MCP server)
  *
  * CUECARD_TOKEN is a bearer token from control.tokens in room.json. It limits what this server can do to the scopes
- * named there (read, show.step), and only those tools are offered. Without a token the caller's address decides.
+ * named there (read, show.step, mixer.trim, show.edit), and only those tools are offered. Without a token the caller's address decides.
  */
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js'
 import { z } from 'zod'
-import { makeApi, summarizeShow, checkGoto, scopesFor } from './client.js'
+import { makeApi, summarizeShow, checkGoto, scopesFor, type Scope } from './client.js'
 
 const token = process.env.CUECARD_TOKEN?.trim() || undefined
 const api = makeApi(process.env.CUECARD_URL ?? process.env.DLZ_APP_URL ?? 'http://127.0.0.1:8080', fetch, token)
@@ -23,7 +24,7 @@ const server = new McpServer({ name: 'cuecard', version: '0.3.0' })
 
 // Offer only the tools the app will let this caller use: its token's scopes, or else what its address may do.
 const scopes = scopesFor(await api('/api/whoami'), !!token)
-const can = (s: 'read' | 'show.step') => scopes.includes(s)
+const can = (s: Scope) => scopes.includes(s)
 if (!scopes.length) { console.error('cuecard-mcp: the app did not accept CUECARD_TOKEN (or could not be reached), so no tools are offered. Check CUECARD_URL and the token in control.tokens.'); process.exit(1) }
 
 const show = async () => {
@@ -63,5 +64,47 @@ if (can('show.step')) server.registerTool('goto_step', {
   if (bad) return text({ ok: false, reason: bad })
   return stepped(await api(`/api/show/goto/${number - 1}`, true))
 })
+
+const mic = z.number().int().min(1).max(4).describe('Mic number 1-4 (Host is usually 1)')
+
+if (can('read')) server.registerTool('get_show_definition', {
+  description: 'The full definition of the current show (steps with notes, scenes, cameras, durations), the shape save_show_as takes. Read only.',
+  inputSchema: {},
+}, async () => {
+  const r = await api('/api/show/export')
+  return text(r?.ok === false ? r : (r.show ?? r))
+})
+
+if (can('mixer.trim')) {
+  server.registerTool('set_mic_mute', {
+    description: 'Mute or unmute one mic (1-4). Goes through the mixer write guard. Confirm with the user before unmuting a mic in a live show.',
+    inputSchema: { mic, muted: z.boolean() },
+  }, async ({ mic, muted }) => text(await api(`/api/mute/i.${mic - 1}/${muted ? 'on' : 'off'}`, true)))
+
+  server.registerTool('set_mic_level', {
+    description: 'Set one mic fader (1-4) in dB, from -60 to +6. It is a trim: use small moves, and confirm with the user before changing a level in a live show. The mixer write guard still applies.',
+    inputSchema: { mic, db: z.number().min(-60).max(6) },
+  }, async ({ mic, db }) => text(await api('/api/set', true, { key: `i.${mic - 1}.mix`, value: db })))
+}
+
+if (can('show.edit')) {
+  const step = z.object({
+    title: z.string().min(1).max(80),
+    notes: z.string().max(2000).optional(),
+    scene: z.string().max(80).optional().describe('OBS scene name for this step'),
+    camera: z.number().int().min(1).max(255).optional().describe('Camera preset number'),
+    durationMin: z.number().positive().max(600).optional(),
+    message: z.string().max(200).optional().describe('Shown to viewers on the countdown page'),
+  })
+  server.registerTool('save_show_as', {
+    description: 'Create a show with its own name and make it the current show (not started). Steps carry title, notes, OBS scene, camera preset, duration and message only: mixer cues, Companion presses and auto-start are not allowed from this server. Confirm with the user before replacing a show that is on air.',
+    inputSchema: { name: z.string().min(1).max(60), steps: z.array(step).min(1).max(60) },
+  }, async ({ name, steps }) => text(await api('/api/show/saveas', true, { name, show: { name, steps } })))
+
+  server.registerTool('rehearsal_on', {
+    description: 'Turn rehearsal mode on: stepping the show then sends nothing to OBS, the mixer or cameras. (It can only be turned off at the console.)',
+    inputSchema: {},
+  }, async () => text(await api('/api/show/rehearsal/on', true)))
+}
 
 await server.connect(new StdioServerTransport())

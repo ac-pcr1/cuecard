@@ -14,17 +14,56 @@ import type { RoomConfig } from '../room/config.js'
  * A token never grants control as such: a request that carries one is held to its scopes even from this machine
  * or an allowFrom address, so a token handed to a tool can be narrower than the box it runs on.
  * room.json keeps only the SHA-256 of each token (npm run token makes one), so the file never holds a usable secret.
- *   read       GET endpoints (every token has it)
- *   show.step  POST /api/show/next, /api/show/back, /api/show/goto/<n>
+ *   read        GET endpoints (every token has it)
+ *   show.step   POST /api/show/next, /api/show/back, /api/show/goto/<n>
+ *   mixer.trim  mute or unmute a mic (POST /api/mute/i.N/on|off) and set a mic fader (POST /api/set, key i.N.mix only,
+ *               -60 to +6 dB). Still goes through the write guard.
+ *   show.edit   save, save-as or import a show, and turn rehearsal on. The show may not carry cues, Companion presses,
+ *               auto-start or auto-stop, because those make a show fire the mixer, Companion or outputs on its own.
+ * Never grantable, whatever the config says: SAFE, outputs, devices, camera, OBS setup, backup restore, settings.
  */
-export type Scope = 'read' | 'show.step'
-export const SCOPES: readonly Scope[] = ['read', 'show.step']
+export type Scope = 'read' | 'show.step' | 'mixer.trim' | 'show.edit'
+export const SCOPES: readonly Scope[] = ['read', 'show.step', 'mixer.trim', 'show.edit']
 export type TokenGrant = { name: string; scope: Scope[] }
 
-/** The scope a request needs, or null when no token scope covers it (so a token can never do it). */
+/** The scope a request needs, or null when no token scope covers it (so a token can never do it). Path and method only. */
 export function routeScope(method: string, path: string): Scope | null {
   if (method === 'GET') return 'read'
-  if (method === 'POST' && /^\/api\/show\/(next|back|goto\/\d{1,3})$/.test(path)) return 'show.step'
+  if (method !== 'POST') return null
+  if (/^\/api\/show\/(next|back|goto\/\d{1,3})$/.test(path)) return 'show.step'
+  if (/^\/api\/mute\/i\.[0-3]\/(on|off)$/.test(path) || path === '/api/set') return 'mixer.trim'
+  if (/^\/api\/show\/(save|saveas|import|rehearsal\/on)$/.test(path)) return 'show.edit'
+  return null
+}
+
+/** Routes whose request body must be checked before a token may use them. */
+export const needsBodyCheck = (path: string) => path === '/api/set' || /^\/api\/show\/(save|saveas|import)$/.test(path)
+
+const MIC_FADER = /^i\.[0-3]\.mix$/
+export const TRIM_MIN = -60, TRIM_MAX = 6
+
+/** Why a scoped token may not send this body, or null when it may. */
+export function bodyProblem(path: string, b: any): string | null {
+  if (path === '/api/set') {
+    if (!MIC_FADER.test(String(b?.key))) return 'a token may only set a mic fader (i.0.mix to i.3.mix)'
+    if (typeof b.value !== 'number' || !Number.isFinite(b.value) || b.value < TRIM_MIN || b.value > TRIM_MAX) return `a mic fader from a token must be a number from ${TRIM_MIN} to ${TRIM_MAX} dB`
+    return null
+  }
+  // Check exactly the shows the handler will use: save takes the body as the show, saveas takes body.show, import takes
+  // shows[], else show, else the body (the same order as ShowRunner.importShows).
+  const shows: any[] = path === '/api/show/save' ? [b]
+    : path === '/api/show/saveas' ? [b?.show]
+    : Array.isArray(b?.shows) ? b.shows : b?.show ? [b.show] : [b]
+  if (!shows.length || shows.length > 100) return 'expected a show'
+  for (const s of shows) {
+    if (!s || typeof s !== 'object' || !Array.isArray(s.steps)) return 'expected a show with steps'
+    if (s.autoStart === true) return 'a token may not save a show that auto-starts outputs'
+    for (const st of s.steps) {
+      if (Array.isArray(st?.cues) && st.cues.length) return 'a token may not save a show with mixer cues'
+      if (Array.isArray(st?.companion) && st.companion.length) return 'a token may not save a show with Companion presses'
+      if (st?.stopAfter === true) return 'a token may not save a show that stops outputs by itself'
+    }
+  }
   return null
 }
 

@@ -76,7 +76,7 @@ import { join } from 'node:path'
 import { networkInterfaces, hostname, platform, release } from 'node:os'
 import type { App } from '../app.js'
 import type { Room } from '../room/room.js'
-import { routeScope, type Access } from './access.js'
+import { bodyProblem, needsBodyCheck, routeScope, type Access } from './access.js'
 import { consoleState } from '../dlz/console.js'
 import { testConnect } from '../room/devices.js'
 import { saveAddresses, saveCameras, saveMixer, saveReceivers, saveZoomFeed } from '../room/config.js'
@@ -154,15 +154,20 @@ export function startHttp(app: App, room: Room, access: Access, port: number, ho
     res.writeHead(code, { 'content-type': 'application/json', 'cache-control': 'no-store', ...headers })
     res.end(JSON.stringify(body))
   }
-  const readBody = (req: IncomingMessage, max = 200_000) =>
-    new Promise<string>((resolve, reject) => {
+  // A scoped token's body is read once to be checked; the handler then gets the same text.
+  const bodies = new WeakMap<IncomingMessage, string>()
+  const readBody = (req: IncomingMessage, max = 200_000): Promise<string> => {
+    const seen = bodies.get(req)
+    if (seen !== undefined) return Promise.resolve(seen)
+    return new Promise<string>((resolve, reject) => {
       let b = ''
       req.on('data', (c) => {
         b += c
         if (b.length > max) reject(new Error('body too large'))
       })
-      req.on('end', () => resolve(b))
+      req.on('end', () => { bodies.set(req, b); resolve(b) })
     })
+  }
   const body = async (req: IncomingMessage, max = 200_000) => JSON.parse((await readBody(req, max)) || '{}')
 
   const server = createServer(async (req, res) => {
@@ -348,6 +353,12 @@ export function startHttp(app: App, room: Room, access: Access, port: number, ho
       if (tok) {
         const need = routeScope(req.method ?? '', path)
         if (!need || !tok.scope.includes(need)) { console.warn(`[access] token "${tok.name}" refused ${req.method} ${path} (scope)`); return json(res, 403, { ok: false, reason: `token "${tok.name}" may not do that (scopes: ${tok.scope.join(', ')})` }) }
+        if (needsBodyCheck(path)) {
+          let b: unknown
+          try { b = JSON.parse((await readBody(req, path === '/api/set' ? 2_000 : 3_000_000)) || '{}') } catch { return json(res, 400, { ok: false, reason: 'the request body is not JSON' }) }
+          const why = bodyProblem(path, b)
+          if (why) { console.warn(`[access] token "${tok.name}" refused ${req.method} ${path}: ${why}`); return json(res, 403, { ok: false, reason: `token "${tok.name}": ${why}` }) }
+        }
         console.log(`[access] token "${tok.name}" ${req.method} ${path}`)
       }
       if (!tok && !access.canControl(req)) {

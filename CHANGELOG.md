@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- New `docs/options.md`: all environment variables and Docker commands in one place.
+- New `docs/options.md`: all environment variables and Docker commands in one place.  Also a Help section "Options and flags".
 
 - Fixed: the red "Check OBS" bar showed permanently over the Program/Next previews (it ignored its hidden state).
 - **Local test stream server**: `docker compose --profile test up -d` starts MediaMTX; Devices shows whether it is running and a **Use local test server** button points OBS at it.

@@ -296,6 +296,36 @@
   <p>Cue Card cannot see OBS's own pop-up error windows, but it does warn on the operator page when a stream or output drops or fails to connect.</p>
 </section>
 
+<section id="options" data-t="Options and flags (advanced)">
+  <h2>Options and flags</h2>
+  <p>Set these before starting the app. <b>Docker:</b> in a <code>.env</code> file next to <code>docker-compose.yml</code>. <b>Windows program:</b> <code>set NAME=value</code> in a command window before <code>cuecard.exe</code>, or add the line to <code>start.bat</code>. <b>From source:</b> <code>NAME=value npm start</code>.</p>
+  <table>
+    <tr><th>Name</th><th>Default</th><th>What it does</th></tr>
+    <tr><td><code>HTTP_PORT</code></td><td>8080</td><td>Web page and API port.</td></tr>
+    <tr><td><code>HTTP_HOST</code></td><td>0.0.0.0</td><td>Bind address. Leave as is so phones and tablets on the LAN can reach it.</td></tr>
+    <tr><td><code>CONTROL_PIN</code></td><td>none</td><td>Lets other devices control, not just watch, with this PIN (4+ characters).</td></tr>
+    <tr><td><code>OBS_URL</code>, <code>OBS_PASSWORD</code></td><td>room.json</td><td>OBS WebSocket address and password. Docker default: <code>ws://host.docker.internal:4455</code>.</td></tr>
+    <tr><td><code>DLZ_HOST</code>, <code>DLZ_PORT</code></td><td>room.json, 80</td><td>Mixer address.</td></tr>
+    <tr><td><code>DLZ_DRY_RUN</code></td><td>1</td><td>1 = log mixer writes but never send them. Set <code>0</code> to control the real mixer.</td></tr>
+    <tr><td><code>DLZ_PROFILE</code></td><td>default</td><td>Mixer profile loaded at start.</td></tr>
+    <tr><td><code>CAMERA_HOST</code>, <code>CAMERA_PORT</code>, <code>CAMERA_USER</code>, <code>CAMERA_PASSWORD</code></td><td>room.json</td><td>Camera address and login.</td></tr>
+    <tr><td><code>CAMERA_DRY_RUN</code>, <code>WIRELESS_DRY_RUN</code></td><td>1</td><td>Set <code>0</code> to allow real camera moves / wireless mic writes.</td></tr>
+    <tr><td><code>COMPANION_URL</code></td><td>none</td><td>Bitfocus Companion address (optional).</td></tr>
+    <tr><td><code>ROOM_CONFIG</code></td><td>room.json</td><td>Room config file (<code>/config/room.json</code> in Docker).</td></tr>
+    <tr><td><code>APP_NAME</code></td><td>Cue Card</td><td>Name shown in page titles.</td></tr>
+    <tr><td><code>CUECARD_HOME</code></td><td>folder of cuecard.exe</td><td>Windows program: where shows, state and public files live.</td></tr>
+    <tr><td><code>CUECARD_OPEN</code></td><td>on</td><td>Windows program: set <code>0</code> to stop it opening the browser at start.</td></tr>
+  </table>
+  <h3>Docker commands</h3>
+  <ul>
+    <li><code>docker compose up -d --build</code>: build and start.</li>
+    <li><code>docker compose logs -f room-control</code>: watch the log.</li>
+    <li><code>docker compose down</code>: stop and remove.</li>
+    <li><code>docker compose --profile test up -d</code>: also start the local test stream server.</li>
+  </ul>
+  <div class="tip">Dry runs stay on until you set the <code>*_DRY_RUN=0</code> variables. The full reference is <code>docs/options.md</code> in the repository.</div>
+</section>
+
 <section id="trouble" data-t="Troubleshooting">
   <h2>Troubleshooting</h2>
   <table>

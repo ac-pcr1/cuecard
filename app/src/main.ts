@@ -15,7 +15,7 @@
  *   OBS_URL, OBS_PASSWORD, COMPANION_URL   override room.json
  *   CONTROL_PIN    turn on control from other devices with this PIN (4+ characters)
  */
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { isSea } from 'node:sea'
 import { ScreenCloser } from './screenclose.js'
@@ -34,14 +34,27 @@ import { SettingsBackup } from './room/backup.js'
 
 // Packaged executable: the folders (public, shows, profiles, ...) sit next to the .exe, or in CUECARD_HOME.
 const root = isSea() ? (process.env.CUECARD_HOME ?? dirname(process.execPath)) : join(dirname(fileURLToPath(import.meta.url)), '..', '..')
+/** Starts the simulators the demo talks to (fake OBS, mixer, camera and two receivers) and lets their writes through. */
+function startDemoSims() {
+  process.env.DLZ_DRY_RUN = '0'; process.env.CAMERA_DRY_RUN = '0'; process.env.WIRELESS_DRY_RUN = '0'
+  const dir = [process.env.DEMO_SIM_DIR, '/sim', join(root, '..', 'sim')].find((d) => d && existsSync(join(d, 'fake-obs.mjs')))
+  if (!dir) { console.error('DEMO=1 but the simulators were not found (set DEMO_SIM_DIR)'); return }
+  const kids = [['fake-obs.mjs'], ['fake-dlz.mjs', '--port', '8089', '--talkers', '2', '--zoom', '--quiet'], ['fake-bolin-http.mjs', '--port', '8081'], ['fake-shure.mjs', '--port', '2202'], ['fake-shure.mjs', '--port', '2203']]
+    .map((a) => spawn(process.execPath, a, { cwd: dir, stdio: 'ignore' }))
+  process.on('exit', () => { for (const k of kids) k.kill() })
+  for (const sig of ['SIGTERM', 'SIGINT'] as const) process.on(sig, () => process.exit(0))
+  console.log(`demo: simulators started from ${dir}`)
+}
 const version = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')).version as string
 const log = (msg: string) => console.log(new Date().toISOString(), msg)
-const dryRun = process.env.DLZ_DRY_RUN !== '0'
+const dryRun = process.env.DLZ_DRY_RUN !== '0' && process.env.DEMO !== '1' // the demo only talks to its own simulators
 const profilesDir = join(root, 'profiles')
 const roomPath = resolve(process.env.ROOM_CONFIG ?? join(root, 'room.json'))
-const config = loadRoom(roomPath)
 // DEMO=1: public demo against the built-in simulators. Anyone may control; settings and network tools are locked (see http.ts).
+// The simulators start from here (not from the container entrypoint), so it works however the host launches the program.
 const demo = process.env.DEMO === '1'
+if (demo) startDemoSims()
+const config = loadRoom(roomPath)
 if (demo) config.control = { ...config.control, open: true }
 const host = config.dlz.host
 const app = new App({ host, port: config.dlz.port, driver: config.dlz.driver, map: config.dlz.map, dryRun, profilesDir })

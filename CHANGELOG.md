@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **Public demo mode (branch `studioshare_launch`)**: `DEMO=1` starts the simulators inside the container, gives every visitor control (no PIN), shows a DEMO banner, and locks settings, device addresses, backups and OBS setup. See `docs/demo.md`.
 - **start-app-window.bat** now starts the server in a minimised "Cue Card server" window, waits until it answers, then opens the app window (Edge, or Chrome if Edge is missing). It also honours `HTTP_PORT` and has the same optional `set` lines as `start.bat`.
 ## 0.8.2
 

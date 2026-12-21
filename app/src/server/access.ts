@@ -46,6 +46,7 @@ export class Access {
   }
 
   canControl(req: IncomingMessage): boolean {
+    if (this.control.open) return true
     const a = this.remoteAddress(req)
     if (isLoopback(a)) return true
     if (this.control.allowFrom.map(normalize).includes(a)) return true
@@ -55,7 +56,8 @@ export class Access {
   }
 
   /** Why this device has control: this machine, an allowed address, or a PIN session ('' when it has none). */
-  via(req: IncomingMessage): 'local' | 'allowFrom' | 'pin' | '' {
+  via(req: IncomingMessage): 'local' | 'allowFrom' | 'pin' | 'open' | '' {
+    if (this.control.open) return 'open'
     const a = this.remoteAddress(req)
     if (isLoopback(a)) return 'local'
     if (this.control.allowFrom.map(normalize).includes(a)) return 'allowFrom'

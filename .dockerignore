@@ -3,5 +3,5 @@
 **/state
 .git
 .superpowers
-sim
+sim/node_modules
 docs

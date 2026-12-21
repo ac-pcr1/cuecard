@@ -39,6 +39,8 @@ export type RoomConfig = {
     pin: string
     /** Addresses that always get control without a PIN, e.g. the Companion box. */
     allowFrom: string[]
+    /** Everyone gets control (public demo, DEMO=1). Never set it for a real room. */
+    open?: boolean
   }
 }
 

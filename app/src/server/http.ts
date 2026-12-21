@@ -90,6 +90,10 @@ const PAGES: Record<string, string> = { '/help': 'help.html', '/help.html': 'hel
 /** Pages only served in Advanced mode. */
 const ADVANCED_PAGES = new Set(['/console', '/console.html', '/camera', '/camera.html', '/wireless', '/wireless.html'])
 
+/** Public demo (DEMO=1): these POST routes change settings, probe the network, touch files or the host, so they are refused. */
+const DEMO = process.env.DEMO === '1'
+const DEMO_LOCKED = /^\/api\/(devices\/(test|save)|mixer|cameras|wireless\/receivers|backup\/|show\/(import|history\/restore)|update\/|obs\/|screens\/|quiet)/
+
 export function startHttp(app: App, room: Room, access: Access, port: number, host: string, publicDir: string, roomPath = '', backup?: SettingsBackup) {
   const clients = new Set<ServerResponse>()
   const copyT = loadCopy(publicDir)
@@ -301,7 +305,7 @@ export function startHttp(app: App, room: Room, access: Access, port: number, ho
           docker: process.env.ROOM_CONFIG === '/config/room.json', packaged: isSea(), config: process.env.ROOM_CONFIG || '', build: process.env.BUILD_COMMIT || '',
         })
       }
-      if (req.method === 'GET' && path === '/api/whoami') return json(res, 200, { control: access.canControl(req), pinAvailable: access.pinAvailable(), via: access.via(req) })
+      if (req.method === 'GET' && path === '/api/whoami') return json(res, 200, { control: access.canControl(req), pinAvailable: access.pinAvailable(), via: access.via(req), demo: DEMO })
       if (req.method === 'GET' && path === '/copy.json') {
         res.writeHead(200, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' })
         return res.end(await readFile(join(publicDir, 'copy.json')))
@@ -326,6 +330,7 @@ export function startHttp(app: App, room: Room, access: Access, port: number, ho
         return json(res, 200, { ok: true }, { 'set-cookie': 'dlz_ctl=; Max-Age=0; Path=/' })
       }
       if (!access.canControl(req)) return json(res, 403, { ok: false, reason: T('err.watch') })
+      if (DEMO && DEMO_LOCKED.test(path)) return json(res, 403, { ok: false, reason: 'Not available in the demo: settings, device addresses, backups and OBS setup are locked.' })
 
       if (path === '/api/devices/test') {
         const b = await body(req)

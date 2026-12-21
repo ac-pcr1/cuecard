@@ -40,6 +40,9 @@ const dryRun = process.env.DLZ_DRY_RUN !== '0'
 const profilesDir = join(root, 'profiles')
 const roomPath = resolve(process.env.ROOM_CONFIG ?? join(root, 'room.json'))
 const config = loadRoom(roomPath)
+// DEMO=1: public demo against the built-in simulators. Anyone may control; settings and network tools are locked (see http.ts).
+const demo = process.env.DEMO === '1'
+if (demo) config.control = { ...config.control, open: true }
 const host = config.dlz.host
 const app = new App({ host, port: config.dlz.port, driver: config.dlz.driver, map: config.dlz.map, dryRun, profilesDir })
 const room = new Room(app, config, profilesDir, join(root, 'shows'), log)

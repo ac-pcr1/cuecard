@@ -43,3 +43,11 @@ test('viaPin is true only for a device that unlocked with the PIN, and Lock take
   assert.equal(a.canControl(req('192.168.1.42', cookie)), false)
   assert.equal(a.viaPin(req('192.168.1.42', cookie)), false)
 })
+
+test('open control (demo): everyone may control, via is open, and no PIN is offered', () => {
+  const a = new Access({ remote: false, pin: '', allowFrom: [], open: true })
+  const req = { socket: { remoteAddress: '203.0.113.9' }, headers: {} } as any
+  assert.equal(a.canControl(req), true)
+  assert.equal(a.via(req), 'open')
+  assert.equal(a.pinAvailable(), false)
+})

@@ -161,6 +161,7 @@
     font:600 13px/1 system-ui, -apple-system, "Segoe UI", sans-serif; letter-spacing:.02em; white-space:nowrap; overflow:hidden; padding:0 8px; }
   #modeBar span { overflow:hidden; text-overflow:ellipsis; }
   #modeBar.ctl { background:#14532d; color:#bbf7d0; }
+  #modeBar.demo { background:#1e3a8a; color:#dbeafe; }
   #modeBar.watch { background:repeating-linear-gradient(135deg,#b45309 0 14px,#92400e 14px 28px); color:#fff; }
   #modeBar button { min-height:0; height:20px; padding:0 10px; font-size:12px; border-radius:10px; border:1px solid #fff8; background:#0006; color:#fff; cursor:pointer; }`
   document.head.appendChild(css)
@@ -170,12 +171,12 @@
   let last = '', who = null
   const paint = () => {
     if (!who) return
-    const w = who, key = [w.control, w.pinAvailable, w.via, mode, Object.keys(table).length].join('|')
+    const w = who, key = [w.control, w.pinAvailable, w.via, w.demo, mode, Object.keys(table).length].join('|')
     if (key === last) return
     last = key
-    bar.className = w.control ? 'ctl' : 'watch'
+    bar.className = w.demo ? 'ctl demo' : w.control ? 'ctl' : 'watch'
     const t = document.createElement('span')
-    t.textContent = w.control ? '\u25CF ' + uiT('bar.control', { via: w.via ? uiT('bar.control.' + w.via) : '' }).replace(/ \u2013 $/, '') : uiT('bar.watch')
+    t.textContent = w.demo ? '\u25CF DEMO \u2013 simulated room, anyone can play. Nothing here reaches real equipment.' : w.control ? '\u25CF ' + uiT('bar.control', { via: w.via ? uiT('bar.control.' + w.via) : '' }).replace(/ \u2013 $/, '') : uiT('bar.watch')
     bar.replaceChildren(t)
     if (w.control && w.via === 'pin') {
       const l = document.createElement('button'); l.textContent = uiT('btn.lock')

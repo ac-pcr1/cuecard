@@ -44,7 +44,8 @@
  *   POST /api/cmd               {"cmd":"PADPRSD","args":{"idx":0,"val":1}}  (guarded command list)
  *   POST /api/mute/:ch/on|off   mic mute (i.0 .. i.3)
  *   POST /api/snapshot/:name    recall a mixer snapshot
- *   POST /api/show/next|back    run of show; /api/show/goto/:n (0-based)
+  *   POST /api/show/next|back    run of show; /api/show/goto/:n (0-based)
+ *   GET  /api/companion         flat tally JSON for Stream Deck key lights (Companion polls it)
  *   POST /api/countdown/style {style | reset:true}   how the countdown page looks (page: /countdown-look)
  *   GET  /api/countdown           for the /countdown page (an OBS browser source); POST /api/show/cancel-stop
  *   POST /api/show/rehearsal/on|off
@@ -70,7 +71,7 @@ import { isSea } from 'node:sea'
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http'
 import { readFile } from 'node:fs/promises'
 import { readFileSync } from 'node:fs'
-import { buildPlan, toCompanionPage } from '../companion-export.js'
+import { buildPlan, toCompanionPage, tally, stepStamp } from '../companion-export.js'
 import { join } from 'node:path'
 import { networkInterfaces, hostname, platform, release } from 'node:os'
 import type { App } from '../app.js'
@@ -307,6 +308,7 @@ export function startHttp(app: App, room: Room, access: Access, port: number, ho
           docker: process.env.ROOM_CONFIG === '/config/room.json', packaged: isSea(), config: process.env.ROOM_CONFIG || '', build: process.env.BUILD_COMMIT || '',
         })
       }
+      if (req.method === 'GET' && path === '/api/companion') return json(res, 200, tally(room.state()), { 'cache-control': 'no-store' })
       if (req.method === 'GET' && path === '/api/companion/plan') return json(res, 200, { pages: buildPlan(room.state() as any) })
       if (req.method === 'GET' && path === '/api/companion/export') {
         const u = new URL(req.url ?? '', 'http://x'), id = u.searchParams.get('page') ?? '', base = (u.searchParams.get('base') ?? '').trim()
@@ -340,7 +342,10 @@ export function startHttp(app: App, room: Room, access: Access, port: number, ho
         access.lock(req)
         return json(res, 200, { ok: true }, { 'set-cookie': 'dlz_ctl=; Max-Age=0; Path=/' })
       }
-      if (!access.canControl(req)) return json(res, 403, { ok: false, reason: T('err.watch') })
+      if (!access.canControl(req)) {
+        console.warn(`[access] refused ${req.method} ${path} from ${req.socket.remoteAddress} (watch only). If this is Companion, add its address to control.allowFrom.`)
+        return json(res, 403, { ok: false, reason: T('err.watch') })
+      }
       if (DEMO) {
         if (!demoRate(access.remoteAddress(req))) return json(res, 429, { ok: false, reason: 'Too many requests, slow down a little.' })
         if (DEMO_LOCKED.test(path)) return json(res, 403, { ok: false, reason: 'Not available in the demo: settings, device addresses, backups and OBS setup are locked.' })
@@ -459,7 +464,12 @@ export function startHttp(app: App, room: Room, access: Access, port: number, ho
       }
       if (path === '/api/show/next') return json(res, 200, await room.show.next())
       if (path === '/api/show/back') return json(res, 200, await room.show.back())
-      if ((m = /^\/api\/show\/goto\/(\d{1,3})$/.exec(path))) return json(res, 200, await room.show.goTo(Number(m[1])))
+      if ((m = /^\/api\/show\/goto\/(\d{1,3})$/.exec(path))) {
+        // A key made for an older layout carries a stamp of the step it meant; refuse (red key) rather than jump somewhere else
+        const v = new URL(req.url ?? '', 'http://x').searchParams.get('v'), step = room.state().show.steps[Number(m[1])]
+        if (v && (!step || stepStamp(step) !== v)) return json(res, 409, { ok: false, reason: 'The show has changed since this Stream Deck page was made. Download the page again from Setup > Stream Deck.' })
+        return json(res, 200, await room.show.goTo(Number(m[1])))
+      }
       if ((m = /^\/api\/show\/rehearsal\/(on|off)$/.exec(path))) {
         room.show.setRehearsal(m[1] === 'on')
         return json(res, 200, { ok: true })

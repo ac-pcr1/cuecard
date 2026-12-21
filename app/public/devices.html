@@ -118,6 +118,9 @@
       <ol><li>In Companion, open <b>Import / Export</b> and choose <b>Import page</b>; pick a downloaded <code>.companionconfig</code> file and a page number.</li>
       <li>If Companion asks about the connection, let it create <b>Generic: HTTP Requests</b> named "Cue Card" with the address above.</li>
       <li>The buttons appear on that page. Stream Deck keys follow Companion's page layout.</li>
+      <li><b>Key lights:</b> keys that show what is live (SAFE, mutes, running outputs, current step) read a Companion custom variable named <code>cuecard</code>. If it did not come in with the page, create it in Companion (<b>Variables &gt; Custom variables</b>) and add a trigger every 1 second that runs a Generic HTTP <b>GET</b> of <code>/api/companion</code> with the result stored as JSON in <code>cuecard</code>.</li>
+      <li><b>Hold keys:</b> SAFE, MUTE ALL, STOP ALL and output start/stop say HOLD and fire only after a 1 second hold.</li>
+      <li>If a key goes red with "The show has changed", the show was edited after the page was made. Download the page again.</li>
       <li>If the import is refused (Companion versions differ), open <b>Show the buttons</b> below: each line is the button label and the address to call with POST from a Generic: HTTP Requests action.</li></ol></div></details>
   </div></section>
   <section class="tabp" data-p="obs" id="obsSetup" hidden>

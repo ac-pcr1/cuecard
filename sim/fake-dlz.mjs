@@ -258,6 +258,7 @@ setInterval(() => {
   })
 }, 50)
 
+http.on('error', (e) => { if (e.code === 'EADDRINUSE') { console.error(`Port ${PORT} is already in use. Is another copy of this sim running? Close it (or press q in its window), or pick another port with --port.`); process.exit(1) } throw e })
 http.listen(PORT, () => {
   console.log(`Fake DLZ Creator listening on port ${PORT} (${TALKERS} talker${TALKERS > 1 ? 's' : ''}${ZOOM ? ' + Zoom far end on Player 2' : ''}${DEAD >= 0 ? `, mic ${DEAD + 1} dead` : ''}${HOT >= 0 ? `, mic ${HOT + 1} hot` : ''})`)
   if (MIC) console.log(`Real mic on channel 1: open http://localhost:${PORT}/mic in a browser and click Start`)

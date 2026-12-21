@@ -62,4 +62,4 @@ createServer((s) => {
   })
   s.on('close', () => console.log('app disconnected'))
   s.on('error', () => {})
-}).listen(PORT, () => console.log(`fake Bolin (VISCA over TCP) on :${PORT}`))
+}).on('error', (e) => { if (e.code === 'EADDRINUSE') { console.error(`Port ${PORT} is already in use. Is another copy of this sim running? Close it (or press q in its window), or pick another port with --port.`); process.exit(1) } throw e }).listen(PORT, () => console.log(`fake Bolin (VISCA over TCP) on :${PORT}`))

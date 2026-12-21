@@ -27,7 +27,7 @@ createServer((s) => {
   let buf = ''
   s.on('data', (d) => { buf += d; let i; while ((i = buf.indexOf('\n')) >= 0) { const l = buf.slice(0, i).replace(/\r$/, ''); buf = buf.slice(i + 1); if (l) line(s, l) } })
   s.on('close', () => { clients.delete(s); say('client left') }); s.on('error', () => {})
-}).listen(PORT, () => say(`fake DM3 listening on ${PORT}${WIGGLE ? ' (wiggling CH1)' : ''}`))
+}).on('error', (e) => { if (e.code === 'EADDRINUSE') { console.error(`Port ${PORT} is already in use. Is another copy of this sim running? Close it (or press q in its window), or pick another port with --port.`); process.exit(1) } throw e }).listen(PORT, () => say(`fake DM3 listening on ${PORT}${WIGGLE ? ' (wiggling CH1)' : ''}`))
 
 function line(s, l) {
   const t = tokens(l)

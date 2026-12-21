@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **Test sim: real microphone on channel 1**: `node fake-dlz.mjs --mic`, then open `http://localhost:8089/mic` in a browser and click Start; mic 1 shows the PC microphone's actual level (other mics stay simulated).
 ## 0.8.1
 
 - **New look**: bolder amber double-chevron logo (header, tab icon, wordmark, install icons); Setup tabs are now a grouped left sidebar (Equipment, Show, System); the back link is **Run show**; Pages, Setup and Help buttons share one height and Help sits at the far right.

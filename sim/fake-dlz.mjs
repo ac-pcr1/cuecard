@@ -4,13 +4,16 @@
  * broadcasts, VU meter frames), so the app connects to it exactly as it would to the
  * real mixer: DLZ_HOST=127.0.0.1 DLZ_PORT=8089.
  *
- *   node fake-dlz.mjs [--port 8089] [--talkers 2] [--zoom] [--dead 3] [--hot 2] [--quiet]
+ *   node fake-dlz.mjs [--port 8089] [--talkers 2] [--zoom] [--dead 3] [--hot 2] [--mic] [--quiet]
  *
  * Talkers take turns on mics 1..N with gaps, the odd overlap and different voice levels.
  * --zoom adds a far-end voice on Player 2 (as if Zoom/Teams audio came in over USB). Each far-end
  *   turn comes in at a different level (-34 to -16 dB), so Zoom leveling has work to do.
  * --dead N makes mic N (1-4) send nothing but hiss; --hot N makes mic N run about 19 dB too hot.
  *   Both are there for the app's mic check.
+ * --mic makes mic 1 REAL: open http://localhost:8089/mic in a browser on the PC with the microphone,
+ *   click Start, and channel 1's meter follows that microphone (gain knob applies; --mic-trim N shifts
+ *   the level in dB, default +0 where full scale = 0 dB). The other mics stay simulated.
  * Soloing a mic makes that person talk (sim only), so you can walk the mic check from the console.
  * Also answers pads (PADPRSD, STOP_ACTIVE_PADS, bank), the media player (MEDIA_*), the recorder
  * (REC_*), snapshots (SNAP_LIST, SNAP_LOAD) and keeps console keys (solo, pan, 48V, EQ/comp/gate/
@@ -32,6 +35,9 @@ const PORT = Number(arg('port', 8089))
 const TALKERS = Math.max(1, Math.min(4, Number(arg('talkers', 2))))
 const ZOOM = !!arg('zoom', false)
 const QUIET = !!arg('quiet', false)
+const MIC = !!arg('mic', false)
+const MIC_TRIM = Number(arg('mic-trim', 0)) || 0
+let micDb = -90, micAt = 0 // latest level from the browser page
 const DEAD = Number(arg('dead', 0)) - 1 // -1 = none
 const HOT = Number(arg('hot', 0)) - 1
 
@@ -81,6 +87,37 @@ const snapshots = ['Default', 'Lunch talk', 'Panel of four', 'Zoom guest']
 const http = createServer()
 const io = new Server(http, { cors: { origin: '*' }, allowEIO3: true })
 let clients = 0
+
+const MIC_PAGE = `<!doctype html><meta charset=utf-8><title>Fake DLZ: mic 1</title>
+<body style="font:16px system-ui;background:#111;color:#eee;padding:24px;max-width:520px">
+<h2>Fake DLZ: real microphone on channel 1</h2>
+<p id=s>Click Start and allow the microphone. Keep this tab open.</p>
+<button id=b style="font-size:18px;padding:8px 18px">Start</button>
+<div style="margin-top:18px;height:22px;background:#222;border-radius:4px"><div id=v style="height:100%;width:0;background:#3ddc84;border-radius:4px"></div></div>
+<p id=d style="color:#9aa">&nbsp;</p>
+<script>
+b.onclick = async () => {
+  try {
+    const st = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } })
+    const ac = new AudioContext(); const an = ac.createAnalyser(); an.fftSize = 2048
+    ac.createMediaStreamSource(st).connect(an); const buf = new Float32Array(an.fftSize)
+    b.hidden = true; s.textContent = 'Sending the microphone to channel 1. Leave this tab open.'
+    setInterval(() => {
+      an.getFloatTimeDomainData(buf); let sum = 0; for (const x of buf) sum += x * x
+      const db = Math.max(-90, 20 * Math.log10(Math.sqrt(sum / buf.length) || 1e-5))
+      v.style.width = Math.max(0, (db + 80) / 80 * 100) + '%'; d.textContent = db.toFixed(1) + ' dBFS'
+      fetch('/mic/level', { method: 'POST', body: String(db) }).catch(() => {})
+    }, 50)
+  } catch (e) { s.textContent = 'Microphone blocked: ' + e.message }
+}
+</script>`
+http.on('request', (req, res) => {
+  if (!MIC) return
+  if (req.url === '/mic' && req.method === 'GET') { res.writeHead(200, { 'content-type': 'text/html' }); return res.end(MIC_PAGE) }
+  if (req.url === '/mic/level' && req.method === 'POST') {
+    let body = ''; req.on('data', (c) => { body += c }); req.on('end', () => { const n = Number(body); if (Number.isFinite(n)) { micDb = n; micAt = Date.now() } res.writeHead(204); res.end() })
+  }
+})
 
 io.on('connection', (sock) => {
   clients++
@@ -162,11 +199,11 @@ let zoomDb = -24
 let forced = null // null = automatic, -1 = silence, 0..3 = that mic
 let current = 0, nextChange = 0, overlap = -1, overlapUntil = 0, clipUntil = 0
 const rnd = (a, b) => a + Math.random() * (b - a)
-const pool = () => [...Array(TALKERS).keys(), ...(ZOOM ? ['zoom'] : [])]
+const pool = () => [...Array(TALKERS).keys()].filter((i) => !(MIC && i === 0)).concat(ZOOM ? ['zoom'] : [])
 
 function schedule(now) {
   const p = pool()
-  if (Math.random() < 0.15) { current = -1; nextChange = now + rnd(800, 2500); return } // pause
+  if (!p.length || Math.random() < 0.15) { current = -1; nextChange = now + rnd(800, 2500); return } // pause
   let pick = p[Math.floor(Math.random() * p.length)]
   if (pick === current && p.length > 1) pick = p[(p.indexOf(pick) + 1) % p.length]
   current = pick
@@ -190,6 +227,7 @@ setInterval(() => {
   const mic = [0, 1, 2, 3].map((i) => {
     const room = -68 + rnd(-2, 2)
     if (i === DEAD) return -95 + rnd(-1, 1)
+    if (MIC && i === 0) return Math.min(0, (now - micAt < 1000 ? micDb + MIC_TRIM : -90) + gainOffset(0))
     if (!isTalking(i)) return room
     let d = voiceDb[i] + syll(i) + gainOffset(i) + (i === HOT ? 19 : 0)
     if (now < clipUntil && i === talker) d = rnd(-2, 0)
@@ -222,6 +260,7 @@ setInterval(() => {
 
 http.listen(PORT, () => {
   console.log(`Fake DLZ Creator listening on port ${PORT} (${TALKERS} talker${TALKERS > 1 ? 's' : ''}${ZOOM ? ' + Zoom far end on Player 2' : ''}${DEAD >= 0 ? `, mic ${DEAD + 1} dead` : ''}${HOT >= 0 ? `, mic ${HOT + 1} hot` : ''})`)
+  if (MIC) console.log(`Real mic on channel 1: open http://localhost:${PORT}/mic in a browser and click Start`)
   console.log('Point the app at it: DLZ_HOST=127.0.0.1 DLZ_PORT=' + PORT)
   if (process.stdin.isTTY) console.log('Keys: 1-4 force a talker, 0 silence, a automatic, c clip burst, q quit')
 })

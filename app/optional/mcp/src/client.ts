@@ -1,0 +1,50 @@
+/**
+ * Small HTTP client and summarisers for the Cue Card MCP server. Everything goes through the app's HTTP API,
+ * so the app's access rules, preflight and dry-run apply to Claude exactly as they do to a button.
+ */
+export type Api = (path: string, post?: boolean) => Promise<any>
+
+export function makeApi(base: string, fetchFn: typeof fetch = fetch): Api {
+  return async (path, post = false) => {
+    try {
+      const res = await fetchFn(base.replace(/\/$/, '') + path, { method: post ? 'POST' : 'GET', headers: { 'content-type': 'application/json' }, body: post ? '{}' : undefined })
+      const j: any = await res.json().catch(() => ({}))
+      if (!res.ok) return { ok: false, status: res.status, reason: j.reason ?? `Cue Card answered ${res.status}` }
+      return j
+    } catch (e) {
+      return { ok: false, reason: `Cannot reach Cue Card at ${base}: ${(e as Error).message}` }
+    }
+  }
+}
+
+/** The show as a person would describe it: where we are, what is next, anything that needs attention. */
+export function summarizeShow(room: any) {
+  const s = room.show ?? {}
+  const steps: { title?: string }[] = s.steps ?? []
+  const cur = s.started ? steps[s.index] : undefined
+  const next = steps[s.started ? s.index + 1 : s.index]
+  return {
+    show: s.name,
+    started: !!s.started,
+    rehearsal: !!s.rehearsal,
+    safe: !!s.safeAt,
+    step: cur ? { number: s.index + 1, of: steps.length, title: cur.title } : null,
+    next: next ? { number: (s.started ? s.index + 2 : s.index + 1), title: next.title } : null,
+    steps: steps.map((x, i) => ({ number: i + 1, title: x.title, light: s.lights?.[i], current: !!s.started && i === s.index })),
+    preflight: s.preflight,
+    mixer: room.mixer?.status,
+    obs: room.obs?.status,
+    camera: room.camera?.status,
+    outputsLive: (room.outputs ?? []).filter((o: any) => o.state === 'live').map((o: any) => o.label),
+    mode: room.mode,
+  }
+}
+
+/** Refuse a jump when the caller named a title and step N is not it (the show may have been edited). */
+export function checkGoto(room: any, number: number, title?: string): string | null {
+  const steps: { title?: string }[] = room.show?.steps ?? []
+  if (!Number.isInteger(number) || number < 1 || number > steps.length) return `There is no step ${number}; the show has ${steps.length} steps.`
+  if (title && (steps[number - 1].title ?? '').trim().toLowerCase() !== title.trim().toLowerCase())
+    return `Step ${number} is "${steps[number - 1].title}", not "${title}". Check get_show and ask the user.`
+  return null
+}

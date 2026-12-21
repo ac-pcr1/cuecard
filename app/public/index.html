@@ -1179,14 +1179,18 @@ uiPick($('tplSel'), { verb: 'Replace the show', danger: true,
 
 // ---- live data ------------------------------------------------------------
 async function refresh() {
-  const w = await fetch('/api/whoami').then((r) => r.json()); pinAvailable = w.pinAvailable
-  render(await fetch('/api/room').then((r) => r.json()))
+  try {
+    const w = await fetch('/api/whoami').then((r) => r.json()); pinAvailable = w.pinAvailable
+    render(await fetch('/api/room').then((r) => r.json()))
+  } catch { setTimeout(refresh, 2000) } // app restarting: try again instead of staying stuck
 }
 const es = new EventSource('/api/events')
 es.addEventListener('room', (e) => render({ ...JSON.parse(e.data), control }))
 es.addEventListener('meters', (e) => meters(JSON.parse(e.data)))
 es.addEventListener('preview', (e) => previews(JSON.parse(e.data)))
 es.onerror = () => pill('pMixer', 'bad', 'App not reachable')
+es.onopen = () => refresh()
+setInterval(async () => { try { const w = await fetch('/api/whoami').then((r) => r.json()); if (w.control !== control) refresh() } catch {} }, 5000)
 refresh().then(() => loadCamNames())
 </script>
 </body>

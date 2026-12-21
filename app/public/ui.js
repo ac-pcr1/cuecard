@@ -249,22 +249,24 @@ window.uiCamPicker = (box, cameras, onChange) => {
     const hide = () => { ask.hidden = true }
     sel.addEventListener('change', () => {
       done.textContent = ''
+      if (sel.value === '') return hide()
       if (o.track && sel.value === cur) return hide()
       pq.textContent = o.question ? o.question(sel.value, label()) : `${verb} \u201c${label()}\u201d?`
       ask.hidden = false
     })
-    no.onclick = () => { if (o.track) sel.value = cur; hide(); sel.focus() }
+    no.onclick = () => { if (o.track) sel.value = cur; else if (o.reset) sel.value = ''; hide(); sel.focus() }
     ask.addEventListener('keydown', (e) => { if (e.key === 'Escape') no.onclick() })
     go.onclick = async () => {
       const v = sel.value, l = label(); hide()
       try {
         const r = await o.run(v)
-        if (r === false) { if (o.track) sel.value = cur; return }
+        if (r === false) { if (o.track) sel.value = cur; else if (o.reset) sel.value = ''; return }
         if (o.track) cur = v
+        if (o.reset) sel.value = ''
         done.textContent = o.done ? o.done(v, l) : '\u2713 ' + l + ' loaded'
-      } catch { if (o.track) sel.value = cur; done.textContent = 'Could not load ' + l }
+      } catch { if (o.track) sel.value = cur; else if (o.reset) sel.value = ''; done.textContent = 'Could not load ' + l }
       clearTimeout(timer); timer = setTimeout(() => { done.textContent = '' }, 4000)
     }
-    return { set(v) { sel.value = v; cur = v; hide() }, reset() { hide(); done.textContent = '' } }
+    return { busy: () => !ask.hidden, set(v) { sel.value = v; cur = v; hide() }, reset() { hide(); done.textContent = '' } }
   }
 })()

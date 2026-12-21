@@ -105,16 +105,16 @@
     "advanced": "Talk at normal level. Dead = no signal; hot = peaks near clipping. \"Set gain\" writes the suggested input gain (dry run respected"
   },
   "op.855": {
-    "simple": "Start them automatically when a step begins (only starts, never stops; skips ones already live and manual one",
-    "advanced": "Auto-start when a step begins (start only; skips live and manual output"
+    "simple": "Start them automatically when a step begins (only starts, never stops; skips ones already live and manual ones)",
+    "advanced": "Auto-start when a step begins (start only; skips live and manual outputs)"
   },
   "op.856": {
-    "simple": "OBS Studio Mode): the next scene waits in OBS preview, and Next takes it to program. Off: Next cuts straight to the scene",
-    "advanced": "Studio Mode): Next takes the staged scene to program. Off: Next cuts directly"
+    "simple": "Preview first (OBS Studio Mode): the next scene waits in OBS preview, and Next takes it to program. Off: Next cuts straight to the scene.",
+    "advanced": "Preview first (Studio Mode): Next takes the staged scene to program. Off: Next cuts directly."
   },
   "op.857": {
-    "simple": "they are only checked, and the step's light goes amber if one is not live. On: includes the stream, which goes live when the first step that needs it begins",
-    "advanced": "checked only; step light goes amber if not live. On: stream starts with the first step that needs it"
+    "simple": "Off: they are only checked, and the step's light goes amber if one is not live. On: includes the stream, which goes live when the first step that needs it begins.",
+    "advanced": "Off: checked only; step light goes amber if not live. On: stream starts with the first step that needs it."
   },
   "out.inShow": {
     "simple": "Part of this show",

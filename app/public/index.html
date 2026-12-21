@@ -217,6 +217,8 @@
   .stc.open .body { display:grid; }
   .stc { transition:opacity var(--dur-ui); }
   .stc.open { margin-left:18px; border-color:var(--accent); border-left-width:4px; background:#1b2a44; box-shadow:0 4px 18px #0008; }
+  #editor [inert] { opacity:.4; }
+  .stc.open [data-act=toggle] { background:var(--accent); border-color:var(--accent); color:#fff; font-weight:700; }
   #edRows.hasOpen .stc:not(.open) { opacity:.5; } #edRows.hasOpen .stc:not(.open):hover { opacity:.9; }
   #edRows.dragging .body { display:none !important; }
   .stc details { border:1px solid var(--line); border-radius:8px; padding:6px 8px; }
@@ -393,16 +395,16 @@
       <button id="impBtn" type="button">Import from file…</button><input id="impFile" type="file" accept="application/json,.json" hidden>
     </div>
     <div class="muted" style="font-size:12px"><span data-say="op.393">Downloads are plain files you can keep anywhere. Importing saves them under My shows; templates are never changed. Changes you have not saved are not in the downloa</span>d.</div></details>
-  <label class="muted" style="font-size:12px">Show name <input id="edName"></label>
+  <label class="muted" style="font-size:12px" id="edNameRow">Show name <input id="edName"></label>
   <div id="edOuts" style="margin:8px 0 2px; font-size:13px"></div>
   <div class="edScroll">
   <div id="edRows"></div>
-  <p><button id="edAdd">+ Add step</button></p>
+  <p id="edAddRow"><button id="edAdd">+ Add step</button></p>
   <p class="muted" style="font-size:12px">Companion presses: page/row/column, comma separated (e.g. 1/0/1, 1/0/2).<br>
     Presenters: saved on the Console page; loaded onto that mic when the step starts.<br>
     Mixer cues, one per line: <code>pad 2 3</code> · <code>stop pads</code> · <code>snapshot Panel</code> · <code>mute mic2</code> / <code>unmute player1</code> · <code>fx reverb on</code> · <code>player play</code> · <code>rec start</code> · <code>set i.0.mix -10</code></p>
   </div>
-  <div class="edFoot"><button id="edCancel">Cancel</button><button id="edQuick" hidden>Save</button><button id="edSave" style="background:var(--ok); border-color:var(--ok); color:#fff">Save as…</button></div>
+  <div class="edFoot"><span id="edHint" class="muted" hidden style="margin-right:auto;align-self:center;font-size:13px">A step is open: press <b>Done</b> on it to continue. Save is off until then.</span><button id="edCancel">Cancel</button><button id="edQuick" hidden>Save</button><button id="edSave" style="background:var(--ok); border-color:var(--ok); color:#fff">Save as…</button></div>
 </div></div>
 <div id="micCheck" class="overlay"><div class="box" id="mcBox">
   <div class="head" style="border:0; padding:0 0 8px"><h2>Mic check</h2><span class="muted" id="mcHint" style="font-size:13px"></span></div>
@@ -855,10 +857,14 @@ function edRender() {
     `<label style="display:block;margin:4px 0">Audio mix profile for the show: <select id="edProfile" style="width:auto"><option value="">(keep the current mix)</option>${[...new Set([...(R.profiles || []), ...(draft.profile ? [draft.profile] : [])])].map((n) => `<option value="${esc(n)}" ${n === draft.profile ? 'selected' : ''}>${esc(n)}${(R.profiles || []).includes(n) ? '' : ' (not found)'}</option>`).join('')}</select> <span class="muted">loaded when the show starts</span></label>` +
     `<label style="display:block;margin:4px 0">Viewer countdown starts on: <select id="edCdStep" style="width:auto">${draft.steps.map((st, k) => `<option value="${esc(st.id)}" ${(draft.countdownStep ? draft.countdownStep === st.id : k === 0) ? 'selected' : ''}>${k + 1}. ${esc(st.title)}</option>`).join('')}</select> <span class="muted">(its message shows on the countdown page; the last step can also carry a closing message)</span></label>` +
     outs.map((o) => `<label style="margin-right:12px"><input type="checkbox" data-showout="${esc(o.id)}" ${(draft.outputs || []).includes(o.id) ? 'checked' : ''} style="width:auto"> ${esc(o.label)}</label>`).join('') +
-    `<br><label><input type="checkbox" id="edAuto" ${draft.autoStart ? 'checked' : ''} style="width:auto"> <span data-say="op.855">Start them automatically when a step begins (only starts, never stops; skips ones already live and manual one</span>s)</label>` +
-    `<br><label><input type="checkbox" id="edPrev" ${draft.previewFirst !== false ? 'checked' : ''} style="width:auto"> Preview first (<span data-say="op.856">OBS Studio Mode): the next scene waits in OBS preview, and Next takes it to program. Off: Next cuts straight to the scene</span>.</label>` +
-    `<div class="muted" style="font-size:12px">Off: <span data-say="op.857">they are only checked, and the step's light goes amber if one is not live. On: includes the stream, which goes live when the first step that needs it begins</span>.</div>`
-  $('edRows').classList.toggle('hasOpen', draft.steps.some((s) => edOpen.has(s.id)))
+    `<br><label><input type="checkbox" id="edAuto" ${draft.autoStart ? 'checked' : ''} style="width:auto"> <span data-say="op.855">Start them automatically when a step begins (only starts, never stops; skips ones already live and manual ones)</span></label>` +
+    `<br><label><input type="checkbox" id="edPrev" ${draft.previewFirst !== false ? 'checked' : ''} style="width:auto"> <span data-say="op.856">Preview first (OBS Studio Mode): the next scene waits in OBS preview, and Next takes it to program. Off: Next cuts straight to the scene.</span></label>` +
+    `<div class="muted" style="font-size:12px"><span data-say="op.857">Off: they are only checked, and the step's light goes amber if one is not live. On: includes the stream, which goes live when the first step that needs it begins.</span></div>`
+  const editing = draft.steps.some((s) => edOpen.has(s.id))
+  $('edRows').classList.toggle('hasOpen', editing)
+  // a step is open: everything else about the show waits until Done, so it is clear what to press next
+  for (const id of ['tplSel', 'tplLoad', 'arch', 'edNameRow', 'edOuts', 'edAddRow', 'edSave', 'edQuick']) { const el = $(id); if (el) el.inert = editing }
+  $('edHint').hidden = !editing
   const last = draft.steps.length - 1
   const isCd = (st, k) => (draft.countdownStep ? draft.countdownStep === st.id : k === 0)
   $('edRows').innerHTML = draft.steps.map((s, i) => {

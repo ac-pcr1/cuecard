@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Show editor: while a step is open, Save, Save as, Load, Add step and the show-wide settings are greyed out and inactive, the Done button is bright, and a note says to press Done to continue. Also fixed stray gaps in the editor's Advanced-mode help lines.
+
 - Help: a new section, "Running it on Windows, Mac or Linux", with the steps for each system and what works where.
 
 - Presentation helper shows a live picture of the Presentation source after "Use this", and only follows the program (any file) for PowerPoint; other windows are matched by their title.

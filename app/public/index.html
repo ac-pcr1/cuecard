@@ -75,6 +75,10 @@
   #menu a { display:flex; align-items:center; gap:12px; padding:8px 10px; border-radius:8px; color:inherit; text-decoration:none; }
   #menu a:hover, #menu a:focus-visible { background:color-mix(in srgb, var(--accent) 24%, var(--panel2)); outline:none; }
   #menu a svg { width:22px; height:22px; flex:none; fill:none; stroke:var(--accent); stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
+  #menu details { margin:2px 0; } #menu summary { display:flex; align-items:center; gap:12px; padding:8px 10px; border-radius:8px; cursor:pointer; list-style:none; } #menu summary::-webkit-details-marker { display:none; }
+  #menu summary:hover, #menu summary:focus-visible { background:color-mix(in srgb, var(--accent) 24%, var(--panel2)); outline:none; }
+  #menu summary svg { width:22px; height:22px; flex:none; fill:none; stroke:var(--accent); stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; } #menu summary b { font-weight:600; } #menu summary .car { margin-left:auto; font-style:normal; opacity:.7; transition:transform .15s; } #menu details[open] .car { transform:rotate(90deg); }
+  #menu details a { margin-left:34px; padding:6px 10px; border-left:2px solid var(--line); border-radius:0 8px 8px 0; }
   #menu a b { font-weight:600; } #menu a b i { font-style:normal; opacity:.6; font-size:12px; }
   #menu small { display:block; color:var(--muted); font-size:12px; }
   #menuBtn svg { width:15px; height:15px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; } #menuBtn .caret { font-size:10px; opacity:.8; } #menuBtn[aria-expanded=true] { background:color-mix(in srgb, var(--accent) 40%, var(--panel2)); }
@@ -327,11 +331,12 @@
         <a href="/mix"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h3l2-6 3 12 3-9 2 3h5"/></svg><span><b>Mix detail</b><small>auto-mix</small></span></a>
         <a href="/camera"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l1.5-2h7L17 8h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg><span><b>Camera</b><small>move, zoom, presets</small></span></a>
         <a href="/wireless"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20v-9"/><circle cx="12" cy="9" r="2"/><path d="M7.5 13.5a6 6 0 0 1 0-9M16.5 13.5a6 6 0 0 0 0-9"/></svg><span><b>Wireless</b><small>battery, RF, mute</small></span></a>
-        <div class="mg">Room screens <span>open on the room monitor</span></div>
-        <a href="/presenter" target="_blank"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg><span><b>Presenter monitor <i>&#8599;</i></b><small>timer and picture</small></span></a>
-        <a href="/presenter?layout=side" target="_blank"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg><span><b>Timer + picture <i>&#8599;</i></b><small>timer left, picture right</small></span></a>
-        <a href="/presenter?layout=corner" target="_blank"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg><span><b>Small picture <i>&#8599;</i></b><small>big timer, picture in a corner</small></span></a>
-        <a href="/presenter?layout=picture" target="_blank"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg><span><b>Picture first <i>&#8599;</i></b><small>large picture, timer bar</small></span></a>
+        <details id="screensSub"><summary><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg><span><b>Room screens</b><small>presenter monitor, 4 layouts</small></span><i class="car">&#9656;</i></summary>
+          <a href="/presenter" target="_blank"><span><b>Presenter monitor <i>&#8599;</i></b><small>timer and picture</small></span></a>
+          <a href="/presenter?layout=side" target="_blank"><span><b>Timer + picture <i>&#8599;</i></b><small>timer left, picture right</small></span></a>
+          <a href="/presenter?layout=corner" target="_blank"><span><b>Small picture <i>&#8599;</i></b><small>big timer, picture in a corner</small></span></a>
+          <a href="/presenter?layout=picture" target="_blank"><span><b>Picture first <i>&#8599;</i></b><small>large picture, timer bar</small></span></a>
+        </details>
         <div class="mg">Look and setup</div>
         <a href="/countdown-look"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13" r="7.5"/><path d="M12 9v4l3 2M9.5 3h5"/></svg><span><b>Countdown look</b><small>colours, sizes, logo</small></span></a>
         <a href="/devices"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1"/></svg><span><b>Setup</b><small>addresses, OBS, screens, backup</small></span></a>
@@ -579,6 +584,7 @@ document.querySelectorAll('#modeSeg button').forEach((b) => b.onclick = async ()
   $('health').onclick = () => { if (hp) return; hp = uiPanel('Status', hhtml(), { onClose: () => { hp = null; clearInterval(ht) } }); ht = setInterval(() => hp && hp.update(hhtml()), 1000) } }
 $('menuBtn').onclick = (e) => { e.stopPropagation(); $('menu').hidden = !$('menu').hidden; $('menuBtn').setAttribute('aria-expanded', String(!$('menu').hidden)) }
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('menu').hidden) { $('menu').hidden = true; $('menuBtn').setAttribute('aria-expanded', 'false'); $('menuBtn').focus() } })
+$('screensSub').querySelector('summary').addEventListener('click', (e) => e.stopPropagation())
 document.addEventListener('click', () => { $('menu').hidden = true; $('menuBtn').setAttribute('aria-expanded', 'false') })
 function pill(id, cls, text) { const e = $(id); e.className = 'pill ' + cls; e.lastElementChild.textContent = text }
 const mmss = (sec) => { const s = Math.abs(Math.round(sec)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` }

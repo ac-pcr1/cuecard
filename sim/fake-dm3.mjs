@@ -5,7 +5,7 @@
  *   then in Setup > Mixer choose "Yamaha DM3", address 127.0.0.1, port 49280 (or DLZ_HOST=127.0.0.1 with
  *   dlz.driver "yamaha-dm3" in room.json), restart the app.
  * CH1-4 mics, CH5 music, CH6 Zoom, ST1 main; scenes A1 Intro, A2 Panel, A3 Close, B1 Break.
- * --wiggle moves mic 1's fader every few seconds, like somebody at the desk.
+ * --wiggle (two dashes) moves mic 1's FADER every 4 s, like somebody at the desk, and prints each move. It does not send meter levels.
  * Keys: m = mute/unmute CH1 on the "desk", q = quit. Everything received is printed.
  */
 import { createServer } from 'node:net'
@@ -39,5 +39,5 @@ function line(s, l) {
   if (t[0] === 'ssinfo_ex') { const n = scenes[t[1]]?.[+t[2]]; return s.write(n === undefined ? `ERROR ssinfo_ex ${t[1]} ${t[2]} InvalidArgument\n` : `OK ssinfo_ex ${t[1]} ${t[2]} "${n}" ""\n`) }
   if (t[0] === 'ssrecall_ex') { say(`   scene ${t[1]} ${t[2]} recalled`); return all(`NOTIFY sscurrent_ex ${t[1]} ${t[2]}`) }
 }
-if (WIGGLE) setInterval(() => desk('InCh/Fader/Level 0 0', -2400 + Math.round(Math.random() * 1200)), 4000)
+if (WIGGLE) setInterval(() => { const v = -2400 + Math.round(Math.random() * 1200); desk('InCh/Fader/Level 0 0', v); say(`desk moved CH1 fader to ${v / 100} dB (${clients.size} app connected)`) }, 4000)
 if (process.stdin.isTTY) { process.stdin.setRawMode(true); process.stdin.on('data', (d) => { const c = String(d); if (c === 'q' || c === '\x03') process.exit(0); if (c === 'm') desk('InCh/Fader/On 0 0', params.get('InCh/Fader/On 0 0') ? 0 : 1) }) }

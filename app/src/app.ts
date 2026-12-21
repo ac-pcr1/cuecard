@@ -19,10 +19,12 @@ export type AppOptions = {
   meterTimeoutSec?: number
 }
 
-export class App extends EventEmitter<{ actions: [Action[]] }> {
+export class App extends EventEmitter<{ actions: [Action[]]; desk: [key: string, value: number, prev: number | undefined] }> {
   readonly mixer: Mixer
   readonly engine: AutoMixEngine
   private timer: NodeJS.Timeout | null = null
+  /** What this app wrote lately, so a change that matches is ours and any other is somebody at the desk. */
+  private own = new Map<string, { value: number; at: number }>()
   private log = (msg: string) => console.log(new Date().toISOString(), msg)
 
   constructor(private opts: AppOptions) {
@@ -30,7 +32,13 @@ export class App extends EventEmitter<{ actions: [Action[]] }> {
     this.mixer = createMixer(opts.driver, { host: opts.host, port: opts.port, dryRun: opts.dryRun }, this.log)
     this.engine = new AutoMixEngine(DEFAULT_PROFILE)
     this.mixer.on('meters', (f) => this.engine.onMeters(f))
-    this.mixer.on('change', (k, v) => typeof v === 'number' && this.engine.onStateChange(k, v, Date.now()))
+    this.mixer.on('change', (k, v, prev) => {
+      if (typeof v !== 'number') return
+      this.engine.onStateChange(k, v, Date.now())
+      const o = this.own.get(k)
+      if (o && Date.now() - o.at < 2500 && Math.abs(o.value - v) < 0.6) return // our own write coming back
+      if (/\.(mix|mute)$/.test(k)) this.emit('desk', k, v, typeof prev === 'number' ? prev : undefined)
+    })
     this.mixer.on('status', (s) => this.log(`mixer: ${s}`))
     this.mixer.on('ready', () => this.log(`synced: ${this.mixer.state.size} keys, model ${this.mixer.model}`))
     this.mixer.on('write', (b, dry) => this.log(`${dry ? '[dry-run] would write' : 'write'} ${JSON.stringify(b)}`))
@@ -49,7 +57,7 @@ export class App extends EventEmitter<{ actions: [Action[]] }> {
     if ((e.enabled || e.duckOn || e.farEndOn) && now - this.mixer.lastMeterAt > (this.opts.meterTimeoutSec ?? 3) * 1000) return // no meters: hold still
     const actions = this.engine.tick(now, (k) => this.mixer.num(k))
     for (const a of actions) {
-      const r = this.mixer.set(a.key, a.value)
+      const r = this.write(a.key, a.value)
       if (!r.ok) this.log(`refused ${a.key}: ${r.reason}`)
     }
     if (actions.length) this.emit('actions', actions)
@@ -76,15 +84,21 @@ export class App extends EventEmitter<{ actions: [Action[]] }> {
     const p = mergeProfile(DEFAULT_PROFILE, raw)
     this.engine.setProfile(p)
     const setup = this.engine.setupActions()
-    const refused = setup.map((a) => ({ a, r: this.mixer.set(a.key, a.value) })).filter((x) => !x.r.ok)
+    const refused = setup.map((a) => ({ a, r: this.write(a.key, a.value) })).filter((x) => !x.r.ok)
     this.log(`profile ${p.name} loaded`)
     return { ok: true, profile: p.name, refused: refused.map((x) => `${x.a.key}: ${x.r.reason}`) }
   }
 
   /** A manual change from the web page or Companion. Counts as an operator move. */
   manualSet(key: string, value: Value) {
-    const r = this.mixer.set(key, value)
+    const r = this.write(key, value)
     if (r.ok && typeof value === 'number') this.engine.onStateChange(key, value, Date.now())
+    return r
+  }
+
+  private write(key: string, value: Value) {
+    const r = this.mixer.set(key, value)
+    if (r.ok && typeof value === 'number') this.own.set(key, { value, at: Date.now() })
     return r
   }
 

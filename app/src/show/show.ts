@@ -11,6 +11,7 @@ import { join } from 'node:path'
 import type { CompanionPress, RoomConfig } from '../room/config.js'
 import { parseCue, describeCue, type Cue } from '../room/cues.js'
 import type { ShowHistory } from './history.js'
+import type { ShowRecorder } from './recorder.js'
 
 export type Step = {
   id: string
@@ -141,6 +142,8 @@ export class ShowRunner extends EventEmitter<{ changed: [] }> {
   stepStartedAt = Date.now()
   rehearsal = false
   safeAt: number | null = null
+  /** Logs what happens during a run (set by the room). */
+  recorder?: ShowRecorder
   private safeAutoWasOn = false
   private safeMuted: string[] = []
   /** False until a step has been run: the first step is shown as ready, its clock not running, nothing fired. */
@@ -359,7 +362,9 @@ export class ShowRunner extends EventEmitter<{ changed: [] }> {
     this.stepStartedAt = Date.now()
     this.safeAt = null
     if (!wasStarted && !this.rehearsal) this.history?.record('started', this.show)
+    if (!wasStarted) this.recorder?.begin(this.show, this.rehearsal)
     this.lastFired = await this.fire(step, wasStarted)
+    this.recorder?.event('step', { index: i, title: step.title, fired: this.lastFired })
     await this.stageNext(i)
     this.deps.log(`step ${i + 1} "${step.title}"${this.rehearsal ? ' (rehearsal)' : ''}`)
     this.emit('changed')
@@ -423,6 +428,7 @@ export class ShowRunner extends EventEmitter<{ changed: [] }> {
     }
     d.log(`SAFE: ${out.map((f) => `${f.what} ${f.ok ? 'ok' : 'FAILED ' + f.reason}`).join('; ')}`)
     this.lastFired = out
+    this.recorder?.event('safe', { fired: out })
     this.emit('changed')
     return out
   }
@@ -443,6 +449,7 @@ export class ShowRunner extends EventEmitter<{ changed: [] }> {
     this.safeAt = null
     d.log(`RESUME: ${out.map((f) => `${f.what} ${f.ok ? 'ok' : 'FAILED ' + f.reason}`).join('; ')}`)
     this.lastFired = out
+    this.recorder?.event('resume', { fired: out })
     this.emit('changed')
     return out
   }

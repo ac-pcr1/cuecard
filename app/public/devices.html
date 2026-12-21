@@ -210,6 +210,12 @@
       <div class="sub">Room settings<span data-say="dev.157"> and device addresses, presenters, mix profiles, countdown look, camera preset names and pictures, and saved room-screen layouts. Passwords and PINs are not included; the ones you have now are</span> kept on restore.</div>
       <div class="foot"><a class="btn primary" id="bkDown" href="/api/backup/export" download>Download settings backup</a><button id="bkUp" type="button" class="ctl">Restore from file&hellip;</button><input id="bkFile" type="file" accept="application/json,.json" hidden></div>
     </div>
+    <div class="card" id="runCard">
+      <div class="chead"><h2>Show recordings</h2><span id="runRes" class="res"></span></div>
+      <div class="sub">A timed log of every show and rehearsal: each step and what it fired, SAFE, outputs going live or off, the OBS scene, mics and faders moved on the desk by hand, and notes you add with the <b>Note</b> button. The last 60 are kept.</div>
+      <div id="runList" class="list"><span class="muted">None yet. They appear once a show or rehearsal starts.</span></div>
+      <div id="runView" hidden style="margin-top:10px"></div>
+    </div>
     <div class="card">
       <div class="chead"><h2>Shows</h2><span id="shRes" class="res"></span></div>
       <div class="sub"><span data-say="dev.162">Every show you have saved, in one file you can keep or move to another computer. Importing adds them back; a show with the same name is replaced, templates are never </span>touched.</div>
@@ -380,6 +386,29 @@ $('osStream').onclick = () => uiBusy($('osStream'), 'Sending', async () => {
   const o = $('osStreamRes'); o.className = 'res ' + (r.ok ? 'ok' : 'no'); o.textContent = r.ok ? 'OBS stream destination set.' : (r.reason || 'Refused')
   if (r.ok) $('osKey').value = ''
 })
+async function runsLoad() {
+  const r = await fetch('/api/show/runs').then((x) => x.json()).catch(() => null); if (!r) return
+  const dur = (ms) => Math.floor(ms / 60000) + ':' + String(Math.floor(ms / 1000) % 60).padStart(2, '0')
+  $('runList').innerHTML = r.runs.length ? r.runs.map((x) => `<div><span class="grow"><b>${esc(x.show)}</b>${x.rehearsal ? ' <span class="muted">(rehearsal)</span>' : ''}<br><span class="muted">${esc(new Date(x.startedAt).toLocaleString())} · ${dur(x.durationMs)} · ${x.events} events · ${esc(x.ended)}</span></span>
+    <button type="button" class="ctl" data-runview="${esc(x.id)}">View</button><a class="btn" href="/api/show/runs/${esc(x.id)}.csv" download>CSV</a><button type="button" class="ctl" data-rundel="${esc(x.id)}">Delete</button></div>`).join('') : '<span class="muted">None yet. They appear once a show or rehearsal starts.</span>'
+}
+$('runList').onclick = async (e) => {
+  const v = e.target.closest('[data-runview]'), d = e.target.closest('[data-rundel]')
+  if (d) { if (await uiConfirm('Delete this recording?', { ok: 'Delete', danger: true })) { await fetch('/api/show/runs/' + d.dataset.rundel + '/delete', { method: 'POST' }); $('runView').hidden = true; runsLoad() } return }
+  if (!v) return
+  const r = await fetch('/api/show/runs/' + v.dataset.runview).then((x) => x.json()).catch(() => null)
+  const box = $('runView'); if (!r || !r.ok) { box.hidden = false; box.textContent = 'Could not load that recording.'; return }
+  const mm = (ms) => Math.floor(ms / 60000) + ':' + String(Math.floor(ms / 1000) % 60).padStart(2, '0')
+  // planned vs actual per step: time from this step's start to the next step (or the end)
+  const steps = r.events.filter((e) => e.type === 'step'), endMs = (r.events.find((e) => e.type === 'end') || r.events[r.events.length - 1] || {}).ms || 0
+  const rows = steps.map((e, i) => { const actual = ((steps[i + 1]?.ms ?? endMs) - e.ms), plan = r.meta.steps[e.index]?.durationMin; const d = plan ? actual - plan * 60000 : null
+    return `<tr><td>${e.index + 1}. ${esc(e.title)}</td><td>${plan ? plan + ' min' : '-'}</td><td>${mm(actual)}</td><td style="color:${d === null ? 'inherit' : d > 30000 ? '#ff8a84' : d < -30000 ? '#7ee2a6' : 'inherit'}">${d === null ? '' : (d >= 0 ? '+' : '-') + mm(Math.abs(d))}</td></tr>` }).join('')
+  box.hidden = false
+  box.innerHTML = `<h3 style="margin:0 0 6px">${esc(r.meta.show)} · ${esc(new Date(r.meta.startedAt).toLocaleString())}${r.meta.rehearsal ? ' (rehearsal)' : ''}</h3>
+    ${rows ? `<table style="width:100%;font-size:13px;margin-bottom:10px"><tr><th align="left">Step</th><th align="left">Planned</th><th align="left">Actual</th><th align="left">Over / under</th></tr>${rows}</table>` : ''}
+    <table style="width:100%;font-size:13px"><tr><th align="left" style="width:70px">Elapsed</th><th align="left" style="width:90px">Time</th><th align="left">What</th></tr>${r.events.map((e) => `<tr><td>${mm(e.ms)}</td><td class="muted">${esc(new Date(e.at).toLocaleTimeString())}</td><td>${esc(e.text)}</td></tr>`).join('')}</table>`
+}
+runsLoad(); setInterval(() => { if (!document.querySelector('.tabp[data-p="backup"]')?.hidden) runsLoad() }, 5000)
 let cmMakes = [], cmList = []
 const cmRow = (r, i) => `<div data-cm="${i}" style="border:1px solid var(--line);border-radius:8px;padding:8px;margin-bottom:8px;display:grid;grid-template-columns:90px 1fr 1.4fr 1fr 70px;gap:6px;align-items:center">
   <input data-f="id" value="${esc(r.id)}" placeholder="name" title="Short name used in cues, e.g. cam stage preset 2" ${r._old ? 'readonly' : ''}>

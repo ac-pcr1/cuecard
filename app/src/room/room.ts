@@ -5,6 +5,7 @@ import type { App } from '../app.js'
 import { Obs, type PresType } from '../obs/obs.js'
 import { CountdownStyleStore } from './countdown-style.js'
 import { ShowHistory } from '../show/history.js'
+import { ShowRecorder } from '../show/recorder.js'
 import { ScreenLayouts, fingerprintOf, matchScreens, describeFp } from './screens.js'
 import { ShowRunner } from '../show/show.js'
 import { Companion } from './companion.js'
@@ -31,6 +32,7 @@ export class Room {
   readonly countdownStyle: CountdownStyleStore
   readonly screens: ScreenLayouts
   readonly history: ShowHistory
+  readonly recorder: ShowRecorder
   readonly companion: Companion
   readonly show: ShowRunner
   readonly presenters: Presenters
@@ -191,6 +193,15 @@ export class Room {
     )
     this.history = new ShowHistory(join(showsDir, '..', 'state', 'show-history'))
     this.show.history = this.history
+    this.recorder = new ShowRecorder(join(showsDir, '..', 'state', 'show-runs'))
+    this.show.recorder = this.recorder
+    app.on('desk', (k, v, prev) => this.recorder.desk(k, v, prev))
+    { let lastScene = '', lastOut = new Map<string, string>()
+      this.obs.on('changed', () => {
+        if (!this.recorder.current) { lastScene = this.obs.program; return }
+        if (this.obs.program && this.obs.program !== lastScene) { lastScene = this.obs.program; this.recorder.event('scene', { name: lastScene }) }
+        for (const o of this.config.outputs) { const st = this.obs.outputState(o); if (lastOut.get(o.id) !== st) { if (lastOut.has(o.id)) this.recorder.event('output', { id: o.id, label: o.label, state: st }); lastOut.set(o.id, st) } }
+      }) }
     this.poll = setInterval(async () => {
       for (const u of this.units) u.active = await this.obs.sourceActive(u.def.obsSource)
       this.cameraActive = this.units[0].active
@@ -412,6 +423,7 @@ export class Room {
   stop() {
     clearInterval(this.poll)
     clearInterval(this.checkTimer)
+    this.recorder.end('app stopped')
     this.fades.cancel()
     for (const u of this.units) { u.control.stop(); u.control.driver?.close() }
     this.wireless.close()

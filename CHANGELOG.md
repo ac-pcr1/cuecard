@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Show recording**: every show and rehearsal is logged with times (steps and what they fired, SAFE, outputs, OBS scene, mic and fader moves made on the desk, and notes from the new **Note** button). Setup > Backup > Show recordings shows a timeline with planned vs actual time per step, and CSV download.
+
 - **Timed fades in cues**: `fade player1 -20 over 3s` (also `off`, `ease`, `500ms`). Starts from the live level, yields to a hand-moved fader, stopped by SAFE.
 - Operator page: the camera chooser now sits at the top of the Camera tab so it is not missed.
 

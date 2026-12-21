@@ -170,6 +170,13 @@
   </ul>
 </section>
 
+<section id="recording" data-t="Show recording">
+  <h2>Show recording</h2>
+  <p>Every show and rehearsal is logged automatically from the first step to <b>End show</b>. It records each step and what it fired (and anything that failed), SAFE and resume, outputs going live or off, the OBS program scene, and mics or faders someone moved <b>on the desk by hand</b> (Cue Card's own moves are not counted). A fader move is logged where it settles. Press <b>Note</b> on the operator page to add a line, such as "mic 2 crackled", with the time.</p>
+  <p>Look at them in <b>Setup &rarr; Backup &rarr; Show recordings</b>: <b>View</b> shows the timeline and, for each step, planned vs actual time (green is quicker, red is over). <b>CSV</b> downloads it for a spreadsheet. The last 60 are kept. A recording with no end was cut short (the app stopped or End show was not pressed before the next start).</p>
+  <div class="tip">Desk moves are only seen when Cue Card is live with the mixer (not in dry run for its own writes, but the console's own changes still show). The DLZ does not report scene changes made on the desk; that comes with the Yamaha driver.</div>
+</section>
+
 <section id="fades" data-t="Timed fades in cues">
   <h2>Timed fades</h2>
   <p>A step's mixer cues can move a fader smoothly instead of jumping. One line in the step's <b>Audio</b> box:</p>

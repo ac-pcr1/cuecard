@@ -21,6 +21,8 @@ const PRES: Record<PresType, { kind: string; props: string[]; label: string; ext
 }
 export const ROOM_SCENE = 'Room screens'
 export const ROOM_IMAGE = 'Room image'
+export const PRESENTER_SCENE = 'Presenter monitor'
+export const PRESENTER_INPUT = 'Presenter page'
 
 export type ObsStatus = 'disconnected' | 'connecting' | 'connected'
 
@@ -496,6 +498,22 @@ export class Obs extends EventEmitter<{ status: [ObsStatus]; changed: [] }> {
     try {
       await (this.ws as unknown as { call(r: string, d: object): Promise<unknown> }).call('OpenSourceProjector', { sourceName, monitorIndex })
       this.mark(monitorIndex, 'identify', true)
+      return { ok: true }
+    } catch (e) { return { ok: false, reason: (e as Error).message } }
+  }
+
+  /** Fullscreen presenter timer page (a Browser source in its own scene) projected on a monitor. */
+  async openPresenterTimer(url: string, monitorIndex: number): Promise<{ ok: boolean; reason?: string }> {
+    if (this.status !== 'connected') return { ok: false, reason: 'OBS not connected' }
+    const call = this.ws as unknown as { call(r: string, d?: object): Promise<any> }
+    try {
+      if (!this.scenes.includes(PRESENTER_SCENE)) { await call.call('CreateScene', { sceneName: PRESENTER_SCENE }); await this.refreshScenes() }
+      const have = new Set<string>(((await call.call('GetInputList')).inputs as Array<{ inputName: string }>).map((i) => i.inputName))
+      const settings = { url, width: 1920, height: 1080 }
+      if (have.has(PRESENTER_INPUT)) await call.call('SetInputSettings', { inputName: PRESENTER_INPUT, inputSettings: settings })
+      else await call.call('CreateInput', { sceneName: PRESENTER_SCENE, inputName: PRESENTER_INPUT, inputKind: 'browser_source', inputSettings: settings, sceneItemEnabled: true })
+      await call.call('OpenSourceProjector', { sourceName: PRESENTER_SCENE, monitorIndex })
+      this.log(`obs: presenter timer opened on monitor ${monitorIndex}`)
       return { ok: true }
     } catch (e) { return { ok: false, reason: (e as Error).message } }
   }

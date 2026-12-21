@@ -43,7 +43,7 @@
 <div id="mid"><div id="title"></div><div id="label"></div><div id="time"></div><div id="msg"></div></div>
 <div id="next"></div>
 <div id="foot"></div>
-<div id="pic"><div class="cap" id="picCap">What the audience sees</div><div class="fr"><img id="imgA" alt=""><img id="imgB" alt="" style="opacity:0"></div></div>
+<div id="pic"><div class="cap" id="picCap">Program</div><div class="fr"><img id="imgA" alt=""><img id="imgB" alt="" style="opacity:0"></div></div>
 <div id="lay"></div>
 <script>
 const $ = (id) => document.getElementById(id)
@@ -78,7 +78,7 @@ function setLayout(l, remember) {
     es = new EventSource('/api/events')
     es.addEventListener('preview', (e) => { try {
       const p = JSON.parse(e.data).program; if (!p) return
-      capScene = p.scene || ''; $('picCap').textContent = 'What the audience sees' + (capScene ? ' · ' + capScene : '') + ' · refreshes about once a second'
+      capScene = p.scene || ''; $('picCap').textContent = 'Program'
       if (!p.image || p.image === lastSrc) return
       lastSrc = p.image
       // crossfade into the other image so the picture dissolves between frames instead of jerking

@@ -129,6 +129,11 @@
         <div class="foot" style="margin-top:0"><button id="osCloseAll" type="button" class="ctl">Close all room screens</button><label style="display:inline-flex;align-items:center;gap:6px"><input type="checkbox" id="osAutoClose" class="ctl" style="width:auto"> Also close them when End show runs</label></div>
         <div class="muted" style="font-size:12px;margin-top:6px">Windows program only. Closes OBS's projector windows and nothing else.</div>
       </div>
+      <div class="sect"><h3>Presenter screen (optional)</h3>
+        <div class="muted" style="font-size:12px;margin-bottom:6px">Pick the screen the presenter faces. <b>Smooth video</b> shows OBS's Program output (what viewers see) with no delay or jerking. <b>Timer page</b> shows the countdown and next step. One screen can show only one of them: use a second screen or a tablet (<code>/presenter</code>) for the other.</div>
+        <div class="field"><select id="prMon"></select></div>
+        <div class="foot"><button id="prVideo" type="button" class="ctl">Smooth video</button><button id="prTimer" type="button" class="ctl">Timer page</button></div>
+      </div>
       <div class="sect"><h3>3 &middot; Save as a configuration</h3>
         <div class="field"><input id="lyName" type="text" placeholder="Configuration name (e.g. Lunchroom)"><label class="muted" style="display:inline-flex;gap:6px;align-items:center">Picture <input id="lyImg" type="file" accept="image/png,image/jpeg,image/webp" style="min-width:0"></label></div>
         <div class="foot" style="margin-top:8px"><button id="lySave" type="button" class="ctl primary">Save configuration</button></div>
@@ -370,6 +375,9 @@ async function osMons() {
       ${l.image ? `<img src="/screen-image/${esc(l.id)}?v=${l.rev}" alt="" style="height:36px;border-radius:4px">` : '<span style="width:64px"></span>'}
       <span class="grow"><b>${esc(l.name)}</b><br><span class="muted">${l.found}/${l.screens} screens found${l.missing.length ? ' (missing: ' + esc(l.missing.join('; ')) + ')' : ''}</span></span>
       <button type="button" class="ctl primary" data-apply="${esc(l.id)}">Apply</button><button type="button" class="ctl" data-lyname="${esc(l.name)}">Edit</button><button type="button" class="ctl" data-del="${esc(l.id)}">Delete</button></div>`).join('') || '<span class="muted">No saved configurations yet.</span>'
+  { const sel = $('prMon'), keep = sel.value || localStorage.getItem('presenterScreen') || ''
+    sel.innerHTML = r.monitors.length ? r.monitors.map((m) => `<option value="${m.index}">Screen ${m.index + 1}</option>`).join('') : '<option value="">No screens found</option>'
+    if (keep && [...sel.options].some((o) => o.value === keep)) sel.value = keep }
   $('osCloseBox').hidden = !r.canClose; $('osAutoClose').checked = !!r.autoClose
   gate()
 }
@@ -395,6 +403,14 @@ $('osProj').onclick = () => uiBusy($('osProj'), 'Opening', async () => {
   say(r.ok, r.ok ? opened(r, mons.length) : (r.reason || 'Refused'))
   osMons()
 })
+const presenterScreen = (what) => uiBusy($(what === 'video' ? 'prVideo' : 'prTimer'), 'Opening', async () => {
+  const m = $('prMon').value; if (m === '') return say(false, 'No screen to use')
+  localStorage.setItem('presenterScreen', m)
+  const r = await fetch('/api/obs/presenter-screen', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ monitor: Number(m), what }) }).then((x) => x.json()).catch(() => ({ ok: false, reason: 'cannot reach the app' }))
+  say(r.ok, r.ok ? (r.already ? 'Already open on that screen.' : (what === 'video' ? 'Smooth video' : 'Timer page') + ' opened on screen ' + (Number(m) + 1) + '. Esc in OBS closes it.') : (r.reason || 'Refused'))
+  osMons()
+})
+$('prVideo').onclick = () => presenterScreen('video'); $('prTimer').onclick = () => presenterScreen('timer')
 // shrink a chosen picture to at most 1920 wide, as a jpeg or png data URL
 function readImage(file) {
   return new Promise((res, rej) => {

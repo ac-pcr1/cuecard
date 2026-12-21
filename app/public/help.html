@@ -233,7 +233,7 @@
     <li><code>corner</code> (3): big timer with a small picture in the corner.</li>
     <li><code>picture</code> (4): large Program picture with a slim timer bar. Best for checking slides.</li>
   </ul>
-  <p>The picture is what viewers see, refreshed about once a second. Frames dissolve into each other so it does not jerk, but it is still a slow picture, not smooth video: good for checking <i>what</i> is showing, not for lip-sync or motion. If a presenter needs smooth video, send OBS's Program output to their screen as a projector instead and keep the timer on a separate screen.</p>
+  <p>The picture is what viewers see, refreshed about once a second. Frames dissolve into each other so it does not jerk, but it is still a slow picture, not smooth video: good for checking <i>what</i> is showing, not for lip-sync or motion. If a presenter needs smooth video, use <b>Devices &rarr; Room screens &rarr; Presenter screen &rarr; Smooth video</b>: it opens OBS's Program output as a projector on the screen you pick, with no delay or jerking. <b>Timer page</b> on the same card shows the countdown on a screen the same way (it adds a "Presenter monitor" scene to OBS). One screen shows one or the other, so use two screens, or a tablet on <code>/presenter</code> for the timer. Close either with <b>Esc</b> in OBS, then <b>Mark closed</b>.</p>
   <p>To put it on a room monitor: open the page in a browser window, drag it to that monitor and press F11. The mouse pointer hides itself.</p>
 </section>
 
@@ -332,6 +332,13 @@
     <tr><td><code>CUECARD_HOME</code></td><td>folder of cuecard.exe</td><td>Windows program: where shows, state and public files live.</td></tr>
     <tr><td><code>CUECARD_OPEN</code></td><td>on</td><td>Windows program: set <code>0</code> to stop it opening the browser at start.</td></tr>
   </table>
+  <p>Cue Card takes <b>no command-line arguments</b>: use the variables above, <code>room.json</code> and the Devices page. <code>BUILD_COMMIT</code> and <code>UPDATE_REPO</code> also exist but you rarely need them.</p>
+  <h3>Page addresses</h3>
+  <ul>
+    <li><code>/</code> operator page (<code>?operator=1</code> opens it before the mixer is set up); <code>/devices</code> (<code>?tab=name</code> opens a tab); <code>/mix</code>, <code>/console</code>, <code>/camera</code>, <code>/wireless</code>; <code>/help</code>.</li>
+    <li><code>/countdown</code> viewer countdown and <code>/countdown-look</code>.</li>
+    <li><code>/presenter</code> presenter monitor: <code>?layout=timer|side|corner|picture</code>.</li>
+  </ul>
   <h3>Docker commands</h3>
   <ul>
     <li><code>docker compose up -d --build</code>: build and start.</li>

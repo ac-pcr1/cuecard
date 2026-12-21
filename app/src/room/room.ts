@@ -359,6 +359,7 @@ export class Room {
     return { ok: !notes.length && !missing.length, opened: m.indices.length - already, already, missing, reason: [...notes, ...(missing.length ? [`not found: ${missing.join('; ')}`] : [])].join('; ') || undefined }
   }
   obsProjector(index: number) { return this.obs.openProjector(index) }
+  presenterTimer(index: number, baseUrl: string) { return this.obs.openPresenterTimer(baseUrl.replace(/\/$/, '') + '/presenter?layout=timer', index) }
   /** Close OBS's room-screen windows (Windows program) and forget them. */
   async closeRoomScreens() {
     const r = await this.closer.close()

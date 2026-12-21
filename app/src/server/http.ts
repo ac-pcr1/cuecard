@@ -483,6 +483,13 @@ export function startHttp(app: App, room: Room, access: Access, port: number, ho
       }
       if (req.method === 'POST' && path === '/api/screens/layout/delete') return json(res, 200, { ok: room.screens.remove(String((await body(req)).id ?? '')) })
       if (req.method === 'POST' && path === '/api/screens/apply') return json(res, 200, await room.applyScreenLayout(String((await body(req)).id ?? ''), 'http://' + String(req.headers.host || 'localhost:8080')))
+      if (req.method === 'POST' && path === '/api/obs/presenter-screen') {
+        const b = (await body(req, 1_000)) as { monitor?: unknown; what?: unknown }
+        const n = Number(b.monitor)
+        if (!Number.isInteger(n) || n < 0 || n > 15) return json(res, 200, { ok: false, reason: 'choose a screen' })
+        const r = b.what === 'video' ? await room.obsProjector(n) : await room.presenterTimer(n, 'http://' + String(req.headers.host || 'localhost:8080'))
+        pushRoom(); return json(res, 200, r)
+      }
       if (req.method === 'POST' && path === '/api/obs/projector') {
         const b = (await body(req, 1_000)) as { monitors?: unknown }
         const ns = Array.isArray(b.monitors) ? [...new Set(b.monitors.map(Number))] : []

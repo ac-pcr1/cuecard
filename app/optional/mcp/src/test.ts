@@ -48,7 +48,7 @@ test('tools follow the token scopes, and fail closed when the app says nothing',
   assert.deepEqual(scopesFor({ token: { name: 'c', scope: ['read'] } }, true), ['read'])
   assert.deepEqual(scopesFor({ token: { name: 'c', scope: ['read', 'show.step', 'x'] } }, true), ['read', 'show.step'])
   assert.deepEqual(scopesFor({ token: { name: 'c', scope: ['read', 'mixer.trim', 'show.edit'] } }, true), ['read', 'mixer.trim', 'show.edit'])
-  assert.deepEqual(scopesFor({ token: { name: 'c', scope: ['read', 'mixer.trim', 'show.edit'] } }, true), ['read', 'mixer.trim', 'show.edit'])
+  assert.deepEqual(scopesFor({ token: { name: 'c', scope: ['read', 'camera.ptz', 'camera'] } }, true), ['read', 'camera.ptz'])
   assert.deepEqual(scopesFor({ control: true }, true), [], 'a token the app did not recognise gets nothing')
   assert.deepEqual(scopesFor({ control: true }, false), ['read', 'show.step'], 'writes need a scoped token, never just an address')
   assert.deepEqual(scopesFor({ control: false }, false), ['read'])

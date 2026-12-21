@@ -10,9 +10,9 @@ import { Room } from '../src/room/room.js'
 import { DEFAULT_ROOM, loadRoom } from '../src/room/config.js'
 import { startHttp } from '../src/server/http.js'
 
-const READ = 'r'.repeat(32), STEP = 's'.repeat(32), TRIM = 't'.repeat(32), EDIT = 'e'.repeat(32)
+const READ = 'r'.repeat(32), STEP = 's'.repeat(32), TRIM = 't'.repeat(32), EDIT = 'e'.repeat(32), CAM = 'c'.repeat(32)
 const sha = (s: string) => createHash('sha256').update(s).digest('hex')
-const tokens = [{ name: 'claude-read', sha256: sha(READ), scope: ['read' as const] }, { name: 'claude-step', sha256: sha(STEP), scope: ['show.step' as const] }, { name: 'claude-trim', sha256: sha(TRIM), scope: ['mixer.trim' as const] }, { name: 'claude-edit', sha256: sha(EDIT), scope: ['show.edit' as const] }]
+const tokens = [{ name: 'claude-read', sha256: sha(READ), scope: ['read' as const] }, { name: 'claude-step', sha256: sha(STEP), scope: ['show.step' as const] }, { name: 'claude-trim', sha256: sha(TRIM), scope: ['mixer.trim' as const] }, { name: 'claude-edit', sha256: sha(EDIT), scope: ['show.edit' as const] }, { name: 'claude-cam', sha256: sha(CAM), scope: ['camera.ptz' as const] }]
 const req = (auth?: string, addr = '203.0.113.7') => ({ socket: { remoteAddress: addr }, headers: auth ? { authorization: auth } : {} }) as any
 
 test('routeScope: each route needs one named scope, and the dangerous ones need none a token can have', () => {
@@ -21,10 +21,16 @@ test('routeScope: each route needs one named scope, and the dangerous ones need 
   for (const p of ['/api/mute/i.0/on', '/api/mute/i.3/off', '/api/set']) assert.equal(routeScope('POST', p), 'mixer.trim', p)
   for (const p of ['/api/show/save', '/api/show/saveas', '/api/show/import', '/api/show/rehearsal/on']) assert.equal(routeScope('POST', p), 'show.edit', p)
   for (const p of ['/api/safe', '/api/panic', '/api/safe/resume', '/api/outputs/stop-all', '/api/output/zoom/start', '/api/output/public/stop', '/api/cmd', '/api/profile/default', '/api/snapshot/x', '/api/release/i.1', '/api/auto/on',
-    '/api/backup/restore', '/api/devices/save', '/api/mixer', '/api/cameras', '/api/camera/home', '/api/camera/goto', '/api/obs/setup/fix', '/api/obs/stream', '/api/mode', '/api/unlock-ish',
+    '/api/backup/restore', '/api/devices/save', '/api/mixer', '/api/cameras', '/api/camera/goto', '/api/camera/move', '/api/camera/zoom', '/api/camera/focus', '/api/camera/autofocus/on', '/api/camera/preset/1/save', '/api/camera/preset/1/delete', '/api/camera/preset/1/name', '/api/camera/preset/1/snapshot', '/api/camera/group/exposure', '/api/camera/nudge/x', '/api/camera/home/x', '/api/camera/preset/1/recall/x', '/api/camera/preset/1234/recall', '/api/obs/setup/fix', '/api/obs/stream', '/api/mode', '/api/unlock-ish',
     '/api/show/rehearsal/off', '/api/show/saved/x', '/api/show/history/restore', '/api/show/mark', '/api/mute/i.4/on', '/api/mute/p.0/on', '/api/mute/i.0/toggle',
     '/api/show/goto/x', '/api/show/goto/1/../safe', '/api/show/next/x', '/api/demo/reset']) assert.equal(routeScope('POST', p), null, p)
+  for (const p of ['/api/camera/preset/1/recall', '/api/camera/preset/255/recall', '/api/camera/home', '/api/camera/nudge']) assert.equal(routeScope('POST', p), 'camera.ptz', p)
   assert.equal(routeScope('DELETE', '/api/show/next'), null)
+})
+
+test('bodyProblem: a camera nudge takes only pan, tilt and zoom, each a small number', () => {
+  for (const b of [{ pan: 5 }, { tilt: -20 }, { zoom: 3000 }, { pan: 1.5, tilt: -2, zoom: -100 }]) assert.equal(bodyProblem('/api/camera/nudge', b), null, JSON.stringify(b))
+  for (const b of [{}, { pan: 21 }, { tilt: -21 }, { zoom: 3001 }, { pan: '5' }, { pan: NaN }, { pan: Infinity }, { focus: 1 }, { pan: 1, speed: 5 }, { goto: 1 }, null, []]) assert.ok(bodyProblem('/api/camera/nudge', b), JSON.stringify(b))
 })
 
 test('bodyProblem: a token may set only a mic fader within range, and save only a show that cannot fire things by itself', () => {
@@ -146,5 +152,24 @@ test('http: mixer.trim and show.edit tokens do their one job and cannot be talke
     // body that is not JSON
     const junk = await fetch(`http://127.0.0.1:${P}/api/set`, { method: 'POST', headers: { authorization: `Bearer ${TRIM}` }, body: '{nope' })
     assert.equal(junk.status, 400)
+  } finally { s.close() }
+})
+
+test('http: a camera.ptz token recalls, homes and nudges, and cannot save presets, move freely or change settings', async () => {
+  const s = boot(18153)
+  const P = 18153
+  const post = async (path: string, token: string, b: unknown) => { const r = await fetch(`http://127.0.0.1:${P}${path}`, { method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` }, body: JSON.stringify(b) }); return { status: r.status, j: await r.json() as any } }
+  try {
+    // these reach the camera layer (none is configured in this room, which says so with a 200)
+    for (const path of ['/api/camera/preset/3/recall', '/api/camera/home']) { const r = await post(path, CAM, {}); assert.equal(r.status, 200, path); assert.match(r.j.reason, /camera not configured/) }
+    const n = await post('/api/camera/nudge', CAM, { pan: 5, tilt: -2 })
+    assert.equal(n.status, 200); assert.match(n.j.reason, /cannot be nudged|no position control/)
+    // too big, or not a nudge, never gets there
+    for (const b of [{ pan: 90 }, { zoom: 10000 }, {}, { pan: 1, speed: 9 }, { focus: 1 }]) assert.equal((await post('/api/camera/nudge', CAM, b)).status, 403, JSON.stringify(b))
+    for (const path of ['/api/camera/preset/3/save', '/api/camera/preset/3/delete', '/api/camera/goto', '/api/camera/move', '/api/camera/zoom', '/api/camera/focus', '/api/camera/group/exposure', '/api/safe', '/api/show/next', '/api/mute/i.0/on']) assert.equal((await post(path, CAM, {})).status, 403, path)
+    // and the other tokens cannot touch the camera
+    for (const t of [READ, STEP, TRIM, EDIT]) for (const path of ['/api/camera/preset/3/recall', '/api/camera/home', '/api/camera/nudge']) assert.equal((await post(path, t, { pan: 1 })).status, 403, `${t[0]} ${path}`)
+    const who = await (await fetch(`http://127.0.0.1:${P}/api/whoami`, { headers: { authorization: `Bearer ${CAM}` } })).json() as any
+    assert.deepEqual(who.token, { name: 'claude-cam', scope: ['read', 'camera.ptz'] })
   } finally { s.close() }
 })

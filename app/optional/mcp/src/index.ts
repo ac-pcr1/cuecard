@@ -1,15 +1,16 @@
 #!/usr/bin/env node
 /**
  * Optional Claude layer for Cue Card. Deliberately narrow: Claude can read the room and step the run of show
- * (next, back, go to a step), and with a scoped token also trim or mute mics and create shows. It cannot touch
- * SAFE, cameras, outputs or devices, whatever the token.
+ * (next, back, go to a step), and with a scoped token also trim or mute mics, create shows, and (camera.ptz) recall a
+ * camera preset, go home or nudge the camera a little. It cannot touch SAFE, outputs or devices, or save presets or
+ * change camera settings, whatever the token.
  * It only calls the app's HTTP API, so access rules, preflight and dry-run apply as they do to a button.
  * Remove this folder and the app runs unchanged.
  *
  *   CUECARD_URL=http://192.168.10.20:8080 CUECARD_TOKEN=<token> node dist/index.js   (stdio MCP server)
  *
  * CUECARD_TOKEN is a bearer token from control.tokens in room.json. It limits what this server can do to the scopes
- * named there (read, show.step, mixer.trim, show.edit), and only those tools are offered. Without a token the caller's address decides.
+ * named there (read, show.step, mixer.trim, show.edit, camera.ptz), and only those tools are offered. Without a token the caller's address decides.
  */
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js'
@@ -85,6 +86,38 @@ if (can('mixer.trim')) {
     description: 'Set one mic fader (1-4) in dB, from -60 to +6. It is a trim: use small moves, and confirm with the user before changing a level in a live show. The mixer write guard still applies.',
     inputSchema: { mic, db: z.number().min(-60).max(6) },
   }, async ({ mic, db }) => text(await api('/api/set', true, { key: `i.${mic - 1}.mix`, value: db })))
+}
+
+if (can('camera.ptz')) {
+  const cam = z.string().regex(/^[a-z0-9_-]{1,20}$/i).optional().describe('Camera id; leave out for the first camera')
+  const q = (camera?: string) => (camera ? `?cam=${encodeURIComponent(camera)}` : '')
+
+  server.registerTool('get_camera', {
+    description: 'Where the camera is pointing now (pan and tilt in degrees, zoom 0-16384) and its saved presets by number and name, plus whether it is connected and in dry run.',
+    inputSchema: { camera: cam },
+  }, async ({ camera }) => {
+    const [status, position, presets] = await Promise.all([api(`/api/camera${q(camera)}`), api(`/api/camera/position${q(camera)}`), api(`/api/camera/presets${q(camera)}`)])
+    return text({ status, position, presets })
+  })
+
+  server.registerTool('camera_recall_preset', {
+    description: 'Move the camera to a saved preset (1-255). It moves for real, and viewers see it if this camera is on air: confirm with the user first when the show is live. Check get_camera for the preset names.',
+    inputSchema: { preset: z.number().int().min(1).max(255), camera: cam },
+  }, async ({ preset, camera }) => text(await api(`/api/camera/preset/${preset}/recall${q(camera)}`, true)))
+
+  server.registerTool('camera_nudge', {
+    description: 'Move the camera a little from where it is now: pan and tilt in degrees (positive is right and up, at most 20 per call), zoom in camera units (positive is in, at most 3000 per call). Use small steps and check get_camera after. Confirm with the user before moving a camera that is on air.',
+    inputSchema: { pan: z.number().min(-20).max(20).optional(), tilt: z.number().min(-20).max(20).optional(), zoom: z.number().min(-3000).max(3000).optional(), camera: cam },
+  }, async ({ pan, tilt, zoom, camera }) => {
+    const body = { ...(pan !== undefined ? { pan } : {}), ...(tilt !== undefined ? { tilt } : {}), ...(zoom !== undefined ? { zoom } : {}) }
+    if (!Object.keys(body).length) return text({ ok: false, reason: 'give pan, tilt or zoom' })
+    return text(await api(`/api/camera/nudge${q(camera)}`, true, body))
+  })
+
+  server.registerTool('camera_home', {
+    description: 'Send the camera to its home position. It moves for real: confirm with the user first when the camera is on air.',
+    inputSchema: { camera: cam },
+  }, async ({ camera }) => text(await api(`/api/camera/home${q(camera)}`, true)))
 }
 
 if (can('show.edit')) {

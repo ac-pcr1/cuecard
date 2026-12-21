@@ -186,7 +186,7 @@ cd optional/mcp && npm install && npm run build
 CUECARD_URL=http://<app-box>:8080 CUECARD_TOKEN=<token> node dist/index.js   # stdio MCP server for Claude Desktop / Claude Code
 ```
 
-With `CUECARD_TOKEN` set (a `control.tokens` entry), the server offers only the tools that token's scopes allow: `read` gives `get_show`, `get_mixer_status` and `get_show_definition`, `show.step` adds `show_next`, `show_back` and `goto_step`, `mixer.trim` adds `set_mic_mute` and `set_mic_level`, and `show.edit` adds `save_show_as` and `rehearsal_on`. Without a token the address decides, as before; a watch-only address gets the read tools.
+With `CUECARD_TOKEN` set (a `control.tokens` entry), the server offers only the tools that token's scopes allow: `read` gives `get_show`, `get_mixer_status` and `get_show_definition`, `show.step` adds `show_next`, `show_back` and `goto_step`, `mixer.trim` adds `set_mic_mute` and `set_mic_level`, `show.edit` adds `save_show_as` and `rehearsal_on`, and `camera.ptz` adds `get_camera` (position, presets, status), `camera_recall_preset`, `camera_nudge` (at most 20 degrees of pan or tilt, or 3000 zoom units, per call) and `camera_home`. `camera.ptz` cannot save or delete presets, move freely, change focus or image settings, or read stream settings. These move the camera for real, on air or not, and ignore rehearsal mode. Without a token the address decides, as before; a watch-only address gets the read tools.
 
 
 ## Assumptions to confirm with the probe

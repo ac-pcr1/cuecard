@@ -271,6 +271,15 @@
     #next { position:fixed; left:8px; right:96px; bottom:8px; height:70px; z-index:5; }
     #safeBtn { position:fixed; right:8px; bottom:8px; width:80px; height:70px; z-index:5; font-size:14px; }
     #tod { margin-left:0; }
+    body::after { content:''; position:fixed; left:0; right:0; bottom:0; height:86px; background:var(--bg, #101214); border-top:1px solid var(--line); z-index:4; pointer-events:none; } /* solid strip so scrolled content does not show through the buttons */
+  }
+  /* phones: Back shrinks to an arrow, the Next button keeps one line of text, SAFE stays reachable */
+  @media (max-width: 520px) {
+    #next { right:92px; gap:6px; }
+    #backBtn { width:48px; flex:none; padding:0; font-size:0; } #backBtn svg { width:24px !important; height:24px !important; vertical-align:middle !important; }
+    #nextBtn { font-size:17px; gap:8px; padding:0 10px 0 6px; min-width:0; } #nextBtn .play { width:40px; height:40px; } #nextBtn .play svg { width:22px; height:22px; margin-left:3px; } #nextBtn .lt { font-size:11px; }
+    #nextBtn .light { display:none; }
+    #safeBtn { width:76px; right:8px; }
   }
   /* tall tablets (iPad Pro portrait): rundown beside the show, dock full width underneath */
   @media (orientation: portrait) and (min-width: 900px) and (max-width: 1150px) {

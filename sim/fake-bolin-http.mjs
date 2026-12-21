@@ -88,6 +88,8 @@ createServer((req, res) => {
   let raw = ''
   req.on('data', (d) => (raw += d))
   req.on('end', () => {
+    // Not part of the Bolin API: lets the fake OBS draw the camera view from where this camera is pointing.
+    if (req.method === 'GET' && req.url === '/sim/position') { res.setHeader('content-type', 'application/json'); return res.end(JSON.stringify({ pan: cam.pan, tilt: cam.tilt, zoom: Math.round(cam.zoom) })) }
     let b = {}; try { b = JSON.parse(raw) } catch {}
     const reply = (Content) => { res.setHeader('content-type', 'application/json'); res.end(JSON.stringify({ Cmd: 'Asw' + String(b.Cmd).slice(3), Version: '2.00.000', Content })) }
     if (req.url === '/apiv2/login' && b.Cmd === 'ReqHttpLogin') {

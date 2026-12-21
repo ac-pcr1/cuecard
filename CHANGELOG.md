@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **Mixer layer**: the app now talks to a `Mixer` interface (`app/src/mixer/mixer.ts`) with the Mackie DLZ as the first driver, chosen by `dlz.driver` in `room.json`. No change in behaviour. How to add a make is in `docs/adding-a-driver.md`.
 - **Several PTZ cameras**: Setup > Devices > Cameras (add, edit, remove; each with its own make, address, OBS source and presets). Steps choose a camera; cues can name one (`cam stage preset 2`); the camera page and the operator camera tab switch between cameras; each camera keeps its own preset names and pictures. One camera works exactly as before.
 
 - Wireless: each receiver has its own make; Setup has a **Wireless receivers** editor (add, change, remove). `docs/adding-a-driver.md` explains supported makes and how to add one.

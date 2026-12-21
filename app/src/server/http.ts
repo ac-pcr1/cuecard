@@ -98,7 +98,7 @@ export function startHttp(app: App, room: Room, access: Access, port: number, ho
     for (const c of clients) c.write(line)
   }
   let lastMeterPush = 0
-  app.dlz.on('meters', (f) => {
+  app.mixer.on('meters', (f) => {
     if (f.at - lastMeterPush < 90) return
     lastMeterPush = f.at
     sse('meters', f.levels)
@@ -109,13 +109,13 @@ export function startHttp(app: App, room: Room, access: Access, port: number, ho
   const pushConsole = () => {
     if (consoleQueued || !clients.size) return
     consoleQueued = true
-    setTimeout(() => { consoleQueued = false; sse('console', consoleState(app.dlz)) }, 100)
+    setTimeout(() => { consoleQueued = false; sse('console', consoleState(app.mixer)) }, 100)
   }
-  app.dlz.on('change', pushConsole)
-  app.dlz.on('ready', pushConsole)
-  app.dlz.on('status', pushConsole)
-  app.dlz.on('reply', (c) => c === 'SNAP_LIST' && pushConsole())
-  app.dlz.on('status', (s) => { sse('status', s); sse('room', room.state()) })
+  app.mixer.on('change', pushConsole)
+  app.mixer.on('ready', pushConsole)
+  app.mixer.on('status', pushConsole)
+  app.mixer.on('reply', (c) => c === 'SNAP_LIST' && pushConsole())
+  app.mixer.on('status', (s) => { sse('status', s); sse('room', room.state()) })
   let roomQueued = false
   const pushRoom = () => {
     if (roomQueued) return
@@ -206,7 +206,7 @@ export function startHttp(app: App, room: Room, access: Access, port: number, ho
       }
       if (req.method === 'GET' && path === '/api/status') return json(res, 200, app.status())
       if (req.method === 'GET' && path === '/api/room') return json(res, 200, { ...room.state(), control: access.canControl(req) })
-      if (req.method === 'GET' && path === '/api/console') return json(res, 200, { ...consoleState(app.dlz), control: access.canControl(req) })
+      if (req.method === 'GET' && path === '/api/console') return json(res, 200, { ...consoleState(app.mixer), control: access.canControl(req) })
       if (req.method === 'GET' && path === '/api/obs/teststream') {
         let host = '127.0.0.1'
         try { const h = new URL(room.config.obs.url).hostname; if (h) host = h } catch { /* keep default */ }
@@ -295,7 +295,7 @@ export function startHttp(app: App, room: Room, access: Access, port: number, ho
       }
       if (req.method === 'GET' && path === '/api/events') {
         res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-cache', connection: 'keep-alive' })
-        res.write(`event: status\ndata: ${JSON.stringify(app.dlz.status)}\n\n`)
+        res.write(`event: status\ndata: ${JSON.stringify(app.mixer.status)}\n\n`)
         res.write(`event: room\ndata: ${JSON.stringify(room.state())}\n\n`)
         clients.add(res)
         req.on('close', () => clients.delete(res))
@@ -398,22 +398,22 @@ export function startHttp(app: App, room: Room, access: Access, port: number, ho
         return json(res, 200, { ok: true })
       }
       if ((m = /^\/api\/snapshot\/(.{1,64})$/.exec(path)))
-        return json(res, 200, app.dlz.command('SNAP_LOAD', { name: decodeURIComponent(m[1]) }))
+        return json(res, 200, app.mixer.command('SNAP_LOAD', { name: decodeURIComponent(m[1]) }))
       if (path === '/api/set') {
         const b = await body(req)
         const v = typeof b.value === 'string' && !/^-?\d/.test(b.value) ? b.value : Number(b.value)
         const r = app.manualSet(String(b.key), v)
-        return json(res, 200, { ...r, dryRun: app.dlz.dryRun })
+        return json(res, 200, { ...r, dryRun: app.mixer.dryRun })
       }
       if (path === '/api/cmd') {
         const b = await body(req)
         const args = b.args && typeof b.args === 'object' && !Array.isArray(b.args) ? b.args : undefined
-        return json(res, 200, app.dlz.command(String(b.cmd), args))
+        return json(res, 200, app.mixer.command(String(b.cmd), args))
       }
       if ((m = /^\/api\/mute\/(i\.[0-3])\/(on|off)$/.exec(path))) {
         const r = app.manualSet(`${m[1]}.mute`, m[2] === 'on' ? 1 : 0)
         pushRoom()
-        return json(res, 200, { ...r, dryRun: app.dlz.dryRun })
+        return json(res, 200, { ...r, dryRun: app.mixer.dryRun })
       }
       if (path === '/api/show/next') return json(res, 200, await room.show.next())
       if (path === '/api/show/back') return json(res, 200, await room.show.back())
@@ -465,20 +465,20 @@ export function startHttp(app: App, room: Room, access: Access, port: number, ho
       if (path === '/api/miccheck/next') { room.micCheck.goTo(room.micCheck.index + 1); pushRoom(); return json(res, 200, { ok: true }) }
       if ((m = /^\/api\/miccheck\/goto\/(\d)$/.exec(path))) { room.micCheck.goTo(Number(m[1])); pushRoom(); return json(res, 200, { ok: true }) }
       if (path === '/api/miccheck/stop') { room.micCheck.stop(); pushRoom(); return json(res, 200, { ok: true }) }
-      if ((m = /^\/api\/miccheck\/apply\/(i\.[0-3])$/.exec(path))) { const r = room.applyMicGain(m[1]); pushRoom(); return json(res, 200, { ...r, dryRun: app.dlz.dryRun }) }
+      if ((m = /^\/api\/miccheck\/apply\/(i\.[0-3])$/.exec(path))) { const r = room.applyMicGain(m[1]); pushRoom(); return json(res, 200, { ...r, dryRun: app.mixer.dryRun }) }
       if (path === '/api/presenters/save' || path === '/api/presenters/load') {
         const b = await body(req)
         const name = String(b.name ?? ''), ch = String(b.ch ?? '')
         if (path.endsWith('save')) {
-          if (app.dlz.status !== 'ready') return json(res, 200, { ok: false, reason: 'mixer not connected' })
+          if (app.mixer.status !== 'ready') return json(res, 200, { ok: false, reason: 'mixer not connected' })
           // let any knob change from the last moment reach the mixer and come back before reading
           await new Promise((r) => setTimeout(r, 400))
-          const r = room.presenters.save(name, ch, (k) => app.dlz.num(k))
+          const r = room.presenters.save(name, ch, (k) => app.mixer.num(k))
           pushRoom()
           return json(res, 200, r)
         }
-        if (app.dlz.status !== 'ready') return json(res, 200, { ok: false, reason: 'mixer not connected' })
-        return json(res, 200, { ...room.presenters.load(name, ch, (k, v) => app.manualSet(k, v)), dryRun: app.dlz.dryRun })
+        if (app.mixer.status !== 'ready') return json(res, 200, { ok: false, reason: 'mixer not connected' })
+        return json(res, 200, { ...room.presenters.load(name, ch, (k, v) => app.manualSet(k, v)), dryRun: app.mixer.dryRun })
       }
       if (req.method === 'POST' && path === '/api/obs/setup/fix') {
         try { const host = String(req.headers.host || 'localhost:8080'); return json(res, 200, await room.obsSetupFix('http://' + host)) } catch (e) { return json(res, 200, { ok: false, created: [], failed: [(e as Error).message] }) }

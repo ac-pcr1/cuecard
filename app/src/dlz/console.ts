@@ -2,7 +2,8 @@
  * Advanced console view of the mixer state: strips, sends, FX, sample pads, player, recorder,
  * snapshots. Read-only: it only reads the synced state map. Writes go through the guard.
  */
-import type { DlzConnection, Scalar } from './connection.js'
+import type { Scalar } from './connection.js'
+import type { Mixer } from '../mixer/mixer.js'
 
 export type Strip = {
   id: string
@@ -33,7 +34,7 @@ export const PLAYER_STATES = ['closed', 'error', 'stopped', 'playing', 'looping'
 export const REC_STATES = ['ready', 'recording', 'paused', 'saving', 'saved', 'full']
 export const PAD_MODES = ['sample', 'control', 'fx']
 
-export function consoleState(dlz: DlzConnection) {
+export function consoleState(dlz: Mixer) {
   const st = dlz.state
   const has = (k: string) => st.has(k)
   const num = (k: string): number | null => {

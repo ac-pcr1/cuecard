@@ -41,7 +41,7 @@ const profilesDir = join(root, 'profiles')
 const roomPath = resolve(process.env.ROOM_CONFIG ?? join(root, 'room.json'))
 const config = loadRoom(roomPath)
 const host = config.dlz.host
-const app = new App({ host, port: config.dlz.port, dryRun, profilesDir })
+const app = new App({ host, port: config.dlz.port, driver: config.dlz.driver, dryRun, profilesDir })
 const room = new Room(app, config, profilesDir, join(root, 'shows'), log)
 room.version = version
 room.update.start(version)
@@ -52,7 +52,7 @@ const access = new Access(config.control, join(root, 'state', 'unlock.json'))
 
 app.start()
 room.start()
-app.dlz.once('ready', () => {
+app.mixer.once('ready', () => {
   app.loadProfile(process.env.DLZ_PROFILE ?? 'default').catch((e) => console.error('profile:', e.message))
 })
 const httpPort = Number(process.env.HTTP_PORT ?? 8080)

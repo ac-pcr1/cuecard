@@ -14,7 +14,8 @@ export type CompanionPress = { page: number; row: number; col: number }
 export type RoomConfig = {
   room: string
   /** The mixer's address. Empty means not configured; DLZ_HOST / DLZ_PORT override. */
-  dlz: { host: string; port: number }
+  /** The mixer. (Named dlz for old config files; `driver` picks the make, see mixer/mixer.ts.) */
+  dlz: { host: string; port: number; driver: string }
   obs: { url: string; password?: string }
   companion: { url: string }
   /** Camera: obsSource drives the on-air light; the rest picks and addresses the control driver. */
@@ -43,7 +44,7 @@ export type RoomConfig = {
 
 export const DEFAULT_ROOM: RoomConfig = {
   room: 'Room',
-  dlz: { host: '', port: 80 },
+  dlz: { host: '', port: 80, driver: 'mackie-dlz' },
   obs: { url: 'ws://127.0.0.1:4455', password: '' },
   companion: { url: '' },
   camera: { id: 'cam1', obsSource: 'Camera', label: 'Camera', driver: 'visca-ip', host: '', port: 5678, username: 'admin', password: '', presets: 16, dryRun: true },

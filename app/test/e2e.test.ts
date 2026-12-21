@@ -14,9 +14,9 @@ test('end to end against the fake mixer: sync, profile, ducking, dry-run safety'
   try {
     live.start()
     dry.start()
-    for (let i = 0; i < 50 && (live.dlz.status !== 'ready' || dry.dlz.status !== 'ready'); i++) await wait(100)
-    assert.equal(live.dlz.model, 'DLZ Creator')
-    assert.ok(live.dlz.state.size > 20)
+    for (let i = 0; i < 50 && (live.mixer.status !== 'ready' || dry.mixer.status !== 'ready'); i++) await wait(100)
+    assert.equal(live.mixer.model, 'DLZ Creator')
+    assert.ok(live.mixer.state.size > 20)
 
     // dry run never reaches the mixer
     const before = sim.writes.length

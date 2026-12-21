@@ -8,13 +8,13 @@ Cue Card talks to wireless receivers, cameras and the mixer through small "drive
 |---|---|---|
 | Wireless receivers | Shure (command port 2202) | Setup > Devices > Wireless receivers: pick the make per receiver |
 | Cameras | VISCA over IP, Bolin HTTP | Setup > Devices > Cameras: any number, each with its own make |
-| Mixer | Mackie DLZ Creator | `dlz` in `room.json` |
+| Mixer | Mackie DLZ Creator / XS | `dlz.driver` in `room.json` (default `mackie-dlz`), address on Setup |
 
 Other makes (Sennheiser, Audio-Technica, other PTZ cameras, other consoles) are not built in yet. Their audio can still go through the console, and OBS can still show a camera as a plain video source; what is missing is Cue Card's own control (battery and RF, camera moves and presets, mixer control).
 
 ## Planned
 
-- **Mixers:** Behringer (X32, X-Air, Wing: OSC), Allen & Heath (CQ-12T), Soundcraft (Ui12), and a DM3 (taken to be the Yamaha DM3; the brand needs confirming). The mixer needs a driver layer first (the same actions behind one interface, with the DLZ as the first), then one driver per make.
+- **Mixers:** Yamaha DM3 first (it speaks Yamaha's RCP text commands over TCP, port 49280 on the CL/QL/TF/DM family; to be checked against a real unit). Then Behringer (X32, X-Air, Wing: OSC), Allen & Heath (CQ-12T), Soundcraft (Ui12). The mixer layer is in place (see below); each make is now one driver file.
 - **Wireless:** Sennheiser (SSC) and Audio-Technica drivers, when a unit is available to test against.
 
 ## Adding a camera make
@@ -31,3 +31,16 @@ Other makes (Sennheiser, Audio-Technica, other PTZ cameras, other consoles) are 
 4. It now appears in the make list on Setup. Try it in dry run first (`WIRELESS_DRY_RUN` stays 1) before allowing writes.
 
 Every command string should be checked against a real unit before the dry-run flag is turned off.
+
+## Adding a mixer make
+
+The app talks to a `Mixer` (`app/src/mixer/mixer.ts`), never to one console's protocol. The Mackie DLZ driver (`app/src/dlz/connection.ts`) is the first make.
+
+A driver does three things:
+1. **Speaks its console's protocol** and keeps `status`, `model`, `dryRun`, `lastMeterAt` and `snapshots` up to date.
+2. **Presents the console in the common key vocabulary** so the auto-mix, profiles, show cues and the mic-check work unchanged: inputs `i.0`..`i.3`, players `p.0`..`p.2`, samples `s`, main `m`; per channel `<ch>.mix` (fader, dB), `<ch>.mute` (0/1), `<ch>.gain` (input gain, dB); effects `fx.<name>.enabled`. It fills `state` and emits `change` when the console moves, and turns `set(key, value)` into the console's own write. A key the console does not have is refused with a reason.
+3. **Emits `meters` frames** (levels per channel) if the console can stream them, so auto-mix and the talker display work. Without meters the app still mutes, unmutes and recalls, but auto-mix holds still.
+
+Then add one line to `MIXER_MAKES` in `mixer.ts` and set `"dlz": { "driver": "<id>" }` in `room.json`. `app/test/mixer.test.ts` shows a minimal stand-in make.
+
+Still DLZ-specific today: the Console page (`/console`: pads, snapshots and the DLZ's own parameters) and the write guard's list of allowed keys. A new make supplies its own guard inside its driver; the Console page will hide what the make does not have once a second make exists to design it against.

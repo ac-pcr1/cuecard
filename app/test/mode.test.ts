@@ -31,7 +31,7 @@ function boot(port: number, canControl = true, mixerHost = '') {
   const dir = tmp()
   mkdirSync(join(dir, 'shows'))
   const app = new App({ host: '', port: 80, dryRun: true, profilesDir: join(process.cwd(), 'profiles') })
-  const room = new Room(app, { ...DEFAULT_ROOM, dlz: { host: mixerHost, port: 80 } }, join(process.cwd(), 'profiles'), join(dir, 'shows'), () => {})
+  const room = new Room(app, { ...DEFAULT_ROOM, dlz: { host: mixerHost, port: 80, driver: 'mackie-dlz' } }, join(process.cwd(), 'profiles'), join(dir, 'shows'), () => {})
   const access = new Access(DEFAULT_ROOM.control)
   if (!canControl) access.canControl = () => false
   const server = startHttp(app, room, access, port, '127.0.0.1', join(process.cwd(), 'public'), join(dir, 'room.json'))

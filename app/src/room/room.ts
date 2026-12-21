@@ -82,8 +82,8 @@ export class Room {
     this.devices.register({
       id: 'mixer', kind: 'mixer', label: 'Mixer (Mackie DLZ Creator)', editable: true,
       address: () => (config.dlz.host ? `${config.dlz.host}:${config.dlz.port}` : ''),
-      status: () => (app.dlz.status === 'ready' ? 'connected' : app.dlz.status === 'disconnected' ? 'down' : 'connecting'),
-      dryRun: () => app.dlz.dryRun,
+      status: () => (app.mixer.status === 'ready' ? 'connected' : app.mixer.status === 'disconnected' ? 'down' : 'connecting'),
+      dryRun: () => app.mixer.dryRun,
     })
     this.devices.register({
       id: 'obs', kind: 'obs', label: 'OBS (video core)', editable: true,
@@ -118,20 +118,20 @@ export class Room {
       info: () => (config.dante.routes.length ? `${config.dante.routes.length} route${config.dante.routes.length === 1 ? '' : 's'} recorded. Set in Dante Controller; the app does not change them.` : 'No routing recorded. Dante is set in Dante Controller; list the routes under "dante" in room.json.'),
     })
     // program level = master meter (before the master fader) + master fader
-    app.dlz.on('meters', (f) => {
+    app.mixer.on('meters', (f) => {
       const m = f.levels['m']?.post
-      if (m !== undefined) this.loudness.add(m + app.dlz.num('m.mix'), f.at)
+      if (m !== undefined) this.loudness.add(m + app.mixer.num('m.mix'), f.at)
       for (const [ch, lv] of Object.entries(f.levels)) {
         const db = lv.gain ?? lv.pre
-        if (db !== undefined) this.micCheck.feed(ch, db, f.at, (k) => app.dlz.num(k))
+        if (db !== undefined) this.micCheck.feed(ch, db, f.at, (k) => app.mixer.num(k))
       }
     })
-    const target = { set: (k: string, v: number | string) => app.manualSet(k, v), command: (c: string, a?: Record<string, unknown>) => app.dlz.command(c, a) }
+    const target = { set: (k: string, v: number | string) => app.manualSet(k, v), command: (c: string, a?: Record<string, unknown>) => app.mixer.command(c, a) }
     this.show = new ShowRunner(
       {
         room: config,
-        mixerReady: () => app.dlz.status === 'ready',
-        metersArriving: () => Date.now() - app.dlz.lastMeterAt < 3000,
+        mixerReady: () => app.mixer.status === 'ready',
+        metersArriving: () => Date.now() - app.mixer.lastMeterAt < 3000,
         obsConnected: () => this.obs.status === 'connected',
         obsScenes: () => this.obs.scenes,
         zoomLoop: () => this.zoomLoopWarning,
@@ -143,9 +143,9 @@ export class Room {
         companionConfigured: () => this.companion.configured,
         presenterExists: (n) => this.presenters.exists(n),
         loadPresenter: (n, ch) => {
-          if (app.dlz.status !== 'ready') return { ok: false, reason: 'mixer not connected' }
+          if (app.mixer.status !== 'ready') return { ok: false, reason: 'mixer not connected' }
           const r = this.presenters.load(n, ch, (k, v) => app.manualSet(k, v))
-          return app.dlz.dryRun && r.ok ? { ok: true, reason: 'dry run: logged, not sent' } : r
+          return app.mixer.dryRun && r.ok ? { ok: true, reason: 'dry run: logged, not sent' } : r
         },
         cameraStatus: (id) => (this.unit(id)?.control.status ?? 'not-configured'),
         cameraPresets: (id) => this.unit(id)?.def.presets ?? 0,
@@ -156,9 +156,9 @@ export class Room {
             if (!u) return { ok: false, reason: `no camera called "${c.cam}"` }
             return c.action === 'home' ? u.control.home() : u.control.recall(c.n)
           }
-          if (app.dlz.status !== 'ready') return { ok: false, reason: 'mixer not connected' }
+          if (app.mixer.status !== 'ready') return { ok: false, reason: 'mixer not connected' }
           const r = await runCue(c, target)
-          return app.dlz.dryRun && r.ok ? { ok: true, reason: 'dry run: logged, not sent' } : r
+          return app.mixer.dryRun && r.ok ? { ok: true, reason: 'dry run: logged, not sent' } : r
         },
         startOutput: (id) => this.outputs(id, true),
         stopOutputs: () => this.stopAllOutputs(),
@@ -166,7 +166,7 @@ export class Room {
         stageScene: (n) => this.obs.stageScene(n),
         takeScene: (n) => this.obs.takeScene(n),
         loadProfile: async (n) => {
-          if (app.dlz.status !== 'ready') return { ok: false, reason: 'mixer not connected' }
+          if (app.mixer.status !== 'ready') return { ok: false, reason: 'mixer not connected' }
           const r = await app.loadProfile(n)
           return r.refused.length ? { ok: false, reason: r.refused.join('; ') } : { ok: true }
         },
@@ -189,7 +189,7 @@ export class Room {
     const zl = () => void this.refreshZoomLoop()
     this.zoomTimer = setInterval(zl, 10_000); this.zoomTimer.unref?.()
     this.obs.on('changed', () => { clearTimeout(this.zoomDebounce); this.zoomDebounce = setTimeout(zl, 1500); this.zoomDebounce.unref?.() })
-    this.checkTimer = setInterval(() => this.micCheck.tick(Date.now(), (k) => app.dlz.num(k)), 250)
+    this.checkTimer = setInterval(() => this.micCheck.tick(Date.now(), (k) => app.mixer.num(k)), 250)
   }
 
   start() {
@@ -202,8 +202,8 @@ export class Room {
     const mic = this.app.engine.status(Date.now()).mics
     return {
       room: this.config.room,
-      mixer: { status: this.app.dlz.status, dryRun: this.app.dlz.dryRun, model: this.app.dlz.model },
-      metersArriving: Date.now() - this.app.dlz.lastMeterAt < 3000,
+      mixer: { status: this.app.mixer.status, dryRun: this.app.mixer.dryRun, model: this.app.mixer.model },
+      metersArriving: Date.now() - this.app.mixer.lastMeterAt < 3000,
       version: this.version,
       autoMix: this.app.engine.enabled,
       assist: { duck: this.app.engine.duckOn, zoom: this.app.engine.farEndOn, zoomCh: this.app.engine.profile.farEnd.ch,
@@ -212,7 +212,7 @@ export class Room {
       micCheck: this.micCheck.state(Date.now()),
       presenters: this.presenters.list(),
       profiles: this.profileNames(),
-      mics: mic.map((m) => ({ ch: m.ch, label: m.label, muted: this.app.dlz.num(`${m.ch}.mute`) === 1, handsOff: m.handsOff })),
+      mics: mic.map((m) => ({ ch: m.ch, label: m.label, muted: this.app.mixer.num(`${m.ch}.mute`) === 1, handsOff: m.handsOff })),
       obs: { status: this.obs.status, version: this.obs.obsVersion, simulated: this.obs.simulated, program: this.obs.program, preview: this.obs.preview, studio: this.obs.studio, scenes: this.obs.scenes, error: this.obs.status === 'connected' ? '' : this.obs.lastError },
       camera: { label: this.config.camera.label, active: this.cameraActive, status: this.camera.status, lastPreset: this.camera.lastPreset, dryRun: this.camera.dryRun, presets: this.config.camera.presets },
       cameras: this.units.map((u) => ({ id: u.id, label: u.def.label, active: u.active, status: u.control.status, lastPreset: u.control.lastPreset, dryRun: u.control.dryRun, presets: u.def.presets })),
@@ -226,7 +226,7 @@ export class Room {
   }
 
   startMicCheck() {
-    if (this.app.dlz.status !== 'ready') return { ok: false, reason: 'mixer not connected' }
+    if (this.app.mixer.status !== 'ready') return { ok: false, reason: 'mixer not connected' }
     this.micCheck.start(this.app.engine.profile.mics.map((m) => ({ ch: m.ch, label: m.label })))
     return { ok: true }
   }

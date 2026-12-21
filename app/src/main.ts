@@ -38,6 +38,7 @@ const root = isSea() ? (process.env.CUECARD_HOME ?? dirname(process.execPath)) :
 /** Starts the simulators the demo talks to (fake OBS, mixer, camera and two receivers) and lets their writes through. */
 function startDemoSims() {
   process.env.DLZ_DRY_RUN = '0'; process.env.CAMERA_DRY_RUN = '0'; process.env.WIRELESS_DRY_RUN = '0'
+  process.env.SIM_HOST = '127.0.0.1' // only the app's own port may be visible outside, or the host can route visitors to a simulator
   const dir = [process.env.DEMO_SIM_DIR, '/sim', join(root, '..', 'sim')].find((d) => d && existsSync(join(d, 'fake-obs.mjs')))
   if (!dir) { console.error('DEMO=1 but the simulators were not found (set DEMO_SIM_DIR)'); return }
   const kids = [['fake-obs.mjs'], ['fake-dlz.mjs', '--port', '8089', '--talkers', '2', '--zoom', '--quiet'], ['fake-bolin-http.mjs', '--port', '8081'], ['fake-shure.mjs', '--port', '2202'], ['fake-shure.mjs', '--port', '2203']]

@@ -40,7 +40,7 @@ ${bars.map((c, k) => `<rect x="${(k * w) / 7}" y="0" width="${w / 7 + 1}" height
   return 'data:image/svg+xml;base64,' + Buffer.from(svg).toString('base64')
 }
 
-const wss = new WebSocketServer({ port: PORT, handleProtocols: (p) => (p.has('obswebsocket.json') ? 'obswebsocket.json' : false) })
+const wss = new WebSocketServer({ port: PORT, host: process.env.SIM_HOST, handleProtocols: (p) => (p.has('obswebsocket.json') ? 'obswebsocket.json' : false) })
 wss.on('error', (e) => { if (e.code === 'EADDRINUSE') { console.error(`Port ${PORT} is already in use. Is another copy of this sim running? Close it (or press q in its window), or pick another port.`); process.exit(1) } throw e })
 wss.on('error', (e) => {
   if (e.code === 'EADDRINUSE') console.error(`\nPort ${PORT} is already in use, so something else (probably real OBS or another fake) is answering there. Nothing to do: the app will talk to that. Close it first if you want the fake.\n`)

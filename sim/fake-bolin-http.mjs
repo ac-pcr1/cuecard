@@ -104,4 +104,4 @@ createServer((req, res) => {
     }
     res.statusCode = 404; res.end('{}')
   })
-}).on('error', (e) => { if (e.code === 'EADDRINUSE') { console.error(`Port ${PORT} is already in use. Is another copy of this sim running? Close it (or press q in its window), or pick another port with --port.`); process.exit(1) } throw e }).listen(PORT, () => console.log(`fake Bolin (HTTP API v2) on :${PORT}, password "${PASSWORD}"`))
+}).on('error', (e) => { if (e.code === 'EADDRINUSE') { console.error(`Port ${PORT} is already in use. Is another copy of this sim running? Close it (or press q in its window), or pick another port with --port.`); process.exit(1) } throw e }).listen(PORT, process.env.SIM_HOST, () => console.log(`fake Bolin (HTTP API v2) on :${PORT}, password "${PASSWORD}"`))

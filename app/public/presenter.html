@@ -16,12 +16,20 @@
   #msg { font-size:4vw; color:#fff; min-height:1em; }
   #next { font-size:3.4vw; color:#8b939c; } #next b { color:#c9d1d9; }
   #foot { font-size:2.4vw; color:#59606a; }
+  body.vid { grid-template-columns:1fr 38vw; grid-template-rows:auto 1fr auto auto; column-gap:2vw; }
+  body.vid #top, body.vid #next, body.vid #foot { grid-column:1 / 2; } body.vid #mid { grid-column:1 / 2; }
+  body.vid #time { font-size:15vw; } body.vid #title { font-size:3.6vw; } body.vid #msg { font-size:3vw; }
+  #pic { display:none; }
+  body.vid #pic { display:flex; flex-direction:column; justify-content:center; gap:.6vw; grid-column:2 / 3; grid-row:1 / 5; }
+  #pic img { width:100%; aspect-ratio:16/9; object-fit:contain; background:#111; border:2px solid #33383f; border-radius:6px; }
+  #pic .cap { font-size:1.6vw; color:#8b939c; letter-spacing:.08em; text-transform:uppercase; }
   @keyframes b { to { opacity:.45; } }
 </style></head><body>
 <div id="top"><span id="show"></span><span id="clock"></span></div>
 <div id="mid"><div id="title"></div><div id="label"></div><div id="time"></div><div id="msg"></div></div>
 <div id="next"></div>
 <div id="foot"></div>
+<div id="pic"><div class="cap" id="picCap">What the audience sees</div><img id="img" alt=""></div>
 <script>
 const $ = (id) => document.getElementById(id)
 let d = null, skew = 0
@@ -44,5 +52,10 @@ function draw() {
   $('foot').textContent = 'Step ' + (d.index + 1) + ' of ' + d.total + (d.stopAt ? ' · show ends about ' + new Date(d.stopAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : '')
 }
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]))
+if (new URLSearchParams(location.search).get('video') === '1') {
+  document.body.classList.add('vid')
+  const es = new EventSource('/api/events')
+  es.addEventListener('preview', (e) => { try { const p = JSON.parse(e.data).program; if (p && p.image) $('img').src = p.image; $('picCap').textContent = 'What the audience sees' + (p && p.scene ? ' · ' + p.scene : '') + ' · about 1 picture a second' } catch {} })
+}
 load(); setInterval(load, 2000); setInterval(draw, 250)
 </script></body></html>

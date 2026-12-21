@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Presenter monitor: `/presenter?video=1` adds the Program picture (what viewers see, refreshed about once a second).
+
 - New **Presenter monitor** page `/presenter` (confidence monitor): step time left with amber/over-time colours, step title and message, next step, clock, show end time.
 
 - SAFE: tap **SAFE ON** to resume the current step (unmutes what SAFE muted, auto-mix back on, step scene back) without moving on. Muted mics show greyed-out, struck-through meters.

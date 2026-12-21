@@ -1,6 +1,6 @@
 /**
  * "Is there a newer release?" Asks GitHub for the latest release of the project and compares it with
- * the running version. Off until someone turns it on (Devices > Backup > Updates). Sends nothing about
+ * the running version. Off until someone turns it on (Setup > Backup > Updates). Sends nothing about
  * the room, never installs anything, and stays quiet when offline. A manual "Check now" always works.
  */
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'

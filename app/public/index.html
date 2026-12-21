@@ -296,7 +296,7 @@
     <span class="pill" id="pTalker"><span class="dot"></span><span id="talker">No one talking</span></span>
     <span id="tod" class="tab">--:--:--</span>
     <span id="ver" class="muted advOnly" style="font-size:10px"></span>
-    <a id="devBtn" class="pill" href="/devices" title="Devices: what is connected" style="text-decoration:none;color:inherit"><span class="dot"></span><span>Devices</span></a>
+    <a id="devBtn" class="pill" href="/devices" title="Setup: addresses and what is connected" style="text-decoration:none;color:inherit"><span class="dot"></span><span>Setup</span></a>
     <a id="helpBtn" class="pill" href="/help" title="Help and manual" aria-label="Help" style="font-weight:700;text-decoration:none;color:inherit;justify-content:center;min-width:34px">?</a>
     <span id="modeSeg" class="seg" title="Simple: just run the show. Advanced: adds the control pages and setup tools.">
       <button id="mSimple" data-mode="simple">Simple</button><button id="mAdv" data-mode="advanced">Advanced</button>
@@ -314,7 +314,7 @@
         <a href="/presenter?layout=corner" target="_blank">Presenter: small picture<small>big timer, picture in a corner</small></a>
         <a href="/presenter?layout=picture" target="_blank">Presenter: picture first<small>large picture, timer bar</small></a>
         <a href="/countdown-look">Countdown look<small>colours, sizes, logo</small></a>
-        <a href="/devices">Devices<small>what is connected</small></a>
+        <a href="/devices">Setup<small>addresses, OBS, screens, backup</small></a>
       </div>
     </span>
   </header>
@@ -331,7 +331,7 @@
   <main id="center">
     <div id="previews">
       <div id="outBanner" class="panel" hidden style="position:absolute;left:0;right:0;top:0;z-index:4;padding:8px 12px;border-color:var(--bad,#c0392b);background:#5a1410f2;display:flex;gap:10px;align-items:center"><b id="outBannerTxt" style="flex:1"></b><button id="outBannerOk" class="ctl" hidden>Dismiss</button></div>
-      <div id="obsBanner" class="panel" hidden style="position:absolute;left:0;right:0;top:0;z-index:3;padding:8px 12px;border-color:var(--bad,#c0392b);background:#2a1514ee">OBS is not connected, so there are no pictures and scenes will not switch. <a href="/devices" style="color:var(--accent)">Open Devices</a></div>
+      <div id="obsBanner" class="panel" hidden style="position:absolute;left:0;right:0;top:0;z-index:3;padding:8px 12px;border-color:var(--bad,#c0392b);background:#2a1514ee">OBS is not connected, so there are no pictures and scenes will not switch. <a href="/devices" style="color:var(--accent)">Open Setup</a></div>
       <div class="pv prog"><img id="imgProg" alt=""><div class="none" id="noProg">No picture</div><div class="lbl" id="lblProg">PROGRAM</div></div>
       <div class="pv next"><img id="imgNext" alt=""><div class="none" id="noNext">No next scene</div><div class="lbl" id="lblNext">NEXT</div></div>
     </div>
@@ -525,7 +525,7 @@ async function camLiveTick() {
 }
 setInterval(camLiveTick, 1000)
 { const dv = () => { const bad = ['pMixer', 'pObs'].map($).some((e) => e.classList.contains('bad')), d = $('devBtn')
-    d.classList.toggle('bad', bad); d.classList.toggle('ok', !bad); d.title = bad ? 'Devices: mixer or OBS not reachable' : 'Devices: what is connected' }
+    d.classList.toggle('bad', bad); d.classList.toggle('ok', !bad); d.title = bad ? 'Setup: mixer or OBS not reachable' : 'Setup: addresses and what is connected' }
   setInterval(dv, 1000) }
 function renderWl(w) {
   const bars = (n) => (n === null || n === undefined ? '<span class="muted">?</span>' : `<span class="b ${n <= 1 ? 'low' : n === 2 ? 'mid' : ''}" title="${n} of 5">${'&#9646;'.repeat(n)}<span style="opacity:.25">${'&#9646;'.repeat(5 - n)}</span></span>`)
@@ -538,12 +538,12 @@ $('wlList').addEventListener('click', async (e) => {
 })
 document.querySelectorAll('#modeSeg button').forEach((b) => b.onclick = async () => { await post('/api/mode/' + b.dataset.mode); await window.uiRefreshWording?.() })
 { let hp = null, ht = null
-  const FIX = { pOut: 'OBS cannot keep this output connected. Check the internet connection and the stream key or server in OBS (Settings, Stream); look at the OBS window for the exact error.', pMixer: 'Check the mixer address on Devices, and that the mixer is on the same network.', pObs: 'Start OBS and turn on its WebSocket server (Tools menu), then check the address on Devices.', pWl: 'Open Wireless to see which receiver or battery needs attention.', pCam: 'Check the camera address on Devices. A red or grey light can also just mean it is on standby.', pZoom: 'The Zoom/Teams output is not running. Start it from its card if the show needs it.' }
+  const FIX = { pOut: 'OBS cannot keep this output connected. Check the internet connection and the stream key or server in OBS (Settings, Stream); look at the OBS window for the exact error.', pMixer: 'Check the mixer address on Setup, and that the mixer is on the same network.', pObs: 'Start OBS and turn on its WebSocket server (Tools menu), then check the address on Setup.', pWl: 'Open Wireless to see which receiver or battery needs attention.', pCam: 'Check the camera address on Setup. A red or grey light can also just mean it is on standby.', pZoom: 'The Zoom/Teams output is not running. Start it from its card if the show needs it.' }
   const items = () => ['pMixer', 'pObs', 'pWl', 'pCam', 'pZoom', 'pOut'].map($).filter((e) => !e.hidden).map((e) => ({ id: e.id, level: e.classList.contains('bad') ? 'bad' : e.classList.contains('warn') ? 'warn' : 'ok', text: e.textContent.trim() }))
   const hhtml = () => { const it = items(), order = { bad: 0, warn: 1, ok: 2 }, col = { bad: 'var(--bad)', warn: 'var(--warn)', ok: 'var(--ok)' }
     it.sort((a, b) => order[a.level] - order[b.level])
     const need = it.filter((x) => x.level !== 'ok').length
-    return `<h2 style="margin:0 0 4px;padding-right:34px;font-size:20px">${need ? need + ' thing' + (need > 1 ? 's need' : ' needs') + ' attention' : 'All systems OK'}</h2>` + it.map((x) => `<div style="display:flex;gap:10px;align-items:flex-start;padding:10px 0;border-top:1px solid var(--line)"><span style="flex:none;width:12px;height:12px;border-radius:50%;margin-top:5px;background:${col[x.level]}"></span><div><div style="font-weight:${x.level === 'ok' ? 400 : 700}">${esc(x.text)}</div>${x.level !== 'ok' ? `<div style="color:var(--muted);font-size:14px;margin-top:2px">${esc(FIX[x.id] || '')}</div>` : ''}</div></div>`).join('') + '<div style="margin-top:12px"><a href="/devices" style="color:var(--accent)">Open Devices</a></div>' }
+    return `<h2 style="margin:0 0 4px;padding-right:34px;font-size:20px">${need ? need + ' thing' + (need > 1 ? 's need' : ' needs') + ' attention' : 'All systems OK'}</h2>` + it.map((x) => `<div style="display:flex;gap:10px;align-items:flex-start;padding:10px 0;border-top:1px solid var(--line)"><span style="flex:none;width:12px;height:12px;border-radius:50%;margin-top:5px;background:${col[x.level]}"></span><div><div style="font-weight:${x.level === 'ok' ? 400 : 700}">${esc(x.text)}</div>${x.level !== 'ok' ? `<div style="color:var(--muted);font-size:14px;margin-top:2px">${esc(FIX[x.id] || '')}</div>` : ''}</div></div>`).join('') + '<div style="margin-top:12px"><a href="/devices" style="color:var(--accent)">Open Setup</a></div>' }
   $('health').onclick = () => { if (hp) return; hp = uiPanel('Status', hhtml(), { onClose: () => { hp = null; clearInterval(ht) } }); ht = setInterval(() => hp && hp.update(hhtml()), 1000) } }
 $('menuBtn').onclick = (e) => { e.stopPropagation(); $('menu').hidden = !$('menu').hidden }
 document.addEventListener('click', () => { $('menu').hidden = true })
@@ -1104,9 +1104,9 @@ $('tplLoad').onclick = async () => {
     </table>
     ${sec('This computer')}<table style="width:100%;font-size:14px">
       ${row('Running for', E(up(about.uptimeSec + Math.round((Date.now() - about.fetched) / 1000))))}${row('Runs in', about.docker ? 'Docker' : 'plain Node')}
-      ${row('Updates', about.update ? (about.update.newer ? '<b style="color:var(--warn,#f0b429)">' + E(about.update.latest) + ' available</b>' + (about.update.url ? ' · <a href="' + E(about.update.url) + '" style="color:var(--accent)" target="_blank" rel="noopener">release page</a>' : '') : about.update.latest ? 'up to date' : about.update.enabled ? 'not checked yet' : 'check is off (Devices, Backup)') : '')}${row('Node', E(about.node))}${row('System', E(about.platform))}${row('Address', urls.length ? urls.map((u) => `<a href="${E(u)}" style="color:var(--accent)">${E(u)}</a>`).join('<br>') : 'no network address found')}
+      ${row('Updates', about.update ? (about.update.newer ? '<b style="color:var(--warn,#f0b429)">' + E(about.update.latest) + ' available</b>' + (about.update.url ? ' · <a href="' + E(about.update.url) + '" style="color:var(--accent)" target="_blank" rel="noopener">release page</a>' : '') : about.update.latest ? 'up to date' : about.update.enabled ? 'not checked yet' : 'check is off (Setup, Backup)') : '')}${row('Node', E(about.node))}${row('System', E(about.platform))}${row('Address', urls.length ? urls.map((u) => `<a href="${E(u)}" style="color:var(--accent)">${E(u)}</a>`).join('<br>') : 'no network address found')}
     </table>
-    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:16px"><a href="/help" style="padding:10px 14px;border:1px solid var(--line);border-radius:8px;color:inherit;text-decoration:none;display:inline-flex;align-items:center;background:var(--panel2)">Help and manual</a><a href="/devices" style="padding:10px 14px;border:1px solid var(--line);border-radius:8px;color:inherit;text-decoration:none;display:inline-flex;align-items:center;background:var(--panel2)">Devices</a><button id="aboutCopy" type="button" style="padding:10px 14px;background:var(--panel2);color:inherit;border:1px solid var(--line);border-radius:8px">Copy details</button></div>`
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:16px"><a href="/help" style="padding:10px 14px;border:1px solid var(--line);border-radius:8px;color:inherit;text-decoration:none;display:inline-flex;align-items:center;background:var(--panel2)">Help and manual</a><a href="/devices" style="padding:10px 14px;border:1px solid var(--line);border-radius:8px;color:inherit;text-decoration:none;display:inline-flex;align-items:center;background:var(--panel2)">Setup</a><button id="aboutCopy" type="button" style="padding:10px 14px;background:var(--panel2);color:inherit;border:1px solid var(--line);border-radius:8px">Copy details</button></div>`
   }
   const text = () => { const r = R; return [`${about.name} ${about.version}${about.build ? ' build ' + about.build : ''}`, `mixer ${r.mixer.status} ${r.mixer.dryRun ? 'dry-run' : 'live'}`, `obs ${r.obs.status}`, `camera ${r.camera.status} ${r.camera.dryRun ? 'dry-run' : 'live'}`, `show ${r.show.name}`, `${about.docker ? 'docker' : 'node'} ${about.node} · ${about.platform}`].join('\n') }
   const draw = () => { if (!panel) return; if (!panel.update(html())) return; const c = document.getElementById('aboutCopy'); if (c) c.onclick = async () => { try { await navigator.clipboard.writeText(text()); toast('Details copied') } catch { toast('Could not copy') } } }

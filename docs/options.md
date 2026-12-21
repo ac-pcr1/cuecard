@@ -1,6 +1,6 @@
 # Options reference
 
-Cue Card takes **no command-line arguments**. Everything is set with the environment variables below, the room settings file (`room.json`) and the Devices page. This page lists every one.
+Cue Card takes **no command-line arguments**. Everything is set with the environment variables below, the room settings file (`room.json`) and the Setup page. This page lists every one.
 
 How to set them: **Docker** – in `.env` next to `docker-compose.yml` (never commit it), or edit `docker-compose.yml`. **Windows program** – set before starting (`set NAME=value` in a command window, then `cuecard.exe`), or put them in `start.bat`. **From source** – `NAME=value npm start` in `app/`.
 
@@ -13,7 +13,7 @@ How to set them: **Docker** – in `.env` next to `docker-compose.yml` (never co
 | `CONTROL_PIN` | none | Lets other devices control (not just watch) with this PIN, 4+ characters. |
 | `OBS_URL` | from room.json (Docker: `ws://host.docker.internal:4455`) | OBS WebSocket address. |
 | `OBS_PASSWORD` | none | OBS WebSocket password. |
-| `DLZ_HOST` / `DLZ_PORT` | room.json / 80 | Mixer address. With none, the app starts and Devices says so. |
+| `DLZ_HOST` / `DLZ_PORT` | room.json / 80 | Mixer address. With none, the app starts and Setup says so. |
 | `DLZ_DRY_RUN` | 1 | 1 = compute and log mixer writes, never send. Set 0 to let it write to the mixer. |
 | `DLZ_PROFILE` | default | Mixer profile loaded at start (`profiles/<name>.json`). |
 | `CAMERA_HOST` / `CAMERA_PORT` | room.json | Camera address. |
@@ -52,7 +52,7 @@ All on `http://<the app computer>:8080` (or your `HTTP_PORT`).
 | Address | What it is |
 |---|---|
 | `/` | Operator page. Add `?operator=1` to open it even before the mixer address is set. |
-| `/devices` | Devices: addresses, OBS setup, screens, backup, updates. Add `?tab=<name>` to open a tab. |
+| `/devices` | Setup: addresses, OBS setup, screens, backup, updates. Add `?tab=<name>` to open a tab. |
 | `/mix`, `/console`, `/camera`, `/wireless` | Mix, console, camera and wireless pages. |
 | `/help` | The manual. |
 | `/countdown` | Viewer countdown (OBS Browser source). `/countdown-look` changes how it looks. |

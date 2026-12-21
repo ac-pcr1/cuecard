@@ -9,7 +9,7 @@
 docker compose up -d --build
 ```
 
-3. Open `http://localhost:8080`. Enter OBS, mixer and camera addresses on the **Devices** page. Inside Docker use `host.docker.internal` for services on the same computer (for example OBS: `ws://host.docker.internal:4455`).
+3. Open `http://localhost:8080`. Enter OBS, mixer and camera addresses on the **Setup** page. Inside Docker use `host.docker.internal` for services on the same computer (for example OBS: `ws://host.docker.internal:4455`).
 4. Settings live in `config/room.json` and shows, presenters and state in Docker volumes, so they survive updates.
 
 Optional `.env` next to `docker-compose.yml` (never commit it): `OBS_PASSWORD`, `CONTROL_PIN`, `CAMERA_DRY_RUN=0`, `CAMERA_USER`, `CAMERA_PASSWORD`, `APP_NAME`.
@@ -31,7 +31,7 @@ and set `image: ghcr.io/ac-pcr1/cuecard:v0.8.0` in `docker-compose.yml` instead 
 
 `docker compose restart` does **not** pick up `.env` changes; use `up -d --force-recreate`.
 
-Back up first if you like: Devices page, **Download settings backup**, and in the editor, Archive, **Download all my shows**.
+Back up first if you like: Setup page, **Download settings backup**, and in the editor, Archive, **Download all my shows**.
 
 ## Making a release
 
@@ -58,8 +58,8 @@ Each release has `cuecard-<version>-windows.zip`: unzip it anywhere, double-clic
 powershell -ExecutionPolicy Bypass -File scripts\install-prereqs.ps1 -EnableWebSocket
 ```
 
-Then open Cue Card, **Devices**, **OBS setup**, and press **Create missing** to add the scenes and the countdown source inside OBS.
+Then open Cue Card, **Setup**, **OBS setup**, and press **Create missing** to add the scenes and the countdown source inside OBS.
 
 ### Trying the Stream output without an account (Windows program)
 
-The Windows zip already includes it: double-click `test-stream\start-test-stream.bat`. Otherwise download MediaMTX (`mediamtx_*_windows_amd64.zip`) from https://github.com/bluenviron/mediamtx/releases, unzip, run `mediamtx.exe` and leave it open. In Cue Card, Devices > OBS setup > Stream destination shows "Local test server: running"; press **Use local test server**. Watch with VLC at `rtmp://localhost:1935/live/test`. With Docker: `docker compose --profile test up -d`.
+The Windows zip already includes it: double-click `test-stream\start-test-stream.bat`. Otherwise download MediaMTX (`mediamtx_*_windows_amd64.zip`) from https://github.com/bluenviron/mediamtx/releases, unzip, run `mediamtx.exe` and leave it open. In Cue Card, Setup > OBS setup > Stream destination shows "Local test server: running"; press **Use local test server**. Watch with VLC at `rtmp://localhost:1935/live/test`. With Docker: `docker compose --profile test up -d`.

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- The **Devices** page is now called **Setup** (same address, `/devices`); its first tab is still Devices.
+
 ## 0.8.0
 
 - Presenter screen: added **Mark closed** and "how to get out" note; the timer page is now tracked like other room screens.

@@ -52,9 +52,9 @@
     <tr><th>Need</th><th>For</th><th>How</th></tr>
     <tr><td><b>This app</b></td><td>Everything</td><td><a href="https://www.docker.com/products/docker-desktop/" target="_blank" rel="noopener">Docker Desktop</a> (recommended): <code>docker compose up -d --build</code>. Open <code>http://localhost:8080</code>.</td></tr>
     <tr><td><b>OBS Studio 28 or newer</b></td><td>Pictures, scenes, all outputs</td><td>Download from <a href="https://obsproject.com/download" target="_blank" rel="noopener">obsproject.com/download</a>. Turn on <b>Tools &rarr; WebSocket Server Settings &rarr; Enable</b> (port 4455). See <a href="#obs">Before you start</a>.</td></tr>
-    <tr><td>The mixer (DLZ) on the network</td><td>Mic levels, mute, auto-mix</td><td>Enter its address on <b>Devices</b>.</td></tr>
-    <tr><td>The camera on the network</td><td>Camera control and presets</td><td>Address on <b>Devices</b>; live control needs the camera login. See <a href="#camera">Camera</a>.</td></tr>
-    <tr><td>Shure receivers</td><td>Battery and RF on the Wireless page</td><td>Addresses on <b>Devices</b>.</td></tr>
+    <tr><td>The mixer (DLZ) on the network</td><td>Mic levels, mute, auto-mix</td><td>Enter its address on <b>Setup</b>.</td></tr>
+    <tr><td>The camera on the network</td><td>Camera control and presets</td><td>Address on <b>Setup</b>; live control needs the camera login. See <a href="#camera">Camera</a>.</td></tr>
+    <tr><td>Shure receivers</td><td>Battery and RF on the Wireless page</td><td>Addresses on <b>Setup</b>.</td></tr>
     <tr><td><b>DistroAV</b> plugin and the NDI runtime</td><td>NDI output</td><td>Download <a href="https://github.com/DistroAV/DistroAV/releases" target="_blank" rel="noopener">DistroAV (Releases page)</a> and the NDI runtime from <a href="https://ndi.video/tools/" target="_blank" rel="noopener">NDI Tools</a>. Close OBS, run the DistroAV <b>installer</b> (not just the loose files), accept the NDI runtime if it asks, reopen OBS. Then <b>Tools &rarr; DistroAV NDI Settings &rarr; Main Output</b>, tick it, and give it a name.</td></tr>
     <tr><td>An SRT output in OBS</td><td>SRT output</td><td>Usually the <a href="https://github.com/sorayuki/obs-multi-rtmp/releases" target="_blank" rel="noopener">Multiple RTMP Outputs plugin</a> or a custom output. Name it with "SRT" in it.</td></tr>
     <tr><td>Zoom or Teams</td><td>Zoom / Teams output</td><td>In the app's device settings choose <b>OBS Virtual Camera</b> as the camera. Start the virtual camera before opening the app's camera list, or restart Zoom/Teams if it is not listed.</td></tr>
@@ -64,15 +64,15 @@
   <h3>Automatic setup helpers</h3>
   <ul>
     <li><b>Install the programs:</b> on Windows, <code>scripts\install-prereqs.ps1</code> installs OBS, Docker Desktop, NDI Tools and VLC with winget and opens the DistroAV download page. With <code>-EnableWebSocket</code> (OBS closed) it also switches on OBS's WebSocket server and prints the password.</li>
-    <li><b>Set up inside OBS:</b> <b>Devices &rarr; OBS setup</b> shows which scenes and sources are missing and <b>Create missing</b> adds the scenes and the viewer countdown source. It never changes or deletes what you already have. You still add the camera source yourself.</li>
+    <li><b>Set up inside OBS:</b> <b>Setup &rarr; OBS setup</b> shows which scenes and sources are missing and <b>Create missing</b> adds the scenes and the viewer countdown source. It never changes or deletes what you already have. You still add the camera source yourself.</li>
     <li><b>Stream destination:</b> the same section can send a server and key to OBS (kept in OBS, not here).</li>
   </ul>
   <h3>How NDI and SRT are watched</h3>
   <p>If OBS has an output whose name or type contains <b>NDI</b> or <b>SRT</b>, the app finds it on its own. The card then shows LIVE or OFF and has Start and Stop. If OBS has no such output, the card shows MANUAL: check it in OBS. To pick an output by its exact OBS name instead, set <code>obsOutput</code> on that output in the room settings. The About panel and the app log show which OBS output was found.</p>
   <h3>Trying the Stream output without an account</h3>
-  <div class="tip">Windows zip: MediaMTX is already inside, in the <code>test-stream</code> folder. In Devices &rarr; OBS setup &rarr; Stream destination press <b>Start test server</b>, then <b>Use local test server</b>. (Or double-click <code>start-test-stream.bat</code> and leave the window open.) It stops when you press <b>Stop test server</b> or close Cue Card.</div>
-  <div class="tip">Windows program (no Docker): download <code>mediamtx_..._windows_amd64.zip</code> from the <a href="https://github.com/bluenviron/mediamtx/releases" target="_blank" rel="noopener">MediaMTX releases page</a>, unzip it anywhere and double-click <code>mediamtx.exe</code> (Windows may ask to allow it through the firewall: allow Private networks). Leave its window open while testing. No setup file is needed: it listens on port 1935 by default. Then press <b>Use local test server</b> in Devices &rarr; OBS setup &rarr; Stream destination. Close the window when done.</div>
-  <div class="tip">Docker users: run <code>docker compose --profile test up -d</code>, then press <b>Use local test server</b> in Devices &rarr; OBS setup &rarr; Stream destination. That does steps 1 and 2 for you.</div>
+  <div class="tip">Windows zip: MediaMTX is already inside, in the <code>test-stream</code> folder. In Setup &rarr; OBS setup &rarr; Stream destination press <b>Start test server</b>, then <b>Use local test server</b>. (Or double-click <code>start-test-stream.bat</code> and leave the window open.) It stops when you press <b>Stop test server</b> or close Cue Card.</div>
+  <div class="tip">Windows program (no Docker): download <code>mediamtx_..._windows_amd64.zip</code> from the <a href="https://github.com/bluenviron/mediamtx/releases" target="_blank" rel="noopener">MediaMTX releases page</a>, unzip it anywhere and double-click <code>mediamtx.exe</code> (Windows may ask to allow it through the firewall: allow Private networks). Leave its window open while testing. No setup file is needed: it listens on port 1935 by default. Then press <b>Use local test server</b> in Setup &rarr; OBS setup &rarr; Stream destination. Close the window when done.</div>
+  <div class="tip">Docker users: run <code>docker compose --profile test up -d</code>, then press <b>Use local test server</b> in Setup &rarr; OBS setup &rarr; Stream destination. That does steps 1 and 2 for you.</div>
   <ol>
     <li>Run a throwaway server (<a href="https://github.com/bluenviron/mediamtx" target="_blank" rel="noopener">MediaMTX</a>) on the same computer: <code>docker run --rm -it -p 1935:1935 -p 8554:8554 bluenviron/mediamtx</code></li>
     <li>OBS <b>Settings &rarr; Stream</b>: Service <b>Custom</b>, Server <code>rtmp://localhost:1935/live</code>, Stream key <code>test</code> (keep the key exactly as typed in both places).</li>
@@ -99,7 +99,7 @@
     <tr><td><b>Mac</b></td><td>Docker Desktop for Mac, same commands: <code>docker compose up -d --build</code>.</td><td>Same OBS address as Windows Docker. Building on the Mac makes an image for your chip. The Windows program and Close all room screens are not available. The Presentation helper uses Windows source names, so on Mac OBS it may say a source type is missing: add the source in OBS yourself. <b>Not tested on a Mac.</b></td></tr>
     <tr><td><b>Linux</b></td><td>Docker as above (for OBS on the same machine, use <code>network_mode: host</code> in <code>docker-compose.yml</code>), or without Docker: Node 22, then <code>cd app &amp;&amp; npm ci &amp;&amp; npm run build &amp;&amp; node dist/src/main.js</code>.</td><td>Same limits as Mac for the Windows-only features.</td></tr>
   </table>
-  <div class="tip">Run only one copy at a time: the Windows program and Docker both use port 8080, and each keeps its own shows and settings. To move them, copy the folders (Docker: <code>config</code> and <code>data</code>) or use <b>Devices &rarr; Backup</b>.</div>
+  <div class="tip">Run only one copy at a time: the Windows program and Docker both use port 8080, and each keeps its own shows and settings. To move them, copy the folders (Docker: <code>config</code> and <code>data</code>) or use <b>Setup &rarr; Backup</b>.</div>
   <h3>What works where</h3>
   <table>
     <tr><th></th><th>Windows program</th><th>Docker (any system)</th></tr>
@@ -107,10 +107,10 @@
     <tr><td>Presentation helper</td><td>Yes</td><td>Yes (Windows OBS)</td></tr>
     <tr><td>Opens the page by itself, app window</td><td>Yes</td><td>No: open the address yourself</td></tr>
     <tr><td>Close all room screens</td><td>Yes</td><td>No: press Esc on each screen, then Mark closed</td></tr>
-    <tr><td>Update check (Devices &rarr; Backup)</td><td>Yes</td><td>Yes</td></tr>
+    <tr><td>Update check (Setup &rarr; Backup)</td><td>Yes</td><td>Yes</td></tr>
   </table>
   <h3>Slides from another computer</h3>
-  <p>Presenters on a Mac or Windows laptop can send their screen over NDI (NDI Screen Capture) or HDMI into a capture card. On <b>Devices &rarr; OBS setup &rarr; Presentation</b> choose NDI or capture card, press <b>Set up and find</b>, pick the sender and press <b>Use this</b>.</p>
+  <p>Presenters on a Mac or Windows laptop can send their screen over NDI (NDI Screen Capture) or HDMI into a capture card. On <b>Setup &rarr; OBS setup &rarr; Presentation</b> choose NDI or capture card, press <b>Set up and find</b>, pick the sender and press <b>Use this</b>.</p>
 </section>
 
 <section id="obs" data-t="Before you start: OBS">
@@ -124,7 +124,7 @@
   </ol>
   <h3>2. Tell this app where OBS is</h3>
   <ul>
-    <li>Open <b>Devices</b> (Pages menu, Advanced mode). Enter OBS's address as <code>ws://&lt;computer&gt;:4455</code>, press <b>Test</b>, then <b>Save addresses</b>, then restart the app.</li>
+    <li>Open <b>Setup</b> (Pages menu, Advanced mode). Enter OBS's address as <code>ws://&lt;computer&gt;:4455</code>, press <b>Test</b>, then <b>Save addresses</b>, then restart the app.</li>
     <li>If OBS is on the same computer as the app running in Docker, use <code>ws://host.docker.internal:4455</code>.</li>
     <li>Put the OBS password in the settings file or the <code>OBS_PASSWORD</code> setting. It is never shown on the page.</li>
   </ul>
@@ -216,7 +216,7 @@
   <ul>
     <li>The stream and the room screens can show a scene that includes the Zoom/Teams gallery (for example "Presenter + Zoom").</li>
     <li>The OBS <b>Virtual Camera</b>, which is what Zoom/Teams sees, should send a scene <b>without</b> the Zoom/Teams window, or participants see themselves in a hall of mirrors. In OBS, Start Virtual Camera has an output type (Program, Preview or a chosen scene); pick that scene there.</li>
-    <li>The app cannot change that OBS setting, but it can warn you. On <b>Devices &rarr; Zoom / Teams</b> (tab) you will see the flow as a small diagram. Pick the scene Zoom/Teams sees from the list; scenes that contain the Zoom/Teams window are marked and cannot be chosen. In OBS the Zoom/Teams window is a <b>source</b> (a Window Capture inside a scene), not a scene of its own. The app finds that source on its own (a source called "Zoom window", or one with Zoom or Teams in its name); if it finds none it tells you to add a Window Capture of the Zoom/Teams window in OBS. If that scene, or a scene nested in it, contains the Zoom/Teams window, the Zoom / Teams light goes amber in the Next step check ("Zoom/Teams window is in the scene sent to it") and the problem is logged.</li>
+    <li>The app cannot change that OBS setting, but it can warn you. On <b>Setup &rarr; Zoom / Teams</b> (tab) you will see the flow as a small diagram. Pick the scene Zoom/Teams sees from the list; scenes that contain the Zoom/Teams window are marked and cannot be chosen. In OBS the Zoom/Teams window is a <b>source</b> (a Window Capture inside a scene), not a scene of its own. The app finds that source on its own (a source called "Zoom window", or one with Zoom or Teams in its name); if it finds none it tells you to add a Window Capture of the Zoom/Teams window in OBS. If that scene, or a scene nested in it, contains the Zoom/Teams window, the Zoom / Teams light goes amber in the Next step check ("Zoom/Teams window is in the scene sent to it") and the problem is logged.</li>
   </ul>
   <h3>When a real matrix is worth it</h3>
   <p>Only with many separate sources and displays that each need a different feed, such as several rooms. One presentation with Zoom/Teams in it is covered by the mixer and OBS.</p>
@@ -233,7 +233,7 @@
     <li><code>corner</code> (3): big timer with a small picture in the corner.</li>
     <li><code>picture</code> (4): large Program picture with a slim timer bar. Best for checking slides.</li>
   </ul>
-  <p>The picture is what viewers see, refreshed about once a second. Frames dissolve into each other so it does not jerk, but it is still a slow picture, not smooth video: good for checking <i>what</i> is showing, not for lip-sync or motion. If a presenter needs smooth video, use <b>Devices &rarr; Room screens &rarr; Presenter screen &rarr; Smooth video</b>: it opens OBS's Program output as a projector on the screen you pick, with no delay or jerking. <b>Timer page</b> on the same card shows the countdown on a screen the same way (it adds a "Presenter monitor" scene to OBS). One screen shows one or the other, so use two screens, or a tablet on <code>/presenter</code> for the timer. Close either with <b>Esc</b> in OBS, then <b>Mark closed</b>.</p>
+  <p>The picture is what viewers see, refreshed about once a second. Frames dissolve into each other so it does not jerk, but it is still a slow picture, not smooth video: good for checking <i>what</i> is showing, not for lip-sync or motion. If a presenter needs smooth video, use <b>Setup &rarr; Room screens &rarr; Presenter screen &rarr; Smooth video</b>: it opens OBS's Program output as a projector on the screen you pick, with no delay or jerking. <b>Timer page</b> on the same card shows the countdown on a screen the same way (it adds a "Presenter monitor" scene to OBS). One screen shows one or the other, so use two screens, or a tablet on <code>/presenter</code> for the timer. Close either with <b>Esc</b> in OBS, then <b>Mark closed</b>.</p>
   <p>To put it on a room monitor: open the page in a browser window, drag it to that monitor and press F11. The mouse pointer hides itself.</p>
 </section>
 
@@ -294,17 +294,17 @@
 
 <section id="modes" data-t="Simple and Advanced mode">
   <h2>Simple and Advanced mode</h2>
-  <p><b>Simple</b> shows only what you need to run the show. <b>Advanced</b> adds the Console, Camera, Wireless and Devices pages and the extra mixer tools. Switching only changes what you see, never any device.</p>
+  <p><b>Simple</b> shows only what you need to run the show. <b>Advanced</b> adds the Console, Camera, Wireless and Setup pages and the extra mixer tools. Switching only changes what you see, never any device.</p>
   <p>Other devices on the network can watch the show but not make changes, unless someone unlocks them with the PIN. The bar at the top of every page shows which: <b>CONTROL</b> or <b>WATCH ONLY</b>.</p>
 </section>
 
 <section id="quiet" data-t="Keep PC sounds and pop-ups out of the show">
   <h2>Keep PC sounds and pop-ups out of the show</h2>
   <p>An error beep, a Windows notification or an OBS error window on the OBS computer must not reach the audience.</p>
-  <div class="tip"><b>Windows program:</b> <b>Devices &rarr; OBS setup &rarr; Quiet mode</b> does the Sound Scheme and notification steps below for you with one button, and <b>Turn off and restore</b> puts your old settings back (saved in <code>%LOCALAPPDATA%\CueCard</code>). It changes only the current Windows user's settings. Try it on a day without a show first.</div>
+  <div class="tip"><b>Windows program:</b> <b>Setup &rarr; OBS setup &rarr; Quiet mode</b> does the Sound Scheme and notification steps below for you with one button, and <b>Turn off and restore</b> puts your old settings back (saved in <code>%LOCALAPPDATA%\CueCard</code>). It changes only the current Windows user's settings. Try it on a day without a show first.</div>
   <ol>
     <li><b>Sound, the main fix:</b> Settings &rarr; System &rarr; Sound &rarr; More sound settings &rarr; <b>Sounds</b> tab &rarr; Sound Scheme: <b>No Sounds</b>. If this computer's audio output feeds the mixer (for the Zoom/Teams return or slide videos), anything the PC plays reaches the room speakers, so this is what keeps error beeps out.</li>
-    <li><b>OBS Desktop Audio:</b> <b>Devices &rarr; OBS setup</b> checks it. If it is on, press <b>Mute it</b> so the PC's sounds stay off the stream. This does not affect what goes to the mixer. It also silences slide videos with sound played on this PC, so send those through the mixer.</li>
+    <li><b>OBS Desktop Audio:</b> <b>Setup &rarr; OBS setup</b> checks it. If it is on, press <b>Mute it</b> so the PC's sounds stay off the stream. This does not affect what goes to the mixer. It also silences slide videos with sound played on this PC, so send those through the mixer.</li>
     <li><b>Stronger separation (optional):</b> make the PC's default playback device one that does not feed the mixer, and in Zoom/Teams (Settings &rarr; Audio &rarr; Speaker) choose the device that does. System sounds then cannot reach the mixer. Slide videos play on the default device, so choose their device explicitly.</li>
     <li><b>Notifications:</b> Settings &rarr; System &rarr; Notifications &rarr; turn on <b>Do not disturb</b> for the show, so no pop-up appears on screen.</li>
     <li><b>Pictures:</b> capture slides with a <b>Window Capture</b> (the Presentation helper does this), not a Display Capture of a whole monitor. A window capture cannot show other windows' pop-ups. Keep the OBS main window on the control display, not on a room screen.</li>
@@ -332,7 +332,7 @@
     <tr><td><code>CUECARD_HOME</code></td><td>folder of cuecard.exe</td><td>Windows program: where shows, state and public files live.</td></tr>
     <tr><td><code>CUECARD_OPEN</code></td><td>on</td><td>Windows program: set <code>0</code> to stop it opening the browser at start.</td></tr>
   </table>
-  <p>Cue Card takes <b>no command-line arguments</b>: use the variables above, <code>room.json</code> and the Devices page. <code>BUILD_COMMIT</code> and <code>UPDATE_REPO</code> also exist but you rarely need them.</p>
+  <p>Cue Card takes <b>no command-line arguments</b>: use the variables above, <code>room.json</code> and the Setup page. <code>BUILD_COMMIT</code> and <code>UPDATE_REPO</code> also exist but you rarely need them.</p>
   <h3>Page addresses</h3>
   <ul>
     <li><code>/</code> operator page (<code>?operator=1</code> opens it before the mixer is set up); <code>/devices</code> (<code>?tab=name</code> opens a tab); <code>/mix</code>, <code>/console</code>, <code>/camera</code>, <code>/wireless</code>; <code>/help</code>.</li>
@@ -353,8 +353,8 @@
   <h2>Troubleshooting</h2>
   <table>
     <tr><th>You see</th><th>Try</th></tr>
-    <tr><td>"OBS is not connected"</td><td>Check that OBS is running and <b>Tools &rarr; WebSocket Server Settings &rarr; Enable WebSocket server</b> is ticked. Then open <b>Devices</b>, check the address (<code>ws://host:4455</code>, or <code>ws://host.docker.internal:4455</code> from Docker) and password, and press Test. See "Before you start: OBS".</td></tr>
-    <tr><td>Mixer "not connected" or "no meters"</td><td>Check the mixer address on <b>Devices</b>. Make sure the mixer is on the same network.</td></tr>
+    <tr><td>"OBS is not connected"</td><td>Check that OBS is running and <b>Tools &rarr; WebSocket Server Settings &rarr; Enable WebSocket server</b> is ticked. Then open <b>Setup</b>, check the address (<code>ws://host:4455</code>, or <code>ws://host.docker.internal:4455</code> from Docker) and password, and press Test. See "Before you start: OBS".</td></tr>
+    <tr><td>Mixer "not connected" or "no meters"</td><td>Check the mixer address on <b>Setup</b>. Make sure the mixer is on the same network.</td></tr>
     <tr><td>A button does nothing, or "Dry run…"</td><td>That device is in dry run. Turn it off only when you are ready for real changes (see the setup guide).</td></tr>
     <tr><td>"Watch only"</td><td>This device cannot make changes. Unlock with the PIN, or use the computer that runs the app.</td></tr>
     <tr><td>Changed an address but nothing happened</td><td>Addresses are applied after a restart: <code>docker compose up -d --force-recreate</code>.</td></tr>

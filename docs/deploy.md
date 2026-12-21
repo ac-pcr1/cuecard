@@ -24,10 +24,10 @@ docker compose up -d --build
 Or, once a release image is published (see below), without building:
 
 ```bash
-docker pull ghcr.io/ac-pcr1/cuecard:v0.8.1
+docker pull ghcr.io/ac-pcr1/cuecard:v0.8.2
 ```
 
-and set `image: ghcr.io/ac-pcr1/cuecard:v0.8.1` in `docker-compose.yml` instead of `build: .`, then `docker compose up -d --force-recreate`.
+and set `image: ghcr.io/ac-pcr1/cuecard:v0.8.2` in `docker-compose.yml` instead of `build: .`, then `docker compose up -d --force-recreate`.
 
 `docker compose restart` does **not** pick up `.env` changes; use `up -d --force-recreate`.
 
@@ -40,8 +40,8 @@ Back up first if you like: Setup page, **Download settings backup**, and in the 
 3. Tag and push the tag:
 
 ```bash
-git tag v0.8.1
-git push origin v0.8.1
+git tag v0.8.2
+git push origin v0.8.2
 ```
 
 The **Release** workflow checks the tag matches `package.json`, runs the tests, builds the image, pushes it to `ghcr.io/<owner>/cuecard` (as the version and as `latest`), and creates a GitHub release with the changelog section as notes.

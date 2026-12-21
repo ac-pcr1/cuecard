@@ -2,8 +2,16 @@
 
 ## Unreleased
 
+## 0.8.2
+
+- **Menu**: the top-bar "Pages" button is now **Menu** (three-line icon). Groups are Control (Console, Mix detail, Camera, Wireless) and Displays (Room screens as a collapsible sub-menu, Countdown look). Setup stays as its own button with the status light.
+- **Same header on every page**: Run show and the title on the left, a round help icon on the right. Setup no longer has the Mode toggle or Console link (set the mode on the main page). WATCH ONLY shows only when you are watch-only.
+- **Pages no longer get stuck in Watch only** after the app restarts: Console and the operator page retry and re-check every few seconds; Camera, Wireless, Setup and Countdown look re-check for the Unlock button. Background tabs skip these checks.
+- **Console snapshots and presenters** are dropdowns with the same inline Load / Cancel question as the auto-mix profile and show templates.
+- Sims: a clear "port already in use" message instead of a stack trace.
 - **One pattern for "pick, then load"**: dropdowns that load something (auto-mix profile, show templates and saved shows) no longer have a separate Load button. Choosing a value shows an inline question with Load and Cancel (red for the show replace), then a short "loaded" note. Shared as `uiPick` in `ui.js` for future pickers.
 - **Test sim: real microphone on channel 1**: `node fake-dlz.mjs --mic`, then open `http://localhost:8089/mic` in a browser and click Start; mic 1 shows the PC microphone's actual level (other mics stay simulated).
+
 ## 0.8.1
 
 - **New look**: bolder amber double-chevron logo (header, tab icon, wordmark, install icons); Setup tabs are now a grouped left sidebar (Equipment, Show, System); the back link is **Run show**; Pages, Setup and Help buttons share one height and Help sits at the far right.

@@ -84,6 +84,8 @@ export interface ShowDeps {
   press(p: CompanionPress): Promise<{ ok: boolean; reason?: string }>
   muteMic(ch: string): { ok: boolean; reason?: string }
   autoMixOff(): void
+  /** Optional: stop timed fades (SAFE does). */
+  stopFades?(): void
   /** Optional: needed for "Resume" after SAFE. */
   unmuteMic?(ch: string): { ok: boolean; reason?: string }
   autoMixOn?(): void
@@ -408,6 +410,7 @@ export class ShowRunner extends EventEmitter<{ changed: [] }> {
     const p = d.room.safe
     this.safeAt = Date.now()
     const out: Fired[] = []
+    d.stopFades?.()
     this.safeAutoWasOn = !!d.autoMixIsOn?.()
     this.safeMuted = [...p.muteMics]
     if (this.rehearsal) {

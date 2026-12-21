@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **Timed fades in cues**: `fade player1 -20 over 3s` (also `off`, `ease`, `500ms`). Starts from the live level, yields to a hand-moved fader, stopped by SAFE.
 - Operator page: the camera chooser now sits at the top of the Camera tab so it is not missed.
 
 - **Mixer layer**: the app now talks to a `Mixer` interface (`app/src/mixer/mixer.ts`) with the Mackie DLZ as the first driver, chosen by `dlz.driver` in `room.json`. No change in behaviour. How to add a make is in `docs/adding-a-driver.md`.

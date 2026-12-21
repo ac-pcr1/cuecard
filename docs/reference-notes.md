@@ -29,7 +29,7 @@ Read from public pages (not from a console), to inform the DM3 driver and later 
 - Settle the port (49280 vs 49281) and the exact command strings on the real DM3 first, in dry run.
 
 **Ideas for Cue Card itself (not started)**
-- **Timed fades in cues** (`fade i.0 -20 over 3s`), starting from the live level. Cue Card has only instant writes today; music in/out and "bring the room up" would benefit on any console.
+- ~~Timed fades in cues~~ **Done** (`fade player1 -20 over 3s`, from the live level, yields to a hand move, stopped by SAFE).
 - **Record console events into the show history**: a scene change or a fader move on the desk during a show, with its time. ShowRevue shows how useful a timed log of what actually happened is for reviewing and rehearsing.
 - **A small library of saved fader levels** ("store preset / fade to preset"), useful for walk-in and Q&A levels.
 - **Showing the live console scene** on the operator page, read from the desk.

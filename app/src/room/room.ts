@@ -19,6 +19,7 @@ import { UpdateCheck } from '../update.js'
 import { ScreenCloser } from '../screenclose.js'
 import { QuietMode } from '../quiet.js'
 import { TestStream } from '../teststream.js'
+import { FadeRunner } from '../engine/fade.js'
 import { CameraControl, createDriver } from '../camera/camera.js'
 import { PresetBook } from '../camera/presets.js'
 import { WirelessControl, createWirelessDrivers } from '../wireless/wireless.js'
@@ -42,6 +43,7 @@ export class Room {
   closer: ScreenCloser
   quiet = new QuietMode([])
   testStream = new TestStream([])
+  readonly fades: FadeRunner
   readonly camera: CameraControl
   /** Every camera (the first is `camera`). */
   readonly units: CameraUnit[]
@@ -126,7 +128,13 @@ export class Room {
         if (db !== undefined) this.micCheck.feed(ch, db, f.at, (k) => app.mixer.num(k))
       }
     })
-    const target = { set: (k: string, v: number | string) => app.manualSet(k, v), command: (c: string, a?: Record<string, unknown>) => app.mixer.command(c, a) }
+    this.fades = new FadeRunner({
+      get: (k) => (app.mixer.state.has(k) ? app.mixer.num(k) : null),
+      set: (k, v) => app.manualSet(k, v),
+      dryRun: () => app.mixer.dryRun,
+      log,
+    })
+    const target = { set: (k: string, v: number | string) => app.manualSet(k, v), command: (c: string, a?: Record<string, unknown>) => app.mixer.command(c, a), fade: (k: string, to: number, ms: number, curve: 'linear' | 'ease') => this.fades.start(k, to, ms, curve) }
     this.show = new ShowRunner(
       {
         room: config,
@@ -173,6 +181,7 @@ export class Room {
         press: (p) => this.companion.press(p),
         muteMic: (ch) => app.manualSet(`${ch}.mute`, 1),
         autoMixOff: () => void app.setAuto(false),
+        stopFades: () => this.fades.cancel(),
         unmuteMic: (ch) => app.manualSet(`${ch}.mute`, 0),
         autoMixOn: () => void app.setAuto(true),
         autoMixIsOn: () => app.engine.enabled,
@@ -403,6 +412,7 @@ export class Room {
   stop() {
     clearInterval(this.poll)
     clearInterval(this.checkTimer)
+    this.fades.cancel()
     for (const u of this.units) { u.control.stop(); u.control.driver?.close() }
     this.wireless.close()
     this.obs.close()

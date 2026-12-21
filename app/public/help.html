@@ -170,6 +170,17 @@
   </ul>
 </section>
 
+<section id="fades" data-t="Timed fades in cues">
+  <h2>Timed fades</h2>
+  <p>A step's mixer cues can move a fader smoothly instead of jumping. One line in the step's <b>Audio</b> box:</p>
+  <ul>
+    <li><code>fade player1 -20 over 3s</code>: bring the walk-in music down to -20 dB over 3 seconds.</li>
+    <li><code>fade mic1 off over 2s</code>: fade to silence (the mixer's floor, -96 dB).</li>
+    <li><code>fade main 0 over 4s ease</code>: add <code>ease</code> for a soft start and end; the default is a straight line. Times can be <code>2s</code> or <code>500ms</code> (0.1 s up to 10 minutes). Channels are the same names as other cues (mic1-4, player1-3, samples, main).</li>
+  </ul>
+  <p>A fade starts from where the fader is <b>now</b>, not from a remembered level. If someone moves that fader by hand, the fade stops and leaves it where they put it. The SAFE button stops every fade. A fade keeps going if you press Next. In dry run, and in rehearsal, nothing is sent (dry run logs a single write of the end level).</p>
+</section>
+
 <section id="safe" data-t="SAFE button">
   <h2>The SAFE button</h2>
   <p>For when something goes wrong. Tap it once to arm it (it blinks), tap again within three seconds to fire it. It mutes the mics and switches to the safe scene. It does not stop the stream.</p>

@@ -13,7 +13,7 @@ node fake-shure.mjs --port 2203
 cd ../app && npm install && npm run build
 ROOM_CONFIG=room.kgo.json DLZ_DRY_RUN=0 CAMERA_DRY_RUN=0 WIRELESS_DRY_RUN=0 npm start   # these only write to the fakes
 ```
-Open http://localhost:8080/. With no mixer address it opens on **Setup**; tap **Operator page** (or `/?operator=1`) to skip. Load the **KGO presentation** template from the run-of-show editor.
+Open http://localhost:8080/. With no mixer address it opens on **Setup**; tap **Run show** (or `/?operator=1`) to skip. Load the **KGO presentation** template from the run-of-show editor.
 
 ## 2. Simple and Advanced
 - **Simple** (default): the operator page only, with Next, Back and Safe.

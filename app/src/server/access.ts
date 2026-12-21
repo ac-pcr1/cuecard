@@ -9,6 +9,24 @@ import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from '
 import { dirname } from 'node:path'
 import type { RoomConfig } from '../room/config.js'
 
+/**
+ * Scoped tokens (control.tokens): a bearer token that may do only what its scopes name, from any address.
+ * A token never grants control as such: a request that carries one is held to its scopes even from this machine
+ * or an allowFrom address, so a token handed to a tool can be narrower than the box it runs on.
+ *   read       GET endpoints (every token has it)
+ *   show.step  POST /api/show/next, /api/show/back, /api/show/goto/<n>
+ */
+export type Scope = 'read' | 'show.step'
+export const SCOPES: readonly Scope[] = ['read', 'show.step']
+export type TokenGrant = { name: string; scope: Scope[] }
+
+/** The scope a request needs, or null when no token scope covers it (so a token can never do it). */
+export function routeScope(method: string, path: string): Scope | null {
+  if (method === 'GET') return 'read'
+  if (method === 'POST' && /^\/api\/show\/(next|back|goto\/\d{1,3})$/.test(path)) return 'show.step'
+  return null
+}
+
 const normalize = (a: string | undefined) => (a ?? '').replace(/^::ffff:/, '')
 export const isLoopback = (a: string) => a === '127.0.0.1' || a === '::1' || a.startsWith('127.')
 
@@ -39,6 +57,19 @@ export class Access {
     if (exp === undefined) return false
     if (exp <= Date.now()) { this.tokens.delete(t); this.save(); return false }
     return true
+  }
+
+  /** The token a request carries: its grant, 'invalid' for a bearer that matches nothing, or undefined with no bearer. */
+  token(req: IncomingMessage): TokenGrant | 'invalid' | undefined {
+    const m = /^Bearer\s+(\S{1,200})$/i.exec(String(req.headers.authorization ?? ''))
+    if (!m) return undefined
+    const got = Buffer.from(m[1])
+    let found: NonNullable<RoomConfig['control']['tokens']>[number] | undefined
+    for (const t of this.control.tokens ?? []) {
+      const want = Buffer.from(t.token)
+      if (want.length === got.length && timingSafeEqual(want, got)) found = t // check them all, no early exit
+    }
+    return found ? { name: found.name, scope: [...new Set<Scope>(['read', ...found.scope])] } : 'invalid'
   }
 
   remoteAddress(req: IncomingMessage) {

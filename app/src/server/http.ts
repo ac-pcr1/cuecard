@@ -76,7 +76,7 @@ import { join } from 'node:path'
 import { networkInterfaces, hostname, platform, release } from 'node:os'
 import type { App } from '../app.js'
 import type { Room } from '../room/room.js'
-import type { Access } from './access.js'
+import { routeScope, type Access } from './access.js'
 import { consoleState } from '../dlz/console.js'
 import { testConnect } from '../room/devices.js'
 import { saveAddresses, saveCameras, saveMixer, saveReceivers, saveZoomFeed } from '../room/config.js'
@@ -318,7 +318,7 @@ export function startHttp(app: App, room: Room, access: Access, port: number, ho
         res.writeHead(200, { 'content-type': 'application/json', 'content-disposition': `attachment; filename="cuecard-${id}.companionconfig"` })
         return res.end(JSON.stringify(toCompanionPage(page, base), null, 1))
       }
-      if (req.method === 'GET' && path === '/api/whoami') return json(res, 200, { control: access.canControl(req), pinAvailable: access.pinAvailable(), via: access.via(req), demo: DEMO })
+      if (req.method === 'GET' && path === '/api/whoami') return json(res, 200, { control: access.canControl(req), pinAvailable: access.pinAvailable(), via: access.via(req), demo: DEMO, token: ((t) => (t && t !== 'invalid' ? t : undefined))(access.token(req)) })
       if (req.method === 'GET' && path === '/copy.json') {
         res.writeHead(200, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' })
         return res.end(await readFile(join(publicDir, 'copy.json')))
@@ -342,7 +342,15 @@ export function startHttp(app: App, room: Room, access: Access, port: number, ho
         access.lock(req)
         return json(res, 200, { ok: true }, { 'set-cookie': 'dlz_ctl=; Max-Age=0; Path=/' })
       }
-      if (!access.canControl(req)) {
+      // A bearer token holds the request to its scopes, whatever address it comes from.
+      const tok = access.token(req)
+      if (tok === 'invalid') return json(res, 401, { ok: false, reason: 'unknown token' })
+      if (tok) {
+        const need = routeScope(req.method ?? '', path)
+        if (!need || !tok.scope.includes(need)) { console.warn(`[access] token "${tok.name}" refused ${req.method} ${path} (scope)`); return json(res, 403, { ok: false, reason: `token "${tok.name}" may not do that (scopes: ${tok.scope.join(', ')})` }) }
+        console.log(`[access] token "${tok.name}" ${req.method} ${path}`)
+      }
+      if (!tok && !access.canControl(req)) {
         console.warn(`[access] refused ${req.method} ${path} from ${req.socket.remoteAddress} (watch only). If this is Companion, add its address to control.allowFrom.`)
         return json(res, 403, { ok: false, reason: T('err.watch') })
       }

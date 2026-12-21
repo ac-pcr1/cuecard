@@ -39,6 +39,8 @@ export type RoomConfig = {
     pin: string
     /** Addresses that always get control without a PIN, e.g. the Companion box. */
     allowFrom: string[]
+    /** Bearer tokens for tools such as the MCP server, each limited to named scopes (see server/access.ts). */
+    tokens?: { name: string; token: string; scope: ('read' | 'show.step')[] }[]
     /** Everyone gets control (public demo, DEMO=1). Never set it for a real room. */
     open?: boolean
   }
@@ -67,6 +69,20 @@ function normalizeWireless(raw: Partial<RoomConfig['wireless']> | undefined): Ro
     receivers.push({ id: r.id, label: String(r.label ?? r.id).slice(0, 60), host: String(r.host ?? '').trim(), port: Number(r.port) || 2202, channels: Math.min(8, Math.max(1, Number(r.channels) || 2)), driver: typeof r.driver === 'string' && r.driver.trim() ? r.driver.trim() : (raw?.driver ?? d.driver) })
   }
   return { driver: raw?.driver ?? d.driver, dryRun: raw?.dryRun ?? d.dryRun, receivers }
+}
+
+const TOKEN_SCOPES = ['read', 'show.step']
+/** Keep only tokens that are long enough to be secret and name known scopes; say why anything is dropped. */
+function normalizeTokens(raw: unknown): NonNullable<RoomConfig['control']['tokens']> {
+  const out: NonNullable<RoomConfig['control']['tokens']> = []
+  for (const t of Array.isArray(raw) ? raw : []) {
+    const name = String(t?.name ?? '').trim().slice(0, 40)
+    const token = typeof t?.token === 'string' ? t.token : ''
+    const scope = (Array.isArray(t?.scope) ? t.scope : []).filter((x: unknown) => typeof x === 'string' && TOKEN_SCOPES.includes(x)) as ('read' | 'show.step')[]
+    if (!name || token.length < 24 || !/^[\x21-\x7e]+$/.test(token) || !scope.length) { console.error(`room config: control token ${JSON.stringify(name || '?')} skipped (needs a name, a printable token of 24+ characters and at least one known scope: ${TOKEN_SCOPES.join(', ')})`); continue }
+    out.push({ name, token, scope })
+  }
+  return out
 }
 
 function normalizeCameras(raw: any): RoomConfig['camera'][] {
@@ -113,7 +129,7 @@ export function loadRoom(path: string): RoomConfig {
     dante: normalizeDante(raw.dante),
     safe: { ...DEFAULT_ROOM.safe, ...(raw as { panic?: object }).panic, ...raw.safe }, // "panic" = old name, still read
     loudness: { ...DEFAULT_ROOM.loudness, ...raw.loudness },
-    control: { ...DEFAULT_ROOM.control, ...raw.control },
+    control: { ...DEFAULT_ROOM.control, ...raw.control, tokens: normalizeTokens((raw.control as { tokens?: unknown } | undefined)?.tokens) },
   }
   // Older seeded files carry the original wording for two outputs; show the short names unless someone changed them.
   const RENAME: Record<string, [string, string]> = { 'Building screens (NDI)': ['NDI', 'OBS NDI output (DistroAV)'], 'In-house platform (SRT)': ['SRT', 'OBS SRT output'], 'SRT stream': ['SRT', 'OBS SRT output'], 'Public stream': ['Stream', ''] }

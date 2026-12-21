@@ -173,6 +173,8 @@ GETs are open to the LAN. Every POST needs control (this machine, `control.allow
 | POST | `/api/presenters/save`, `/api/presenters/load` | `{"name":"Dana","ch":"i.0"}` |
 | POST | `/api/unlock` `{"pin":"..."}`, `/api/lock` | PIN control on another device |
 
+**Scoped tokens.** For a tool that should do less than a person at the console, add a bearer token to `control.tokens` in room.json: `{ "name": "claude", "token": "<24+ random characters>", "scope": ["read", "show.step"] }`. Send it as `Authorization: Bearer <token>`. A request with a token is held to its scopes from any address (even this machine) and can never do more: `read` is the GETs, `show.step` is `POST /api/show/next`, `/back` and `/goto/<n>`. Everything else (SAFE, outputs, mixer, camera, show editing, backups) is refused with 403, an unknown token with 401, and each use is logged. `GET /api/whoami` reports the token's name and scopes, never the token.
+
 No login beyond the PIN: keep the app and the mixer on an isolated VLAN.
 
 ## Optional Claude layer
@@ -181,8 +183,11 @@ No login beyond the PIN: keep the app and the mixer on an isolated VLAN.
 
 ```bash
 cd optional/mcp && npm install && npm run build
-CUECARD_URL=http://<app-box>:8080 node dist/index.js   # stdio MCP server for Claude Desktop / Claude Code
+CUECARD_URL=http://<app-box>:8080 CUECARD_TOKEN=<token> node dist/index.js   # stdio MCP server for Claude Desktop / Claude Code
 ```
+
+With `CUECARD_TOKEN` set (a `control.tokens` entry), the server offers only the tools that token's scopes allow: `read` gives `get_show` and `get_mixer_status`, `show.step` adds `show_next`, `show_back` and `goto_step`. Without a token the address decides, as before; a watch-only address gets the read tools.
+
 
 ## Assumptions to confirm with the probe
 

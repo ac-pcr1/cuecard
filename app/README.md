@@ -177,11 +177,11 @@ No login beyond the PIN: keep the app and the mixer on an isolated VLAN.
 
 ## Optional Claude layer
 
-`optional/mcp` is a separate package: an MCP server with tools `get_mixer_status`, `set_auto_mix`, `load_profile`, `nudge_fader`, `set_mute`, `release_hold`, `recall_snapshot`. It only calls the app's HTTP API, so the guard, dry-run and holds apply to it too. Run it on the app box, or add its box to `control.allowFrom`. Delete the folder and nothing else changes.
+`optional/mcp` is a separate package: an MCP server that is deliberately narrow. Claude can **read** the room (`get_show`, `get_mixer_status`) and **step the show** (`show_next`, `show_back`, `goto_step`, which refuses if the step's title is not what Claude expected). It cannot touch faders, mutes, SAFE, cameras or outputs. It only calls the app's HTTP API, so access rules, preflight and dry-run apply as they do to a button. Run it on the app box, or add its box to `control.allowFrom`. Delete the folder and nothing else changes.
 
 ```bash
 cd optional/mcp && npm install && npm run build
-DLZ_APP_URL=http://<app-box>:8080 node dist/index.js   # stdio MCP server for Claude Desktop / Claude Code
+CUECARD_URL=http://<app-box>:8080 node dist/index.js   # stdio MCP server for Claude Desktop / Claude Code
 ```
 
 ## Assumptions to confirm with the probe

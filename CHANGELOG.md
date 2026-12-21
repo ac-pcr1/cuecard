@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- SAFE button: shows a 3-second countdown while armed, and stays red as "SAFE ON" after firing until the next step resumes the show.
+
 ## 0.7.1
 
 - The Windows zip now includes MediaMTX in `test-stream\` (`start-test-stream.bat`) for trying the Stream output without an account.

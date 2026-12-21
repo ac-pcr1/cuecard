@@ -187,6 +187,8 @@
   #backBtn:disabled { opacity:.35; }
   #safeBtn { grid-area:safe; background:transparent; border:2px solid var(--bad); color:#ff8a84; font-size:20px; font-weight:800; letter-spacing:.06em; margin-left:14px; }
   #safeBtn.arm { background:var(--bad); color:#fff; animation:blink .5s infinite alternate; }
+  #safeBtn.on { background:var(--bad); color:#fff; box-shadow:0 0 0 3px #0008 inset; }
+  #safeBtn small { display:block; font-size:11px; font-weight:600; letter-spacing:.02em; opacity:.9; }
   @keyframes blink { to { filter:brightness(1.4); } }
 
   /* watch only */
@@ -558,6 +560,7 @@ function muteBtn(b, m) {
 }
 function render(r) {
   R = r
+  if (typeof safeShow === 'function') safeShow()
   document.body.classList.toggle('adv', r.mode === 'advanced')
   if (!render.tabInit || render.mode !== r.mode) { render.tabInit = true; render.mode = r.mode; setTab(new URLSearchParams(location.search).get('tab') || localStorage.getItem('dockTab') || 'mics') }
   renderCamPresets(); renderWl(r.wireless)
@@ -777,16 +780,26 @@ $('steps').onclick = async (e) => {
   if (R.show.started && i === R.show.index) return
   if (await uiConfirm(`Jump to step ${i + 1}, "${R.show.steps[i].title}"? It fires that step${R.show.rehearsal ? ' (rehearsal: nothing goes out)' : ''}.`, { ok: `Jump to step ${i + 1}` })) post('/api/show/goto/' + i)
 }
-let safeArmed = 0
+let safeArmed = 0, safeTick = 0
+function safeShow() {
+  const b = $('safeBtn'), on = !!(R && R.show && R.show.safeAt)
+  const armed = safeArmed && Date.now() - safeArmed < 3000
+  b.classList.toggle('arm', !!armed); b.classList.toggle('on', on && !armed)
+  if (armed) { b.innerHTML = 'TAP AGAIN<small>' + Math.ceil((3000 - (Date.now() - safeArmed)) / 1000) + 's to fire</small>'; return }
+  if (safeTick) { clearInterval(safeTick); safeTick = 0 }
+  safeArmed = 0
+  b.innerHTML = on ? 'SAFE ON<small>mics muted · next step resumes</small>' : 'SAFE'
+  b.title = on ? 'Safe is on: mics muted and the safe scene is showing. Pressing Next (or jumping to a step) ends it.' : 'Mutes the mics and switches to the safe scene (tap twice)'
+}
 $('safeBtn').onclick = async () => {
-  if (Date.now() - safeArmed < 3000) {
-    safeArmed = 0; $('safeBtn').classList.remove('arm'); $('safeBtn').textContent = 'SAFE'
+  if (safeArmed && Date.now() - safeArmed < 3000) {
+    safeArmed = 0; safeShow()
     const r = await post('/api/safe')
-    if (r.fired) toast('Safe state: ' + r.fired.map((f) => `${f.what} ${f.ok ? '✓' : '✗'}`).join(', '), 5000)
+    if (r.fired) toast((R.show.rehearsal ? 'SAFE ON (rehearsal: nothing sent)' : 'SAFE ON') + ': ' + r.fired.map((f) => `${f.what} ${f.ok ? '✓' : '✗'}`).join(', ') + '. The next step resumes the show.', 6000)
     return
   }
-  safeArmed = Date.now(); $('safeBtn').classList.add('arm'); $('safeBtn').textContent = 'TAP AGAIN'
-  setTimeout(() => { if (safeArmed && Date.now() - safeArmed >= 3000) { $('safeBtn').classList.remove('arm'); $('safeBtn').textContent = 'SAFE' } }, 3100)
+  safeArmed = Date.now(); safeShow()
+  safeTick = setInterval(safeShow, 250)
 }
 $('rehBtn').onclick = () => post('/api/show/rehearsal/' + (R.show.rehearsal ? 'off' : 'on'))
 $('autoBtn').onclick = () => post('/api/auto/' + (R.autoMix ? 'off' : 'on'))

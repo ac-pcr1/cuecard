@@ -11,8 +11,10 @@
  * The console also pushes `NOTIFY set <path> <x> <y> <value> "<text>"` when anything moves, and
  * `NOTIFY sscurrent_ex scene_a 3` on a scene recall. `ERROR ... InvalidArgument` just means "no such thing".
  *
- * Sources: notes in docs/reference-notes.md (read from ShowRevue and Cuez pages; nothing here has met a real
- * DM3 yet). Everything marked UNCONFIRMED below is what the first dry run on the unit has to settle.
+ * Sources: Yamaha's "DM3 Series OSC Specifications" v1.0.0 (parameter paths, section names, channel counts, value
+ * scaling, scene commands: the OSC form is /yosc:req/set/MIXER:Current/InCh/Fader/Level/1/1 -32768 over UDP 49900,
+ * counted from 1) and the ShowRevue / Cuez notes in docs/reference-notes.md (the RCP text form over TCP, counted
+ * from 0, with get and NOTIFY). Nothing here has met a real DM3 yet: the first dry run settles the RCP details.
  * Meters are not read (UNCONFIRMED command), so auto-mix cannot run on this make yet; faders, mutes, fades,
  * scenes and SAFE all work from the console's own state.
  */
@@ -23,21 +25,26 @@ import type { Mixer, MixerEvents, MixerOptions, ConnectionStatus, Scalar, Value 
 /** Our key (`i.0`, `p.0`, `m`) -> a console channel, written "InCh 1" (section and the number shown on the desk). */
 export type ChannelMap = Record<string, string>
 
-/** UNCONFIRMED defaults: mics on CH1-4, the music player on the first stereo input, main on ST. Set the real ones in Setup. */
+/** Placeholder defaults (the section names are from Yamaha's spec; which channel is what is ours to set): mics on CH1-4, the music player on ST IN 1, main on ST. */
 export const DM3_DEFAULT_MAP: ChannelMap = {
   'i.0': 'InCh 1', 'i.1': 'InCh 2', 'i.2': 'InCh 3', 'i.3': 'InCh 4',
   'p.0': 'StInCh 1', 'm': 'St 1',
 }
 
-/** Sections a channel may live in. A map pointing anywhere else is refused (nothing outside faders of these is written). */
-export const DM3_SECTIONS = ['InCh', 'StInCh', 'FxRtn', 'Mix', 'Mtx', 'St'] as const
+/**
+ * Sections a channel may live in, with how many the DM3 has (Yamaha "DM3 Series OSC Specifications" v1.0.0, table of
+ * max channel numbers). A map pointing anywhere else is refused, so nothing outside faders of these is ever written.
+ */
+export const DM3_SECTIONS = { InCh: 16, StInCh: 2, FxRtnCh: 4, Mix: 6, St: 2, Mtrx: 2, Fx: 2 } as const
 
 const SILENCE = -32768
 const FLOOR_DB = -96
 
 export function parseChannel(s: string): { section: string; index: number } | null {
   const m = /^([A-Za-z]+)\s+(\d{1,3})$/.exec(String(s).trim())
-  if (!m || !(DM3_SECTIONS as readonly string[]).includes(m[1]) || +m[2] < 1) return null
+  if (!m || !Object.hasOwn(DM3_SECTIONS, m[1])) return null
+  const max = DM3_SECTIONS[m[1] as keyof typeof DM3_SECTIONS]
+  if (+m[2] < 1 || +m[2] > max) return null
   return { section: m[1], index: +m[2] - 1 }
 }
 

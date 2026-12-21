@@ -46,16 +46,20 @@ Then add one line to `MIXER_MAKES` in `mixer.ts` and set `"dlz": { "driver": "<i
 Still DLZ-specific today: the Console page (`/console`: pads, snapshots and the DLZ's own parameters) and the write guard's list of allowed keys. A new make supplies its own guard inside its driver; the Console page will hide what the make does not have once a second make exists to design it against.
 
 
-## Yamaha DM3 driver: what is unconfirmed (first dry run on the real desk)
+## Yamaha DM3 driver
 
-`app/src/mixer/yamaha-dm3.ts`. Choose it with `dlz.driver = "yamaha-dm3"`; channels are mapped in `dlz.map` as `"InCh 3"` (section and the number on the desk). The default map (mics CH1-4, player on stereo input 1, main on ST) is a placeholder: tell it the real channels.
+`app/src/mixer/yamaha-dm3.ts`. Choose it with `dlz.driver = "yamaha-dm3"`; channels are mapped in `dlz.map` as `"InCh 3"` (section and the number on the desk). Sections and counts (from Yamaha's DM3 OSC specification): `InCh` 1-16, `StInCh` 1-2, `FxRtnCh` 1-4, `Mix` 1-6, `St` 1-2, `Mtrx` 1-2, `Fx` 1-2. The default map (mics CH1-4, player on ST IN 1, main on ST 1) is a placeholder: tell it the real channels.
 
-Run with `DLZ_DRY_RUN` left on and watch the log; every write shows as `[dry-run] dm3 would send: set MIXER:Current/...`. Check, in this order:
-1. Port: 49280 or 49281 (ShowRevue and Cuez disagree).
+Console limits from the manuals: up to 3 control apps at once (StageMix, Editor; only one Editor), and Cue Card counts as one. Set the console's network under SETUP > NETWORK (For Mixer Control).
+
+What the Yamaha OSC spec confirms: parameter paths `MIXER:Current/<Section>/Fader/Level` (centi-dB, -32768 = -inf, max +10 dB) and `.../Fader/On` (1 = on); scenes `ssrecall_ex scene_a|scene_b 0-99` and `sscurrent_ex`; head-amp gain `IO:Current/InCh/HAGain` (0-64 dB) and `48VOn`. The OSC form goes over UDP 49900 and counts channels from 1 (`/yosc:req/set/MIXER:Current/InCh/Fader/Level/1/1 -32768`), and the spec lists no reading or notifications. This driver uses the text form (RCP) over TCP, which does have `get` and `NOTIFY`, and counts from 0.
+
+Run with `DLZ_DRY_RUN` left on and watch the log; every write shows as `[dry-run] dm3 would send: set MIXER:Current/...`. First check, in this order:
+1. Port: 49280 or 49281 (ShowRevue and Cuez disagree). If RCP will not answer, an OSC/UDP 49900 variant is the fallback (writes only).
 2. `devinfo productname` answers `DM3`.
-3. `get MIXER:Current/InCh/Fader/Level 0 0` and `.../Fader/On 0 0` return sensible values; the stereo input and master section names (`StInCh`, `St`) and index are guesses.
+3. `get MIXER:Current/InCh/Fader/Level 0 0` and `.../Fader/On 0 0` return values (RCP is believed to count from 0 and use Y = 0; the OSC spec counts from 1 and uses Y = 1).
 4. Moving a fader on the desk updates Cue Card (NOTIFY lines).
-5. `ssinfo_ex scene_a N` returns the scene name as the first quoted text; scenes are counted from 0 in banks `scene_a` and `scene_b`.
+5. `ssinfo_ex scene_a N` returns the scene name as the first quoted text.
 6. Then turn dry run off and try one mute on an unused channel.
 
-Not done: meters (so auto-mix cannot run on this make), preamp gain, sends. The Yamaha spec pages were not reachable from the build environment, so the command names come from the ShowRevue and Cuez notes.
+Not done: meters (so auto-mix cannot run on this make), preamp gain and phantom power (the paths are known; phantom is deliberately not written), sends.

@@ -22,7 +22,7 @@ test('values and words: dB conversion, silence, channel names, quoted tokens', (
   assert.equal(toDb(-1000), -10); assert.equal(toDb(-32768), -96); assert.equal(toDb(0), 0)
   assert.equal(fromDb(-10), -1000); assert.equal(fromDb(-96), -32768); assert.equal(fromDb(40), 600)
   assert.deepEqual(parseChannel('InCh 3'), { section: 'InCh', index: 2 })
-  assert.equal(parseChannel('InCh 0'), null); assert.equal(parseChannel('Delete 1'), null); assert.equal(parseChannel('nope'), null)
+  assert.deepEqual(parseChannel('FxRtnCh 4'), { section: 'FxRtnCh', index: 3 }); assert.equal(parseChannel('InCh 17'), null); assert.equal(parseChannel('Mtx 1'), null); assert.equal(parseChannel('InCh 0'), null); assert.equal(parseChannel('Delete 1'), null); assert.equal(parseChannel('nope'), null)
   assert.deepEqual(tokens('OK devinfo productname "DM 3 \\"x\\""'), ['OK', 'devinfo', 'productname', 'DM 3 "x"'])
   assert.ok(MIXER_MAKES.some((m) => m.id === 'yamaha-dm3'))
   const m = createMixer('yamaha-dm3', { host: '' }); assert.ok(m instanceof YamahaDm3); m.close()

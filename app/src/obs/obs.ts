@@ -290,10 +290,16 @@ export class Obs extends EventEmitter<{ status: [ObsStatus]; changed: [] }> {
     try {
       let prop = def.props[0]
       for (const pn of def.props) { try { await call.call('GetInputPropertiesListPropertyItems', { inputName: PRES_INPUT, propertyName: pn }); prop = pn; break } catch { /* next */ } }
-      await call.call('SetInputSettings', { inputName: PRES_INPUT, inputSettings: { [prop]: prop === 'monitor' ? Number(value) : value, ...def.extra }, overlay: true })
+      await call.call('SetInputSettings', { inputName: PRES_INPUT, inputSettings: { [prop]: prop === 'monitor' ? Number(value) : value, ...(type === 'slides' && !/:(POWERPNT|PPTVIEW)\.EXE$/i.test(value) ? {} : def.extra) }, overlay: true })
       this.log(`obs: presentation source set (${type})`)
       return { ok: true }
     } catch (e) { return { ok: false, reason: (e as Error).message } }
+  }
+
+  /** A small picture of what the presentation source shows right now, so the operator can see it is capturing. */
+  async presentationShot(): Promise<{ image: string | null; error: string }> {
+    const image = await this.screenshot(PRES_INPUT, 480)
+    return { image, error: image ? '' : this.lastScreenshotError || 'no picture yet' }
   }
 
   /** Point OBS's stream at a custom server and key. The key goes straight to OBS and is not kept here. */

@@ -103,6 +103,7 @@
           <label class="muted" style="display:block">Choose one <select id="prItem" class="ctl" style="width:100%;margin-top:4px"></select></label>
           <div class="foot"><button id="prUse" type="button" class="ctl primary">Use this</button><button id="prRe" type="button" class="ctl">Refresh list</button></div>
         </div>
+        <div id="prLive" hidden style="margin-top:10px"><div class="muted" style="font-size:12px;margin-bottom:4px">What OBS sees in the Presentation source</div><img id="prShot" alt="" style="width:100%;max-width:480px;border-radius:8px;background:#000;display:block"><div id="prShotMsg" class="muted" style="font-size:12px;margin-top:4px"></div></div>
         <div class="muted" id="prNote" style="font-size:12px;margin-top:8px">For PowerPoint, start the slide show first so it appears in the list. The source follows PowerPoint, so any file works without choosing again.</div>
       </div>
     </div>
@@ -450,6 +451,13 @@ $('zfCap').onclick = (e) => {
 }
 zfLoad(); setInterval(zfLoad, 8000)
 // ---- presentation helper ----
+let prTimer = null
+async function prShot() {
+  if (document.hidden || !$('prLive') || $('prLive').hidden) return
+  const r = await fetch('/api/obs/presentation/shot').then((x) => x.json()).catch(() => null)
+  if (r?.image) { $('prShot').src = r.image; $('prShotMsg').textContent = '' } else $('prShotMsg').textContent = (r?.error || 'No picture yet') + '. If it stays black: the window may be minimised, or try a different capture method in OBS.'
+}
+const prLive = () => { $('prLive').hidden = false; prShot(); clearInterval(prTimer); prTimer = setInterval(prShot, 2000) }
 const prSay = (ok, t) => { const o = $('prRes'); o.className = 'res ' + (ok ? 'ok' : 'no'); o.textContent = t }
 async function prFind() {
   prSay(true, 'Working\u2026')
@@ -464,7 +472,7 @@ async function prFind() {
 }
 $('prFind').onclick = prFind
 $('prRe').onclick = prFind
-$('prUse').onclick = async () => { const r = await post('/api/obs/presentation/use', { type: $('prType').value, value: $('prItem').value }); prSay(r.ok, r.ok ? 'Done. Use the scene Presentation in a step.' : (r.reason || 'Not saved')) }
+$('prUse').onclick = async () => { const r = await post('/api/obs/presentation/use', { type: $('prType').value, value: $('prItem').value }); prSay(r.ok, r.ok ? 'Done. Use the scene Presentation in a step.' : (r.reason || 'Not saved')); if (r.ok) prLive() }
 // ---- updates ----
 let upAbout = null
 const upHow = () => upAbout?.docker ? 'In the cuecard folder run: git pull, then docker compose up -d --build.' : upAbout?.packaged ? 'Download the new Windows zip and unzip it over this folder. Keep room.json, shows, presenters and state.' : 'Get the new version and restart.'

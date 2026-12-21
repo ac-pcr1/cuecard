@@ -295,6 +295,7 @@ export class Room {
     this.config.zoomSource = source || undefined
     void this.refreshZoomLoop()
   }
+  presentationShot() { return this.obs.presentationShot() }
   presentationState() { return this.obs.presentationState() }
   presentationPrepare(type: PresType) { return this.obs.presentationPrepare(type) }
   presentationUse(type: PresType, value: string) { return this.obs.presentationUse(type, value) }

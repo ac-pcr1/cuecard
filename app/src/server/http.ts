@@ -228,6 +228,7 @@ export function startHttp(app: App, room: Room, access: Access, port: number, ho
         res.writeHead(200, { 'content-type': 'application/json; charset=utf-8', 'content-disposition': `attachment; filename="cue-card-settings-${new Date().toISOString().slice(0, 10)}.json"`, 'cache-control': 'no-store' })
         return res.end(JSON.stringify(backup.export(room.version), null, 2))
       }
+      if (req.method === 'GET' && path === '/api/obs/presentation/shot') return json(res, 200, await room.presentationShot())
       if (req.method === 'GET' && path === '/api/obs/presentation') return json(res, 200, await room.presentationState())
       if (req.method === 'GET' && path === '/api/obs/setup') {
         try { return json(res, 200, { ok: true, ...(await room.obsSetupCheck()) }) } catch (e) { return json(res, 200, { ok: false, reason: (e as Error).message }) }

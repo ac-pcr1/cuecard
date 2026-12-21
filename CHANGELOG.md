@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Presentation helper shows a live picture of the Presentation source after "Use this", and only follows the program (any file) for PowerPoint; other windows are matched by their title.
+
 - **Presentation helper:** Devices > OBS setup > Presentation sets up an OBS scene called "Presentation" for slides: PowerPoint on this PC (follows any slide show), a whole screen, a laptop over NDI, or a capture card. Choose the window, screen or sender from a list; use the scene in a show step.
 - **Close room screens (Windows program):** Devices > OBS setup > Room screens has "Close all room screens" and an option to close them when End show runs. It closes OBS's projector windows only (`close-room-screens.ps1`, shipped in the zip). Not available in Docker.
 

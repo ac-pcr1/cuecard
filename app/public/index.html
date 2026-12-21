@@ -74,6 +74,13 @@
 
   /* run of show */
   #ros { grid-area:ros; display:flex; flex-direction:column; overflow:hidden; }
+  .tools { display:flex; gap:4px; margin-left:auto; flex:none; }
+  .ibtn { width:38px; height:38px; min-height:0; padding:0; display:inline-flex; align-items:center; justify-content:center; }
+  .ibtn svg { width:20px; height:20px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
+  .ibtn.on { background:#1e3a8a; border-color:#3b82f6; }
+  #recBtn.on svg circle.dot { fill:#ef4444; stroke:#ef4444; } #recBtn.live svg circle.dot { animation:recpulse 1.4s infinite; }
+  @keyframes recpulse { 50% { opacity:.35 } }
+  #ros .head h2 { flex:1 1 150px; min-width:0; margin:0; overflow-wrap:anywhere; }
   .head { display:flex; flex-wrap:wrap; align-items:center; gap:6px; padding:8px 10px; border-bottom:1px solid var(--line); }
   .head h2 { font-size:14px; margin:0; flex:1; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); }
   #steps { list-style:none; margin:0; padding:6px; overflow:auto; flex:1; }
@@ -322,10 +329,12 @@
   <section id="ros" class="panel">
     <div class="head">
       <h2 id="showName">Run of show</h2>
-      <button id="rehBtn" class="ctl" title="Walk through the steps with nothing going live">Rehearse</button>
-      <button id="recBtn" class="ctl" title="Switch show recording on or off. When on, each show or rehearsal is logged with times (see Setup, Recordings)">Record: off</button>
-      <button id="noteBtn" class="ctl" title="Add a note to the show recording, with the time">Note</button>
-      <button id="editBtn" class="ctl advOnly">Edit</button>
+      <span class="tools">
+        <button id="rehBtn" class="ctl ibtn" type="button" aria-label="Rehearse" title="Rehearse: walk through the steps with nothing going live"></button>
+        <button id="recBtn" class="ctl ibtn" type="button" aria-label="Recording is off" title="Recording is off. Tap to log each show or rehearsal with times (see Setup, Recordings)"></button>
+        <button id="noteBtn" class="ctl ibtn" type="button" aria-label="Add a note" title="Add a note to the show recording, with the time" hidden></button>
+        <button id="editBtn" class="ctl ibtn advOnly" type="button" aria-label="Edit the show" title="Edit the show (steps, scenes, mics, timings)"></button>
+      </span>
     </div>
     <ol id="steps"></ol>
   </section>
@@ -601,8 +610,8 @@ function render(r) {
     $('pillRow').classList.add('min') }
   $('tagDry').hidden = !r.mixer.dryRun
   $('tagReh').hidden = !r.show.rehearsal
-  $('rehBtn').textContent = r.show.rehearsal ? 'End rehearsal' : 'Rehearse'
-  $('rehBtn').style.background = r.show.rehearsal ? '#1e3a8a' : ''
+  setBtn($('rehBtn'), r.show.rehearsal ? 'stop' : 'play', r.show.rehearsal ? 'End rehearsal' : 'Rehearse', r.show.rehearsal ? 'End rehearsal: back to the live show' : 'Rehearse: walk through the steps with nothing going live')
+  $('rehBtn').classList.toggle('on', !!r.show.rehearsal)
 
   // run of show
   const sh = r.show
@@ -823,7 +832,19 @@ $('safeBtn').onclick = async () => {
   safeArmed = Date.now(); safeShow()
   safeTick = setInterval(safeShow, 250)
 }
-function renderRec(rc) { const b = $('recBtn'); if (!b || !rc) return; b.textContent = rc.enabled ? (rc.active ? 'Recording' : 'Record: on') : 'Record: off'; b.classList.toggle('on', !!rc.enabled); $('noteBtn').hidden = !rc.enabled }
+const ICON = {
+  play: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" stroke-dasharray="3 3"/><path d="M10 8.5v7l6-3.5z"/></svg>',
+  stop: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><rect x="9" y="9" width="6" height="6" rx="1"/></svg>',
+  rec: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle class="dot" cx="12" cy="12" r="4"/></svg>',
+  note: '<svg viewBox="0 0 24 24"><path d="M5 4h14v12H10l-5 4z"/><path d="M9 8h6M9 12h4"/></svg>',
+  edit: '<svg viewBox="0 0 24 24"><path d="M4 20l1-4L16 5l3 3L8 19z"/><path d="M14 7l3 3"/></svg>',
+}
+function setBtn(b, icon, label, title) { if (b.dataset.i !== icon) { b.innerHTML = ICON[icon]; b.dataset.i = icon } b.setAttribute('aria-label', label); b.title = title || label }
+setBtn($('noteBtn'), 'note', 'Add a note', 'Add a note to the show recording, with the time')
+setBtn($('editBtn'), 'edit', 'Edit the show', 'Edit the show (steps, scenes, mics, timings)')
+setBtn($('rehBtn'), 'play', 'Rehearse', 'Rehearse: walk through the steps with nothing going live')
+setBtn($('recBtn'), 'rec', 'Recording is off', 'Recording is off. Tap to log each show or rehearsal with times (see Setup, Recordings)')
+function renderRec(rc) { const b = $('recBtn'); if (!b || !rc) return; setBtn(b, 'rec', rc.enabled ? (rc.active ? 'Recording now' : 'Recording is on') : 'Recording is off', rc.enabled ? (rc.active ? 'Recording this show. Tap to switch recording off' : 'Recording is on: the next show or rehearsal is logged. Tap to switch off') : 'Recording is off. Tap to log each show or rehearsal with times (see Setup, Recordings)'); b.classList.toggle('on', !!rc.enabled); b.classList.toggle('live', !!rc.active); $('noteBtn').hidden = !rc.enabled }
 $('recBtn').onclick = async () => { const on = !$('recBtn').classList.contains('on'); const r = await post('/api/show/recording', { on }); if (r.ok) { renderRec({ enabled: r.enabled, active: r.active }); toast(r.enabled ? 'Recording on: shows and rehearsals are logged' : 'Recording off') } else toast(r.reason || 'Not changed') }
 $('noteBtn').onclick = async () => { const t = await uiPrompt('Note for the show recording (it is saved with the time):', ''); if (!t) return; const r = await post('/api/show/mark', { text: t }); toast(r.ok ? 'Noted' : (r.reason || 'Not saved')) }
 $('rehBtn').onclick = () => post('/api/show/rehearsal/' + (R.show.rehearsal ? 'off' : 'on'))

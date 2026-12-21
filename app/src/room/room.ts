@@ -17,6 +17,7 @@ import { DeviceRegistry } from './devices.js'
 import { ModeStore } from './mode.js'
 import { UpdateCheck } from '../update.js'
 import { ScreenCloser } from '../screenclose.js'
+import { QuietMode } from '../quiet.js'
 import { CameraControl, createDriver } from '../camera/camera.js'
 import { PresetBook } from '../camera/presets.js'
 import { WirelessControl, createWirelessDrivers } from '../wireless/wireless.js'
@@ -36,6 +37,7 @@ export class Room {
   readonly update: UpdateCheck
   /** Windows program: closes OBS's room-screen windows. Paths are set by main.ts. */
   closer: ScreenCloser
+  quiet = new QuietMode([])
   readonly camera: CameraControl
   readonly presetBook: PresetBook
   readonly wireless: WirelessControl

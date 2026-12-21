@@ -107,6 +107,12 @@
         <div class="muted" id="prNote" style="font-size:12px;margin-top:8px">For PowerPoint, start the slide show first so it appears in the list. The source follows PowerPoint, so any file works without choosing again.</div>
       </div>
     </div>
+    <div class="card" id="quietCard" hidden>
+      <div class="chead"><h2>Quiet mode (this PC)</h2><span id="qmRes" class="res"></span></div>
+      <div class="sub">Mutes Windows sounds and pop-up notifications on this computer so an error beep or a message cannot reach the room. Turning it off puts your old settings back. Windows program only.</div>
+      <div id="qmState" class="list"><span class="muted">Checking&hellip;</span></div>
+      <div class="foot"><button id="qmOn" type="button" class="ctl primary">Turn on</button><button id="qmOff" type="button" class="ctl">Turn off and restore</button></div>
+    </div>
     <div class="card" id="screens">
       <div class="chead"><h2>Room screens</h2><span id="osProjRes" class="res"></span></div>
       <div class="sub"><span data-say="dev.90">Show what is live, fullscreen, on monitors of the OBS PC. Not the control surface&rsquo;s display</span>.</div>
@@ -452,6 +458,18 @@ $('zfCap').onclick = (e) => {
   $('zfSave').click()
 }
 zfLoad(); setInterval(zfLoad, 8000)
+// ---- quiet mode (Windows program) ----
+async function qmLoad() {
+  const r = await fetch('/api/quiet').then((x) => x.json()).catch(() => ({ available: false }))
+  $('quietCard').hidden = !r.available
+  if (!r.available) return
+  $('qmState').innerHTML = r.ok === false ? '<span class="res no">' + esc(r.reason || 'Could not read the state') + '</span>' : r.on ? '<span class="res ok">&#10003;</span> Quiet mode is <b>on</b>: Windows sounds and notifications are off.' : 'Quiet mode is <b>off</b>.'
+  gate()
+  if (control) { $('qmOn').disabled = !!r.on; $('qmOff').disabled = !r.on }
+}
+const qmSet = (on) => async () => { $('qmRes').textContent = 'Working\u2026'; const r = await post('/api/quiet', { on }); $('qmRes').className = 'res ' + (r.ok ? 'ok' : 'no'); $('qmRes').textContent = r.ok ? (r.on ? 'On' : 'Off, settings restored') : (r.reason || 'Failed'); qmLoad() }
+$('qmOn').onclick = qmSet(true); $('qmOff').onclick = qmSet(false)
+qmLoad()
 // ---- presentation helper ----
 let prTimer = null
 async function prShot() {

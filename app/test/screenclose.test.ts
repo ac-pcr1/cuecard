@@ -24,3 +24,14 @@ test('the close-on-End-show choice is remembered and starts off', () => {
   a.setAutoClose(true)
   assert.equal(new ScreenCloser(p, [], 'win32', false).autoClose, true)
 })
+
+import { QuietMode } from '../src/quiet.js'
+test('quiet mode is only offered on the Windows program, with its script, not in Docker', async () => {
+  const d = dir(); const script = join(d, 'quiet-mode.ps1'); writeFileSync(script, '')
+  assert.equal(new QuietMode([script], 'linux', false).available, false)
+  assert.equal(new QuietMode([script], 'win32', true).available, false)
+  assert.equal(new QuietMode([join(d, 'none.ps1')], 'win32', false).available, false)
+  assert.equal(new QuietMode([script], 'win32', false).available, true)
+  const r = await new QuietMode([script], 'linux', false).set(true)
+  assert.equal(r.ok, false); assert.match(r.reason!, /Windows/)
+})

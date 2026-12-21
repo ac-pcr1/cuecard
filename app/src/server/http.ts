@@ -24,6 +24,7 @@
  *   POST /api/camera/group/:id {values} | /api/camera/goto {pan,tilt,zoom}
  *   GET  /api/wireless          receivers and channels (battery, RF, level, mute)
  *   POST /api/wireless/:rx/:ch/mute/(on|off)
+ *   GET  /api/quiet   POST /api/quiet {"on":true}   Windows program: quiet mode (mute Windows sounds and notifications, restore later)
  *   GET  /api/update   POST /api/update/check | /api/update/enabled {"on":true}   newer-release check (off until turned on)
  *   GET  /api/mode, POST /api/mode/(simple|advanced)   Simple hides the advanced pages (/console)
  *   GET  /api/devices           everything the room talks to, with state and address
@@ -217,6 +218,7 @@ export function startHttp(app: App, room: Room, access: Access, port: number, ho
       }
       if (req.method === 'GET' && path === '/api/camera') return json(res, 200, { ...room.state().camera, control: access.canControl(req) })
       if (req.method === 'GET' && path === '/api/wireless') return json(res, 200, { ...room.state().wireless, control: access.canControl(req) })
+      if (req.method === 'GET' && path === '/api/quiet') return json(res, 200, room.quiet.available ? { available: true, ...(await room.quiet.status()) } : { available: false })
       if (req.method === 'GET' && path === '/api/update') return json(res, 200, room.update.state())
       if (req.method === 'GET' && path === '/api/mode') return json(res, 200, { mode: room.mode.get() })
       if (req.method === 'GET' && (path === '/api/show/export' || path === '/api/show/export/all')) {
@@ -495,6 +497,7 @@ export function startHttp(app: App, room: Room, access: Access, port: number, ho
       if (path === '/api/obs/presentation/use') { const b = await body(req); return json(res, 200, await room.presentationUse(String(b.type) as 'slides', String(b.value ?? ''))) }
       { const m2 = /^\/api\/output\/([\w-]+)\/dismiss$/.exec(path); if (m2) { room.dismissOutputTrouble(m2[1]); pushRoom(); return json(res, 200, { ok: true }) } }
       if (path === '/api/obs/desktop-audio/mute') return json(res, 200, await room.muteDesktopAudio())
+      if (path === '/api/quiet') { const on = (await body(req)).on === true; return json(res, 200, await room.quiet.set(on)) }
       if (path === '/api/screens/close-all') { const r = await room.closeRoomScreens(); pushRoom(); return json(res, 200, r) }
       if (path === '/api/screens/auto-close') { room.closer.setAutoClose((await body(req)).on === true); return json(res, 200, { ok: true, autoClose: room.closer.autoClose }) }
       if ((m = /^\/api\/output\/([a-z0-9_-]{1,40})\/(start|stop)$/i.exec(path))) {

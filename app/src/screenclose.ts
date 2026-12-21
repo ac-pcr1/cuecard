@@ -3,8 +3,8 @@
  * Runs scripts/close-room-screens.ps1, which sends a normal close to OBS's "Projector" windows and nothing else.
  * "Close when End show runs" is a setting, off until someone turns it on.
  */
-import { spawn } from 'node:child_process'
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { runPowerShell } from './winps.js'
 import { dirname } from 'node:path'
 
 export class ScreenCloser {
@@ -25,21 +25,11 @@ export class ScreenCloser {
     try { mkdirSync(dirname(this.settingsPath), { recursive: true }); writeFileSync(this.settingsPath, JSON.stringify({ autoClose: on }) + '\n') } catch { /* applies until restart */ }
   }
 
-  close(): Promise<{ ok: boolean; closed: number; reason?: string }> {
+  async close(): Promise<{ ok: boolean; closed: number; reason?: string }> {
     const script = this.script()
-    if (!this.available || !script) return Promise.resolve({ ok: false, closed: 0, reason: 'Only in the Windows program' })
-    return new Promise((resolve) => {
-      let out = '', done = false
-      const finish = (r: { ok: boolean; closed: number; reason?: string }) => { if (!done) { done = true; resolve(r) } }
-      const p = spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', script], { windowsHide: true })
-      const timer = setTimeout(() => { p.kill(); finish({ ok: false, closed: 0, reason: 'PowerShell took too long' }) }, 15000)
-      p.stdout.on('data', (d) => { out += d })
-      p.on('error', (e) => { clearTimeout(timer); finish({ ok: false, closed: 0, reason: e.message }) })
-      p.on('close', (code) => {
-        clearTimeout(timer)
-        const m = /closed=(\d+)/.exec(out)
-        finish(m ? { ok: true, closed: Number(m[1]) } : { ok: false, closed: 0, reason: `PowerShell exited with ${code}` })
-      })
-    })
+    if (!this.available || !script) return { ok: false, closed: 0, reason: 'Only in the Windows program' }
+    const r = await runPowerShell(script)
+    const m = /closed=(\d+)/.exec(r.out)
+    return m ? { ok: true, closed: Number(m[1]) } : { ok: false, closed: 0, reason: r.reason || 'No answer from the script' }
   }
 }

@@ -283,6 +283,7 @@
 <section id="quiet" data-t="Keep PC sounds and pop-ups out of the show">
   <h2>Keep PC sounds and pop-ups out of the show</h2>
   <p>An error beep, a Windows notification or an OBS error window on the OBS computer must not reach the audience.</p>
+  <div class="tip"><b>Windows program:</b> <b>Devices &rarr; OBS setup &rarr; Quiet mode</b> does the Sound Scheme and notification steps below for you with one button, and <b>Turn off and restore</b> puts your old settings back (saved in <code>%LOCALAPPDATA%\CueCard</code>). It changes only the current Windows user's settings. Try it on a day without a show first.</div>
   <ol>
     <li><b>Sound, the main fix:</b> Settings &rarr; System &rarr; Sound &rarr; More sound settings &rarr; <b>Sounds</b> tab &rarr; Sound Scheme: <b>No Sounds</b>. If this computer's audio output feeds the mixer (for the Zoom/Teams return or slide videos), anything the PC plays reaches the room speakers, so this is what keeps error beeps out.</li>
     <li><b>OBS Desktop Audio:</b> <b>Devices &rarr; OBS setup</b> checks it. If it is on, press <b>Mute it</b> so the PC's sounds stay off the stream. This does not affect what goes to the mixer. It also silences slide videos with sound played on this PC, so send those through the mixer.</li>

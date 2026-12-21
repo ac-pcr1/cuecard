@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- New **Presenter monitor** page `/presenter` (confidence monitor): step time left with amber/over-time colours, step title and message, next step, clock, show end time.
+
 - SAFE: tap **SAFE ON** to resume the current step (unmutes what SAFE muted, auto-mix back on, step scene back) without moving on. Muted mics show greyed-out, struck-through meters.
 
 - Windows program: Devices has a **Start test server** / **Stop test server** button for the bundled MediaMTX.

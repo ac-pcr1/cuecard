@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Presenter monitor</title>
+<link rel="icon" type="image/svg+xml" href="/logo.svg">
+<meta name="theme-color" content="#000000">
+<style>
+  /* Confidence monitor for the presenter: send this page to a room monitor, full screen (F11): http://<this machine>:8080/presenter */
+  html,body { margin:0; height:100%; background:#000; color:#fff; font-family:system-ui,Segoe UI,sans-serif; overflow:hidden; cursor:none; }
+  body { display:grid; grid-template-rows:auto 1fr auto auto; padding:3vw; box-sizing:border-box; gap:2vw; text-align:center; }
+  #top { display:flex; justify-content:space-between; font-size:3vw; color:#8b939c; }
+  #mid { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:1vw; min-height:0; }
+  #title { font-size:5vw; font-weight:700; }
+  #time { font-size:24vw; font-weight:800; line-height:1; font-variant-numeric:tabular-nums; color:#7ee2a6; }
+  #time.warn { color:#ffc857; } #time.over { color:#ff5d55; animation:b .8s infinite alternate; }
+  #label { font-size:2.6vw; color:#8b939c; letter-spacing:.1em; text-transform:uppercase; min-height:1em; }
+  #msg { font-size:4vw; color:#fff; min-height:1em; }
+  #next { font-size:3.4vw; color:#8b939c; } #next b { color:#c9d1d9; }
+  #foot { font-size:2.4vw; color:#59606a; }
+  @keyframes b { to { opacity:.45; } }
+</style></head><body>
+<div id="top"><span id="show"></span><span id="clock"></span></div>
+<div id="mid"><div id="title"></div><div id="label"></div><div id="time"></div><div id="msg"></div></div>
+<div id="next"></div>
+<div id="foot"></div>
+<script>
+const $ = (id) => document.getElementById(id)
+let d = null, skew = 0
+const mmss = (s) => { s = Math.max(0, Math.round(s)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0') }
+async function load() { try { d = await (await fetch('/api/presenter', { cache: 'no-store' })).json(); skew = d.now - Date.now() } catch {} }
+function draw() {
+  const now = Date.now() + skew
+  $('clock').textContent = new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
+  if (!d) return
+  $('show').textContent = d.show
+  const t = $('time'); t.className = ''
+  if (!d.started) { $('title').textContent = ''; $('label').textContent = 'Show not started'; t.textContent = ''; $('msg').textContent = ''; $('next').innerHTML = d.next ? 'First: <b>' + esc(d.next) + '</b>' : ''; $('foot').textContent = ''; return }
+  $('title').textContent = d.title; $('msg').textContent = d.message
+  if (d.endsAt) {
+    const left = (d.endsAt - now) / 1000
+    if (left >= 0) { t.textContent = mmss(left); $('label').textContent = 'Time left'; if (left < 120) t.className = 'warn' }
+    else { t.textContent = '+' + mmss(-left); $('label').textContent = 'Over time'; t.className = 'over' }
+  } else { const up = (now - d.stepStartedAt) / 1000; t.textContent = mmss(up); $('label').textContent = d.clockRunning ? 'Time on this step' : 'Paused' }
+  $('next').innerHTML = d.next ? 'Next: <b>' + esc(d.next) + '</b>' : 'This is the last step'
+  $('foot').textContent = 'Step ' + (d.index + 1) + ' of ' + d.total + (d.stopAt ? ' · show ends about ' + new Date(d.stopAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : '')
+}
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]))
+load(); setInterval(load, 2000); setInterval(draw, 250)
+</script></body></html>

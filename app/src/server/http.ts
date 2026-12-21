@@ -81,7 +81,7 @@ import { brandName, brandScript } from '../brand.js'
 import type { SettingsBackup } from '../room/backup.js'
 import { loadCopy, say } from '../copy.js'
 
-const PAGES: Record<string, string> = { '/help': 'help.html', '/help.html': 'help.html', '/': 'index.html', '/index.html': 'index.html', '/mix': 'mix.html', '/mix.html': 'mix.html', '/console': 'console.html', '/console.html': 'console.html', '/devices': 'devices.html', '/devices.html': 'devices.html', '/camera': 'camera.html', '/camera.html': 'camera.html', '/wireless': 'wireless.html', '/wireless.html': 'wireless.html', '/countdown': 'countdown.html', '/countdown.html': 'countdown.html', '/countdown-look': 'countdown-look.html' }
+const PAGES: Record<string, string> = { '/help': 'help.html', '/help.html': 'help.html', '/': 'index.html', '/index.html': 'index.html', '/mix': 'mix.html', '/mix.html': 'mix.html', '/console': 'console.html', '/console.html': 'console.html', '/devices': 'devices.html', '/devices.html': 'devices.html', '/camera': 'camera.html', '/camera.html': 'camera.html', '/wireless': 'wireless.html', '/wireless.html': 'wireless.html', '/countdown': 'countdown.html', '/countdown.html': 'countdown.html', '/countdown-look': 'countdown-look.html', '/presenter': 'presenter.html', '/presenter.html': 'presenter.html' }
 
 /** Pages only served in Advanced mode. */
 const ADVANCED_PAGES = new Set(['/console', '/console.html', '/camera', '/camera.html', '/wireless', '/wireless.html'])
@@ -196,6 +196,11 @@ export function startHttp(app: App, room: Room, access: Access, port: number, ho
         const sh = room.show.state(), st = sh.steps[sh.index]
         const dur = st?.durationMin ? st.durationMin * 60000 : 0
         return json(res, 200, { now: Date.now(), show: sh.name, title: st?.title ?? '', message: st?.message ?? '', endsAt: dur && sh.started && sh.clockRunning ? sh.stepStartedAt + dur : null, closing: !!st?.stopAfter, style: room.countdownStyle.style })
+      }
+      if (req.method === 'GET' && path === '/api/presenter') {
+        const sh = room.show.state(), st = sh.steps[sh.index], nx = sh.steps[sh.started ? sh.index + 1 : sh.index]
+        const dur = st?.durationMin ? st.durationMin * 60000 : 0
+        return json(res, 200, { now: Date.now(), show: sh.name, started: sh.started, title: st?.title ?? '', message: st?.message ?? '', index: sh.index, total: sh.steps.length, next: nx?.title ?? '', clockRunning: sh.clockRunning, stepStartedAt: sh.stepStartedAt, endsAt: dur && sh.started && sh.clockRunning ? sh.stepStartedAt + dur : null, stopAt: sh.stopAt })
       }
       if (req.method === 'GET' && path === '/api/status') return json(res, 200, app.status())
       if (req.method === 'GET' && path === '/api/room') return json(res, 200, { ...room.state(), control: access.canControl(req) })

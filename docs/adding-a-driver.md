@@ -14,7 +14,7 @@ Other makes (Sennheiser, Audio-Technica, other PTZ cameras, other consoles) are 
 
 ## Planned
 
-- **Mixers:** Yamaha DM3 first (Yamaha's ASCII remote control protocol, RCP / SCP, over TCP port 49280. A DM3 is available for the hardware test; the Bitfocus Yamaha RCP module is a reference for the command syntax). Then Behringer (X32, X-Air, Wing: OSC), Allen & Heath (CQ-12T), Soundcraft (Ui12). The mixer layer is in place (see below); each make is now one driver file.
+- **Mixers:** Yamaha DM3 first (Yamaha's ASCII remote control protocol, RCP / SCP, over TCP port 49280. A DM3 is available for the hardware test; the Bitfocus Yamaha RCP module is a reference for the command syntax). Then Behringer (X32, X-Air, Wing: OSC), Allen & Heath (CQ-12T), Soundcraft (Ui12). The mixer layer is in place (see below); each make is now one driver file. See `docs/reference-notes.md`.
 - **Wireless:** Sennheiser (SSC) and Audio-Technica drivers, when a unit is available to test against.
 
 ## Adding a camera make

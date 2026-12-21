@@ -10,6 +10,7 @@
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "start": "node dist/src/main.js",
+    "token": "node scripts/new-token.mjs",
     "test": "npm run build && node --test dist/test/*.test.js"
   },
   "dependencies": {

@@ -3,7 +3,7 @@
  * control.allowFrom (e.g. the Companion box) always can. Any other device watches only,
  * unless control.remote is on and it unlocks with the PIN.
  */
-import { randomBytes, timingSafeEqual } from 'node:crypto'
+import { createHash, randomBytes, timingSafeEqual } from 'node:crypto'
 import type { IncomingMessage } from 'node:http'
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { dirname } from 'node:path'
@@ -13,6 +13,7 @@ import type { RoomConfig } from '../room/config.js'
  * Scoped tokens (control.tokens): a bearer token that may do only what its scopes name, from any address.
  * A token never grants control as such: a request that carries one is held to its scopes even from this machine
  * or an allowFrom address, so a token handed to a tool can be narrower than the box it runs on.
+ * room.json keeps only the SHA-256 of each token (npm run token makes one), so the file never holds a usable secret.
  *   read       GET endpoints (every token has it)
  *   show.step  POST /api/show/next, /api/show/back, /api/show/goto/<n>
  */
@@ -63,11 +64,10 @@ export class Access {
   token(req: IncomingMessage): TokenGrant | 'invalid' | undefined {
     const m = /^Bearer\s+(\S{1,200})$/i.exec(String(req.headers.authorization ?? ''))
     if (!m) return undefined
-    const got = Buffer.from(m[1])
+    const got = createHash('sha256').update(m[1]).digest()
     let found: NonNullable<RoomConfig['control']['tokens']>[number] | undefined
     for (const t of this.control.tokens ?? []) {
-      const want = Buffer.from(t.token)
-      if (want.length === got.length && timingSafeEqual(want, got)) found = t // check them all, no early exit
+      if (timingSafeEqual(Buffer.from(t.sha256, 'hex'), got)) found = t // check them all, no early exit
     }
     return found ? { name: found.name, scope: [...new Set<Scope>(['read', ...found.scope])] } : 'invalid'
   }

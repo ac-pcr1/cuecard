@@ -40,7 +40,7 @@ export type RoomConfig = {
     /** Addresses that always get control without a PIN, e.g. the Companion box. */
     allowFrom: string[]
     /** Bearer tokens for tools such as the MCP server, each limited to named scopes (see server/access.ts). */
-    tokens?: { name: string; token: string; scope: ('read' | 'show.step')[] }[]
+    tokens?: { name: string; /** SHA-256 of the token, hex (npm run token) */ sha256: string; scope: ('read' | 'show.step')[] }[]
     /** Everyone gets control (public demo, DEMO=1). Never set it for a real room. */
     open?: boolean
   }
@@ -72,15 +72,15 @@ function normalizeWireless(raw: Partial<RoomConfig['wireless']> | undefined): Ro
 }
 
 const TOKEN_SCOPES = ['read', 'show.step']
-/** Keep only tokens that are long enough to be secret and name known scopes; say why anything is dropped. */
+/** Keep only well-formed token entries (a name, a sha256, known scopes); say why anything is dropped. */
 function normalizeTokens(raw: unknown): NonNullable<RoomConfig['control']['tokens']> {
   const out: NonNullable<RoomConfig['control']['tokens']> = []
   for (const t of Array.isArray(raw) ? raw : []) {
     const name = String(t?.name ?? '').trim().slice(0, 40)
-    const token = typeof t?.token === 'string' ? t.token : ''
+    const sha256 = typeof t?.sha256 === 'string' ? t.sha256.trim().toLowerCase() : ''
     const scope = (Array.isArray(t?.scope) ? t.scope : []).filter((x: unknown) => typeof x === 'string' && TOKEN_SCOPES.includes(x)) as ('read' | 'show.step')[]
-    if (!name || token.length < 24 || !/^[\x21-\x7e]+$/.test(token) || !scope.length) { console.error(`room config: control token ${JSON.stringify(name || '?')} skipped (needs a name, a printable token of 24+ characters and at least one known scope: ${TOKEN_SCOPES.join(', ')})`); continue }
-    out.push({ name, token, scope })
+    if (!name || !/^[0-9a-f]{64}$/.test(sha256) || !scope.length) { console.error(`room config: control token ${JSON.stringify(name || '?')} skipped (needs a name, the token's sha256 as 64 hex characters, and at least one known scope: ${TOKEN_SCOPES.join(', ')}; make one with npm run token)`); continue }
+    out.push({ name, sha256, scope })
   }
   return out
 }

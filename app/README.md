@@ -173,7 +173,7 @@ GETs are open to the LAN. Every POST needs control (this machine, `control.allow
 | POST | `/api/presenters/save`, `/api/presenters/load` | `{"name":"Dana","ch":"i.0"}` |
 | POST | `/api/unlock` `{"pin":"..."}`, `/api/lock` | PIN control on another device |
 
-**Scoped tokens.** For a tool that should do less than a person at the console, add a bearer token to `control.tokens` in room.json: `{ "name": "claude", "token": "<24+ random characters>", "scope": ["read", "show.step"] }`. Send it as `Authorization: Bearer <token>`. A request with a token is held to its scopes from any address (even this machine) and can never do more: `read` is the GETs, `show.step` is `POST /api/show/next`, `/back` and `/goto/<n>`. Everything else (SAFE, outputs, mixer, camera, show editing, backups) is refused with 403, an unknown token with 401, and each use is logged. `GET /api/whoami` reports the token's name and scopes, never the token.
+**Scoped tokens.** For a tool that should do less than a person at the console, run `npm run token -- claude read,show.step`. It prints a random token once and a `{ "name", "sha256", "scope" }` entry to add to `control.tokens` in room.json, which then holds only the hash. Give the tool the token and have it send `Authorization: Bearer <token>`. A request with a token is held to its scopes from any address (even this machine) and can never do more: `read` is the GETs, `show.step` is `POST /api/show/next`, `/back` and `/goto/<n>`. Everything else (SAFE, outputs, mixer, camera, show editing, backups) is refused with 403, an unknown token with 401, and each use is logged. `GET /api/whoami` reports the token's name and scopes, never the token.
 
 No login beyond the PIN: keep the app and the mixer on an isolated VLAN.
 

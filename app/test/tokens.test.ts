@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { mkdtempSync, mkdirSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { createHash } from 'node:crypto'
 import { Access, routeScope } from '../src/server/access.js'
 import { App } from '../src/app.js'
 import { Room } from '../src/room/room.js'
@@ -10,7 +11,8 @@ import { DEFAULT_ROOM, loadRoom } from '../src/room/config.js'
 import { startHttp } from '../src/server/http.js'
 
 const READ = 'r'.repeat(32), STEP = 's'.repeat(32)
-const tokens = [{ name: 'claude-read', token: READ, scope: ['read' as const] }, { name: 'claude-step', token: STEP, scope: ['show.step' as const] }]
+const sha = (s: string) => createHash('sha256').update(s).digest('hex')
+const tokens = [{ name: 'claude-read', sha256: sha(READ), scope: ['read' as const] }, { name: 'claude-step', sha256: sha(STEP), scope: ['show.step' as const] }]
 const req = (auth?: string, addr = '203.0.113.7') => ({ socket: { remoteAddress: addr }, headers: auth ? { authorization: auth } : {} }) as any
 
 test('routeScope: GETs are read, only next/back/goto are show.step, nothing else is covered', () => {
@@ -38,12 +40,12 @@ test('a token grants no control by itself and does not depend on the address', (
   assert.deepEqual(a.token(req(`Bearer ${STEP}`, '127.0.0.1')), a.token(req(`Bearer ${STEP}`, '192.168.9.9')))
 })
 
-test('config keeps only well-formed tokens', () => {
+test('config keeps only well-formed tokens, and never a plaintext one', () => {
   const dir = mkdtempSync(join(tmpdir(), 'tok-'))
   const p = join(dir, 'room.json')
-  writeFileSync(p, JSON.stringify({ control: { tokens: [{ name: 'ok', token: 'a'.repeat(24), scope: ['read', 'show.step', 'admin'] }, { name: 'short', token: 'abc', scope: ['read'] }, { name: 'noscope', token: 'b'.repeat(30), scope: ['admin'] }, { token: 'c'.repeat(30), scope: ['read'] }, 'junk'] } }))
-  const t = loadRoom(p).control.tokens
-  assert.deepEqual(t, [{ name: 'ok', token: 'a'.repeat(24), scope: ['read', 'show.step'] }])
+  const good = sha(READ)
+  writeFileSync(p, JSON.stringify({ control: { tokens: [{ name: 'ok', sha256: good.toUpperCase(), scope: ['read', 'show.step', 'admin'] }, { name: 'short', sha256: 'abc', scope: ['read'] }, { name: 'plain', token: 'b'.repeat(30), scope: ['read'] }, { name: 'noscope', sha256: good, scope: ['admin'] }, { sha256: good, scope: ['read'] }, 'junk'] } }))
+  assert.deepEqual(loadRoom(p).control.tokens, [{ name: 'ok', sha256: good, scope: ['read', 'show.step'] }])
   writeFileSync(p, JSON.stringify({}))
   assert.deepEqual(loadRoom(p).control.tokens, [])
 })

@@ -25,10 +25,10 @@ import type { Mixer, MixerEvents, MixerOptions, ConnectionStatus, Scalar, Value 
 /** Our key (`i.0`, `p.0`, `m`) -> a console channel, written "InCh 1" (section and the number shown on the desk). */
 export type ChannelMap = Record<string, string>
 
-/** Placeholder defaults (the section names are from Yamaha's spec; which channel is what is ours to set): mics on CH1-4, the music player on ST IN 1, main on ST. */
+/** Placeholder defaults (the section names are from Yamaha's spec; which channel is what is ours to set): mics on CH1-4, music on CH5, Zoom (far end) on CH6, main on ST. */
 export const DM3_DEFAULT_MAP: ChannelMap = {
   'i.0': 'InCh 1', 'i.1': 'InCh 2', 'i.2': 'InCh 3', 'i.3': 'InCh 4',
-  'p.0': 'StInCh 1', 'm': 'St 1',
+  'p.0': 'InCh 5', 'p.1': 'InCh 6', 'm': 'St 1',
 }
 
 /**

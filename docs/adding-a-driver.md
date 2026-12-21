@@ -48,9 +48,9 @@ Still DLZ-specific today: the Console page (`/console`: pads, snapshots and the 
 
 ## Yamaha DM3 driver
 
-`app/src/mixer/yamaha-dm3.ts`. Choose it with `dlz.driver = "yamaha-dm3"`; channels are mapped in `dlz.map` as `"InCh 3"` (section and the number on the desk). Sections and counts (from Yamaha's DM3 OSC specification): `InCh` 1-16, `StInCh` 1-2, `FxRtnCh` 1-4, `Mix` 1-6, `St` 1-2, `Mtrx` 1-2, `Fx` 1-2. The default map (mics CH1-4, player on ST IN 1, main on ST 1) is a placeholder: tell it the real channels.
+`app/src/mixer/yamaha-dm3.ts`. Choose it with `dlz.driver = "yamaha-dm3"`; channels are mapped in `dlz.map` as `"InCh 3"` (section and the number on the desk). Sections and counts (from Yamaha's DM3 OSC specification): `InCh` 1-16, `StInCh` 1-2, `FxRtnCh` 1-4, `Mix` 1-6, `St` 1-2, `Mtrx` 1-2, `Fx` 1-2. The default map is mics CH1-4 (`i.0`-`i.3`), music CH5 (`p.0`), Zoom CH6 (`p.1`), main ST 1 (`m`); change it in `dlz.map` if the desk is patched differently.
 
-Console limits from the manuals: up to 3 control apps at once (StageMix, Editor; only one Editor), and Cue Card counts as one. Set the console's network under SETUP > NETWORK (For Mixer Control).
+Set the console's network under SETUP > NETWORK (For Mixer Control).
 
 What the Yamaha OSC spec confirms: parameter paths `MIXER:Current/<Section>/Fader/Level` (centi-dB, -32768 = -inf, max +10 dB) and `.../Fader/On` (1 = on); scenes `ssrecall_ex scene_a|scene_b 0-99` and `sscurrent_ex`; head-amp gain `IO:Current/InCh/HAGain` (0-64 dB) and `48VOn`. The OSC form goes over UDP 49900 and counts channels from 1 (`/yosc:req/set/MIXER:Current/InCh/Fader/Level/1/1 -32768`), and the spec lists no reading or notifications. This driver uses the text form (RCP) over TCP, which does have `get` and `NOTIFY`, and counts from 0.
 
@@ -61,5 +61,7 @@ Run with `DLZ_DRY_RUN` left on and watch the log; every write shows as `[dry-run
 4. Moving a fader on the desk updates Cue Card (NOTIFY lines).
 5. `ssinfo_ex scene_a N` returns the scene name as the first quoted text.
 6. Then turn dry run off and try one mute on an unused channel.
+
+7. OSC or RCP: if the RCP steps above fail or the unit stays silent, try OSC (UDP 49900, `/yosc:req/set/MIXER:Current/InCh/Fader/Level/1/1 -32768`, counted from 1) with a throwaway script first; note which one answers, and whether OSC replies or notifies at all.
 
 Not done: meters (so auto-mix cannot run on this make), preamp gain and phantom power (the paths are known; phantom is deliberately not written), sends.

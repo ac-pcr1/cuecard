@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.8.0
+
 - Presenter screen: added **Mark closed** and "how to get out" note; the timer page is now tracked like other room screens.
 
 - Devices > Room screens > **Presenter screen**: send OBS Program as a smooth projector video, or the timer page, to a chosen screen. Options docs now list page addresses, URL options, npm scripts and say there are no command-line arguments.
@@ -15,8 +17,6 @@
 - Windows program: Devices has a **Start test server** / **Stop test server** button for the bundled MediaMTX.
 
 - SAFE button: shows a 3-second countdown while armed, and stays red as "SAFE ON" after firing until the next step resumes the show.
-
-## 0.7.1
 
 - The Windows zip now includes MediaMTX in `test-stream\` (`start-test-stream.bat`) for trying the Stream output without an account.
 

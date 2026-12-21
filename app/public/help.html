@@ -70,6 +70,7 @@
   <h3>How NDI and SRT are watched</h3>
   <p>If OBS has an output whose name or type contains <b>NDI</b> or <b>SRT</b>, the app finds it on its own. The card then shows LIVE or OFF and has Start and Stop. If OBS has no such output, the card shows MANUAL: check it in OBS. To pick an output by its exact OBS name instead, set <code>obsOutput</code> on that output in the room settings. The About panel and the app log show which OBS output was found.</p>
   <h3>Trying the Stream output without an account</h3>
+  <div class="tip">Windows zip: MediaMTX is already inside, in the <code>test-stream</code> folder. Double-click <code>start-test-stream.bat</code>, leave the window open, then press <b>Use local test server</b> in Devices.</div>
   <div class="tip">Windows program (no Docker): download <code>mediamtx_..._windows_amd64.zip</code> from the <a href="https://github.com/bluenviron/mediamtx/releases" target="_blank" rel="noopener">MediaMTX releases page</a>, unzip it anywhere and double-click <code>mediamtx.exe</code> (Windows may ask to allow it through the firewall: allow Private networks). Leave its window open while testing. No setup file is needed: it listens on port 1935 by default. Then press <b>Use local test server</b> in Devices &rarr; OBS setup &rarr; Stream destination. Close the window when done.</div>
   <div class="tip">Docker users: run <code>docker compose --profile test up -d</code>, then press <b>Use local test server</b> in Devices &rarr; OBS setup &rarr; Stream destination. That does steps 1 and 2 for you.</div>
   <ol>

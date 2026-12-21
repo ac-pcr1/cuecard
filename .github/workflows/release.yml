@@ -54,11 +54,22 @@ jobs:
       - name: Build the Windows program
         working-directory: app
         shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           npm ci
           npm run build
           node scripts/build-exe.mjs
           $dir = Get-ChildItem exe -Directory | Select-Object -First 1
+          # Bundle MediaMTX (local test stream server) in test-stream\
+          $rel = Invoke-RestMethod -Headers @{ Authorization = "Bearer $env:GH_TOKEN" } https://api.github.com/repos/bluenviron/mediamtx/releases/latest
+          $asset = $rel.assets | Where-Object { $_.name -like '*_windows_amd64.zip' } | Select-Object -First 1
+          if (-not $asset) { throw 'MediaMTX windows asset not found' }
+          Invoke-WebRequest -Uri $asset.browser_download_url -OutFile mediamtx.zip
+          $ts = Join-Path $dir.FullName 'test-stream'
+          Expand-Archive mediamtx.zip -DestinationPath $ts
+          if (-not (Test-Path "$ts\mediamtx.exe")) { throw 'mediamtx.exe missing after unzip' }
+          "@echo off`r`ncd /d `"%~dp0`"`r`necho Local test stream server. Leave this window open; close it when done.`r`nmediamtx.exe`r`npause`r`n" | Out-File -FilePath "$ts\start-test-stream.bat" -Encoding ascii
           Compress-Archive -Path "$($dir.FullName)\*" -DestinationPath "exe\$($dir.Name).zip"
           "ZIP=app/exe/$($dir.Name).zip" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
       - name: Start it once to check it runs

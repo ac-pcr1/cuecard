@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 0.7.1
+
+- The Windows zip now includes MediaMTX in `test-stream\` (`start-test-stream.bat`) for trying the Stream output without an account.
+
 - New `docs/options.md`: all environment variables and Docker commands in one place.  Also a Help section "Options and flags".
 
 - Fixed: the red "Check OBS" bar showed permanently over the Program/Next previews (it ignored its hidden state).

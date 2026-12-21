@@ -24,10 +24,10 @@ docker compose up -d --build
 Or, once a release image is published (see below), without building:
 
 ```bash
-docker pull ghcr.io/ac-pcr1/cuecard:v0.7.0
+docker pull ghcr.io/ac-pcr1/cuecard:v0.7.1
 ```
 
-and set `image: ghcr.io/ac-pcr1/cuecard:v0.7.0` in `docker-compose.yml` instead of `build: .`, then `docker compose up -d --force-recreate`.
+and set `image: ghcr.io/ac-pcr1/cuecard:v0.7.1` in `docker-compose.yml` instead of `build: .`, then `docker compose up -d --force-recreate`.
 
 `docker compose restart` does **not** pick up `.env` changes; use `up -d --force-recreate`.
 
@@ -40,8 +40,8 @@ Back up first if you like: Devices page, **Download settings backup**, and in th
 3. Tag and push the tag:
 
 ```bash
-git tag v0.7.0
-git push origin v0.7.0
+git tag v0.7.1
+git push origin v0.7.1
 ```
 
 The **Release** workflow checks the tag matches `package.json`, runs the tests, builds the image, pushes it to `ghcr.io/<owner>/cuecard` (as the version and as `latest`), and creates a GitHub release with the changelog section as notes.
@@ -62,4 +62,4 @@ Then open Cue Card, **Devices**, **OBS setup**, and press **Create missing** to 
 
 ### Trying the Stream output without an account (Windows program)
 
-Download MediaMTX (`mediamtx_*_windows_amd64.zip`) from https://github.com/bluenviron/mediamtx/releases, unzip, run `mediamtx.exe` and leave it open. In Cue Card, Devices > OBS setup > Stream destination shows "Local test server: running"; press **Use local test server**. Watch with VLC at `rtmp://localhost:1935/live/test`. With Docker: `docker compose --profile test up -d`.
+The Windows zip already includes it: double-click `test-stream\start-test-stream.bat`. Otherwise download MediaMTX (`mediamtx_*_windows_amd64.zip`) from https://github.com/bluenviron/mediamtx/releases, unzip, run `mediamtx.exe` and leave it open. In Cue Card, Devices > OBS setup > Stream destination shows "Local test server: running"; press **Use local test server**. Watch with VLC at `rtmp://localhost:1935/live/test`. With Docker: `docker compose --profile test up -d`.

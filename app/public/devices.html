@@ -132,7 +132,8 @@
       <div class="sect"><h3>Presenter screen (optional)</h3>
         <div class="muted" style="font-size:12px;margin-bottom:6px">Pick the screen the presenter faces. <b>Smooth video</b> shows OBS's Program output (what viewers see) with no delay or jerking. <b>Timer page</b> shows the countdown and next step. One screen can show only one of them: use a second screen or a tablet (<code>/presenter</code>) for the other.</div>
         <div class="field"><select id="prMon"></select></div>
-        <div class="foot"><button id="prVideo" type="button" class="ctl">Smooth video</button><button id="prTimer" type="button" class="ctl">Timer page</button></div>
+        <div class="foot"><button id="prVideo" type="button" class="ctl">Smooth video</button><button id="prTimer" type="button" class="ctl">Timer page</button><button id="prClosed" type="button" class="ctl">Mark closed</button></div>
+        <div class="muted" style="font-size:12px;margin-top:6px"><b>To get out of it:</b> click on that screen and press <b>Esc</b> (or right-click it and choose <b>Close</b>), then press <b>Mark closed</b> here. Cue Card cannot close an OBS projector itself (the Windows program can: &ldquo;Close all room screens&rdquo; below). If a button says &ldquo;already open&rdquo; after you closed it, press Mark closed.</div>
       </div>
       <div class="sect"><h3>3 &middot; Save as a configuration</h3>
         <div class="field"><input id="lyName" type="text" placeholder="Configuration name (e.g. Lunchroom)"><label class="muted" style="display:inline-flex;gap:6px;align-items:center">Picture <input id="lyImg" type="file" accept="image/png,image/jpeg,image/webp" style="min-width:0"></label></div>
@@ -370,7 +371,7 @@ async function osMons() {
   const r = await fetch('/api/screens').then((x) => x.json()).catch(() => ({ monitors: [], layouts: [] }))
   let saved = []; try { saved = JSON.parse(localStorage.getItem('roomScreens') || '[]') } catch {}
   if (document.querySelector('[data-mon]')) saved = [...document.querySelectorAll('[data-mon]:checked')].map((c) => Number(c.dataset.mon)) // keep ticks made since the last save
-  $('osMon').innerHTML = r.monitors.length ? r.monitors.map((m) => `<div class="ck"><label style="display:inline-flex;gap:8px;align-items:center;cursor:pointer"><input type="checkbox" data-mon="${m.index}" ${saved.includes(m.index) ? 'checked' : ''}><span class="num">${m.index + 1}</span> ${esc(m.label)}</label>${m.open.program || m.open.identify ? ` <span class="res ok" title="Cue Card opened a projector here. Click that screen and press Esc in OBS to close it, then press Mark closed.">&#9679; ${m.open.program ? 'showing' : ''}${m.open.program && m.open.identify ? ' + ' : ''}${m.open.identify ? 'number' : ''}</span> <button type="button" class="ctl" data-closed="${m.index}" style="padding:2px 8px;font-size:12px">Mark closed</button>` : ''}</div>`).join('') : '<span class="muted">(OBS not connected)</span>'
+  $('osMon').innerHTML = r.monitors.length ? r.monitors.map((m) => `<div class="ck"><label style="display:inline-flex;gap:8px;align-items:center;cursor:pointer"><input type="checkbox" data-mon="${m.index}" ${saved.includes(m.index) ? 'checked' : ''}><span class="num">${m.index + 1}</span> ${esc(m.label)}</label>${m.open.program || m.open.identify || m.open.timer ? ` <span class="res ok" title="Cue Card opened a projector here. Click that screen and press Esc in OBS to close it, then press Mark closed.">&#9679; ${m.open.program ? 'showing' : ''}${m.open.program && (m.open.identify || m.open.timer) ? ' + ' : ''}${m.open.identify ? 'number' : ''}${m.open.timer ? 'timer' : ''}</span> <button type="button" class="ctl" data-closed="${m.index}" style="padding:2px 8px;font-size:12px">Mark closed</button>` : ''}</div>`).join('') : '<span class="muted">(OBS not connected)</span>'
   $('lyList').innerHTML = (r.layouts || []).map((l) => `<div>
       ${l.image ? `<img src="/screen-image/${esc(l.id)}?v=${l.rev}" alt="" style="height:36px;border-radius:4px">` : '<span style="width:64px"></span>'}
       <span class="grow"><b>${esc(l.name)}</b><br><span class="muted">${l.found}/${l.screens} screens found${l.missing.length ? ' (missing: ' + esc(l.missing.join('; ')) + ')' : ''}</span></span>
@@ -407,9 +408,10 @@ const presenterScreen = (what) => uiBusy($(what === 'video' ? 'prVideo' : 'prTim
   const m = $('prMon').value; if (m === '') return say(false, 'No screen to use')
   localStorage.setItem('presenterScreen', m)
   const r = await fetch('/api/obs/presenter-screen', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ monitor: Number(m), what }) }).then((x) => x.json()).catch(() => ({ ok: false, reason: 'cannot reach the app' }))
-  say(r.ok, r.ok ? (r.already ? 'Already open on that screen.' : (what === 'video' ? 'Smooth video' : 'Timer page') + ' opened on screen ' + (Number(m) + 1) + '. Esc in OBS closes it.') : (r.reason || 'Refused'))
+  say(r.ok, r.ok ? (r.already ? 'Cue Card thinks it is already open there. If you closed it, press Mark closed and try again.' : (what === 'video' ? 'Smooth video' : 'Timer page') + ' opened on screen ' + (Number(m) + 1) + '. Esc in OBS closes it.') : (r.reason || 'Refused'))
   osMons()
 })
+$('prClosed').onclick = () => { const m = $('prMon').value; if (m !== '') released([Number(m)]) }
 $('prVideo').onclick = () => presenterScreen('video'); $('prTimer').onclick = () => presenterScreen('timer')
 // shrink a chosen picture to at most 1920 wide, as a jpeg or png data URL
 function readImage(file) {

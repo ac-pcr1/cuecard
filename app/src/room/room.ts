@@ -316,7 +316,7 @@ export class Room {
     return {
       connected: this.obs.status === 'connected',
       canClose: this.closer.available, autoClose: this.closer.autoClose,
-      monitors: monitors.map((m) => ({ ...m, open: this.obs.projectors.get(m.index) ?? { program: false, identify: false } })),
+      monitors: monitors.map((m) => ({ ...m, open: this.obs.projectors.get(m.index) ?? { program: false, identify: false, timer: false } })),
       layouts: this.screens.layouts.map((l) => { const m = matchScreens(l.screens, monitors); return { id: l.id, name: l.name, image: l.image, rev: l.rev, screens: l.screens.length, found: m.indices.length, missing: m.missing.map(describeFp) } }),
     }
   }

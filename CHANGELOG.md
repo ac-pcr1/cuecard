@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Presenter screen: added **Mark closed** and "how to get out" note; the timer page is now tracked like other room screens.
+
 - Devices > Room screens > **Presenter screen**: send OBS Program as a smooth projector video, or the timer page, to a chosen screen. Options docs now list page addresses, URL options, npm scripts and say there are no command-line arguments.
 
 - Presenter monitor layouts: `/presenter?layout=timer|side|corner|picture` (press L, 1-4 or double-click to switch; remembered per screen). Picture frames crossfade.

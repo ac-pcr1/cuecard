@@ -33,7 +33,7 @@ export class Obs extends EventEmitter<{ status: [ObsStatus]; changed: [] }> {
   /** Studio Mode: OBS shows a preview next to program, and a transition sends preview to program. */
   studio = false
   /** Projector windows this app has opened, per monitor. OBS can't close them or report them, so this is only what we did since OBS connected. */
-  projectors = new Map<number, { program: boolean; identify: boolean }>()
+  projectors = new Map<number, { program: boolean; identify: boolean; timer: boolean }>()
   preview = ''
   version = ''
   /** What OBS says it is (e.g. "31.0.2", platform "windows"); the simulator says "(fake)" and "sim". */
@@ -478,10 +478,10 @@ export class Obs extends EventEmitter<{ status: [ObsStatus]; changed: [] }> {
     } catch (e) { return { ok: false, reason: (e as Error).message } }
   }
 
-  private mark(i: number, k: 'program' | 'identify', on: boolean) {
-    const p = this.projectors.get(i) ?? { program: false, identify: false }
+  private mark(i: number, k: 'program' | 'identify' | 'timer', on: boolean) {
+    const p = this.projectors.get(i) ?? { program: false, identify: false, timer: false }
     p[k] = on
-    if (p.program || p.identify) this.projectors.set(i, p); else this.projectors.delete(i)
+    if (p.program || p.identify || p.timer) this.projectors.set(i, p); else this.projectors.delete(i)
     this.emit('changed')
   }
 
@@ -503,9 +503,10 @@ export class Obs extends EventEmitter<{ status: [ObsStatus]; changed: [] }> {
   }
 
   /** Fullscreen presenter timer page (a Browser source in its own scene) projected on a monitor. */
-  async openPresenterTimer(url: string, monitorIndex: number): Promise<{ ok: boolean; reason?: string }> {
+  async openPresenterTimer(url: string, monitorIndex: number): Promise<{ ok: boolean; reason?: string; already?: boolean }> {
     if (this.status !== 'connected') return { ok: false, reason: 'OBS not connected' }
     const call = this.ws as unknown as { call(r: string, d?: object): Promise<any> }
+    if (this.projectors.get(monitorIndex)?.timer) return { ok: true, already: true }
     try {
       if (!this.scenes.includes(PRESENTER_SCENE)) { await call.call('CreateScene', { sceneName: PRESENTER_SCENE }); await this.refreshScenes() }
       const have = new Set<string>(((await call.call('GetInputList')).inputs as Array<{ inputName: string }>).map((i) => i.inputName))
@@ -513,6 +514,7 @@ export class Obs extends EventEmitter<{ status: [ObsStatus]; changed: [] }> {
       if (have.has(PRESENTER_INPUT)) await call.call('SetInputSettings', { inputName: PRESENTER_INPUT, inputSettings: settings })
       else await call.call('CreateInput', { sceneName: PRESENTER_SCENE, inputName: PRESENTER_INPUT, inputKind: 'browser_source', inputSettings: settings, sceneItemEnabled: true })
       await call.call('OpenSourceProjector', { sourceName: PRESENTER_SCENE, monitorIndex })
+      this.mark(monitorIndex, 'timer', true)
       this.log(`obs: presenter timer opened on monitor ${monitorIndex}`)
       return { ok: true }
     } catch (e) { return { ok: false, reason: (e as Error).message } }

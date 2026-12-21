@@ -369,6 +369,7 @@
     <div class="assistRow advOnly"><button id="duckBtn" class="ctl" title="Walk-in music dips while any mic is open, comes back after">Turn on music ducking</button><button id="zoomLvBtn" class="ctl" title="Keeps the far-end guests at a steady level">Level Zoom/Teams</button></div>
       </div>
     <div id="tabCamera" class="pane" hidden>
+      <div id="cPick" class="cpick" hidden></div>
       <div class="clive"><img id="cLive" alt=""><div id="cLiveMsg" class="muted">Live picture loads here</div></div>
       <div class="crow"><span class="pmode" id="cCtl" role="group" aria-label="Move control"><button data-ct="joy" class="on">Joystick</button><button data-ct="btn">Buttons</button></span></div>
       <div class="cmrow"><div class="jcol"><div id="cJoy"></div></div><div class="kcol">
@@ -377,7 +378,6 @@
         <button data-cm="-1,0">&#9664;</button><button id="cHome">Home</button><button data-cm="1,0">&#9654;</button>
         <span></span><button data-cm="0,-1">&#9660;</button><span></span>
       </div>
-      <div id="cPick" class="cpick" hidden></div>
       <div class="keys"><button data-cz="1" title="Tele: zoom in" aria-label="Lens tele (zoom in)">T</button><button data-cf="1" title="Focus far" aria-label="Focus far">F</button><button id="cAf" title="Auto focus" aria-label="Auto focus" style="touch-action:manipulation;font-size:14px">AF</button><button data-cz="-1" title="Wide: zoom out" aria-label="Lens wide (zoom out)">W</button><button data-cf="-1" title="Focus near" aria-label="Focus near">N</button><span></span><span class="kc">lens</span><span class="kc">focus</span><span class="kc">auto</span></div></div></div>
       <div class="crow"><span class="muted" style="font-size:12px">Speed</span><input id="cSpeed" type="range" min="1" max="12" value="6" style="flex:1"></div>
       <div class="crow" style="justify-content:space-between"><span class="muted" style="font-size:12px">Presets</span><span class="pmode" id="cPm" role="group" aria-label="Preset action"><button data-pm="recall" class="on" aria-pressed="true">Recall</button><button data-pm="edit">Rename</button><button data-pm="save">Save</button><button data-pm="delete">Delete</button></span><input type="checkbox" id="cEdit" hidden><input type="checkbox" id="cDel" hidden><input type="checkbox" id="cSave" hidden></div>

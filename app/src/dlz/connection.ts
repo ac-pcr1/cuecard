@@ -8,6 +8,7 @@ import { EventEmitter } from 'node:events'
 import { io, type Socket } from 'socket.io-client'
 import { WriteQueue, checkCommand, type Value } from './guard.js'
 import { decodeVu, isVuMessage, type MeterFrame } from './meters.js'
+import type { Mixer } from '../mixer/mixer.js'
 
 export type Scalar = number | string
 
@@ -31,12 +32,12 @@ export type DlzOptions = {
   writeIntervalMs?: number
 }
 
-export class DlzConnection extends EventEmitter<DlzEvents> {
+export class DlzConnection extends EventEmitter<DlzEvents> implements Mixer {
   readonly state = new Map<string, Scalar>()
   status: ConnectionStatus = 'disconnected'
   dryRun: boolean
   lastMeterAt = 0
-  model: 'DLZ Creator' | 'DLZ Creator XS' | 'unknown' = 'unknown'
+  model: string = 'unknown'
   /** Last SNAP_LIST reply, as names. The reply's shape is a guess until the probe sees it. */
   snapshots: string[] = []
   private socket: Socket | null = null

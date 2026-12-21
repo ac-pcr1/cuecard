@@ -5,6 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Console</title>
 <link rel="icon" type="image/svg+xml" href="/logo.svg">
+<link rel="manifest" href="/manifest.webmanifest">
+<meta name="theme-color" content="#101214">
 <script src="/brand.js"></script>
 <style>
   :root { --bg:#101214; --panel:#1a1d21; --panel2:#23272c; --line:#33383f; --text:#e8eaed; --muted:#8b939c;
@@ -66,6 +68,8 @@
   .big { font-size:20px; font-weight:600; }
   button.rec { background:#7a1d18; border-color:var(--bad); }
   .recon { color:var(--live); }
+  .pickrow { display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-top:8px; }
+  .pickrow .pickask, .pickrow .pickdone { flex:1 0 100%; } .pickrow select { flex:1 1 140px; min-width:0; } .pickrow label select { flex:none; width:100%; } .pickrow label { display:flex; flex-direction:column; gap:4px; flex:1 1 100%; }
   .snaps { display:flex; flex-wrap:wrap; gap:6px; margin-top:6px; }
   .snaps button.cur { border-color:var(--ok); }
   body.watch .ctl, body.watch input.fader, body.watch input.h { pointer-events:none; opacity:.55; }
@@ -74,15 +78,15 @@
 </style>
 </head>
 <body class="watch">
-<header>
+<header data-help="/help#mics">
   <img data-logo width="26" height="26" alt="" style="flex:none">
-  <a class="pill" href="/?operator=1">&#9664; Operator page</a>
+  <a class="pill" href="/?operator=1">&#9664; Run show</a>
   <h1>Console</h1>
   <span id="pMixer" class="pill"><span class="dot"></span><span>Mixer</span></span>
   <span id="tagDry" class="tag dry" hidden title="Changes are logged by the app and not sent to the mixer">MIXER DRY RUN</span>
   <span id="tagMode" class="tag watch">WATCH ONLY</span>
   <button id="unlockBtn" hidden>Unlock</button>
-  <label id="layer" class="muted">Faders:
+  <label id="layer" class="muted" data-feat="aux" style="margin-left:auto">Faders:
     <select id="layerSel">
       <option value="main">Main mix</option>
       <option value="aux.0">Phones 1 sends</option><option value="aux.1">Phones 2 sends</option>
@@ -94,7 +98,7 @@
 <main>
   <section class="panel" id="strips"></section>
   <div id="grid">
-    <section class="panel">
+    <section class="panel" data-feat="pads">
       <h2>Sample pads</h2>
       <div class="banks" id="banks"></div>
       <div class="pads" id="pads"></div>
@@ -105,7 +109,7 @@
         <button class="ctl tog" data-key="ctrl.fade.enable">Fade</button>
       </div>
     </section>
-    <section class="panel">
+    <section class="panel" data-feat="fx">
       <h2>FX</h2>
       <div class="togs">
         <button class="ctl tog fx" data-key="fx.rev.enabled">Reverb</button>
@@ -118,7 +122,7 @@
       </div>
       <div class="togs" id="fxReturns"></div>
     </section>
-    <section class="panel">
+    <section class="panel" data-feat="player">
       <h2>Player</h2>
       <div class="big" id="plName">&ndash;</div>
       <div class="muted tab" id="plState">&ndash;</div>
@@ -131,7 +135,7 @@
         <button class="ctl" data-cmd="MEDIA_NEXT" title="Next">&#9197;</button>
       </div>
     </section>
-    <section class="panel">
+    <section class="panel" data-feat="recorder">
       <h2>Recorder</h2>
       <div class="big tab" id="recTime">0:00</div>
       <div class="muted" id="recState">&ndash;</div>
@@ -144,8 +148,7 @@
     <section class="panel">
       <h2>Snapshots</h2>
       <div>Current: <b id="snapCur">&ndash;</b></div>
-      <div class="snaps" id="snaps"></div>
-      <button class="ctl" id="snapList" style="margin-top:8px">Refresh list</button>
+      <div class="pickrow"><select id="snapSel" aria-label="Snapshot"><option value="">Choose a snapshot&hellip;</option></select><button class="ctl" id="snapList">Refresh list</button></div>
       <div class="note">Loading a snapshot changes the whole mixer.</div>
     </section>
     <section class="panel">
@@ -155,8 +158,8 @@
         <input id="presName" placeholder="Name" maxlength="40" style="width:140px">
         <button class="ctl" id="presSave">Save this mic</button>
       </div>
-      <div class="snaps" id="presList"></div>
-      <div class="note">Saves the mic's gain, pan, EQ/comp/gate/de-ess on/off, comp threshold, ratio and makeup, and gate threshold under that name. Tap a name to load it onto the mic picked above. A run-of-show step can load it too.</div>
+      <div class="pickrow" style="margin-top:10px"><label class="muted">Load a saved presenter onto the mic above <select id="presSel" aria-label="Saved presenter"><option value="">Choose a presenter&hellip;</option></select></label></div>
+      <div class="note">Saves the mic's gain, pan, EQ/comp/gate/de-ess on/off, comp threshold, ratio and makeup, and gate threshold under that name. Pick a name to load it onto the mic picked above. A run-of-show step can load it too.</div>
     </section>
   </div>
 </main>
@@ -174,7 +177,7 @@ async function post(path, body) {
   let r
   try { r = await fetch(path, { method:'POST', headers:{ 'content-type':'application/json' }, body: body === undefined ? undefined : JSON.stringify(body) }) } catch { toast("Can't reach the app", 3000); return { ok: false, reason: "Can't reach the app" } }
   const j = await r.json().catch(() => ({}))
-  if (r.status === 403) toast(j.reason || 'Watch only')
+  if (r.status === 403) toast(j.reason || uiT('err.watch'))
   else if (j && j.ok === false) toast(j.reason || 'Refused')
   else if (j && j.error) toast(j.error)
   else if (j && j.dryRun) toast('Dry run: logged, not sent to the mixer', 1200)
@@ -309,23 +312,22 @@ $('recStart').onclick = () => cmd(C?.recorder.state === 'paused' ? 'REC_CONT' : 
 $('recPause').onclick = () => cmd('REC_PAUSE')
 $('recStop').onclick = async () => { if (await uiConfirm('Stop and save the recording?', { ok: 'Stop recording' })) cmd('REC_STOP') }
 $('snapList').onclick = () => cmd('SNAP_LIST')
-$('snaps').onclick = async (e) => {
-  const b = e.target.closest('[data-snap]'); if (!b) return
-  if (await uiConfirm(`Load snapshot "${b.dataset.snap}"? This changes the whole mixer.`, { ok: 'Load snapshot', danger: true })) cmd('SNAP_LOAD', { name: b.dataset.snap })
-}
+uiPick($('snapSel'), { verb: 'Load snapshot', danger: true, reset: true, question: (v, l) => `Load snapshot \u201c${l}\u201d? This changes the whole mixer.`, run: async (v) => { const r = await cmd('SNAP_LOAD', { name: v }); if (r && r.ok === false) return false }, done: (v, l) => '\u2713 ' + l + ' loaded' })
 $('unlockBtn').onclick = async () => {
   const pin = await uiPrompt('Control PIN', '', { password: true }); if (!pin) return
   const r = await post('/api/unlock', { pin })
   if (r.ok) { toast('Control unlocked on this device'); refresh() }
 }
 
+let snapKey = ''
 function render(c) {
   C = c
+  document.querySelectorAll('[data-feat]').forEach((e) => { e.hidden = !(c.features || []).includes(e.dataset.feat) }) // makes without pads, FX, player or recorder hide them
   const mx = c.status
   pill('pMixer', mx === 'ready' ? 'ok' : mx === 'disconnected' ? 'bad' : 'warn', mx === 'ready' ? `Mixer OK (${c.model})` : 'Mixer ' + mx)
   $('tagDry').hidden = !c.dryRun
   document.body.classList.toggle('watch', !control)
-  $('tagMode').className = 'tag ' + (control ? 'ctl' : 'watch'); $('tagMode').textContent = control ? 'CONTROL' : 'WATCH ONLY'
+  $('tagMode').className = 'tag watch'; $('tagMode').textContent = 'WATCH ONLY'; $('tagMode').hidden = !!control
   $('unlockBtn').hidden = control || !pinAvailable
   updateStrips()
   document.querySelectorAll('#banks [data-bank]').forEach((b) => b.classList.toggle('on', Number(b.dataset.bank) === c.pads.bank))
@@ -351,9 +353,8 @@ function render(c) {
   $('recTime').classList.toggle('recon', rc.state === 'recording')
   $('recState').textContent = (rc.state ?? '–') + (rc.file ? ` · ${rc.file}` : '')
   $('snapCur').textContent = c.snapshots.current || '–'
-  $('snaps').textContent = ''
-  for (const n of c.snapshots.list) $('snaps').append(el('button', { cls:'ctl' + (n === c.snapshots.current ? ' cur' : ''), 'data-snap': n, text: n }))
-  if (!c.snapshots.list.length) $('snaps').append(el('span', { cls:'muted', text:'Tap Refresh list to ask the mixer.' }))
+  const sl = JSON.stringify(c.snapshots.list)
+  if (sl !== snapKey) { snapKey = sl; const s = $('snapSel'); s.length = 1; for (const n of c.snapshots.list) s.append(new Option(n, n)) ; s.options[0].textContent = c.snapshots.list.length ? 'Choose a snapshot\u2026' : 'Tap Refresh list to ask the mixer' }
 }
 function meters(lv) {
   for (const card of document.querySelectorAll('.strip')) {
@@ -364,9 +365,9 @@ function meters(lv) {
 }
 let presenters = []
 function renderPresenters() {
-  $('presList').textContent = ''
-  for (const n of presenters) $('presList').append(el('button', { cls:'ctl', 'data-pres': n, text: n }))
-  if (!presenters.length) $('presList').append(el('span', { cls:'muted', text:'None saved yet.' }))
+  const s = $('presSel'); if (presPick.busy()) return
+  s.length = 1; for (const n of presenters) s.append(new Option(n, n))
+  s.options[0].textContent = presenters.length ? 'Choose a presenter\u2026' : 'None saved yet'
 }
 async function loadPresenters() { try { presenters = (await fetch('/api/room').then((r) => r.json())).presenters || []; renderPresenters() } catch {} }
 $('presSave').onclick = async () => {
@@ -375,24 +376,30 @@ $('presSave').onclick = async () => {
   const r = await post('/api/presenters/save', { name, ch: $('presMic').value })
   if (r.ok) { toast(`Saved ${name}`); loadPresenters() }
 }
-$('presList').onclick = async (e) => {
-  const b = e.target.closest('[data-pres]'); if (!b) return
-  const mic = $('presMic').selectedOptions[0].textContent
-  if (!await uiConfirm(`Load "${b.dataset.pres}" onto ${mic}?`, { ok: `Load ${b.dataset.pres}` })) return
-  const r = await post('/api/presenters/load', { name: b.dataset.pres, ch: $('presMic').value })
-  if (r.ok) toast(r.dryRun ? 'Dry run: logged, not sent to the mixer' : `Loaded ${b.dataset.pres} on ${mic}`)
-}
+const presPick = uiPick($('presSel'), { verb: 'Load', reset: true,
+  question: (v) => `Load \u201c${v}\u201d onto ${$('presMic').selectedOptions[0].textContent}?`,
+  run: async (v) => {
+    const mic = $('presMic').selectedOptions[0].textContent
+    const r = await post('/api/presenters/load', { name: v, ch: $('presMic').value })
+    if (!r.ok) return false
+    toast(r.dryRun ? 'Dry run: logged, not sent to the mixer' : `Loaded ${v} on ${mic}`)
+  },
+  done: (v) => '\u2713 ' + v + ' loaded' })
 async function refresh() {
-  loadPresenters()
-  const w = await fetch('/api/whoami').then((r) => r.json())
-  control = w.control; pinAvailable = w.pinAvailable
-  render(await fetch('/api/console').then((r) => r.json()))
+  try {
+    loadPresenters()
+    const w = await fetch('/api/whoami').then((r) => r.json())
+    control = w.control; pinAvailable = w.pinAvailable
+    render(await fetch('/api/console').then((r) => r.json()))
+  } catch { setTimeout(refresh, 2000) } // app restarting: try again instead of staying stuck in Watch only
 }
 const es = new EventSource('/api/events')
 es.addEventListener('console', (e) => render(JSON.parse(e.data)))
 es.addEventListener('meters', (e) => meters(JSON.parse(e.data)))
 es.addEventListener('status', () => refresh())
 es.onerror = () => pill('pMixer', 'bad', 'App not reachable')
+es.onopen = () => refresh() // every (re)connect re-reads who we are
+setInterval(async () => { if (document.hidden) return; try { const w = await fetch('/api/whoami').then((r) => r.json()); if (w.control !== control) refresh() } catch {} }, 5000)
 refresh()
 </script>
 </body>

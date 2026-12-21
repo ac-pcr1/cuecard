@@ -1,6 +1,6 @@
 {
   "name": "cuecard",
-  "version": "0.6.2",
+  "version": "0.8.2",
   "private": true,
   "description": "LAN room control for the Mackie DLZ Creator: auto-mix, OBS outputs, run of show, operator page. No AI, no cloud.",
   "type": "module",
@@ -18,6 +18,8 @@
   },
   "devDependencies": {
     "@types/node": "^22.10.0",
+    "esbuild": "^0.28.2",
+    "postject": "^1.0.0-alpha.6",
     "socket.io": "^4.8.1",
     "typescript": "^5.9.0"
   }

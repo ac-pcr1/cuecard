@@ -18,6 +18,7 @@ const scenes = ['Holding', 'Presenter', 'Two-shot', 'Wide', 'Slides', 'Presenter
 const inputs = ['Camera', 'Slides PC', 'Zoom window', 'DLZ audio (NDI)']
 let program = 'Holding'
 let preview = 'Presenter'
+let studio = false
 const outputs = { stream: false, virtualcam: false, record: false }
 const startedAt = { stream: 0, virtualcam: 0, record: 0 }
 
@@ -40,6 +41,7 @@ ${bars.map((c, k) => `<rect x="${(k * w) / 7}" y="0" width="${w / 7 + 1}" height
 }
 
 const wss = new WebSocketServer({ port: PORT, handleProtocols: (p) => (p.has('obswebsocket.json') ? 'obswebsocket.json' : false) })
+wss.on('error', (e) => { if (e.code === 'EADDRINUSE') { console.error(`Port ${PORT} is already in use. Is another copy of this sim running? Close it (or press q in its window), or pick another port.`); process.exit(1) } throw e })
 wss.on('error', (e) => {
   if (e.code === 'EADDRINUSE') console.error(`\nPort ${PORT} is already in use, so something else (probably real OBS or another fake) is answering there. Nothing to do: the app will talk to that. Close it first if you want the fake.\n`)
   else console.error(e)
@@ -63,12 +65,24 @@ const setOut = (k, on) => {
 // plugin-style outputs (what DistroAV / an SRT plugin would register)
 const plugin = { 'NDI Main Output': { kind: 'ndi_output', active: false }, 'SRT Output': { kind: 'srt_output', active: false } }
 const sceneItems = { 'Presenter + Zoom': ['Camera', 'Zoom window'], 'Presenter': ['Camera'], 'Two-shot': ['Camera'], 'Wide': ['Camera'], 'Slides': ['Slides PC'], 'Holding': [], 'Safe': [] }
+const kinds = {}
+const muted = {}
 const handlers = {
   GetSceneItemList: (d) => { if (!scenes.includes(d.sceneName)) throw 600; return { sceneItems: (sceneItems[d.sceneName] ?? []).map((sourceName, i) => ({ sourceName, sceneItemId: i + 1, isGroup: null })) } },
-  GetInputList: () => ({ inputs: inputs.map((inputName) => ({ inputName, inputKind: /Slides PC|Zoom window/.test(inputName) ? 'window_capture' : 'sim', unversionedInputKind: 'sim' })) }),
+  GetInputList: () => ({ inputs: inputs.map((inputName) => ({ inputName, inputKind: kinds[inputName] ?? (/Slides PC|Zoom window/.test(inputName) ? 'window_capture' : 'sim'), unversionedInputKind: 'sim' })) }),
+  GetInputKindList: () => ({ inputKinds: ['browser_source', 'text_gdiplus_v3', 'color_source_v3', 'window_capture', 'monitor_capture', 'dshow_input', 'ndi_source'] }),
+  GetInputPropertiesListPropertyItems: (d) => {
+    if (!inputs.includes(d.inputName)) throw 600
+    const k = kinds[d.inputName]
+    const items = { window_capture: [['[POWERPNT.EXE]: PowerPoint Slide Show - Gala.pptx', 'PowerPoint Slide Show - Gala.pptx:screenClass:POWERPNT.EXE'], ['Notepad', 'Untitled - Notepad:Notepad:notepad.exe']], monitor_capture: [['Display 1', '0'], ['Display 2', '1']], ndi_source: [['LAPTOP (NDI Screen Capture)', 'LAPTOP (NDI Screen Capture)']], dshow_input: [['USB Capture HDMI', 'USB Capture HDMI:abc']] }[k] || []
+    const prop = { window_capture: 'window', monitor_capture: 'monitor_id', ndi_source: 'ndi_source_name', dshow_input: 'video_device_id' }[k]
+    if (d.propertyName !== prop) throw 600
+    return { propertyItems: items.map(([itemName, itemValue]) => ({ itemName, itemEnabled: true, itemValue })) }
+  },
+  RemoveInput: (d) => { const i = inputs.indexOf(d.inputName); if (i < 0) throw 600; inputs.splice(i, 1); delete kinds[d.inputName] },
   RemoveScene: (d) => { const i = scenes.indexOf(d.sceneName); if (i < 0) throw 600; scenes.splice(i, 1); event('SceneListChanged', {}) },
   CreateScene: (d) => { if (scenes.includes(d.sceneName)) throw 601; scenes.push(d.sceneName); event('SceneListChanged', {}) },
-  CreateInput: (d) => { if (inputs.includes(d.inputName)) throw 601; if (!scenes.includes(d.sceneName)) throw 600; inputs.push(d.inputName) },
+  CreateInput: (d) => { if (inputs.includes(d.inputName)) throw 601; if (!scenes.includes(d.sceneName)) throw 600; inputs.push(d.inputName); kinds[d.inputName] = d.inputKind },
   SetStreamServiceSettings: () => {},
   GetOutputList: () => ({ outputs: Object.entries(plugin).map(([outputName, p]) => ({ outputName, outputKind: p.kind, outputActive: p.active })) }),
   GetOutputStatus: (d) => { if (!plugin[d.outputName]) throw 600; return { outputActive: plugin[d.outputName].active } },
@@ -84,7 +98,19 @@ const handlers = {
     event('CurrentProgramSceneChanged', { sceneName: program })
     console.log(`program scene -> ${program}`)
   },
-  SetCurrentPreviewScene: (d) => { if (!scenes.includes(d.sceneName)) throw 600; preview = d.sceneName },
+  GetMonitorList: () => ({ monitors: [{ monitorName: 'Sim display 1', monitorIndex: 0, monitorWidth: 1920, monitorHeight: 1080, monitorPositionX: 0, monitorPositionY: 0 }, { monitorName: 'Sim display 2', monitorIndex: 1, monitorWidth: 1920, monitorHeight: 1080, monitorPositionX: 1920, monitorPositionY: 0 }] }),
+  OpenVideoMixProjector: (d) => { console.log(`projector ${d.videoMixType} on monitor ${d.monitorIndex}`) },
+  SetInputSettings: (d) => { if (!inputs.includes(d.inputName)) throw 600; console.log(`input ${d.inputName} -> ${JSON.stringify(d.inputSettings)}`) },
+  OpenSourceProjector: (d) => { if (!inputs.includes(d.sourceName) && !scenes.includes(d.sourceName)) throw 600; console.log(`source projector ${d.sourceName} on monitor ${d.monitorIndex}`) },
+  GetStudioModeEnabled: () => ({ studioModeEnabled: studio }),
+  SetStudioModeEnabled: (d) => { studio = !!d.studioModeEnabled; event('StudioModeStateChanged', { studioModeEnabled: studio }) },
+  TriggerStudioModeTransition: () => {
+    if (!studio) throw 506
+    program = preview
+    event('CurrentProgramSceneChanged', { sceneName: program })
+    console.log(`transition -> program ${program}`)
+  },
+  SetCurrentPreviewScene: (d) => { if (!scenes.includes(d.sceneName)) throw 600; preview = d.sceneName; event('CurrentPreviewSceneChanged', { sceneName: preview }) },
   GetSourceActive: (d) => {
     if (!inputs.includes(d.sourceName) && !scenes.includes(d.sourceName)) throw 600
     const onAir = d.sourceName === 'Camera' ? /presenter|two|wide/i.test(program) : d.sourceName === program
@@ -95,6 +121,11 @@ const handlers = {
     return { imageData: pattern(d.sourceName, Math.min(960, Number(d.imageWidth) || 480)) }
   },
   GetStreamStatus: () => outState('stream'),
+  // test hook, not a real OBS request: announce any output state, e.g. {kind:'stream', state:'RECONNECTING', active:true}
+  SimOutputEvent: (d) => { const ev = { stream: 'StreamStateChanged', virtualcam: 'VirtualcamStateChanged', record: 'RecordStateChanged' }[d.kind]; event(ev, { outputActive: !!d.active, outputState: 'OBS_WEBSOCKET_OUTPUT_' + d.state }) },
+  GetSpecialInputs: () => ({ desktop1: 'Desktop Audio', desktop2: null, mic1: null, mic2: null, mic3: null, mic4: null }),
+  GetInputMute: (d) => ({ inputMuted: !!muted[d.inputName] }),
+  SetInputMute: (d) => { muted[d.inputName] = !!d.inputMuted; console.log(`mute ${d.inputName} -> ${!!d.inputMuted}`) },
   StartStream: () => { if (!setOut('stream', true)) throw 500 },
   StopStream: () => { if (!setOut('stream', false)) throw 501 },
   GetVirtualCamStatus: () => ({ outputActive: outputs.virtualcam }),

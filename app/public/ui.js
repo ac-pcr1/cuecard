@@ -147,3 +147,165 @@
     return { el: box, close, update: (h) => { if (h !== body.dataset.h) { body.dataset.h = h; body.innerHTML = h; return true } return false } }
   }
 })()
+
+// Wording and the mode bar. Wording is one table (/copy.json) with a simple and an advanced text per message;
+// the Simple / Advanced toggle picks which one is shown. uiT(key, {values}) returns the text.
+;(() => {
+  let table = {}, mode = 'simple'
+  window.uiT = (key, vars = {}) => { const e = table[key]; return e ? e[mode].replace(/\{(\w+)\}/g, (_, n) => vars[n] ?? '') : key }
+  const css = document.createElement('style')
+  css.textContent = `
+  :root { --modebar:26px; }
+  html { padding-top:var(--modebar); box-sizing:border-box; }
+  #modeBar { position:fixed; top:0; left:0; right:0; height:var(--modebar); z-index:2000; display:flex; align-items:center; justify-content:center; gap:10px;
+    font:600 13px/1 system-ui, -apple-system, "Segoe UI", sans-serif; letter-spacing:.02em; white-space:nowrap; overflow:hidden; padding:0 8px; }
+  #modeBar span { overflow:hidden; text-overflow:ellipsis; }
+  #modeBar.ctl { background:#14532d; color:#bbf7d0; }
+  #modeBar.watch { background:repeating-linear-gradient(135deg,#b45309 0 14px,#92400e 14px 28px); color:#fff; }
+  #modeBar button { min-height:0; height:20px; padding:0 10px; font-size:12px; border-radius:10px; border:1px solid #fff8; background:#0006; color:#fff; cursor:pointer; }`
+  document.head.appendChild(css)
+  const bar = document.createElement('div')
+  bar.id = 'modeBar'; bar.setAttribute('role', 'status')
+  document.body.prepend(bar)
+  let last = '', who = null
+  const paint = () => {
+    if (!who) return
+    const w = who, key = [w.control, w.pinAvailable, w.via, mode, Object.keys(table).length].join('|')
+    if (key === last) return
+    last = key
+    bar.className = w.control ? 'ctl' : 'watch'
+    const t = document.createElement('span')
+    t.textContent = w.control ? '\u25CF ' + uiT('bar.control', { via: w.via ? uiT('bar.control.' + w.via) : '' }).replace(/ \u2013 $/, '') : uiT('bar.watch')
+    bar.replaceChildren(t)
+    if (w.control && w.via === 'pin') {
+      const l = document.createElement('button'); l.textContent = uiT('btn.lock')
+      l.onclick = async () => { await fetch('/api/lock', { method: 'POST' }); location.reload() }
+      bar.appendChild(l)
+    }
+    if (!w.control && w.pinAvailable) {
+      const b = document.createElement('button'); b.textContent = uiT('btn.unlock')
+      b.onclick = async () => {
+        const pin = await uiPrompt('Control PIN', '', { password: true }); if (!pin) return
+        const r = await fetch('/api/unlock', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ pin }) }).then((x) => x.json())
+        if (r.ok) location.reload(); else await uiAlert(r.reason || 'Wrong PIN')
+      }
+      bar.appendChild(b)
+    }
+  }
+  const check = async () => {
+    if (document.hidden) return
+    try {
+      const [w, m, c] = await Promise.all([fetch('/api/whoami').then((r) => r.json()), fetch('/api/mode').then((r) => r.json()), Object.keys(table).length ? Promise.resolve(null) : fetch('/copy.json').then((r) => r.json())])
+      if (c) table = Object.fromEntries(Object.entries(c).filter(([k, v]) => !k.startsWith('_') && v && v.simple !== undefined))
+      mode = m.mode === 'advanced' ? 'advanced' : 'simple'; who = w; paint(); say()
+    } catch { last = ''; who = null; bar.className = 'watch'; bar.textContent = 'Cannot reach Cue Card' }
+  }
+  // Static page text: a span with a data-say attribute shows the simple or advanced wording for the current mode.
+  const say = () => document.querySelectorAll('[data-say]').forEach((el) => { const e = table[el.dataset.say]; if (e && el._said !== mode) { el._said = mode; el.innerHTML = e[mode] } })
+  new MutationObserver(say).observe(document.documentElement, { childList: true, subtree: true })
+  window.uiRefreshWording = check
+  check(); setInterval(check, 5000); document.addEventListener('visibilitychange', () => { if (!document.hidden) check() })
+})()
+
+// ---- several cameras: every /api/camera call carries ?cam=<id> for the camera chosen here (empty = the first)
+window.CAM = localStorage.getItem('cam') || ''
+{
+  const f = window.fetch.bind(window)
+  window.fetch = (u, o) => f(typeof u === 'string' && window.CAM && u.startsWith('/api/camera') ? u + (u.includes('?') ? '&' : '?') + 'cam=' + encodeURIComponent(window.CAM) : u, o)
+}
+window.uiCamPicker = (box, cameras, onChange) => {
+  if (!box) return
+  cameras = cameras || []
+  if (window.CAM && !cameras.some((c) => c.id === window.CAM)) window.CAM = ''
+  const cur = window.CAM || cameras[0]?.id
+  box.hidden = cameras.length < 2
+  const h = cameras.map((c) => `<button type="button" data-cid="${c.id}" class="${c.id === cur ? 'on' : ''}" title="${(c.status || '')}${c.active === true ? ', on air' : ''}">${c.label.replace(/[<>&"]/g, '')}${c.active === true ? ' \u25CF' : ''}</button>`).join('')
+  if (box.dataset.h !== h) { box.dataset.h = h; box.innerHTML = h }
+  if (!box._wired) { box._wired = true; box.addEventListener('click', (e) => { const b = e.target.closest('[data-cid]'); if (!b) return; window.CAM = b.dataset.cid; try { localStorage.setItem('cam', window.CAM) } catch {} box.dataset.h = ''; onChange && onChange() }) }
+}
+{ const st = document.createElement('style'); st.textContent = '.cpick{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0}.cpick[hidden]{display:none}.cpick button.on{background:var(--accent,#3b6fd4);border-color:var(--accent,#3b6fd4);color:#fff}'; document.head.appendChild(st) }
+
+// Pick then confirm: one dropdown, and once a value is chosen an inline "Load X? [Load] [Cancel]" appears.
+//   uiPick(select, {verb, question(value, label), run(value), done(value, label), danger, track})
+//   track:true remembers the last loaded value and asks nothing when it is re-picked. Returns {set(value), reset()}.
+(() => {
+  const css = document.createElement('style')
+  css.textContent = `
+  .pickask { display:inline-flex; align-items:center; gap:8px; flex-wrap:wrap; } .pickask[hidden] { display:none; }
+  .pickask .pq { font-size:14px; }
+  .pickask button.go { background:#1e3a8a; border:1px solid #3b82f6; color:#fff; font-weight:700; }
+  .pickask button.go.danger { background:#7f1d1d; border-color:#ef4444; }
+  .pickdone { font-size:13px; color:var(--muted,#8b939c); }`
+  document.head.appendChild(css)
+  window.uiPick = (sel, o) => {
+    const ask = document.createElement('span'); ask.className = 'pickask'; ask.hidden = true
+    ask.innerHTML = '<span class="pq"></span><button type="button" class="go"></button><button type="button">Cancel</button>'
+    const done = document.createElement('span'); done.className = 'pickdone'; done.setAttribute('role', 'status')
+    const anchor = sel.closest('label') || sel
+    anchor.after(ask); ask.after(done)
+    const [pq, go, no] = [ask.querySelector('.pq'), ask.querySelector('.go'), ask.querySelector('button:not(.go)')]
+    const verb = o.verb || 'Load'; go.textContent = verb; go.classList.toggle('danger', !!o.danger)
+    let cur = o.track ? sel.value : null, timer
+    const label = () => sel.selectedOptions[0]?.textContent || sel.value
+    const hide = () => { ask.hidden = true }
+    sel.addEventListener('change', () => {
+      done.textContent = ''
+      if (sel.value === '') return hide()
+      if (o.track && sel.value === cur) return hide()
+      pq.textContent = o.question ? o.question(sel.value, label()) : `${verb} \u201c${label()}\u201d?`
+      ask.hidden = false
+    })
+    no.onclick = () => { if (o.track) sel.value = cur; else if (o.reset) sel.value = ''; hide(); sel.focus() }
+    ask.addEventListener('keydown', (e) => { if (e.key === 'Escape') no.onclick() })
+    go.onclick = async () => {
+      const v = sel.value, l = label(); hide()
+      try {
+        const r = await o.run(v)
+        if (r === false) { if (o.track) sel.value = cur; else if (o.reset) sel.value = ''; return }
+        if (o.track) cur = v
+        if (o.reset) sel.value = ''
+        done.textContent = o.done ? o.done(v, l) : '\u2713 ' + l + ' loaded'
+      } catch { if (o.track) sel.value = cur; else if (o.reset) sel.value = ''; done.textContent = 'Could not load ' + l }
+      clearTimeout(timer); timer = setTimeout(() => { done.textContent = '' }, 4000)
+    }
+    return { busy: () => !ask.hidden, set(v) { sel.value = v; cur = v; hide() }, reset() { hide(); done.textContent = '' } }
+  }
+})()
+
+// Unlock button for "Watch only" pages: shown while this device has no control and a PIN exists.
+// Re-checks every 5 s, so a missed first check (app restarting) or an expired PIN session fixes itself.
+window.uiUnlockButton = () => {
+  let btn = null
+  const check = async () => {
+    if (document.hidden) return
+    try {
+      const w = await fetch('/api/whoami').then((r) => r.json())
+      const need = !w.control && w.pinAvailable
+      if (need && !btn) {
+        btn = document.createElement('button'); btn.className = 'pill'; btn.textContent = 'Unlock'
+        btn.onclick = async () => {
+          const pin = await uiPrompt('Control PIN', '', { password: true }); if (!pin) return
+          const r = await fetch('/api/unlock', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ pin }) }).then((x) => x.json())
+          if (r.ok) location.reload(); else await uiAlert(r.reason || 'Wrong PIN')
+        }
+        ;(document.querySelector('header') || document.body).appendChild(btn)
+      } else if (!need && btn) { btn.remove(); btn = null }
+    } catch {}
+  }
+  check(); setInterval(check, 5000); document.addEventListener('visibilitychange', () => { if (!document.hidden) check() })
+}
+
+// Standard page header: <header data-help="/help#topic"> gets a round help icon at the far right.
+(() => {
+  const css = document.createElement('style')
+  css.textContent = `
+  .helpIcon { margin-left:auto; flex:none; width:34px; height:34px; box-sizing:border-box; border-radius:50%; display:inline-flex; align-items:center; justify-content:center; background:var(--panel2,#1c2025); border:2px solid var(--accent,#3b82f6); color:var(--accent,#3b82f6); text-decoration:none; }
+  .helpIcon svg { width:20px; height:20px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; } .helpIcon:hover { background:var(--accent,#3b82f6); color:#fff; }
+  header .tag.hideok { display:none; }`
+  document.head.appendChild(css)
+  document.querySelectorAll('header[data-help]').forEach((h) => {
+    const a = document.createElement('a'); a.className = 'helpIcon'; a.href = h.dataset.help; a.title = 'Help and manual'; a.setAttribute('aria-label', 'Help and manual')
+    a.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="M9.3 9.2a2.8 2.8 0 1 1 4.1 2.5c-.9.5-1.4 1.1-1.4 2.1"/><circle cx="12" cy="17" r=".6" fill="currentColor"/></svg>'
+    h.appendChild(a)
+  })
+})()

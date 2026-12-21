@@ -17,6 +17,11 @@
  */
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
+import { isSea } from 'node:sea'
+import { ScreenCloser } from './screenclose.js'
+import { QuietMode } from './quiet.js'
+import { TestStream } from './teststream.js'
+import { spawn } from 'node:child_process'
 import { dirname, join, resolve } from 'node:path'
 import { networkInterfaces } from 'node:os'
 import { App } from './app.js'
@@ -27,7 +32,8 @@ import { Room } from './room/room.js'
 import { brandName } from './brand.js'
 import { SettingsBackup } from './room/backup.js'
 
-const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..')
+// Packaged executable: the folders (public, shows, profiles, ...) sit next to the .exe, or in CUECARD_HOME.
+const root = isSea() ? (process.env.CUECARD_HOME ?? dirname(process.execPath)) : join(dirname(fileURLToPath(import.meta.url)), '..', '..')
 const version = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')).version as string
 const log = (msg: string) => console.log(new Date().toISOString(), msg)
 const dryRun = process.env.DLZ_DRY_RUN !== '0'
@@ -35,14 +41,18 @@ const profilesDir = join(root, 'profiles')
 const roomPath = resolve(process.env.ROOM_CONFIG ?? join(root, 'room.json'))
 const config = loadRoom(roomPath)
 const host = config.dlz.host
-const app = new App({ host, port: config.dlz.port, dryRun, profilesDir })
+const app = new App({ host, port: config.dlz.port, driver: config.dlz.driver, map: config.dlz.map, dryRun, profilesDir })
 const room = new Room(app, config, profilesDir, join(root, 'shows'), log)
 room.version = version
+room.update.start(version)
+room.closer = new ScreenCloser(join(root, 'state', 'screen-close.json'), [join(root, 'close-room-screens.ps1'), join(root, 'scripts', 'close-room-screens.ps1')])
+room.quiet = new QuietMode([join(root, 'quiet-mode.ps1'), join(root, 'scripts', 'quiet-mode.ps1')])
+room.testStream = new TestStream([join(root, 'test-stream', 'mediamtx.exe'), join(root, 'mediamtx.exe')])
 const access = new Access(config.control, join(root, 'state', 'unlock.json'))
 
 app.start()
 room.start()
-app.dlz.once('ready', () => {
+app.mixer.once('ready', () => {
   app.loadProfile(process.env.DLZ_PROFILE ?? 'default').catch((e) => console.error('profile:', e.message))
 })
 const httpPort = Number(process.env.HTTP_PORT ?? 8080)
@@ -52,10 +62,18 @@ startHttp(app, room, access, httpPort, httpHost, join(root, 'public'), roomPath,
 const lan = Object.values(networkInterfaces()).flat().filter((i) => i && i.family === 'IPv4' && !i.internal).map((i) => i!.address)
 log(`mixer ${host ? `${host}:${config.dlz.port}` : 'not configured (set it on /devices)'} ${dryRun ? '(DRY RUN: no writes reach the mixer)' : '(LIVE)'}; OBS ${config.obs.url}; Companion ${config.companion.url || 'not set'}`)
 log(`${brandName(join(root, 'public'))} ${version}`)
-log(`operator page: http://localhost:${httpPort}/  (this machine: full control)`)
-for (const a of httpHost === '0.0.0.0' ? lan : [httpHost]) log(`other devices: http://${a}:${httpPort}/  (${config.control.remote ? 'watch; unlock with PIN' : 'watch only'})`)
+log(`operator page: http://localhost:${httpPort}/  (this machine: control)`)
+for (const a of httpHost === '0.0.0.0' ? lan : [httpHost]) log(`other devices: http://${a}:${httpPort}/  (${config.control.remote ? 'watch only; unlock with PIN' : 'watch only'})`)
+
+// Packaged program: open the operator page in the default browser. CUECARD_OPEN=0 turns it off (start-app-window.bat does).
+if (isSea() && process.env.CUECARD_OPEN !== '0') {
+  const url = `http://localhost:${httpPort}/`
+  const [cmd, args] = process.platform === 'win32' ? ['cmd', ['/c', 'start', '', url]] : process.platform === 'darwin' ? ['open', [url]] : ['xdg-open', [url]]
+  setTimeout(() => { try { const c = spawn(cmd, args, { detached: true, stdio: 'ignore' }); c.on('error', () => {}); c.unref() } catch { /* no browser available */ } }, 1200)
+}
 
 const shutdown = () => {
+  room.testStream.stop()
   room.stop()
   app.stop()
   process.exit(0)

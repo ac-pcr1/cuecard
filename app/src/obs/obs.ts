@@ -7,6 +7,22 @@
 import { EventEmitter } from 'node:events'
 import OBSWebSocket from 'obs-websocket-js/json'
 import type { OutputDef } from '../room/config.js'
+import type { Monitor } from '../room/screens.js'
+
+export type PresType = 'slides' | 'screen' | 'ndi' | 'device'
+export const PRES_SCENE = 'Presentation'
+export const PRES_INPUT = 'Presentation source'
+/** kind = OBS source kind; props = the setting that names the choice (newer OBS first); extra = settings applied with it. */
+const PRES: Record<PresType, { kind: string; props: string[]; label: string; extra: Record<string, unknown> }> = {
+  slides: { kind: 'window_capture', props: ['window'], label: 'Window Capture', extra: { priority: 2 } }, // priority 2 = follow the program (any PowerPoint slide show)
+  screen: { kind: 'monitor_capture', props: ['monitor_id', 'monitor'], label: 'Display Capture', extra: {} },
+  ndi: { kind: 'ndi_source', props: ['ndi_source_name'], label: 'NDI Source', extra: {} },
+  device: { kind: 'dshow_input', props: ['video_device_id'], label: 'Video Capture Device', extra: {} },
+}
+export const ROOM_SCENE = 'Room screens'
+export const ROOM_IMAGE = 'Room image'
+export const PRESENTER_SCENE = 'Presenter monitor'
+export const PRESENTER_INPUT = 'Presenter page'
 
 export type ObsStatus = 'disconnected' | 'connecting' | 'connected'
 
@@ -14,6 +30,11 @@ export class Obs extends EventEmitter<{ status: [ObsStatus]; changed: [] }> {
   status: ObsStatus = 'disconnected'
   scenes: string[] = []
   program = ''
+  /** Studio Mode: OBS shows a preview next to program, and a transition sends preview to program. */
+  studio = false
+  /** Projector windows this app has opened, per monitor. OBS can't close them or report them, so this is only what we did since OBS connected. */
+  projectors = new Map<number, { program: boolean; identify: boolean; timer: boolean }>()
+  preview = ''
   version = ''
   /** What OBS says it is (e.g. "31.0.2", platform "windows"); the simulator says "(fake)" and "sim". */
   obsVersion = ''
@@ -35,14 +56,61 @@ export class Obs extends EventEmitter<{ status: [ObsStatus]; changed: [] }> {
     super()
     this.ws.on('ConnectionClosed', (e) => {
       if (this.status === 'connected') this.log(`obs: disconnected (${e.message || e.code})`)
+      this.projectors.clear()
       this.setStatus('disconnected')
       this.scheduleRetry()
     })
     this.ws.on('CurrentProgramSceneChanged', (d) => { this.program = d.sceneName; this.emit('changed') })
+    this.ws.on('CurrentPreviewSceneChanged', (d) => { this.preview = d.sceneName; this.emit('changed') })
+    this.ws.on('StudioModeStateChanged', (d) => { this.studio = d.studioModeEnabled; this.emit('changed') })
     this.ws.on('SceneListChanged', () => this.refreshScenes())
-    this.ws.on('StreamStateChanged', (d) => { this.active.stream = d.outputActive; this.emit('changed') })
-    this.ws.on('VirtualcamStateChanged', (d) => { this.active.virtualcam = d.outputActive; this.emit('changed') })
-    this.ws.on('RecordStateChanged', (d) => { this.active.record = d.outputActive; this.emit('changed') })
+    this.ws.on('StreamStateChanged', (d) => { this.active.stream = d.outputActive; this.onOutputEvent('stream', d.outputState); this.emit('changed') })
+    this.ws.on('VirtualcamStateChanged', (d) => { this.active.virtualcam = d.outputActive; this.onOutputEvent('virtualcam', d.outputState); this.emit('changed') })
+    this.ws.on('RecordStateChanged', (d) => { this.active.record = d.outputActive; this.onOutputEvent('record', d.outputState); this.emit('changed') })
+  }
+
+  /**
+   * What went wrong with an output, worked out from OBS's own state events (OBS does not send the error text):
+   * reconnecting = OBS lost the server and is retrying; failed = it never got connected after a start;
+   * dropped = it was live and stopped without Cue Card asking. Cleared when it is live again, or by dismiss().
+   */
+  private trouble: Record<string, { what: 'reconnecting' | 'failed' | 'dropped'; since: number }> = {}
+  private starting: Record<string, boolean> = {}
+  private wasLive: Record<string, boolean> = {}
+  private stopAsked: Record<string, number> = {}
+
+  private onOutputEvent(key: string, state: string | undefined) {
+    const set = (what: 'reconnecting' | 'failed' | 'dropped') => {
+      if (this.trouble[key]?.what !== what) this.log(`obs: ${key} ${what}`)
+      this.trouble[key] = { what, since: this.trouble[key]?.since ?? Date.now() }
+    }
+    switch (state) {
+      case 'OBS_WEBSOCKET_OUTPUT_STARTING': this.starting[key] = true; delete this.trouble[key]; break
+      case 'OBS_WEBSOCKET_OUTPUT_STARTED': case 'OBS_WEBSOCKET_OUTPUT_RECONNECTED': case 'OBS_WEBSOCKET_OUTPUT_RESUMED':
+        this.starting[key] = false; this.wasLive[key] = true; delete this.trouble[key]; break
+      case 'OBS_WEBSOCKET_OUTPUT_RECONNECTING': set('reconnecting'); break
+      case 'OBS_WEBSOCKET_OUTPUT_STOPPED': {
+        const asked = Date.now() - (this.stopAsked[key] ?? 0) < 30000
+        if (asked) delete this.trouble[key]
+        else if (this.starting[key]) set('failed')
+        else if (this.wasLive[key] || this.trouble[key]) set('dropped')
+        this.starting[key] = false; this.wasLive[key] = false
+        break
+      }
+    }
+  }
+
+  /** '' when fine; otherwise what is wrong with this output. */
+  outputTrouble(o: OutputDef): '' | 'reconnecting' | 'failed' | 'dropped' {
+    if (this.status !== 'connected') return ''
+    const key = o.kind === 'manual' ? this.nameFor(o) : o.kind
+    return (key && this.trouble[key]?.what) || ''
+  }
+
+  /** The operator has seen it: forget a failed or dropped output (a reconnecting one clears itself). */
+  dismissTrouble(o: OutputDef) {
+    const key = o.kind === 'manual' ? this.nameFor(o) : o.kind
+    if (key && this.trouble[key]?.what !== 'reconnecting') { delete this.trouble[key]; this.emit('changed') }
   }
 
   async connect(): Promise<void> {
@@ -80,6 +148,8 @@ export class Obs extends EventEmitter<{ status: [ObsStatus]; changed: [] }> {
     const l = await this.ws.call('GetSceneList')
     this.scenes = (l.scenes as Array<{ sceneName: string; sceneIndex: number }>).sort((a, b) => b.sceneIndex - a.sceneIndex).map((s) => s.sceneName)
     this.program = l.currentProgramSceneName
+    this.preview = l.currentPreviewSceneName ?? ''
+    try { this.studio = (await this.ws.call('GetStudioModeEnabled')).studioModeEnabled } catch { /* keep what we know */ }
     this.emit('changed')
   }
 
@@ -130,7 +200,11 @@ export class Obs extends EventEmitter<{ status: [ObsStatus]; changed: [] }> {
     for (const n of this.watchNames) {
       try {
         const r = (await (this.ws as unknown as { call(r: string, d: object): Promise<{ outputActive: boolean }> }).call('GetOutputStatus', { outputName: n })).outputActive
-        if (this.named[n] !== r) { this.named[n] = r; changed = true }
+        if (this.named[n] !== r) {
+          if (this.named[n] === true && !r && Date.now() - (this.stopAsked[n] ?? 0) > 30000) { this.trouble[n] = { what: 'dropped', since: Date.now() }; this.log(`obs: ${n} dropped`) }
+          if (r) delete this.trouble[n]
+          this.named[n] = r; changed = true
+        }
       } catch { if (n in this.named) { delete this.named[n]; changed = true } }
     }
     if (changed) this.emit('changed')
@@ -152,6 +226,7 @@ export class Obs extends EventEmitter<{ status: [ObsStatus]; changed: [] }> {
       const nm = this.nameFor(o)
       if (!nm) return { ok: false, reason: `${o.label} isn't controlled from here: OBS has no output by that name` }
       try {
+        if (!on) this.stopAsked[nm] = Date.now(); else delete this.trouble[nm]
         await (this.ws as unknown as { call(r: string, d: object): Promise<unknown> }).call(on ? 'StartOutput' : 'StopOutput', { outputName: nm })
         this.log(`obs: ${o.label} ${on ? 'start' : 'stop'}`)
         return { ok: true }
@@ -159,6 +234,7 @@ export class Obs extends EventEmitter<{ status: [ObsStatus]; changed: [] }> {
     }
     const req = { stream: ['StartStream', 'StopStream'], virtualcam: ['StartVirtualCam', 'StopVirtualCam'], record: ['StartRecord', 'StopRecord'] }[o.kind]
     try {
+      if (!on) this.stopAsked[o.kind] = Date.now(); else delete this.trouble[o.kind]
       await this.ws.call((on ? req[0] : req[1]) as 'StartStream')
       this.log(`obs: ${o.label} ${on ? 'start' : 'stop'}`)
       return { ok: true }
@@ -192,6 +268,31 @@ export class Obs extends EventEmitter<{ status: [ObsStatus]; changed: [] }> {
     return false
   }
 
+  /** OBS's "Desktop Audio" inputs (the computer's own sounds: error beeps, notifications) and whether each is muted. */
+  async desktopAudio(): Promise<Array<{ name: string; muted: boolean }>> {
+    if (this.status !== 'connected') return []
+    const call = this.ws as unknown as { call(r: string, d?: object): Promise<any> }
+    try {
+      const sp = await call.call('GetSpecialInputs')
+      const out: Array<{ name: string; muted: boolean }> = []
+      for (const k of ['desktop1', 'desktop2']) {
+        const name = sp[k]
+        if (typeof name === 'string' && name) out.push({ name, muted: !!(await call.call('GetInputMute', { inputName: name })).inputMuted })
+      }
+      return out
+    } catch { return [] }
+  }
+
+  /** Mute OBS's Desktop Audio so the computer's own sounds cannot go out with the show. Undo it in OBS's mixer. */
+  async muteDesktopAudio(): Promise<{ ok: boolean; reason?: string }> {
+    if (this.status !== 'connected') return { ok: false, reason: 'OBS not connected' }
+    try {
+      for (const d of await this.desktopAudio()) await (this.ws as unknown as { call(r: string, d: object): Promise<unknown> }).call('SetInputMute', { inputName: d.name, inputMuted: true })
+      this.log('obs: desktop audio muted')
+      return { ok: true }
+    } catch (e) { return { ok: false, reason: (e as Error).message } }
+  }
+
   /** What the show needs in OBS, and whether it is there. Read-only. */
   async setupCheck(needScenes: string[], cameraSource: string, countdownName: string): Promise<{ scenes: Array<{ name: string; ok: boolean }>; camera: { name: string; ok: boolean }; countdown: { name: string; ok: boolean } }> {
     if (this.status !== 'connected') throw new Error('OBS not connected')
@@ -223,6 +324,61 @@ export class Obs extends EventEmitter<{ status: [ObsStatus]; changed: [] }> {
     return { ok: !failed.length, created, failed }
   }
 
+  /** The presentation helper: one scene and one source Cue Card owns, pointed at slides, a screen, NDI or a capture card. */
+  async presentationState(): Promise<{ ok: boolean; reason?: string; scene: string; source: string; sceneOk: boolean; kind: string; available: Record<PresType, boolean> }> {
+    const base = { scene: PRES_SCENE, source: PRES_INPUT, sceneOk: false, kind: '', available: { slides: false, screen: false, ndi: false, device: false } }
+    if (this.status !== 'connected') return { ok: false, reason: 'OBS not connected', ...base }
+    try {
+      await this.refreshScenes()
+      const have = new Set(((await this.ws.call('GetInputKindList')).inputKinds as string[]) ?? [])
+      const inputs = (await this.ws.call('GetInputList')).inputs as Array<{ inputName: string; inputKind: string }>
+      return { ok: true, ...base, sceneOk: this.scenes.includes(PRES_SCENE), kind: inputs.find((i) => i.inputName === PRES_INPUT)?.inputKind ?? '',
+        available: Object.fromEntries((Object.keys(PRES) as PresType[]).map((t) => [t, have.has(PRES[t].kind)])) as Record<PresType, boolean> }
+    } catch (e) { return { ok: false, reason: (e as Error).message, ...base } }
+  }
+
+  /** Make the scene and the source (of the right kind) if needed, and list what can be chosen: windows, screens, NDI senders or devices. */
+  async presentationPrepare(type: PresType): Promise<{ ok: boolean; reason?: string; items?: Array<{ name: string; value: string }> }> {
+    const def = PRES[type]
+    if (!def) return { ok: false, reason: 'unknown source type' }
+    const st = await this.presentationState()
+    if (!st.ok) return { ok: false, reason: st.reason }
+    if (!st.available[type]) return { ok: false, reason: `This OBS has no "${def.label}" source${type === 'ndi' ? ' (NDI needs the DistroAV plugin)' : ''}` }
+    const call = this.ws as unknown as { call(r: string, d?: object): Promise<any> }
+    try {
+      if (!st.sceneOk) await call.call('CreateScene', { sceneName: PRES_SCENE })
+      if (st.kind && st.kind !== def.kind) await call.call('RemoveInput', { inputName: PRES_INPUT })
+      if (st.kind !== def.kind) await call.call('CreateInput', { sceneName: PRES_SCENE, inputName: PRES_INPUT, inputKind: def.kind, sceneItemEnabled: true })
+      await this.refreshScenes()
+      let items: Array<{ itemName: string; itemValue: unknown }> = []
+      let prop = ''
+      for (const pn of def.props) { try { items = (await call.call('GetInputPropertiesListPropertyItems', { inputName: PRES_INPUT, propertyName: pn })).propertyItems; prop = pn; break } catch { /* try the next name */ } }
+      if (!prop) return { ok: false, reason: 'OBS did not list the choices for this source' }
+      return { ok: true, items: items.map((i) => ({ name: String(i.itemName), value: String(i.itemValue) })) }
+    } catch (e) { return { ok: false, reason: (e as Error).message } }
+  }
+
+  /** Point the presentation source at the chosen window, screen, NDI sender or device. */
+  async presentationUse(type: PresType, value: string): Promise<{ ok: boolean; reason?: string }> {
+    const def = PRES[type]
+    if (!def || !value) return { ok: false, reason: 'nothing chosen' }
+    if (this.status !== 'connected') return { ok: false, reason: 'OBS not connected' }
+    const call = this.ws as unknown as { call(r: string, d?: object): Promise<any> }
+    try {
+      let prop = def.props[0]
+      for (const pn of def.props) { try { await call.call('GetInputPropertiesListPropertyItems', { inputName: PRES_INPUT, propertyName: pn }); prop = pn; break } catch { /* next */ } }
+      await call.call('SetInputSettings', { inputName: PRES_INPUT, inputSettings: { [prop]: prop === 'monitor' ? Number(value) : value, ...(type === 'slides' && !/:(POWERPNT|PPTVIEW)\.EXE$/i.test(value) ? {} : def.extra) }, overlay: true })
+      this.log(`obs: presentation source set (${type})`)
+      return { ok: true }
+    } catch (e) { return { ok: false, reason: (e as Error).message } }
+  }
+
+  /** A small picture of what the presentation source shows right now, so the operator can see it is capturing. */
+  async presentationShot(): Promise<{ image: string | null; error: string }> {
+    const image = await this.screenshot(PRES_INPUT, 480)
+    return { image, error: image ? '' : this.lastScreenshotError || 'no picture yet' }
+  }
+
   /** Point OBS's stream at a custom server and key. The key goes straight to OBS and is not kept here. */
   async setStreamCustom(server: string, key: string): Promise<{ ok: boolean; reason?: string }> {
     if (this.status !== 'connected') return { ok: false, reason: 'OBS not connected' }
@@ -244,6 +400,136 @@ export class Obs extends EventEmitter<{ status: [ObsStatus]; changed: [] }> {
     } catch (e) {
       return { ok: false, reason: (e as Error).message }
     }
+  }
+
+  private async ensureStudio(): Promise<void> {
+    if (this.studio) return
+    await this.ws.call('SetStudioModeEnabled', { studioModeEnabled: true })
+    this.studio = true
+  }
+
+  /** Studio Mode: put a scene in preview without touching program. */
+  async stageScene(sceneName: string): Promise<{ ok: boolean; reason?: string }> {
+    if (this.status !== 'connected') return { ok: false, reason: 'OBS not connected' }
+    if (!this.scenes.includes(sceneName)) return { ok: false, reason: `no OBS scene "${sceneName}"` }
+    try {
+      await this.ensureStudio()
+      if (this.preview !== sceneName) await this.ws.call('SetCurrentPreviewScene', { sceneName })
+      this.preview = sceneName
+      this.log(`obs: preview scene ${sceneName}`)
+      return { ok: true }
+    } catch (e) { return { ok: false, reason: (e as Error).message } }
+  }
+
+  /** Studio Mode: send a scene to program through OBS's transition (stages it first if it isn't in preview). */
+  async takeScene(sceneName: string): Promise<{ ok: boolean; reason?: string }> {
+    if (this.program === sceneName && this.status === 'connected') return { ok: true }
+    const s = await this.stageScene(sceneName)
+    if (!s.ok) return s
+    try {
+      await this.ws.call('TriggerStudioModeTransition')
+      this.log(`obs: took ${sceneName} to program`)
+      return { ok: true }
+    } catch (e) { return { ok: false, reason: (e as Error).message } }
+  }
+
+  /** Monitors OBS can open a projector on (index is what the projector requests want). */
+  async monitors(): Promise<Monitor[]> {
+    if (this.status !== 'connected') return []
+    try {
+      const l = (await (this.ws as unknown as { call(r: string): Promise<{ monitors: Array<{ monitorIndex: number; monitorName: string; monitorWidth: number; monitorHeight: number; monitorPositionX?: number; monitorPositionY?: number }> }> }).call('GetMonitorList')).monitors
+      return l.map((m) => {
+        const name = m.monitorName || `Display ${m.monitorIndex + 1}`
+        return { index: m.monitorIndex, name, width: m.monitorWidth, height: m.monitorHeight, x: m.monitorPositionX ?? 0, y: m.monitorPositionY ?? 0, label: `${name} (${m.monitorWidth}x${m.monitorHeight})` }
+      })
+    } catch { return [] }
+  }
+
+  /**
+   * The "Room screens" scene: holds the idle picture (browser source "Room image", shown when the
+   * scene is live) and one hidden "Identify N" text source per monitor (projected on its screen to tell them apart;
+   * a text source draws with no network or page load, unlike a hidden browser source).
+   * Only adds or updates these; touches nothing else.
+   */
+  async ensureRoomScene(imageUrl: string | null, identify: Array<{ name: string; text: string }>): Promise<{ ok: boolean; reason?: string }> {
+    if (this.status !== 'connected') return { ok: false, reason: 'OBS not connected' }
+    const call = this.ws as unknown as { call(r: string, d?: object): Promise<any> }
+    try {
+      if (!this.scenes.includes(ROOM_SCENE)) { await call.call('CreateScene', { sceneName: ROOM_SCENE }); await this.refreshScenes() }
+      const have = new Map<string, string>(((await call.call('GetInputList')).inputs as Array<{ inputName: string; inputKind: string }>).map((i) => [i.inputName, i.inputKind]))
+      if (imageUrl) {
+        const settings = { url: imageUrl, width: 1920, height: 1080 }
+        if (have.has(ROOM_IMAGE)) await call.call('SetInputSettings', { inputName: ROOM_IMAGE, inputSettings: settings })
+        else await call.call('CreateInput', { sceneName: ROOM_SCENE, inputName: ROOM_IMAGE, inputKind: 'browser_source', inputSettings: settings, sceneItemEnabled: true })
+      }
+      if (identify.length) {
+        const kinds: string[] = (await call.call('GetInputKindList')).inputKinds
+        const kind = ['text_gdiplus_v3', 'text_gdiplus_v2', 'text_ft2_source_v2'].find((k) => kinds.includes(k)) ?? kinds.find((k) => /^text_/.test(k))
+        if (!kind) return { ok: false, reason: 'this OBS has no text source to draw the numbers with' }
+        for (const i of identify) {
+          const settings = { text: i.text, font: { face: kind.startsWith('text_gdiplus') ? 'Arial' : 'Sans Serif', size: 400, style: 'Bold', flags: 1 } }
+          // an earlier version made these as browser sources, which draw nothing while hidden: replace those
+          if (have.has(i.name) && have.get(i.name) !== kind) { await call.call('RemoveInput', { inputName: i.name }); have.delete(i.name) }
+          if (have.has(i.name)) await call.call('SetInputSettings', { inputName: i.name, inputSettings: settings })
+          else await call.call('CreateInput', { sceneName: ROOM_SCENE, inputName: i.name, inputKind: kind, inputSettings: settings, sceneItemEnabled: false })
+        }
+      }
+      return { ok: true }
+    } catch (e) { return { ok: false, reason: (e as Error).message } }
+  }
+
+  private mark(i: number, k: 'program' | 'identify' | 'timer', on: boolean) {
+    const p = this.projectors.get(i) ?? { program: false, identify: false, timer: false }
+    p[k] = on
+    if (p.program || p.identify || p.timer) this.projectors.set(i, p); else this.projectors.delete(i)
+    this.emit('changed')
+  }
+
+  /** The operator closed projectors in OBS (Esc): forget them. No monitors given means all. */
+  markReleased(monitors?: number[]) {
+    if (monitors) for (const i of monitors) this.projectors.delete(i); else this.projectors.clear()
+    this.emit('changed')
+  }
+
+  /** Fullscreen projector of one OBS source (or scene) on a monitor. */
+  async openSourceProjector(sourceName: string, monitorIndex: number): Promise<{ ok: boolean; reason?: string; already?: boolean }> {
+    if (this.status !== 'connected') return { ok: false, reason: 'OBS not connected' }
+    if (this.projectors.get(monitorIndex)?.identify) return { ok: true, already: true }
+    try {
+      await (this.ws as unknown as { call(r: string, d: object): Promise<unknown> }).call('OpenSourceProjector', { sourceName, monitorIndex })
+      this.mark(monitorIndex, 'identify', true)
+      return { ok: true }
+    } catch (e) { return { ok: false, reason: (e as Error).message } }
+  }
+
+  /** Fullscreen presenter timer page (a Browser source in its own scene) projected on a monitor. */
+  async openPresenterTimer(url: string, monitorIndex: number): Promise<{ ok: boolean; reason?: string; already?: boolean }> {
+    if (this.status !== 'connected') return { ok: false, reason: 'OBS not connected' }
+    const call = this.ws as unknown as { call(r: string, d?: object): Promise<any> }
+    if (this.projectors.get(monitorIndex)?.timer) return { ok: true, already: true }
+    try {
+      if (!this.scenes.includes(PRESENTER_SCENE)) { await call.call('CreateScene', { sceneName: PRESENTER_SCENE }); await this.refreshScenes() }
+      const have = new Set<string>(((await call.call('GetInputList')).inputs as Array<{ inputName: string }>).map((i) => i.inputName))
+      const settings = { url, width: 1920, height: 1080 }
+      if (have.has(PRESENTER_INPUT)) await call.call('SetInputSettings', { inputName: PRESENTER_INPUT, inputSettings: settings })
+      else await call.call('CreateInput', { sceneName: PRESENTER_SCENE, inputName: PRESENTER_INPUT, inputKind: 'browser_source', inputSettings: settings, sceneItemEnabled: true })
+      await call.call('OpenSourceProjector', { sourceName: PRESENTER_SCENE, monitorIndex })
+      this.mark(monitorIndex, 'timer', true)
+      this.log(`obs: presenter timer opened on monitor ${monitorIndex}`)
+      return { ok: true }
+    } catch (e) { return { ok: false, reason: (e as Error).message } }
+  }
+
+  /** Open a fullscreen projector of OBS's program output on a monitor (the room screens). */
+  async openProjector(monitorIndex: number): Promise<{ ok: boolean; reason?: string; already?: boolean }> {
+    if (this.status !== 'connected') return { ok: false, reason: 'OBS not connected' }
+    if (this.projectors.get(monitorIndex)?.program) return { ok: true, already: true }
+    try {
+      await (this.ws as unknown as { call(r: string, d: object): Promise<unknown> }).call('OpenVideoMixProjector', { videoMixType: 'OBS_WEBSOCKET_VIDEO_MIX_TYPE_PROGRAM', monitorIndex })
+      this.mark(monitorIndex, 'program', true)
+      this.log(`obs: program projector opened on monitor ${monitorIndex}`)
+      return { ok: true }
+    } catch (e) { return { ok: false, reason: (e as Error).message } }
   }
 
   async sourceActive(sourceName: string): Promise<boolean | null> {

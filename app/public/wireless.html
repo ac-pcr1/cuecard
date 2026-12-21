@@ -5,6 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Wireless</title>
 <link rel="icon" type="image/svg+xml" href="/logo.svg">
+<link rel="manifest" href="/manifest.webmanifest">
+<meta name="theme-color" content="#101214">
 <script src="/brand.js"></script>
 <style>
   :root { --bg:#101214; --panel:#1a1d21; --panel2:#23272c; --line:#33383f; --text:#e8eaed; --muted:#8b939c;
@@ -31,15 +33,15 @@
 </style>
 </head>
 <body>
-<header>
+<header data-help="/help#mics">
   <img data-logo width="26" height="26" alt="" style="flex:none">
-  <a class="pill" href="/?operator=1">&#9664; Operator page</a>
+  <a class="pill" href="/?operator=1">&#9664; Run show</a>
   <h1>Wireless</h1>
-  <a class="pill" href="/devices">Devices &#9654;</a>
+  <a class="pill" href="/devices">Setup &#9654;</a>
   <span id="tagDry" class="tag dry" hidden>DRY RUN: mute is not sent</span>
   <span id="ctl" class="tag">WATCH ONLY</span>
 </header>
-<main><div id="list"></div><div id="empty" hidden>No receivers set up yet. Add them under "wireless" in room.json, then set their addresses on the Devices page.</div><div id="msg" class="muted"></div></main>
+<main><div id="list"></div><div id="empty" hidden>No receivers set up yet. Add them under "wireless" in room.json, then set their addresses on the Setup page.</div><div id="msg" class="muted"></div></main>
 <script src="/ui.js"></script>
 <script>
 const $ = (id) => document.getElementById(id)
@@ -61,7 +63,7 @@ function render(w) {
       <div>${c.rfDbm === null ? '<span class="muted">no RF</span>' : c.rfDbm + ' dBm ' + esc(c.antenna)}<div class="muted">RF</div></div>
       <div>${c.audioDb === null ? '<span class="muted">no signal</span>' : `<div class="meter"><i style="width:${Math.max(0, Math.min(100, (c.audioDb + 60) / 60 * 100))}%"></i></div>`}</div>
       <button data-rx="${esc(r.id)}" data-ch="${c.ch}" data-muted="${c.muted === true}" class="${c.muted ? 'on' : ''}" ${control ? '' : 'disabled'}>${c.muted ? 'Muted' : 'Mute'}</button></div>`).join('') + '</section>').join('')
-  $('ctl').textContent = control ? 'CONTROL' : 'WATCH ONLY'
+  $('ctl').textContent = 'WATCH ONLY'; $('ctl').classList.toggle('hideok', !!control)
 }
 async function refresh() { const w = await (await fetch('/api/wireless')).json(); control = w.control; render(w) }
 $('list').addEventListener('click', async (e) => {
@@ -76,16 +78,7 @@ refresh(); setInterval(refresh, 3000)
 </script>
 <script>
 // "Watch only" pages get an Unlock button when a PIN is set (the operator page has one too).
-fetch('/api/whoami').then((r) => r.json()).then((w) => {
-  if (w.control || !w.pinAvailable) return
-  const b = document.createElement('button'); b.className = 'pill'; b.textContent = 'Unlock'
-  b.onclick = async () => {
-    const pin = await uiPrompt('Control PIN', '', { password: true }); if (!pin) return
-    const r = await fetch('/api/unlock', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ pin }) }).then((x) => x.json())
-    if (r.ok) location.reload(); else await uiAlert(r.reason || 'Wrong PIN')
-  }
-  ;(document.querySelector('header') || document.body).appendChild(b)
-}).catch(() => {})
+uiUnlockButton()
 </script>
 </body>
 </html>

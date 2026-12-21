@@ -1,6 +1,6 @@
 # KGO Event Presentation: setup checklist
 
-Run against the simulators first, then swap in real addresses on the Devices page. Nothing below needs real hardware until you reach "Going live".
+Run against the simulators first, then swap in real addresses on the Setup page. Nothing below needs real hardware until you reach "Going live".
 
 ## 1. Start it
 ```
@@ -13,22 +13,22 @@ node fake-shure.mjs --port 2203
 cd ../app && npm install && npm run build
 ROOM_CONFIG=room.kgo.json DLZ_DRY_RUN=0 CAMERA_DRY_RUN=0 WIRELESS_DRY_RUN=0 npm start   # these only write to the fakes
 ```
-Open http://localhost:8080/. With no mixer address it opens on **Devices**; tap **Operator page** (or `/?operator=1`) to skip. Load the **KGO presentation** template from the run-of-show editor.
+Open http://localhost:8080/. With no mixer address it opens on **Setup**; tap **Run show** (or `/?operator=1`) to skip. Load the **KGO presentation** template from the run-of-show editor.
 
 ## 2. Simple and Advanced
 - **Simple** (default): the operator page only, with Next, Back and Safe.
-- **Advanced**: adds the Console and Devices links. Switch with the Mode button. It changes what is shown, never device state.
+- **Advanced**: adds the Console and Setup links. Switch with the Mode button. It changes what is shown, never device state.
 
 ## 3. Going live (real hardware)
-1. Devices page: enter the mixer IP, OBS address (`ws://host:4455`, password in `room.kgo.json`), Companion address. **Test**, then **Save addresses**, then restart the app. Keep `DLZ_DRY_RUN` at its default until the probe (`../probe`) has confirmed key names.
+1. Setup page: enter the mixer IP, OBS address (`ws://host:4455`, password in `room.kgo.json`), Companion address. **Test**, then **Save addresses**, then restart the app. Keep `DLZ_DRY_RUN` at its default until the probe (`../probe`) has confirmed key names.
 2. OBS scenes to create: `Holding`, `Presenter`, `Slides`, `Wide`, `Safe`.
-3. Camera: enter the Bolin's IP on the Devices page (HTTP port 80 on the real camera; 8081 for the sim), put the camera password in `room.json` (`camera.password`) or `CAMERA_PASSWORD`, Save, restart, then try the `/camera` page in dry run before setting `CAMERA_DRY_RUN=0`. Save presets 1 = wide, 2 = host, 3 = presenter; the KGO steps recall them through each step's Camera preset setting (Edit on the operator page), right after the OBS scene. The `bolin-http` driver follows Bolin's published API (`docs/bolin-n2-api-notes.md`) but is unconfirmed on a real camera: the login hash is the first thing to check (a refusal shows as "login refused" in the log).
-3c. Wireless: put each Shure receiver's IP in `wireless.receivers` (room.json, or the Devices page for existing entries), Test, Save, restart. Watch `/wireless` in dry run first; commands are unconfirmed on real SLX-D: see `app/WIRELESS.md`.
+3. Camera: enter the Bolin's IP on the Setup page (HTTP port 80 on the real camera; 8081 for the sim), put the camera password in `room.json` (`camera.password`) or `CAMERA_PASSWORD`, Save, restart, then try the `/camera` page in dry run before setting `CAMERA_DRY_RUN=0`. Save presets 1 = wide, 2 = host, 3 = presenter; the KGO steps recall them through each step's Camera preset setting (Edit on the operator page), right after the OBS scene. The `bolin-http` driver follows Bolin's published API (`docs/bolin-n2-api-notes.md`) but is unconfirmed on a real camera: the login hash is the first thing to check (a refusal shows as "login refused" in the log).
+3c. Wireless: put each Shure receiver's IP in `wireless.receivers` (room.json, or the Setup page for existing entries), Test, Save, restart. Watch `/wireless` in dry run first; commands are unconfirmed on real SLX-D: see `app/WIRELESS.md`.
 3b. Companion: buttons are optional; the KGO template presses none.
 4. Outputs: Zoom/Teams = OBS virtual camera; stream = OBS stream; building screens (NDI) and in-house (SRT) stay manual until the SRT destination is known.
 
 ## 4. Dante routing (recorded, not controlled by the app)
-The app has no way to change Dante routing (Dante has no open control API), so it records what you set. In Dante Controller: put each receiver channel's transmit flow on the routing grid, subscribe it on the device that feeds OBS or the mixer, and check clocking (one leader). Then list each route under `dante.routes` in room.json, e.g. `{ "from": "Receiver 1 ch 1 (Dana lav)", "to": "Dante-to-USB bridge ch 1", "note": "" }`; the Devices page shows them, so the next person can see how the room is wired. Restart to pick up changes.
+The app has no way to change Dante routing (Dante has no open control API), so it records what you set. In Dante Controller: put each receiver channel's transmit flow on the routing grid, subscribe it on the device that feeds OBS or the mixer, and check clocking (one leader). Then list each route under `dante.routes` in room.json, e.g. `{ "from": "Receiver 1 ch 1 (Dana lav)", "to": "Dante-to-USB bridge ch 1", "note": "" }`; the Setup page shows them, so the next person can see how the room is wired. Restart to pick up changes.
 
 Same VLAN as the mixer. Shure SLX-D receivers with Dante (exact part numbers to confirm). Fill in from Dante Controller:
 
@@ -79,7 +79,7 @@ Templates are never changed. **Save as…** in the editor asks for a name, refus
 - **Pre-show:** make a step with the Holding scene, a length (for example 10 minutes) and a message. Open the streams first (auto-start does it when this step begins, if the show needs them) and viewers see the countdown.
 - **Close:** make the last step the Thank-you scene with a length (for example 10 minutes), a message, and **Stop all outputs when time is up**. The operator page shows "Live outputs stop automatically in mm:ss" with a Cancel button. At zero it stops everything cleanly (Zoom camera, recording, then the public stream). Rehearsal never stops anything. NDI and SRT still need turning off in OBS.
 
-**Changing how the countdown looks:** Pages menu, "Countdown look" (`/countdown-look`). Colours, title/timer/message sizes, alignment, font, show name on/off and a logo (PNG, JPG or SVG; big pictures are shrunk). Save updates OBS's browser source within a few seconds. Saved in `state/countdown-style.json`.
+**Changing how the countdown looks:** Menu, "Countdown look" (`/countdown-look`). Colours, title/timer/message sizes, alignment, font, show name on/off and a logo (PNG, JPG or SVG; big pictures are shrunk). Save updates OBS's browser source within a few seconds. Saved in `state/countdown-style.json`.
 
 **Starting the show:** the first step is shown as ready, not running. Its clock, its scene and its auto-started outputs begin only when you press **START SHOW** (the Next button before the show starts). Loading, editing or saving a show never starts a clock.
 
@@ -102,7 +102,7 @@ Then apply it. `docker compose restart` does **not** re-read `.env`; use:
 docker compose up -d --force-recreate
 ```
 
-Back to dry run: set `CAMERA_DRY_RUN=1` (or delete the line) and run the same command. The camera page shows a yellow "DRY RUN" tag while it is on. Set the camera's address on the Devices page (HTTP port 80 on the Bolin) and Save first.
+Back to dry run: set `CAMERA_DRY_RUN=1` (or delete the line) and run the same command. The camera page shows a yellow "DRY RUN" tag while it is on. Set the camera's address on the Setup page (HTTP port 80 on the Bolin) and Save first.
 
 ## Trying the Stream output without an account
 

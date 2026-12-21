@@ -6,6 +6,8 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <title></title>
 <link rel="icon" type="image/svg+xml" href="/logo.svg">
+<link rel="manifest" href="/manifest.webmanifest">
+<meta name="theme-color" content="#101214">
 <script src="/brand.js"></script>
 <style>
   .keys { display:grid; grid-template-columns:repeat(3,52px); grid-auto-rows:auto; justify-content:center; gap:6px 14px; margin:6px 0; } .keys .kc { text-align:center; font-size:11px; white-space:nowrap; font-size:12px; color:var(--muted); } .keys button { width:52px; height:48px; padding:0; font-weight:700; font-size:18px; border-radius:10px; }
@@ -28,7 +30,7 @@
   .muted { color:var(--muted); }
   .tab { font-variant-numeric: tabular-nums; }
 
-  #layout { display:grid; height:100vh; height:100dvh; gap:8px; padding:8px;
+  #layout { display:grid; height:calc(100vh - var(--modebar, 0px)); height:calc(100dvh - var(--modebar, 0px)); gap:8px; padding:8px;
     grid-template-columns: minmax(200px, 19%) 1fr minmax(190px, 20%);
     grid-template-rows: auto 1fr 76px;
     grid-template-areas: "status status status" "ros center mics" "next next safe"; }
@@ -44,11 +46,17 @@
   @media (max-width:1000px) { #status #tod { display:none; } #status #health { min-width:0; } }
   @media (max-width:620px) { #status #tagMode { display:none; } }
   @media (max-width:420px) { #status #tagReh, #status #modeSeg { display:none; } #status #aboutBtn { width:28px; } }
-  #status .pill.bad { background:#4a1714; border-color:var(--bad); color:#ffd9d6; font-weight:700; }
-  #status .pill.warn { background:#463500; border-color:var(--warn); color:#ffe9b0; font-weight:700; }
+  #status .pill.bad { background:#4a1714; border-color:var(--bad); color:#ffd9d6; }
+  #status .pill.warn { background:#463500; border-color:var(--warn); color:#ffe9b0; }
   #pillRow { display:contents; }
   #pillRow.min .pill:not(.warn):not(.bad):not(.live) { display:none; }
-  #health { cursor:pointer; color:inherit; }
+  #status #health { cursor:pointer; background:none; border:0; padding:3px 4px; min-height:0; font-size:15px; font-weight:700; gap:4px; }
+  #status #health .dot { display:none; }
+  #status #health.ok { color:var(--ok); } #status #health.warn { color:var(--warn); } #status #health.bad { color:#ff8a84; }
+  .pill.navpill { box-sizing:border-box; height:34px; min-width:96px; justify-content:center; text-decoration:none; color:inherit; font-weight:700; font-size:13px; padding:5px 12px; border-color:var(--accent); background:color-mix(in srgb, var(--accent) 18%, var(--panel2)); }
+  .navpill svg { width:15px; height:15px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
+  .pill.navpill:hover { background:color-mix(in srgb, var(--accent) 32%, var(--panel2)); }
+  .pill.navpill.bad { border-color:var(--bad,#c0392b); }
   .pill { display:inline-flex; align-items:center; gap:6px; padding:3px 8px; border-radius:999px; background:var(--panel2); border:1px solid var(--line); font-size:12px; white-space:nowrap; }
   .dot { width:9px; height:9px; border-radius:50%; background:var(--muted); flex:none; }
   .ok .dot { background:var(--ok); } .warn .dot { background:var(--warn); } .bad .dot { background:var(--bad); } .live .dot { background:var(--live); box-shadow:0 0 6px var(--live); }
@@ -62,15 +70,34 @@
   .seg button { border:0; border-radius:0; background:var(--panel2); color:var(--muted); padding:4px 12px; font-size:13px; min-height:0; }
   .seg button.on { background:var(--accent); color:#fff; font-weight:700; }
   #menuWrap { position:relative; }
-  #menu { position:absolute; right:0; top:110%; z-index:15; background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:4px; min-width:230px; box-shadow:0 8px 24px #000a; }
-  #menu a { display:flex; justify-content:space-between; gap:12px; padding:8px 10px; border-radius:6px; color:inherit; text-decoration:none; }
-  #menu a:hover { background:var(--panel2); }
-  #menu small { color:var(--muted); }
+  #menu { position:absolute; right:0; top:115%; z-index:15; background:var(--panel); border:1px solid var(--accent); border-radius:12px; padding:6px; width:min(330px, 94vw); max-height:80vh; overflow:auto; box-shadow:0 12px 32px #000c; }
+  #menu .mg { padding:10px 10px 4px; font-size:11px; font-weight:700; letter-spacing:.09em; text-transform:uppercase; color:var(--muted); } #menu .mg span { text-transform:none; letter-spacing:0; font-weight:400; margin-left:6px; opacity:.8; }
+  #menu a { display:flex; align-items:center; gap:12px; padding:8px 10px; border-radius:8px; color:inherit; text-decoration:none; }
+  #menu a:hover, #menu a:focus-visible { background:color-mix(in srgb, var(--accent) 24%, var(--panel2)); outline:none; }
+  #menu a svg { width:22px; height:22px; flex:none; fill:none; stroke:var(--accent); stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
+  #menu details { margin:2px 0; } #menu summary { display:flex; align-items:center; gap:12px; padding:8px 10px; border-radius:8px; cursor:pointer; list-style:none; } #menu summary::-webkit-details-marker { display:none; }
+  #menu summary:hover, #menu summary:focus-visible { background:color-mix(in srgb, var(--accent) 24%, var(--panel2)); outline:none; }
+  #menu summary svg { width:22px; height:22px; flex:none; fill:none; stroke:var(--accent); stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; } #menu summary b { font-weight:600; } #menu summary .car { margin-left:auto; font-style:normal; opacity:.7; transition:transform .15s; } #menu details[open] .car { transform:rotate(90deg); }
+  #menu details a { margin-left:34px; padding:6px 10px; border-left:2px solid var(--line); border-radius:0 8px 8px 0; }
+  #menu a b { font-weight:600; } #menu a b i { font-style:normal; opacity:.6; font-size:12px; }
+  #menu small { display:block; color:var(--muted); font-size:12px; }
+  #menuBtn svg { width:15px; height:15px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; } #menuBtn .caret { font-size:10px; opacity:.8; } #menuBtn[aria-expanded=true] { background:color-mix(in srgb, var(--accent) 40%, var(--panel2)); }
+  #menuBtn.navpill { border-color:transparent; background:none; min-width:0; padding:5px 10px; } #menuBtn.navpill:hover, #menuBtn[aria-expanded=true] { background:var(--panel2); border-color:var(--line); }
+  #helpBtn { margin-left:8px; width:34px; height:34px; box-sizing:border-box; padding:0; border-radius:50%; display:inline-flex; align-items:center; justify-content:center; background:var(--panel2); border:2px solid var(--accent); color:var(--accent); text-decoration:none; }
+  #helpBtn svg { width:20px; height:20px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; } #helpBtn:hover { background:var(--accent); color:#fff; }
   #tod { margin-left:4px; font-size:17px; font-weight:600; }
 
   /* run of show */
   #ros { grid-area:ros; display:flex; flex-direction:column; overflow:hidden; }
+  .tools { display:flex; gap:4px; margin-left:auto; flex:none; }
+  .ibtn { width:38px; height:38px; min-height:0; padding:0; display:inline-flex; align-items:center; justify-content:center; }
+  .ibtn svg { width:20px; height:20px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
+  .ibtn.on { background:#1e3a8a; border-color:#3b82f6; }
+  #recBtn.on svg circle.dot { fill:#ef4444; stroke:#ef4444; } #recBtn.live svg circle.dot { animation:recpulse 1.4s infinite; }
+  @keyframes recpulse { 50% { opacity:.35 } }
+  #ros .head h2 { flex:1 1 150px; min-width:0; margin:0; overflow-wrap:anywhere; }
   .head { display:flex; flex-wrap:wrap; align-items:center; gap:6px; padding:8px 10px; border-bottom:1px solid var(--line); }
+  #editor .head .pickask, #editor .head .pickdone { order:5; flex:1 0 100%; } #editor .head .pickdone:empty { display:none; }
   .head h2 { font-size:14px; margin:0; flex:1; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); }
   #steps { list-style:none; margin:0; padding:6px; overflow:auto; flex:1; }
   #steps li { border-radius:8px; border:1px solid transparent; }
@@ -177,11 +204,20 @@
 
   /* bottom */
   #next { grid-area:next; display:flex; gap:8px; }
-  #nextBtn { flex:1; font-size:22px; font-weight:700; text-align:left; display:flex; align-items:center; gap:12px; background:#1e3a8a; border-color:var(--accent); padding:0 18px; }
-  #nextBtn .lt { font-size:13px; font-weight:600; opacity:.75; }
-  #backBtn { width:90px; }
+  #nextBtn { flex:1; font-size:22px; font-weight:700; text-align:left; display:flex; align-items:center; gap:14px; background:linear-gradient(#2459d6,#1b44a8); border:2px solid #7fb0ff; padding:0 18px 0 10px; box-shadow:0 2px 10px #1b44a899; }
+  #nextBtn:hover:not(:disabled) { background:linear-gradient(#2f68ee,#2250c4); }
+  #nextBtn .lt { font-size:13px; font-weight:800; letter-spacing:.08em; opacity:.9; }
+  #nextBtn .play { flex:none; width:52px; height:52px; border-radius:50%; background:#fff; display:inline-flex; align-items:center; justify-content:center; box-shadow:0 1px 4px #0006; }
+  #nextBtn .play svg { width:28px; height:28px; fill:#1b44a8; margin-left:4px; }
+  #nextBtn:disabled .play { background:#9aa7c7; } #nextBtn .tx { min-width:0; flex:1; } #nextBtn .tx > span:last-child { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  #backBtn { width:130px; white-space:nowrap; background:transparent; border:2px solid var(--accent); color:#9db8ff; font-size:20px; font-weight:800; letter-spacing:.04em; }
+  #backBtn:disabled { opacity:.35; }
   #safeBtn { grid-area:safe; background:transparent; border:2px solid var(--bad); color:#ff8a84; font-size:20px; font-weight:800; letter-spacing:.06em; margin-left:14px; }
   #safeBtn.arm { background:var(--bad); color:#fff; animation:blink .5s infinite alternate; }
+  .mic.isMuted .bar, .ms.isMuted .bar { background:#59606a !important; opacity:.45; }
+  .mic.isMuted .lab, .ms.isMuted .lb { opacity:.55; text-decoration:line-through; }
+  #safeBtn.on { background:var(--bad); color:#fff; box-shadow:0 0 0 3px #0008 inset; }
+  #safeBtn small { display:block; font-size:11px; font-weight:600; letter-spacing:.02em; opacity:.9; }
   @keyframes blink { to { filter:brightness(1.4); } }
 
   /* watch only */
@@ -212,6 +248,8 @@
   .stc.open .body { display:grid; }
   .stc { transition:opacity var(--dur-ui); }
   .stc.open { margin-left:18px; border-color:var(--accent); border-left-width:4px; background:#1b2a44; box-shadow:0 4px 18px #0008; }
+  #editor [inert] { opacity:.4; }
+  .stc.open [data-act=toggle] { background:var(--accent); border-color:var(--accent); color:#fff; font-weight:700; }
   #edRows.hasOpen .stc:not(.open) { opacity:.5; } #edRows.hasOpen .stc:not(.open):hover { opacity:.9; }
   #edRows.dragging .body { display:none !important; }
   .stc details { border:1px solid var(--line); border-radius:8px; padding:6px 8px; }
@@ -233,6 +271,15 @@
     #next { position:fixed; left:8px; right:96px; bottom:8px; height:70px; z-index:5; }
     #safeBtn { position:fixed; right:8px; bottom:8px; width:80px; height:70px; z-index:5; font-size:14px; }
     #tod { margin-left:0; }
+    body::after { content:''; position:fixed; left:0; right:0; bottom:0; height:86px; background:var(--bg, #101214); border-top:1px solid var(--line); z-index:4; pointer-events:none; } /* solid strip so scrolled content does not show through the buttons */
+  }
+  /* phones: Back shrinks to an arrow, the Next button keeps one line of text, SAFE stays reachable */
+  @media (max-width: 520px) {
+    #next { right:92px; gap:6px; }
+    #backBtn { width:48px; flex:none; padding:0; font-size:0; } #backBtn svg { width:24px !important; height:24px !important; vertical-align:middle !important; }
+    #nextBtn { font-size:17px; gap:8px; padding:0 10px 0 6px; min-width:0; } #nextBtn .play { width:40px; height:40px; } #nextBtn .play svg { width:22px; height:22px; margin-left:3px; } #nextBtn .lt { font-size:11px; }
+    #nextBtn .light { display:none; }
+    #safeBtn { width:76px; right:8px; }
   }
   /* tall tablets (iPad Pro portrait): rundown beside the show, dock full width underneath */
   @media (orientation: portrait) and (min-width: 900px) and (max-width: 1150px) {
@@ -252,14 +299,16 @@
   /* nothing jumps when a badge, banner or label appears or changes */
   #previews { position:relative; }
   #cdSlot { min-height:40px; }
-  #tod { min-width:7.4em; text-align:right; font-variant-numeric:tabular-nums; }
+  #tod { min-width:7.4em; text-align:right; font-variant-numeric:tabular-nums; margin-left:auto; }
+  #status #ver { min-width:3.5em; }
   @media (min-width:1100px) { #status #pTalker { flex:0 1 172px; min-width:56px; } #status #pTalker #talker { min-width:0; } }
   #pTalker { width:auto; } #pTalker #talker { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-  #health { min-width:132px; } #health #healthTxt { white-space:nowrap; }
+  #health #healthTxt { white-space:nowrap; }
   .mic button, .ms button { min-width:4.6em; }
   .tab, #cdBig, #inStep { font-variant-numeric:tabular-nums; }
   @media (min-width:1100px) { #tagReh[hidden] { display:inline-block !important; visibility:hidden; } }
   @media (min-width:1450px) { #tagDry[hidden], #tagReh[hidden] { display:inline-block !important; visibility:hidden; } }
+#outBanner[hidden]{display:none!important}
 </style>
 </head>
 <body class="watch">
@@ -272,6 +321,7 @@
     <span id="pObs" class="pill"><span class="dot"></span><span>OBS</span></span>
     <span id="pWl" class="pill" hidden><span class="dot"></span><span>Wireless</span></span>
     <span id="pCam" class="pill"><span class="dot"></span><span>Camera</span></span>
+    <span id="pOut" class="pill bad" hidden><span class="dot"></span><span>Output</span></span>
     <span id="pZoom" class="pill"><span class="dot"></span><span>Zoom/Teams</span></span>
     <span id="pLoud" class="pill advOnly" title="Approximate program loudness from the mixer's master meter (no K-weighting). Tap to reset the integrated value."><span class="dot"></span><span>Loudness --</span></span>
     </span>
@@ -282,36 +332,48 @@
     <span class="pill" id="pTalker"><span class="dot"></span><span id="talker">No one talking</span></span>
     <span id="tod" class="tab">--:--:--</span>
     <span id="ver" class="muted advOnly" style="font-size:10px"></span>
-    <a id="helpBtn" class="pill" href="/help" title="Help and manual" aria-label="Help" style="font-weight:700;text-decoration:none;color:inherit;justify-content:center;min-width:34px">?</a>
+    <span id="menuWrap" class="advOnly">
+      <button id="menuBtn" class="pill navpill" aria-haspopup="true" aria-expanded="false" title="Menu: console, camera, wireless, room screens"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><span>Menu</span><span class="caret">&#9662;</span></button>
+      <div id="menu" hidden>
+        <div class="mg">Control</div>
+        <a href="/console"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4v16M12 4v16M19 4v16"/><circle cx="5" cy="9" r="2" fill="currentColor"/><circle cx="12" cy="15" r="2" fill="currentColor"/><circle cx="19" cy="8" r="2" fill="currentColor"/></svg><span><b>Console</b><small>channels, sends, FX, pads</small></span></a>
+        <a href="/mix"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h3l2-6 3 12 3-9 2 3h5"/></svg><span><b>Mix detail</b><small>auto-mix</small></span></a>
+        <a href="/camera"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l1.5-2h7L17 8h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg><span><b>Camera</b><small>move, zoom, presets</small></span></a>
+        <a href="/wireless"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20v-9"/><circle cx="12" cy="9" r="2"/><path d="M7.5 13.5a6 6 0 0 1 0-9M16.5 13.5a6 6 0 0 0 0-9"/></svg><span><b>Wireless</b><small>battery, RF, mute</small></span></a>
+        <div class="mg">Displays</div>
+        <details id="screensSub"><summary><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg><span><b>Room screens</b><small>presenter monitor, 4 layouts</small></span><i class="car">&#9656;</i></summary>
+          <a href="/presenter" target="_blank"><span><b>Presenter monitor <i>&#8599;</i></b><small>timer and picture</small></span></a>
+          <a href="/presenter?layout=side" target="_blank"><span><b>Timer + picture <i>&#8599;</i></b><small>timer left, picture right</small></span></a>
+          <a href="/presenter?layout=corner" target="_blank"><span><b>Small picture <i>&#8599;</i></b><small>big timer, picture in a corner</small></span></a>
+          <a href="/presenter?layout=picture" target="_blank"><span><b>Picture first <i>&#8599;</i></b><small>large picture, timer bar</small></span></a>
+        </details>
+        <a href="/countdown-look"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13" r="7.5"/><path d="M12 9v4l3 2M9.5 3h5"/></svg><span><b>Countdown look</b><small>colours, sizes, logo</small></span></a>
+      </div>
+    </span>
+    <a id="devBtn" class="pill navpill" href="/devices" title="Setup: addresses and what is connected"><span class="dot"></span><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.9.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span>Setup</span></a>
     <span id="modeSeg" class="seg" title="Simple: just run the show. Advanced: adds the control pages and setup tools.">
       <button id="mSimple" data-mode="simple">Simple</button><button id="mAdv" data-mode="advanced">Advanced</button>
     </span>
-    <span id="menuWrap" class="advOnly">
-      <button id="menuBtn" class="pill" style="color:inherit" aria-haspopup="true">Pages &#9662;</button>
-      <div id="menu" hidden>
-        <div class="muted" style="padding:8px 12px;font-size:12px;letter-spacing:.06em;text-transform:uppercase;display:flex;align-items:center;gap:8px"><img data-logo width="22" height="22" alt=""><span data-brand></span></div>
-        <a href="/console">Console<small>channels, sends, FX, pads</small></a>
-        <a href="/mix">Mix detail<small>auto-mix</small></a>
-        <a href="/camera">Camera<small>move, zoom, presets</small></a>
-        <a href="/wireless">Wireless<small>battery, RF, mute</small></a>
-        <a href="/countdown-look">Countdown look<small>colours, sizes, logo</small></a>
-        <a href="/devices">Devices<small>what is connected</small></a>
-      </div>
-    </span>
+    <a id="helpBtn" href="/help" title="Help and manual" aria-label="Help and manual"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="M9.3 9.2a2.8 2.8 0 1 1 4.1 2.5c-.9.5-1.4 1.1-1.4 2.1"/><circle cx="12" cy="17" r=".6" fill="currentColor"/></svg></a>
   </header>
 
   <section id="ros" class="panel">
     <div class="head">
       <h2 id="showName">Run of show</h2>
-      <button id="rehBtn" class="ctl" title="Walk through the steps with nothing going live">Rehearse</button>
-      <button id="editBtn" class="ctl advOnly">Edit</button>
+      <span class="tools">
+        <button id="rehBtn" class="ctl ibtn" type="button" aria-label="Rehearse" title="Rehearse: walk through the steps with nothing going live"></button>
+        <button id="recBtn" class="ctl ibtn" type="button" aria-label="Recording is off" title="Recording is off. Tap to log each show or rehearsal with times (see Setup, Recordings)"></button>
+        <button id="noteBtn" class="ctl ibtn" type="button" aria-label="Add a note" title="Add a note to the show recording, with the time" hidden></button>
+        <button id="editBtn" class="ctl ibtn advOnly" type="button" aria-label="Edit the show" title="Edit the show (steps, scenes, mics, timings)"></button>
+      </span>
     </div>
     <ol id="steps"></ol>
   </section>
 
   <main id="center">
     <div id="previews">
-      <div id="obsBanner" class="panel" hidden style="position:absolute;left:0;right:0;top:0;z-index:3;padding:8px 12px;border-color:var(--bad,#c0392b);background:#2a1514ee">OBS is not connected, so there are no pictures and scenes will not switch. <a href="/devices" style="color:var(--accent)">Open Devices</a></div>
+      <div id="outBanner" class="panel" hidden style="position:absolute;left:0;right:0;top:0;z-index:4;padding:8px 12px;border-color:var(--bad,#c0392b);background:#5a1410f2;display:flex;gap:10px;align-items:center"><b id="outBannerTxt" style="flex:1"></b><button id="outBannerOk" class="ctl" hidden>Dismiss</button></div>
+      <div id="obsBanner" class="panel" hidden style="position:absolute;left:0;right:0;top:0;z-index:3;padding:8px 12px;border-color:var(--bad,#c0392b);background:#2a1514ee">OBS is not connected, so there are no pictures and scenes will not switch. <a href="/devices" style="color:var(--accent)">Open Setup</a></div>
       <div class="pv prog"><img id="imgProg" alt=""><div class="none" id="noProg">No picture</div><div class="lbl" id="lblProg">PROGRAM</div></div>
       <div class="pv next"><img id="imgNext" alt=""><div class="none" id="noNext">No next scene</div><div class="lbl" id="lblNext">NEXT</div></div>
     </div>
@@ -349,6 +411,7 @@
     <div class="assistRow advOnly"><button id="duckBtn" class="ctl" title="Walk-in music dips while any mic is open, comes back after">Turn on music ducking</button><button id="zoomLvBtn" class="ctl" title="Keeps the far-end guests at a steady level">Level Zoom/Teams</button></div>
       </div>
     <div id="tabCamera" class="pane" hidden>
+      <div id="cPick" class="cpick" hidden></div>
       <div class="clive"><img id="cLive" alt=""><div id="cLiveMsg" class="muted">Live picture loads here</div></div>
       <div class="crow"><span class="pmode" id="cCtl" role="group" aria-label="Move control"><button data-ct="joy" class="on">Joystick</button><button data-ct="btn">Buttons</button></span></div>
       <div class="cmrow"><div class="jcol"><div id="cJoy"></div></div><div class="kcol">
@@ -368,8 +431,8 @@
   </aside>
 
   <div id="next">
-    <button id="backBtn" title="Back (Ctrl+Shift+Space)" class="ctl">◀ Back</button>
-    <button id="nextBtn" title="Next (Ctrl+Space)"><span class="light" id="nextLight"></span><span><span class="lt" id="nextLt">NEXT</span><br><span id="nextTitle">-</span></span></button>
+    <button id="backBtn" title="Back to the previous step (Ctrl+Shift+Space)" aria-label="Back to the previous step" class="ctl"><svg viewBox="0 0 24 24" aria-hidden="true" style="width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round;vertical-align:-4px"><path d="M15 5l-7 7 7 7"/></svg> BACK</button>
+    <button id="nextBtn" title="Go to the next step (Ctrl+Space)" aria-label="Go to the next step"><span class="play" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6 3.5v17l14-8.5z"/></svg></span><span class="tx"><span class="lt" id="nextLt">NEXT STEP</span><span id="nextTitle">-</span></span><span class="light" id="nextLight"></span></button>
   </div>
   <button id="safeBtn" title="Mutes the mics and switches to the safe scene">SAFE</button>
 </div>
@@ -377,7 +440,7 @@
 <div id="editor"><div class="box">
   <div class="head" style="border:0; padding:0 0 8px">
     <h2>Edit run of show</h2>
-    <select id="tplSel" style="width:auto" aria-label="Template or saved show"></select><button id="tplLoad">Load</button><button id="edX" aria-label="Close editor" style="min-width:var(--touch); font-size:22px; padding:0">&times;</button>
+    <select id="tplSel" style="width:auto" aria-label="Template or saved show"></select><button id="edX" aria-label="Close editor" style="min-width:var(--touch); font-size:22px; padding:0">&times;</button>
   </div>
   <details id="arch" style="margin:0 0 8px"><summary class="muted" style="cursor:pointer;font-size:13px">Archive: download or import shows</summary>
     <div style="display:flex;gap:8px;flex-wrap:wrap;padding:8px 0">
@@ -385,22 +448,22 @@
       <a class="ctl" id="expAll" href="/api/show/export/all" download style="padding:10px 14px;border:1px solid var(--line);border-radius:8px;color:inherit;text-decoration:none">Download all my shows</a>
       <button id="impBtn" type="button">Import from file…</button><input id="impFile" type="file" accept="application/json,.json" hidden>
     </div>
-    <div class="muted" style="font-size:12px">Downloads are plain files you can keep anywhere. Importing saves them under My shows; templates are never changed. Changes you have not saved are not in the download.</div></details>
-  <label class="muted" style="font-size:12px">Show name <input id="edName"></label>
+    <div class="muted" style="font-size:12px"><span data-say="op.393">Downloads are plain files you can keep anywhere. Importing saves them under My shows; templates are never changed. Changes you have not saved are not in the downloa</span>d.</div></details>
+  <label class="muted" style="font-size:12px" id="edNameRow">Show name <input id="edName"></label>
   <div id="edOuts" style="margin:8px 0 2px; font-size:13px"></div>
   <div class="edScroll">
   <div id="edRows"></div>
-  <p><button id="edAdd">+ Add step</button></p>
+  <p id="edAddRow"><button id="edAdd">+ Add step</button></p>
   <p class="muted" style="font-size:12px">Companion presses: page/row/column, comma separated (e.g. 1/0/1, 1/0/2).<br>
     Presenters: saved on the Console page; loaded onto that mic when the step starts.<br>
-    Mixer cues, one per line: <code>pad 2 3</code> · <code>stop pads</code> · <code>snapshot Panel</code> · <code>mute mic2</code> / <code>unmute player1</code> · <code>fx reverb on</code> · <code>player play</code> · <code>rec start</code> · <code>set i.0.mix -10</code></p>
+    Mixer cues, one per line: <code>pad 2 3</code> · <code>stop pads</code> · <code>snapshot Panel</code> · <code>mute mic2</code> / <code>unmute player1</code> · <code>fade player1 -20 over 3s</code> · <code>fx reverb on</code> · <code>player play</code> · <code>rec start</code> · <code>set i.0.mix -10</code></p>
   </div>
-  <div class="edFoot"><button id="edCancel">Cancel</button><button id="edQuick" hidden>Save</button><button id="edSave" style="background:var(--ok); border-color:var(--ok); color:#fff">Save as…</button></div>
+  <div class="edFoot"><span id="edHint" class="muted" hidden style="margin-right:auto;align-self:center;font-size:13px">A step is open: press <b>Done</b> on it to continue. Save is off until then.</span><button id="edCancel">Cancel</button><button id="edQuick" hidden>Save</button><button id="edSave" style="background:var(--ok); border-color:var(--ok); color:#fff">Save as…</button></div>
 </div></div>
 <div id="micCheck" class="overlay"><div class="box" id="mcBox">
   <div class="head" style="border:0; padding:0 0 8px"><h2>Mic check</h2><span class="muted" id="mcHint" style="font-size:13px"></span></div>
   <table><tbody id="mcRows"></tbody></table>
-  <p class="muted" style="font-size:12px">Have the person talk at their normal level while the mic listens. Dead means nothing came through; hot means peaks near clipping. "Set gain" writes the suggested input gain (through dry run if it's on).</p>
+  <p class="muted" style="font-size:12px"><span data-say="op.408">Have the person talk at their normal level while the mic listens. Dead means nothing came through; hot means peaks near clipping. "Set gain" writes the suggested input gain (through dry run if it's on</span>).</p>
   <div style="display:flex; gap:8px; justify-content:flex-end"><button id="mcListen" style="background:var(--ok); border-color:var(--ok); color:#fff">Listen</button><button id="mcNext">Next mic</button><button id="mcClose">Done</button></div>
 </div></div>
 <div id="toast"></div>
@@ -424,7 +487,7 @@ async function post(path, body) {
     return { ok: false, reason: "Can't reach the app" }
   }
   const j = await r.json().catch(() => ({}))
-  if (r.status === 403) toast(j.reason || 'Watch only')
+  if (r.status === 403) toast(j.reason || uiT('err.watch'))
   else if (j && j.ok === false) toast(j.reason || 'Refused')
   else if (j && j.error) toast(j.error)
   return j
@@ -451,9 +514,11 @@ async function loadCamNames() {
   for (const p of r) { camInfo[p.number] = p; if (p.name) camNames[p.number] = p.name }
   renderCamPresets()
 }
+const curCam = () => { const l = R?.cameras || []; return l.find((c) => c.id === (CAM || l[0]?.id)) || R?.camera || {} }
 function renderCamPresets() {
-  const n = R?.camera?.presets || 0, box = $('cPresets')
-  const want = Array.from({ length: n }, (_, i) => `<button data-cp="${i + 1}" class="ctl ${R.camera.lastPreset === i + 1 ? 'on' : ''}" ${camInfo[i + 1]?.snapshot ? `style="background-image:linear-gradient(#0008,#0008),url(/api/camera/preset/${i + 1}.jpg?v=${camInfo[i + 1].snapshot})"` : ''}>${i + 1}${camNames[i + 1] ? `<small>${esc(camNames[i + 1])}</small>` : ''}</button>`).join('')
+  uiCamPicker($('cPick'), R?.cameras, () => { camNames = {}; camInfo = {}; $('cPresets').dataset.h = ''; loadCamNames(); renderCamPresets() })
+  const n = curCam().presets || 0, box = $('cPresets')
+  const want = Array.from({ length: n }, (_, i) => `<button data-cp="${i + 1}" class="ctl ${curCam().lastPreset === i + 1 ? 'on' : ''}" ${camInfo[i + 1]?.snapshot ? `style="background-image:linear-gradient(#0008,#0008),url(/api/camera/preset/${i + 1}.jpg?v=${camInfo[i + 1].snapshot}${CAM ? '&cam=' + encodeURIComponent(CAM) : ''})"` : ''}>${i + 1}${camNames[i + 1] ? `<small>${esc(camNames[i + 1])}</small>` : ''}</button>`).join('')
   if (box.dataset.h !== want) { box.dataset.h = want; box.innerHTML = want }
 }
 function camHold(btn, send, stop) {
@@ -500,10 +565,13 @@ $('cPresets').addEventListener('click', async (e) => {
 })
 async function camLiveTick() {
   if (document.hidden || $('tabCamera').hidden) return
-  const r = await fetch('/api/camera/live').then((x) => (x.status === 403 ? { error: 'Unlock to see the live picture' } : x.json())).catch(() => ({ error: 'no answer' }))
+  const r = await fetch('/api/camera/live').then((x) => (x.status === 403 ? { error: uiT('err.watch.live') } : x.json())).catch(() => ({ error: 'no answer' }))
   if (r.image) { $('cLive').src = r.image; $('cLiveMsg').hidden = true } else { $('cLiveMsg').hidden = false; $('cLiveMsg').textContent = r.error || 'no picture' }
 }
 setInterval(camLiveTick, 1000)
+{ const dv = () => { const bad = ['pMixer', 'pObs'].map($).some((e) => e.classList.contains('bad')), d = $('devBtn')
+    d.classList.toggle('bad', bad); d.classList.toggle('ok', !bad); d.title = bad ? 'Setup: mixer or OBS not reachable' : 'Setup: addresses and what is connected' }
+  setInterval(dv, 1000) }
 function renderWl(w) {
   const bars = (n) => (n === null || n === undefined ? '<span class="muted">?</span>' : `<span class="b ${n <= 1 ? 'low' : n === 2 ? 'mid' : ''}" title="${n} of 5">${'&#9646;'.repeat(n)}<span style="opacity:.25">${'&#9646;'.repeat(5 - n)}</span></span>`)
   const rx = w?.receivers ?? []
@@ -513,17 +581,19 @@ $('wlList').addEventListener('click', async (e) => {
   const b = e.target.closest('button[data-wrx]'); if (!b) return
   await post(`/api/wireless/${b.dataset.wrx}/${b.dataset.wch}/mute/${b.dataset.wm === 'true' ? 'off' : 'on'}`)
 })
-document.querySelectorAll('#modeSeg button').forEach((b) => b.onclick = () => post('/api/mode/' + b.dataset.mode))
+document.querySelectorAll('#modeSeg button').forEach((b) => b.onclick = async () => { await post('/api/mode/' + b.dataset.mode); await window.uiRefreshWording?.() })
 { let hp = null, ht = null
-  const FIX = { pMixer: 'Check the mixer address on Devices, and that the mixer is on the same network.', pObs: 'Start OBS and turn on its WebSocket server (Tools menu), then check the address on Devices.', pWl: 'Open Wireless to see which receiver or battery needs attention.', pCam: 'Check the camera address on Devices. A red or grey light can also just mean it is on standby.', pZoom: 'The Zoom/Teams output is not running. Start it from its card if the show needs it.' }
-  const items = () => ['pMixer', 'pObs', 'pWl', 'pCam', 'pZoom'].map($).filter((e) => !e.hidden).map((e) => ({ id: e.id, level: e.classList.contains('bad') ? 'bad' : e.classList.contains('warn') ? 'warn' : 'ok', text: e.textContent.trim() }))
+  const FIX = { pOut: 'OBS cannot keep this output connected. Check the internet connection and the stream key or server in OBS (Settings, Stream); look at the OBS window for the exact error.', pMixer: 'Check the mixer address on Setup, and that the mixer is on the same network.', pObs: 'Start OBS and turn on its WebSocket server (Tools menu), then check the address on Setup.', pWl: 'Open Wireless to see which receiver or battery needs attention.', pCam: 'Check the camera address on Setup. A red or grey light can also just mean it is on standby.', pZoom: 'The Zoom/Teams output is not running. Start it from its card if the show needs it.' }
+  const items = () => ['pMixer', 'pObs', 'pWl', 'pCam', 'pZoom', 'pOut'].map($).filter((e) => !e.hidden).map((e) => ({ id: e.id, level: e.classList.contains('bad') ? 'bad' : e.classList.contains('warn') ? 'warn' : 'ok', text: e.textContent.trim() }))
   const hhtml = () => { const it = items(), order = { bad: 0, warn: 1, ok: 2 }, col = { bad: 'var(--bad)', warn: 'var(--warn)', ok: 'var(--ok)' }
     it.sort((a, b) => order[a.level] - order[b.level])
     const need = it.filter((x) => x.level !== 'ok').length
-    return `<h2 style="margin:0 0 4px;padding-right:34px;font-size:20px">${need ? need + ' thing' + (need > 1 ? 's need' : ' needs') + ' attention' : 'All systems OK'}</h2>` + it.map((x) => `<div style="display:flex;gap:10px;align-items:flex-start;padding:10px 0;border-top:1px solid var(--line)"><span style="flex:none;width:12px;height:12px;border-radius:50%;margin-top:5px;background:${col[x.level]}"></span><div><div style="font-weight:${x.level === 'ok' ? 400 : 700}">${esc(x.text)}</div>${x.level !== 'ok' ? `<div style="color:var(--muted);font-size:14px;margin-top:2px">${esc(FIX[x.id] || '')}</div>` : ''}</div></div>`).join('') + '<div style="margin-top:12px"><a href="/devices" style="color:var(--accent)">Open Devices</a></div>' }
+    return `<h2 style="margin:0 0 4px;padding-right:34px;font-size:20px">${need ? need + ' thing' + (need > 1 ? 's need' : ' needs') + ' attention' : 'All systems OK'}</h2>` + it.map((x) => `<div style="display:flex;gap:10px;align-items:flex-start;padding:10px 0;border-top:1px solid var(--line)"><span style="flex:none;width:12px;height:12px;border-radius:50%;margin-top:5px;background:${col[x.level]}"></span><div><div style="font-weight:${x.level === 'ok' ? 400 : 700}">${esc(x.text)}</div>${x.level !== 'ok' ? `<div style="color:var(--muted);font-size:14px;margin-top:2px">${esc(FIX[x.id] || '')}</div>` : ''}</div></div>`).join('') + '<div style="margin-top:12px"><a href="/devices" style="color:var(--accent)">Open Setup</a></div>' }
   $('health').onclick = () => { if (hp) return; hp = uiPanel('Status', hhtml(), { onClose: () => { hp = null; clearInterval(ht) } }); ht = setInterval(() => hp && hp.update(hhtml()), 1000) } }
-$('menuBtn').onclick = (e) => { e.stopPropagation(); $('menu').hidden = !$('menu').hidden }
-document.addEventListener('click', () => { $('menu').hidden = true })
+$('menuBtn').onclick = (e) => { e.stopPropagation(); $('menu').hidden = !$('menu').hidden; $('menuBtn').setAttribute('aria-expanded', String(!$('menu').hidden)) }
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('menu').hidden) { $('menu').hidden = true; $('menuBtn').setAttribute('aria-expanded', 'false'); $('menuBtn').focus() } })
+$('screensSub').querySelector('summary').addEventListener('click', (e) => e.stopPropagation())
+document.addEventListener('click', () => { $('menu').hidden = true; $('menuBtn').setAttribute('aria-expanded', 'false') })
 function pill(id, cls, text) { const e = $(id); e.className = 'pill ' + cls; e.lastElementChild.textContent = text }
 const mmss = (sec) => { const s = Math.abs(Math.round(sec)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` }
 
@@ -542,7 +612,9 @@ function muteBtn(b, m) {
   b.setAttribute('aria-pressed', m.muted)
 }
 function render(r) {
+  renderRec(r.recording)
   R = r
+  if (typeof safeShow === 'function') safeShow()
   document.body.classList.toggle('adv', r.mode === 'advanced')
   if (!render.tabInit || render.mode !== r.mode) { render.tabInit = true; render.mode = r.mode; setTab(new URLSearchParams(location.search).get('tab') || localStorage.getItem('dockTab') || 'mics') }
   renderCamPresets(); renderWl(r.wireless)
@@ -555,19 +627,24 @@ function render(r) {
   if (mx === 'ready' && !r.metersArriving) $('pMixer').className = 'pill warn'
   pill('pObs', r.obs.status === 'connected' ? 'ok' : r.obs.status === 'connecting' ? 'warn' : 'bad', 'OBS ' + (r.obs.simulated ? 'SIM ' : '') + (r.obs.status === 'connected' ? (r.obs.program || 'OK') : r.obs.status))
   $('pObs').title = r.obs.error || (r.obs.simulated ? 'Connected to the OBS simulator, not real OBS: nothing really goes out' : r.obs.version ? 'OBS ' + r.obs.version : '')
-  pill('pCam', r.camera.active === true ? 'ok' : r.camera.active === false ? 'warn' : 'bad', r.camera.label + (r.camera.active === true ? ' on air' : r.camera.active === false ? ' standby' : ' ?'))
+  if ((r.cameras || []).length > 1) {
+    const on = r.cameras.filter((c) => c.active === true), unk = r.cameras.every((c) => c.active === null)
+    pill('pCam', on.length ? 'ok' : unk ? 'bad' : 'warn', on.length ? on.map((c) => c.label).join(' + ') + ' on air' : unk ? 'Cameras ?' : 'Cameras standby')
+  } else pill('pCam', r.camera.active === true ? 'ok' : r.camera.active === false ? 'warn' : 'bad', r.camera.label + (r.camera.active === true ? ' on air' : r.camera.active === false ? ' standby' : ' ?'))
   const zoom = r.outputs.find((o) => o.id === 'zoom')
   if (zoom) pill('pZoom', zoom.state === 'live' ? 'live' : zoom.state === 'off' ? '' : 'bad', 'Zoom/Teams ' + (zoom.state === 'live' ? 'LIVE' : zoom.state))
   $('pZoom').hidden = !zoom
-  { const ps = ['pMixer','pObs','pWl','pCam','pZoom'].map($).filter((e) => !e.hidden)
+  { const ps = ['pMixer','pObs','pWl','pCam','pZoom','pOut'].map($).filter((e) => !e.hidden)
     const bad = ps.filter((e) => e.classList.contains('bad')).length, warn = ps.filter((e) => e.classList.contains('warn')).length
-    const h = $('health'); h.className = 'pill ' + (bad ? 'bad' : warn ? 'warn' : 'ok')
-    $('healthTxt').textContent = bad ? bad + ' problem' + (bad > 1 ? 's' : '') : warn ? warn + ' to check' : 'All systems OK'
+    const test = !!(r.mixer.dryRun || r.obs.simulated), n = bad + warn
+    const h = $('health'); h.className = 'pill ' + (n ? (bad && !test ? 'bad' : 'warn') : 'ok')
+    $('healthTxt').textContent = n ? '\u26A0 ' + n : '\u2713'
+    h.title = n ? (n + (n > 1 ? ' things need' : ' thing needs') + ' attention' + (test && bad ? ' (test mode: shown as a caution)' : '') + '. Tap for details.') : 'All systems OK'
     $('pillRow').classList.add('min') }
   $('tagDry').hidden = !r.mixer.dryRun
   $('tagReh').hidden = !r.show.rehearsal
-  $('rehBtn').textContent = r.show.rehearsal ? 'End rehearsal' : 'Rehearse'
-  $('rehBtn').style.background = r.show.rehearsal ? '#1e3a8a' : ''
+  setBtn($('rehBtn'), r.show.rehearsal ? 'stop' : 'play', r.show.rehearsal ? 'End rehearsal' : 'Rehearse', r.show.rehearsal ? 'End rehearsal: back to the live show' : 'Rehearse: walk through the steps with nothing going live')
+  $('rehBtn').classList.toggle('on', !!r.show.rehearsal)
 
   // run of show
   const sh = r.show
@@ -585,7 +662,7 @@ function render(r) {
   { const ul = $('steps'), c = ul.querySelector('li.cur, li.nxt'); if (c && ul.dataset.at !== String(sh.index)) { ul.dataset.at = sh.index; ul.scrollTop = Math.max(0, c.offsetTop - ul.offsetTop - 40) } }
   $('nextLight').className = 'light ' + (sh.preflight.next?.light || '')
   $('nextBtn').disabled = !nxt
-  $('nextLt').textContent = sh.started ? 'NEXT' : 'START SHOW'
+  $('nextLt').textContent = sh.started ? 'NEXT STEP' : 'START SHOW'
   $('backBtn').disabled = !sh.started || sh.index <= 0
   const pf = sh.preflight.next
   const LT = (c) => `<span class="light ${c.result === 'ok' ? 'green' : c.result === 'warn' ? 'amber' : 'red'}" style="display:inline-block;margin:0 4px 0 0"></span>`
@@ -597,7 +674,7 @@ function render(r) {
     $('checks').innerHTML = '<span class="muted">Next step check:</span><span>' + (bad.length ? LT(bad.some((c) => c.result === "fail") ? { result: "fail" } : { result: "warn" }) + bad.length + ' of ' + pf.checks.length + ': ' + esc(bad.slice(0, 3).map((c) => c.label).join(', ')) + (bad.length > 3 ? '…' : '') : LT({ result: 'ok' }) + 'all ' + pf.checks.length + ' clear') + '</span>'
   } else {
     $('checks').title = ''
-    $('checks').innerHTML = '<span class="muted">Next step check:</span>' + pf.checks.map((c) => `<span>${LT(c)}${esc(c.label)}${c.detail ? ' <span class="muted">' + esc(c.detail) + '</span>' : ''}</span>`).join('')
+    $('checks').innerHTML = '<span class="muted">Next step check:</span>' + pf.checks.map((c) => `<span>${LT(c)}${esc(c.label)}${(c.short && document.body.classList.contains('adv') ? c.short : c.detail) ? ' <span class="muted">' + esc(c.short && document.body.classList.contains('adv') ? c.short : c.detail) + '</span>' : ''}</span>`).join('')
   }
 
   // what pressing Next will do
@@ -617,9 +694,10 @@ function render(r) {
   for (const id of Object.keys(outWant)) { const o = r.outputs.find((x) => x.id === id); if (!o || o.state === (outWant[id].on ? 'live' : 'off') || Date.now() - outWant[id].at > 120000) delete outWant[id] }
   $('outputs').innerHTML = [...r.outputs].sort((a, b) => inShow.has(b.id) - inShow.has(a.id)).map((o) => `<div class="out panel ${o.state === 'live' ? 'live' : ''} ${inShow.has(o.id) || o.state === 'live' ? '' : 'idle'}">
       <div class="row"><span class="dot" style="background:${o.state === 'live' ? 'var(--live)' : o.state === 'off' ? 'var(--muted)' : 'transparent'};${o.state === 'unknown' ? 'border:1px dashed var(--muted)' : ''}"></span>
-      <span class="name">${esc(o.label)}</span>${outWant[o.id] ? `<span class="st" style="color:var(--warn)">${outWant[o.id].waiting ? (outWant[o.id].on ? 'STARTING…' : 'STOPPING…') : 'REQUESTED'}</span>` : `<span class="st" style="color:${o.state === 'live' ? 'var(--live)' : 'var(--muted)'}">${o.state === 'live' ? 'LIVE' : o.state === 'off' ? 'OFF' : o.kind === 'manual' ? 'MANUAL' : 'NO OBS'}</span>`}</div>
-      <div class="note" style="color:${inShow.has(o.id) && o.state === 'off' ? 'var(--warn)' : 'var(--muted)'}">${inShow.has(o.id) ? (o.state === 'live' ? 'Part of this show' : o.state === 'off' ? 'Part of this show: not live yet' + (sh.autoStart ? ' (starts with the first step that needs it)' : '') : 'Part of this show') : 'Not part of this show'}</div>
-      ${outWant[o.id] && !outWant[o.id].waiting ? `<div class="note" style="color:var(--warn)">Asked OBS to ${outWant[o.id].on ? 'start' : 'stop'} at ${esc(new Date(outWant[o.id].at).toLocaleTimeString())}. OBS accepted it but the output has not ${outWant[o.id].on ? 'gone live' : 'stopped'}. Check OBS.</div>` : ''}
+      <span class="name">${esc(o.label)}</span>${outWant[o.id] ? `<span class="st" style="color:var(--warn)">${outWant[o.id].waiting ? (outWant[o.id].on ? 'STARTING…' : 'STOPPING…') : 'REQUESTED'}</span>` : `<span class="st" style="color:${o.trouble ? 'var(--bad)' : o.state === 'live' ? 'var(--live)' : 'var(--muted)'}">${o.trouble ? ({ reconnecting: 'RECONNECTING', failed: 'FAILED', dropped: 'DROPPED' })[o.trouble] : o.state === 'live' ? 'LIVE' : o.state === 'off' ? 'OFF' : o.kind === 'manual' ? 'MANUAL' : 'NO OBS'}</span>`}</div>
+      <div class="note" style="color:${inShow.has(o.id) && o.state === 'off' ? 'var(--warn)' : 'var(--muted)'}">${inShow.has(o.id) ? (o.state === 'live' ? uiT('out.inShow') : o.state === 'off' ? uiT('out.inShow.off') + (sh.autoStart ? uiT('out.autoStart') : '') : uiT('out.inShow')) : uiT('out.notInShow')}</div>
+      ${o.trouble ? `<div class="note" style="color:var(--bad)">${esc(({ reconnecting: 'OBS lost the server and is retrying.', failed: 'OBS could not connect to the server.', dropped: 'OBS stopped this output by itself.' })[o.trouble])} Check OBS.${o.trouble !== 'reconnecting' ? ` <button class="ctl" data-dismiss="${esc(o.id)}">Dismiss</button>` : ''}</div>` : ''}
+      ${outWant[o.id] && !outWant[o.id].waiting ? `<div class="note" style="color:var(--warn)">${esc(uiT(outWant[o.id].on ? 'out.pending.start' : 'out.pending.stop', { time: new Date(outWant[o.id].at).toLocaleTimeString() }))}</div>` : ''}
       ${o.kind === 'manual' && o.state === 'unknown' ? `<div class="note">${esc(o.note || '')}</div>` : `<div class="note">${esc(o.note || ({ virtualcam: 'OBS virtual camera', stream: 'OBS stream output', record: 'OBS recording' })[o.kind] || '')}${r.obs.simulated ? ' <b style="color:var(--warn)">(simulated OBS)</b>' : ''}</div><button class="ctl" data-out="${esc(o.id)}" data-on="${o.state === 'live' ? 0 : 1}" ${o.state === 'unknown' ? 'disabled' : ''}>${o.state === 'live' ? 'Stop' : 'Start'}</button>`}
     </div>`).join('')
 
@@ -701,6 +779,7 @@ function meters(lv) {
     const db = l.gain ?? l.post ?? l.pre
     const el = document.querySelector(`#mic-${m.ch.replace('.', '_')}`)
     if (!el || db === undefined) continue
+    el.classList.toggle('isMuted', !!m.muted); document.querySelector(`#ms-${m.ch.replace('.', '_')}`)?.classList.toggle('isMuted', !!m.muted)
     el.querySelector('.bar').style.height = Math.max(0, Math.min(100, (db + 60) / 60 * 100)) + '%'
     const ms = document.querySelector(`#ms-${m.ch.replace('.', '_')} .bar`); if (ms) ms.style.width = Math.max(0, Math.min(100, (db + 60) / 60 * 100)) + '%'
     const live = !m.muted && db > bestDb
@@ -718,6 +797,18 @@ function previews(p) {
   }
   const obsUp = R?.obs.status === 'connected'
   $('obsBanner').hidden = obsUp
+  { // outputs OBS says are in trouble (lost server, never connected, stopped by itself)
+    const WHAT = { reconnecting: 'is reconnecting: OBS lost the server', failed: 'could not connect to the server', dropped: 'stopped by itself' }
+    const bad = (R?.outputs || []).filter((o) => o.trouble)
+    $('pOut').hidden = !bad.length
+    if (bad.length) { $('pOut').lastElementChild.textContent = bad.map((o) => o.label + ' ' + ({ reconnecting: 'reconnecting', failed: 'failed', dropped: 'dropped' })[o.trouble]).join(', ') }
+    $('outBanner').hidden = !bad.length || !obsUp
+    if (bad.length) {
+      $('outBannerTxt').textContent = '\u26A0 ' + bad.map((o) => o.label + ' ' + WHAT[o.trouble]).join('; ') + '. Check OBS.'
+      $('outBannerOk').hidden = !bad.some((o) => o.trouble !== 'reconnecting')
+      $('outBannerOk').onclick = () => bad.filter((o) => o.trouble !== 'reconnecting').forEach((o) => post('/api/output/' + o.id + '/dismiss'))
+    }
+  }
   show('imgProg', 'noProg', 'lblProg', p.program, 'PROGRAM', obsUp ? 'No picture' : 'No picture')
   show('imgNext', 'noNext', 'lblNext', p.next, 'NEXT', !obsUp ? 'No picture' : p.next.scene ? 'No picture' : 'Next step has no scene')
 }
@@ -747,17 +838,48 @@ $('steps').onclick = async (e) => {
   if (R.show.started && i === R.show.index) return
   if (await uiConfirm(`Jump to step ${i + 1}, "${R.show.steps[i].title}"? It fires that step${R.show.rehearsal ? ' (rehearsal: nothing goes out)' : ''}.`, { ok: `Jump to step ${i + 1}` })) post('/api/show/goto/' + i)
 }
-let safeArmed = 0
+let safeArmed = 0, safeTick = 0
+function safeShow() {
+  const b = $('safeBtn'), on = !!(R && R.show && R.show.safeAt)
+  const armed = safeArmed && Date.now() - safeArmed < 3000
+  b.classList.toggle('arm', !!armed); b.classList.toggle('on', on && !armed)
+  if (armed) { b.innerHTML = 'TAP AGAIN<small>' + Math.ceil((3000 - (Date.now() - safeArmed)) / 1000) + 's to fire</small>'; return }
+  if (safeTick) { clearInterval(safeTick); safeTick = 0 }
+  safeArmed = 0
+  b.innerHTML = on ? 'SAFE ON<small>tap to resume this step</small>' : 'SAFE'
+  b.title = on ? 'Safe is on: mics muted and the safe scene is showing. Tap to resume this step (unmutes, back to the step scene), or press Next to move on.' : 'Mutes the mics and switches to the safe scene (tap twice)'
+}
 $('safeBtn').onclick = async () => {
-  if (Date.now() - safeArmed < 3000) {
-    safeArmed = 0; $('safeBtn').classList.remove('arm'); $('safeBtn').textContent = 'SAFE'
-    const r = await post('/api/safe')
-    if (r.fired) toast('Safe state: ' + r.fired.map((f) => `${f.what} ${f.ok ? '✓' : '✗'}`).join(', '), 5000)
+  if (R?.show?.safeAt) {
+    if (!await uiConfirm('Exit SAFE and stay on this step? It unmutes the mics SAFE muted, puts auto-mix back if it was on, and returns to this step\'s scene.', { ok: 'Resume step' })) return
+    const r = await post('/api/safe/resume')
+    if (r.fired) toast('SAFE off: ' + r.fired.map((f) => `${f.what} ${f.ok ? '✓' : '✗'}`).join(', '), 5000)
     return
   }
-  safeArmed = Date.now(); $('safeBtn').classList.add('arm'); $('safeBtn').textContent = 'TAP AGAIN'
-  setTimeout(() => { if (safeArmed && Date.now() - safeArmed >= 3000) { $('safeBtn').classList.remove('arm'); $('safeBtn').textContent = 'SAFE' } }, 3100)
+  if (safeArmed && Date.now() - safeArmed < 3000) {
+    safeArmed = 0; safeShow()
+    const r = await post('/api/safe')
+    if (r.fired) toast((R.show.rehearsal ? 'SAFE ON (rehearsal: nothing sent)' : 'SAFE ON') + ': ' + r.fired.map((f) => `${f.what} ${f.ok ? '✓' : '✗'}`).join(', ') + '. Tap SAFE ON to resume this step, or press Next.', 6000)
+    return
+  }
+  safeArmed = Date.now(); safeShow()
+  safeTick = setInterval(safeShow, 250)
 }
+const ICON = {
+  play: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" stroke-dasharray="3 3"/><path d="M10 8.5v7l6-3.5z"/></svg>',
+  stop: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><rect x="9" y="9" width="6" height="6" rx="1"/></svg>',
+  rec: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle class="dot" cx="12" cy="12" r="4"/></svg>',
+  note: '<svg viewBox="0 0 24 24"><path d="M5 4h14v12H10l-5 4z"/><path d="M9 8h6M9 12h4"/></svg>',
+  edit: '<svg viewBox="0 0 24 24"><path d="M4 20l1-4L16 5l3 3L8 19z"/><path d="M14 7l3 3"/></svg>',
+}
+function setBtn(b, icon, label, title) { if (b.dataset.i !== icon) { b.innerHTML = ICON[icon]; b.dataset.i = icon } b.setAttribute('aria-label', label); b.title = title || label }
+setBtn($('noteBtn'), 'note', 'Add a note', 'Add a note to the show recording, with the time')
+setBtn($('editBtn'), 'edit', 'Edit the show', 'Edit the show (steps, scenes, mics, timings)')
+setBtn($('rehBtn'), 'play', 'Rehearse', 'Rehearse: walk through the steps with nothing going live')
+setBtn($('recBtn'), 'rec', 'Recording is off', 'Recording is off. Tap to log each show or rehearsal with times (see Setup, Recordings)')
+function renderRec(rc) { const b = $('recBtn'); if (!b || !rc) return; setBtn(b, 'rec', rc.enabled ? (rc.active ? 'Recording now' : 'Recording is on') : 'Recording is off', rc.enabled ? (rc.active ? 'Recording this show. Tap to switch recording off' : 'Recording is on: the next show or rehearsal is logged. Tap to switch off') : 'Recording is off. Tap to log each show or rehearsal with times (see Setup, Recordings)'); b.classList.toggle('on', !!rc.enabled); b.classList.toggle('live', !!rc.active); $('noteBtn').hidden = !rc.enabled }
+$('recBtn').onclick = async () => { const on = !$('recBtn').classList.contains('on'); const r = await post('/api/show/recording', { on }); if (r.ok) { renderRec({ enabled: r.enabled, active: r.active }); toast(r.enabled ? 'Recording on: shows and rehearsals are logged' : 'Recording off') } else toast(r.reason || 'Not changed') }
+$('noteBtn').onclick = async () => { const t = await uiPrompt('Note for the show recording (it is saved with the time):', ''); if (!t) return; const r = await post('/api/show/mark', { text: t }); toast(r.ok ? 'Noted' : (r.reason || 'Not saved')) }
 $('rehBtn').onclick = () => post('/api/show/rehearsal/' + (R.show.rehearsal ? 'off' : 'on'))
 $('autoBtn').onclick = () => post('/api/auto/' + (R.autoMix ? 'off' : 'on'))
 $('duckBtn').onclick = () => post('/api/assist/duck/' + (R.assist?.duck ? 'off' : 'on'))
@@ -768,6 +890,7 @@ $('endShow').onclick = async () => {
   if (!control) return
   if (!await uiConfirm(`Stop these now?\n${$('endShow').dataset.live}\n\nNDI and SRT can't be stopped from here; turn those off in OBS.`, { ok: 'Stop live outputs', danger: true })) return
   const r = await uiBusy($('endShow'), 'Stopping outputs', () => post('/api/outputs/stop-all'))
+  if (r.screens && !r.screens.ok) toast('Room screens: ' + (r.screens.reason || 'could not close'))
   if (!r.ok) await uiAlert(r.note || 'Some did not stop: ' + (r.stopped || []).filter((s) => !s.ok).map((s) => `${s.label} (${s.reason})`).join(', '))
 }
 $('pLoud').onclick = async () => { if (control && await uiConfirm('Reset the integrated loudness reading?', { ok: 'Reset loudness' })) post('/api/loudness/reset') }
@@ -802,6 +925,8 @@ document.addEventListener('click', async (e) => {
     if (j?.ok) { muteWant[ch] = { want, until: Date.now() + 2500 }; if (R) render(R) }
     return
   }
+  const dm = e.target.closest('[data-dismiss]')
+  if (dm) { post('/api/output/' + dm.dataset.dismiss + '/dismiss'); return }
   const o = e.target.closest('[data-out]')
   if (o) {
     const out = R.outputs.find((x) => x.id === o.dataset.out)
@@ -842,13 +967,18 @@ function edRender() {
     `<label style="display:block;margin:4px 0">Audio mix profile for the show: <select id="edProfile" style="width:auto"><option value="">(keep the current mix)</option>${[...new Set([...(R.profiles || []), ...(draft.profile ? [draft.profile] : [])])].map((n) => `<option value="${esc(n)}" ${n === draft.profile ? 'selected' : ''}>${esc(n)}${(R.profiles || []).includes(n) ? '' : ' (not found)'}</option>`).join('')}</select> <span class="muted">loaded when the show starts</span></label>` +
     `<label style="display:block;margin:4px 0">Viewer countdown starts on: <select id="edCdStep" style="width:auto">${draft.steps.map((st, k) => `<option value="${esc(st.id)}" ${(draft.countdownStep ? draft.countdownStep === st.id : k === 0) ? 'selected' : ''}>${k + 1}. ${esc(st.title)}</option>`).join('')}</select> <span class="muted">(its message shows on the countdown page; the last step can also carry a closing message)</span></label>` +
     outs.map((o) => `<label style="margin-right:12px"><input type="checkbox" data-showout="${esc(o.id)}" ${(draft.outputs || []).includes(o.id) ? 'checked' : ''} style="width:auto"> ${esc(o.label)}</label>`).join('') +
-    `<br><label><input type="checkbox" id="edAuto" ${draft.autoStart ? 'checked' : ''} style="width:auto"> Start them automatically when a step begins (only starts, never stops; skips ones already live and manual ones)</label>` +
-    `<div class="muted" style="font-size:12px">Off: they are only checked, and the step's light goes amber if one is not live. On: includes the stream, which goes live when the first step that needs it begins.</div>`
-  $('edRows').classList.toggle('hasOpen', draft.steps.some((s) => edOpen.has(s.id)))
+    `<br><label><input type="checkbox" id="edAuto" ${draft.autoStart ? 'checked' : ''} style="width:auto"> <span data-say="op.855">Start them automatically when a step begins (only starts, never stops; skips ones already live and manual ones)</span></label>` +
+    `<br><label><input type="checkbox" id="edPrev" ${draft.previewFirst !== false ? 'checked' : ''} style="width:auto"> <span data-say="op.856">Preview first (OBS Studio Mode): the next scene waits in OBS preview, and Next takes it to program. Off: Next cuts straight to the scene.</span></label>` +
+    `<div class="muted" style="font-size:12px"><span data-say="op.857">Off: they are only checked, and the step's light goes amber if one is not live. On: includes the stream, which goes live when the first step that needs it begins.</span></div>`
+  const editing = draft.steps.some((s) => edOpen.has(s.id))
+  $('edRows').classList.toggle('hasOpen', editing)
+  // a step is open: everything else about the show waits until Done, so it is clear what to press next
+  for (const id of ['tplSel', 'arch', 'edNameRow', 'edOuts', 'edAddRow', 'edSave', 'edQuick']) { const el = $(id); if (el) el.inert = editing }
+  $('edHint').hidden = !editing
   const last = draft.steps.length - 1
   const isCd = (st, k) => (draft.countdownStep ? draft.countdownStep === st.id : k === 0)
   $('edRows').innerHTML = draft.steps.map((s, i) => {
-    const camTxt = s.camera ? (camNames[s.camera] || 'preset ' + s.camera) : ''
+    const camTxt = s.camera ? (((R.cameras || []).length > 1 && s.cameraId ? ((R.cameras.find((c) => c.id === s.cameraId) || {}).label || s.cameraId) + ' ' : '') + ((!s.cameraId || s.cameraId === CAM || (!CAM && s.cameraId === R.cameras?.[0]?.id)) && camNames[s.camera] || 'preset ' + s.camera)) : ''
     const sum = [s.scene, camTxt && '\u{1F4F7} ' + camTxt, s.durationMin && s.durationMin + ' min', i === 0 && s.holdClock && 'manual clock', i === last && s.stopAfter && 'stops outputs'].filter(Boolean).map((t) => `<span>${esc(t)}</span>`).join('')
     const hasAudio = false || Object.keys(s.presenters || {}).length || (s.cues || []).length
     return `<div class="stc ${edOpen.has(s.id) ? 'open' : ''}" data-i="${i}" data-id="${esc(s.id)}">
@@ -861,8 +991,9 @@ function edRender() {
         <label class="muted">Length (minutes)<input data-f="durationMin" type="number" min="0" step="0.5" value="${s.durationMin ?? ''}" placeholder="none" style="width:100%"></label>
       </div>
       <div><div class="muted" style="font-size:13px;margin-bottom:4px">Camera preset (recalled after the scene; tap again to clear)</div>
+        ${(R.cameras || []).length > 1 ? `<label class="muted" style="display:block;margin-bottom:6px">Which camera<select data-f="cameraId" style="width:100%">${R.cameras.map((c, k) => `<option value="${esc(c.id)}" ${(s.cameraId || R.cameras[0].id).toLowerCase() === c.id.toLowerCase() ? 'selected' : ''}>${esc(c.label)}</option>`).join('')}</select></label>` : ''}
         <input type="hidden" data-f="camera" value="${s.camera ?? ''}">
-        <div class="chips">${Array.from({ length: R.camera?.presets || 16 }, (_, k) => k + 1).map((n) => `<button type="button" class="chip ${n === s.camera ? 'on' : ''}" data-cam="${n}">${n}${camNames[n] ? ': ' + esc(camNames[n]) : ''}</button>`).join('')}</div></div>
+        <div class="chips">${Array.from({ length: Math.max(R.camera?.presets || 16, ...(R.cameras || []).map((c) => c.presets)) }, (_, k) => k + 1).map((n) => `<button type="button" class="chip ${n === s.camera ? 'on' : ''}" data-cam="${n}">${n}${camNames[n] ? ': ' + esc(camNames[n]) : ''}</button>`).join('')}</div></div>
       <div class="g">${isCd(s, i) || i === last ? `<label class="muted" style="grid-column:1/-1">${isCd(s, i) ? 'Message on the viewer countdown' : 'Closing message'}<input data-f="message" value="${esc(s.message || '')}" placeholder="${isCd(s, i) ? 'e.g. We begin shortly' : 'e.g. Thank you for attending'}" style="width:100%"></label>` : ''}
         ${i === 0 ? `<label class="ck"><input type="checkbox" data-f="holdClock" ${s.holdClock ? 'checked' : ''} style="width:auto"> I start the clock myself (the step runs, the countdown waits for Start clock)</label>` : ''}
         ${i === last ? `<label class="ck"><input type="checkbox" data-f="stopAfter" ${s.stopAfter ? 'checked' : ''} style="width:auto"> Stop all outputs when time is up</label>` : ''}</div>
@@ -883,7 +1014,7 @@ function edRead() {
     const s = draft.steps[Number(tr.dataset.i)]
     const v = (f) => tr.querySelector(`[data-f="${f}"]`).value.trim()
     const ck = (f) => tr.querySelector(`[data-f="${f}"]`)?.checked || undefined
-    s.title = v('title'); s.notes = v('notes') || undefined; s.scene = v('scene') || undefined; s.camera = v('camera') ? Number(v('camera')) : undefined;
+    s.title = v('title'); s.notes = v('notes') || undefined; s.scene = v('scene') || undefined; s.camera = v('camera') ? Number(v('camera')) : undefined; { const ci = tr.querySelector('[data-f="cameraId"]')?.value; s.cameraId = s.camera && ci && ci !== R.cameras[0].id ? ci : undefined };
     s.durationMin = v('durationMin') ? Number(v('durationMin')) : undefined
     s.message = tr.querySelector('[data-f="message"]')?.value.trim() || undefined
     s.stopAfter = ck('stopAfter'); s.holdClock = ck('holdClock') // only the last / first step offer these; others drop them
@@ -895,13 +1026,14 @@ function edRead() {
   // show-level last: the steps above were compared against the previous show outputs
   draft.outputs = [...document.querySelectorAll('[data-showout]:checked')].map((c) => c.dataset.showout)
   draft.autoStart = !!$('edAuto')?.checked
+  draft.previewFirst = !!$('edPrev')?.checked
   draft.profile = $('edProfile')?.value || undefined
   draft.countdownStep = $('edCdStep')?.value && $('edCdStep').value !== draft.steps[0]?.id ? $('edCdStep').value : undefined
 }
 $('edOuts').onchange = () => { edRead(); edRender() }
 $('editBtn').onclick = async () => {
   await loadCamNames()
-  draft = JSON.parse(JSON.stringify({ name: R.show.name, steps: R.show.steps, outputs: R.show.outputs, autoStart: R.show.autoStart, profile: R.show.profile || undefined, countdownStep: R.show.countdownStep || undefined }))
+  draft = JSON.parse(JSON.stringify({ name: R.show.name, steps: R.show.steps, outputs: R.show.outputs, autoStart: R.show.autoStart, previewFirst: R.show.previewFirst, profile: R.show.profile || undefined, countdownStep: R.show.countdownStep || undefined }))
   $('tplSel').innerHTML = `<optgroup label="Templates">${R.show.templates.map((t) => `<option value="t:${esc(t)}">${esc(t)}</option>`).join('')}</optgroup>` +
     (R.show.savedShows?.length ? `<optgroup label="My shows">${R.show.savedShows.map((t) => `<option value="s:${esc(t)}">${esc(t)}</option>`).join('')}</optgroup>` : '')
   edRender(); edRead(); edSnap = JSON.stringify(draft); edQuickShow(); $('editor').classList.add('open')
@@ -1006,12 +1138,14 @@ $('impFile').onchange = async () => {
   await uiAlert(r.ok ? lines.join('\n') : (r.reason || 'Nothing was imported') + (lines.length ? '\n' + lines.join('\n') : ''))
   if (r.ok) { await refresh(); if (r.imported.length + r.replaced.length === 1) $('editor').classList.remove('open') }
 }
-$('tplLoad').onclick = async () => {
-  const [kind, nm] = [$('tplSel').value.slice(0, 1), $('tplSel').value.slice(2)]
-  if (!await uiConfirm(`Replace the whole run of show with ${kind === 't' ? 'the template' : 'your show'} "${nm}"?`, { ok: 'Replace the show', danger: true })) return
-  const r = await post(kind === 't' ? '/api/show/template/' + nm : '/api/show/saved/' + nm)
-  if (r.ok) { await refresh(); $('editor').classList.remove('open') }
-}
+uiPick($('tplSel'), { verb: 'Replace the show', danger: true,
+  question: (v, l) => `Replace the whole run of show with ${v.startsWith('t:') ? 'the template' : 'your show'} \u201c${l}\u201d?`,
+  done: (v, l) => '\u2713 ' + l + ' loaded',
+  run: async (v) => {
+    const r = await post(v.startsWith('t:') ? '/api/show/template/' + v.slice(2) : '/api/show/saved/' + v.slice(2))
+    if (!r.ok) return false
+    await refresh(); $('editor').classList.remove('open')
+  } })
 
 // ---- About / status panel (click the logo) ----
 { const E = (v) => esc(v ?? '')
@@ -1027,7 +1161,7 @@ $('tplLoad').onclick = async () => {
     const w = r.wireless, urls = (about.addresses || []).map((a) => `http://${a}:${about.port}/`)
     return `<div style="display:flex;align-items:center;gap:12px;padding-right:34px"><img src="/logo.svg" width="52" height="52" alt=""><div><div style="font-size:22px;font-weight:700">${E(about.name)}</div><div style="color:var(--muted,#8b939c)">Version ${E(about.version)}${about.build ? ' · build ' + E(about.build) : ''}</div></div></div>
     ${sec('Status')}<table style="width:100%;font-size:14px">
-      ${row('Mixer', lamp(r.mixer.status === 'ready', r.mixer.status === 'connecting') + E(r.mixer.status) + (r.mixer.model ? ' · ' + E(r.mixer.model) : '') + ' · ' + mode(r.mixer.dryRun))}
+      ${row('Mixer', lamp(r.mixer.status === 'ready', r.mixer.status === 'connecting') + E(r.mixer.status) + (r.mixer.model && r.mixer.model !== 'unknown' ? ' · ' + E(r.mixer.model) : '') + (r.mixer.status !== 'ready' ? ' · ' + (r.mixer.address ? 'looking for ' + E(r.mixer.make || '') + ' at ' + E(r.mixer.address) : 'no address set') : '') + ' · ' + mode(r.mixer.dryRun))}
       ${row('OBS', lamp(r.obs.status === 'connected', r.obs.status === 'connecting') + E(r.obs.status) + (r.obs.simulated ? ' · <b>SIMULATOR, nothing really goes out</b>' : r.obs.version ? ' · OBS ' + E(r.obs.version) : '') + (r.obs.program ? ' · on air: ' + E(r.obs.program) : ''))}
       ${row('Camera', lamp(r.camera.status === 'connected', r.camera.status === 'connecting') + E(r.camera.label) + ': ' + E(r.camera.status) + ' · ' + mode(r.camera.dryRun))}
       ${row('Wireless', w && w.worst !== 'none' ? lamp(w.worst === 'ok', w.worst === 'warn') + E(w.worst) + ' · ' + mode(r.wireless.dryRun) : 'no receivers set up')}
@@ -1035,34 +1169,42 @@ $('tplLoad').onclick = async () => {
     </table>
     ${sec('Show')}<table style="width:100%;font-size:14px">
       ${row('Loaded', E(r.show.name))}${row('Step', r.show.started ? (r.show.index + 1) + ' of ' + r.show.steps.length + ' · ' + E(r.show.steps[r.show.index]?.title) : 'not started')}
-      ${row('Rehearsal', r.show.rehearsal ? 'on' : 'off')}${row('Mode', E(r.mode))}${row('This device', control ? 'full control' : 'watch only')}
+      ${row('Rehearsal', r.show.rehearsal ? 'on' : 'off')}${row('Mode', E(r.mode))}${row('This device', control ? 'control' : 'watch only')}
     </table>
     ${sec('This computer')}<table style="width:100%;font-size:14px">
       ${row('Running for', E(up(about.uptimeSec + Math.round((Date.now() - about.fetched) / 1000))))}${row('Runs in', about.docker ? 'Docker' : 'plain Node')}
-      ${row('Node', E(about.node))}${row('System', E(about.platform))}${row('Address', urls.length ? urls.map((u) => `<a href="${E(u)}" style="color:var(--accent)">${E(u)}</a>`).join('<br>') : 'no network address found')}
+      ${row('Updates', about.update ? (about.update.newer ? '<b style="color:var(--warn,#f0b429)">' + E(about.update.latest) + ' available</b>' + (about.update.url ? ' · <a href="' + E(about.update.url) + '" style="color:var(--accent)" target="_blank" rel="noopener">release page</a>' : '') : about.update.latest ? 'up to date' : about.update.enabled ? 'not checked yet' : 'check is off (Setup, Backup)') : '')}${row('Node', E(about.node))}${row('System', E(about.platform))}${row('Address', urls.length ? urls.map((u) => `<a href="${E(u)}" style="color:var(--accent)">${E(u)}</a>`).join('<br>') : 'no network address found')}
     </table>
-    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:16px"><a href="/help" style="padding:10px 14px;border:1px solid var(--line);border-radius:8px;color:inherit;text-decoration:none;display:inline-flex;align-items:center;background:var(--panel2)">Help and manual</a><a href="/devices" style="padding:10px 14px;border:1px solid var(--line);border-radius:8px;color:inherit;text-decoration:none;display:inline-flex;align-items:center;background:var(--panel2)">Devices</a><button id="aboutCopy" type="button" style="padding:10px 14px;background:var(--panel2);color:inherit;border:1px solid var(--line);border-radius:8px">Copy details</button></div>`
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:16px"><a href="/help" style="padding:10px 14px;border:1px solid var(--line);border-radius:8px;color:inherit;text-decoration:none;display:inline-flex;align-items:center;background:var(--panel2)">Help and manual</a><a href="/devices" style="padding:10px 14px;border:1px solid var(--line);border-radius:8px;color:inherit;text-decoration:none;display:inline-flex;align-items:center;background:var(--panel2)">Setup</a><button id="aboutCopy" type="button" style="padding:10px 14px;background:var(--panel2);color:inherit;border:1px solid var(--line);border-radius:8px">Copy details</button></div>`
   }
   const text = () => { const r = R; return [`${about.name} ${about.version}${about.build ? ' build ' + about.build : ''}`, `mixer ${r.mixer.status} ${r.mixer.dryRun ? 'dry-run' : 'live'}`, `obs ${r.obs.status}`, `camera ${r.camera.status} ${r.camera.dryRun ? 'dry-run' : 'live'}`, `show ${r.show.name}`, `${about.docker ? 'docker' : 'node'} ${about.node} · ${about.platform}`].join('\n') }
   const draw = () => { if (!panel) return; if (!panel.update(html())) return; const c = document.getElementById('aboutCopy'); if (c) c.onclick = async () => { try { await navigator.clipboard.writeText(text()); toast('Details copied') } catch { toast('Could not copy') } } }
   $('aboutBtn').onclick = async () => {
     if (panel) return
     about = null; panel = uiPanel('About and status', html(), { onClose: () => { panel = null; clearInterval(timer) } })
-    const load = async () => { try { about = await fetch('/api/about').then((x) => x.json()); about.fetched = Date.now(); draw() } catch {} }
+    const load = async () => { try { about = await fetch('/api/about').then((x) => x.json()); about.update = await fetch('/api/update').then((x) => x.json()).catch(() => null); about.fetched = Date.now(); draw() } catch {} }
     await load(); timer = setInterval(draw, 1000)
   }
 }
 
+// Browser Back would leave the operator page (and its control session): keep it here and say so
+{ history.replaceState({ cc: 0 }, ''); history.pushState({ cc: 1 }, '')
+  addEventListener('popstate', () => { history.pushState({ cc: 1 }, ''); toast('Back is off on this page. Use the links to move around.') }) }
+
 // ---- live data ------------------------------------------------------------
 async function refresh() {
-  const w = await fetch('/api/whoami').then((r) => r.json()); pinAvailable = w.pinAvailable
-  render(await fetch('/api/room').then((r) => r.json()))
+  try {
+    const w = await fetch('/api/whoami').then((r) => r.json()); pinAvailable = w.pinAvailable
+    render(await fetch('/api/room').then((r) => r.json()))
+  } catch { setTimeout(refresh, 2000) } // app restarting: try again instead of staying stuck
 }
 const es = new EventSource('/api/events')
 es.addEventListener('room', (e) => render({ ...JSON.parse(e.data), control }))
 es.addEventListener('meters', (e) => meters(JSON.parse(e.data)))
 es.addEventListener('preview', (e) => previews(JSON.parse(e.data)))
 es.onerror = () => pill('pMixer', 'bad', 'App not reachable')
+es.onopen = () => refresh()
+setInterval(async () => { if (document.hidden) return; try { const w = await fetch('/api/whoami').then((r) => r.json()); if (w.control !== control) refresh() } catch {} }, 5000)
 refresh().then(() => loadCamNames())
 </script>
 </body>

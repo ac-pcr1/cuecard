@@ -15,11 +15,14 @@ export interface Backup {
   presenters: Named[]; profiles: Named[]
   countdownStyle: unknown
   cameraPresets: { names: Record<string, string>; pictures: Record<string, string> }
+  /** Saved room-screen layouts and their pictures (data URLs by layout id). */
+  screenLayouts?: { layouts: unknown[]; images: Record<string, string> }
 }
 
 const SECRET = /^(password|pin|token|secret)$/i
 const FILE = /^[A-Za-z0-9][A-Za-z0-9 _.-]{0,59}\.json$/
 const PICTURE = /^data:image\/(jpe?g|png|svg\+xml);base64,[A-Za-z0-9+/=]+$/
+const LAYOUT_PICTURE = /^data:image\/(jpe?g|png|webp);base64,[A-Za-z0-9+/=]+$/
 
 function strip(v: unknown, path: string, out: string[]): unknown {
   if (Array.isArray(v)) return v.map((x, i) => strip(x, `${path}[${i}]`, out))
@@ -67,7 +70,19 @@ export class SettingsBackup {
       format: 'cue-card-settings', version: 1, exportedAt: new Date().toISOString(), app: version,
       room, redacted, presenters: readDir(this.d.presentersDir), profiles: readDir(this.d.profilesDir),
       countdownStyle: readJson(join(this.d.stateDir, 'countdown-style.json')), cameraPresets: { names, pictures },
+      screenLayouts: this.exportLayouts(),
     }
+  }
+
+  private exportLayouts() {
+    const layouts = readJson(join(this.d.stateDir, 'screen-layouts.json'))
+    const images: Record<string, string> = {}
+    const dir = join(this.d.stateDir, 'screen-images')
+    if (existsSync(dir)) for (const f of readdirSync(dir)) {
+      const m = /^([a-z0-9-]{1,50})\.img$/.exec(f); if (!m) continue
+      const t = readFileSync(join(dir, f), 'utf8'); if (LAYOUT_PICTURE.test(t)) images[m[1]] = t
+    }
+    return { layouts: Array.isArray(layouts) ? layouts : [], images }
   }
 
   /** What a file would restore, without changing anything. */
@@ -81,6 +96,7 @@ export class SettingsBackup {
     if (b.countdownStyle) s.push('countdown look')
     const np = Object.keys(b.cameraPresets?.names ?? {}).length, pp = Object.keys(b.cameraPresets?.pictures ?? {}).length
     if (np || pp) s.push(`camera preset names (${np}) and pictures (${pp})`)
+    if (b.screenLayouts?.layouts?.length) s.push(`${b.screenLayouts.layouts.length} saved screen layout${b.screenLayouts.layouts.length > 1 ? 's' : ''}`)
     return s.length ? { ok: true, summary: s } : { ok: false, reason: 'the file has nothing to restore' }
   }
 
@@ -117,6 +133,14 @@ export class SettingsBackup {
         let n = 0
         for (const [k, v] of Object.entries(pics)) if (/^\d{1,3}$/.test(k) && typeof v === 'string' && PICTURE.test(v)) { mkdirSync(pdir, { recursive: true }); writeFileSync(join(pdir, `${k}.img`), v); n++ }
         if (n) { out.restored.push(`${n} camera preset picture${n > 1 ? 's' : ''}`); out.restartNeeded = true }
+      }
+      const sl = b.screenLayouts
+      if (sl && Array.isArray(sl.layouts) && sl.layouts.length && sl.layouts.length <= 100) {
+        mkdirSync(join(this.d.stateDir, 'screen-images'), { recursive: true })
+        atomic(join(this.d.stateDir, 'screen-layouts.json'), JSON.stringify(sl.layouts, null, 2))
+        let n = 0
+        for (const [id, v] of Object.entries(sl.images ?? {})) if (/^[a-z0-9-]{1,50}$/.test(id) && typeof v === 'string' && LAYOUT_PICTURE.test(v) && v.length <= 1_500_000) { writeFileSync(join(this.d.stateDir, 'screen-images', `${id}.img`), v); n++ }
+        out.restored.push(`${sl.layouts.length} screen layout${sl.layouts.length > 1 ? 's' : ''}${n ? ` with ${n} picture${n > 1 ? 's' : ''}` : ''}`); out.restartNeeded = true
       }
     } catch (e) { return { ...out, ok: false, reason: (e as Error).message } }
     return out

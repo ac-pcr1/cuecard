@@ -10,6 +10,8 @@ import { existsSync, readdirSync, readFileSync, writeFileSync, mkdirSync } from 
 import { join } from 'node:path'
 import type { CompanionPress, RoomConfig } from '../room/config.js'
 import { parseCue, describeCue, type Cue } from '../room/cues.js'
+import type { ShowHistory } from './history.js'
+import type { ShowRecorder } from './recorder.js'
 
 export type Step = {
   id: string
@@ -18,6 +20,8 @@ export type Step = {
   scene?: string
   /** Camera preset to recall right after the OBS scene (1-based). */
   camera?: number
+  /** which camera the preset is on (default: the first) */
+  cameraId?: string
   profile?: string
   /** Presenter profile per mic, e.g. {"i.0": "Dana"}. */
   presenters?: Record<string, string>
@@ -46,8 +50,10 @@ export type Show = {
   profile?: string
   /** Start the needed outputs that are not live when a step begins. Never stops one. Off unless set. */
   autoStart?: boolean
+  /** Use OBS Studio Mode: the next step's scene waits in preview and Next takes it to program. Default on. */
+  previewFirst?: boolean
 }
-export type Check = { label: string; result: 'ok' | 'warn' | 'fail'; detail?: string }
+export type Check = { label: string; result: 'ok' | 'warn' | 'fail'; detail?: string; /** shorter text for Advanced mode */ short?: string }
 export type Preflight = { light: 'green' | 'amber' | 'red'; checks: Check[] }
 export type Fired = { what: string; ok: boolean; reason?: string }
 
@@ -66,14 +72,25 @@ export interface ShowDeps {
   loadPresenter(name: string, ch: string): { ok: boolean; reason?: string }
   runCue(cue: Cue): Promise<{ ok: boolean; reason?: string }>
   companionConfigured(): boolean
-  cameraStatus(): string
-  cameraPresets(): number
+  cameraStatus(id?: string): string
+  cameraPresets(id?: string): number
+  /** Optional: is there a camera with this name? (single-camera setups may leave it out) */
+  cameraKnown?(id: string): boolean
   setScene(name: string): Promise<{ ok: boolean; reason?: string }>
+  /** Studio Mode: put a scene in OBS preview / take a scene to program through the transition. */
+  stageScene?(name: string): Promise<{ ok: boolean; reason?: string }>
+  takeScene?(name: string): Promise<{ ok: boolean; reason?: string }>
   loadProfile(name: string): Promise<{ ok: boolean; reason?: string }>
   startOutput(id: string): Promise<{ ok: boolean; reason?: string }>
   press(p: CompanionPress): Promise<{ ok: boolean; reason?: string }>
   muteMic(ch: string): { ok: boolean; reason?: string }
   autoMixOff(): void
+  /** Optional: stop timed fades (SAFE does). */
+  stopFades?(): void
+  /** Optional: needed for "Resume" after SAFE. */
+  unmuteMic?(ch: string): { ok: boolean; reason?: string }
+  autoMixOn?(): void
+  autoMixIsOn?(): boolean
   /** Clean end-of-show stop of every live output (optional; used by stopAfter steps). */
   stopOutputs?(): Promise<unknown>
   log(m: string): void
@@ -96,12 +113,14 @@ export function validateShow(raw: any): Show {
     countdownStep: clean(raw.countdownStep, 40).trim() || undefined,
     outputs: showOutputs.slice(0, 8),
     autoStart: raw.autoStart === true,
+    previewFirst: raw.previewFirst !== false,
     steps: raw.steps.map((s: any, i: number) => ({
       id: clean(s.id || `s${Date.now().toString(36)}${i}`, 40),
       title: clean(s.title || `Step ${i + 1}`, 80),
       notes: clean(s.notes, 2000) || undefined,
       scene: clean(s.scene, 80) || undefined,
       camera: Number.isInteger(Number(s.camera)) && s.camera !== null && s.camera !== '' && Number(s.camera) >= 1 && Number(s.camera) <= 255 ? Number(s.camera) : undefined,
+      cameraId: clean(s.cameraId, 20) || undefined,
       presenters: s.presenters && typeof s.presenters === 'object' && !Array.isArray(s.presenters)
         ? Object.fromEntries(Object.entries(s.presenters).filter(([ch, n]) => /^i\.[0-3]$/.test(ch) && typeof n === 'string' && n.trim()).map(([ch, n]) => [ch, clean(n, 40)]))
         : undefined,
@@ -123,6 +142,10 @@ export class ShowRunner extends EventEmitter<{ changed: [] }> {
   stepStartedAt = Date.now()
   rehearsal = false
   safeAt: number | null = null
+  /** Logs what happens during a run (set by the room). */
+  recorder?: ShowRecorder
+  private safeAutoWasOn = false
+  private safeMuted: string[] = []
   /** False until a step has been run: the first step is shown as ready, its clock not running, nothing fired. */
   started = false
   /** False while a hold-clock step waits for Start clock. */
@@ -181,6 +204,9 @@ export class ShowRunner extends EventEmitter<{ changed: [] }> {
     this.setShow(validateShow(JSON.parse(readFileSync(join(this.dir, 'templates', `${name}.json`), 'utf8'))))
   }
 
+  /** Set by the room: what shows were saved, edited or run (optional). */
+  history?: ShowHistory
+
   private slug(name: string) { return name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40) }
 
   /** Shows someone saved with "Save as" (templates stay untouched). */
@@ -204,6 +230,7 @@ export class ShowRunner extends EventEmitter<{ changed: [] }> {
     mkdirSync(join(this.dir, 'saved'), { recursive: true })
     writeFileSync(join(this.dir, 'saved', `${slug}.json`), JSON.stringify(v, null, 2))
     this.setShow(v)
+    this.history?.record('saved', v)
     return { ok: true, slug }
   }
 
@@ -238,6 +265,7 @@ export class ShowRunner extends EventEmitter<{ changed: [] }> {
         mkdirSync(join(this.dir, 'saved'), { recursive: true })
         writeFileSync(join(this.dir, 'saved', `${slug}.json`), JSON.stringify(v, null, 2))
         ;(exists.has(slug) ? out.replaced : out.imported).push(nm); last = v
+        this.history?.record('imported', v)
       } catch (e) { out.skipped.push({ name: nm, reason: (e as Error).message }) }
     }
     if (list.length === 1 && last) this.setShow(last)
@@ -273,28 +301,28 @@ export class ShowRunner extends EventEmitter<{ changed: [] }> {
       else checks.push({ label: `Scene "${step.scene}"`, result: 'ok' })
     }
     if (step.camera) {
-      checks.push({ label: `Camera preset ${step.camera}`, result: 'ok' })
-      this.cameraChecks(checks, step.camera)
+      checks.push({ label: `Camera${step.cameraId ? ' ' + step.cameraId : ''} preset ${step.camera}`, result: 'ok' })
+      this.cameraChecks(checks, step.camera, step.cameraId)
     }
     if (this.show.profile && step === this.show.steps[0])
       checks.push(d.profileExists(this.show.profile) ? { label: `Mix profile "${this.show.profile}"`, result: 'ok' } : { label: `Mix profile "${this.show.profile}"`, result: 'fail', detail: 'file missing' })
     for (const [ch, name] of Object.entries(step.presenters ?? {}))
-      checks.push(d.presenterExists(name) ? { label: `${name} on ${ch}`, result: 'ok' } : { label: `${name} on ${ch}`, result: 'fail', detail: 'no saved presenter by that name' })
+      checks.push(d.presenterExists(name) ? { label: `${name} on ${ch}`, result: 'ok' } : { label: `${name} on ${ch}`, result: 'fail', detail: 'no saved presenter by that name', short: 'no such presenter' })
     ;(step.cues ?? []).forEach((line, i) => {
       const c = parseCue(line)
       checks.push(typeof c === 'string' ? { label: `Cue ${i + 1} "${line}"`, result: 'fail', detail: c } : { label: `Cue: ${describeCue(c)}`, result: 'ok' })
-      if (typeof c !== 'string' && c.kind === 'cam') this.cameraChecks(checks, c.action === 'preset' ? c.n : null)
+      if (typeof c !== 'string' && c.kind === 'cam') this.cameraChecks(checks, c.action === 'preset' ? c.n : null, c.cam)
     })
     if (step.companion?.length)
-      checks.push(d.companionConfigured() ? { label: 'Companion', result: 'ok' } : { label: 'Companion', result: 'warn', detail: 'not set: button presses will be skipped' })
+      checks.push(d.companionConfigured() ? { label: 'Companion', result: 'ok' } : { label: 'Companion', result: 'warn', detail: 'not set: button presses will be skipped', short: 'not set; presses skipped' })
     for (const id of this.needs(step)) {
       const o = d.room.outputs.find((x) => x.id === id)
       const label = o?.label ?? id
       if (!o) checks.push({ label, result: 'warn', detail: 'unknown output' })
-      else if (o.kind === 'virtualcam' && d.zoomLoop?.()) checks.push({ label, result: 'warn', detail: 'Zoom/Teams window is in the scene sent to it: participants would see themselves' })
+      else if (o.kind === 'virtualcam' && d.zoomLoop?.()) checks.push({ label, result: 'warn', detail: 'Zoom/Teams window is in the scene sent to it: participants would see themselves', short: 'Zoom loop: window is in the scene' })
       else if (d.outputLive(id)) checks.push({ label, result: 'ok', detail: 'active' })
       else if (o.kind === 'manual') checks.push({ label, result: 'warn', detail: 'not monitored here' })
-      else if (this.show.autoStart) checks.push({ label, result: 'ok', detail: 'will start when this step begins' })
+      else if (this.show.autoStart) checks.push({ label, result: 'ok', detail: 'will start when this step begins', short: 'auto-start' })
       else checks.push({ label, result: 'warn', detail: 'not live' })
     }
     const light = checks.some((c) => c.result === 'fail') ? 'red' : checks.some((c) => c.result === 'warn') ? 'amber' : 'green'
@@ -307,10 +335,12 @@ export class ShowRunner extends EventEmitter<{ changed: [] }> {
   }
 
   /** Adds a failing check if the camera is down or the preset doesn't exist. */
-  private cameraChecks(checks: Check[], preset: number | null) {
+  private cameraChecks(checks: Check[], preset: number | null, id?: string) {
     const d = this.deps
-    if (d.cameraStatus() !== 'connected') checks.push({ label: 'Camera', result: 'fail', detail: 'camera not connected' })
-    else if (preset !== null && preset > d.cameraPresets()) checks.push({ label: 'Camera', result: 'fail', detail: `preset ${preset} is beyond the camera's ${d.cameraPresets()} presets` })
+    const name = id ? `Camera ${id}` : 'Camera'
+    if (id && d.cameraKnown && !d.cameraKnown(id)) { checks.push({ label: name, result: 'fail', detail: `no camera called "${id}"` }); return }
+    if (d.cameraStatus(id) !== 'connected') checks.push({ label: name, result: 'fail', detail: 'camera not connected' })
+    else if (preset !== null && preset > d.cameraPresets(id)) checks.push({ label: name, result: 'fail', detail: `preset ${preset} is beyond the camera's ${d.cameraPresets(id)} presets` })
   }
 
   async next() {
@@ -331,18 +361,33 @@ export class ShowRunner extends EventEmitter<{ changed: [] }> {
     this.clockRunning = !step.holdClock
     this.stepStartedAt = Date.now()
     this.safeAt = null
+    if (!wasStarted && !this.rehearsal) this.history?.record('started', this.show)
+    if (!wasStarted) this.recorder?.begin(this.show, this.rehearsal)
     this.lastFired = await this.fire(step, wasStarted)
+    this.recorder?.event('step', { index: i, title: step.title, fired: this.lastFired })
+    await this.stageNext(i)
     this.deps.log(`step ${i + 1} "${step.title}"${this.rehearsal ? ' (rehearsal)' : ''}`)
     this.emit('changed')
     return { ok: true, fired: this.lastFired }
+  }
+
+  /** Studio Mode: line up the following step's scene in preview so Next just takes it. */
+  private async stageNext(i: number) {
+    const d = this.deps
+    if (this.rehearsal || this.show.previewFirst === false || !d.stageScene) return
+    const scene = this.show.steps[i + 1]?.scene
+    if (!scene) return
+    const r = await d.stageScene(scene).catch((e) => ({ ok: false, reason: (e as Error).message }))
+    if (!r.ok) d.log(`preview: ${scene}: ${r.reason}`)
   }
 
   private async fire(step: Step, wasStarted: boolean): Promise<Fired[]> {
     const d = this.deps
     const out: Fired[] = []
     const plan: Array<[string, () => Promise<{ ok: boolean; reason?: string }>]> = []
-    if (step.scene) plan.push([`OBS scene ${step.scene}`, () => d.setScene(step.scene!)])
-    if (step.camera) plan.push([`Camera preset ${step.camera}`, () => d.runCue({ kind: 'cam', action: 'preset', n: step.camera! })])
+    const take = this.show.previewFirst !== false && d.takeScene
+    if (step.scene) plan.push([`OBS scene ${step.scene}`, () => (take ? d.takeScene!(step.scene!) : d.setScene(step.scene!))])
+    if (step.camera) plan.push([`Camera preset ${step.camera}`, () => d.runCue({ kind: 'cam', action: 'preset', n: step.camera!, ...(step.cameraId ? { cam: step.cameraId } : {}) })])
     for (const [ch, name] of Object.entries(step.presenters ?? {})) plan.push([`Presenter ${name} on ${ch}`, async () => d.loadPresenter(name, ch)])
     if (this.show.profile && !wasStarted) plan.push([`Mix profile ${this.show.profile}`, () => d.loadProfile(this.show.profile!)])
     for (const line of step.cues ?? []) {
@@ -370,6 +415,9 @@ export class ShowRunner extends EventEmitter<{ changed: [] }> {
     const p = d.room.safe
     this.safeAt = Date.now()
     const out: Fired[] = []
+    d.stopFades?.()
+    this.safeAutoWasOn = !!d.autoMixIsOn?.()
+    this.safeMuted = [...p.muteMics]
     if (this.rehearsal) {
       out.push({ what: 'Safe', ok: true, reason: 'rehearsal: not sent' })
     } else {
@@ -380,6 +428,28 @@ export class ShowRunner extends EventEmitter<{ changed: [] }> {
     }
     d.log(`SAFE: ${out.map((f) => `${f.what} ${f.ok ? 'ok' : 'FAILED ' + f.reason}`).join('; ')}`)
     this.lastFired = out
+    this.recorder?.event('safe', { fired: out })
+    this.emit('changed')
+    return out
+  }
+
+  /** Leave SAFE without changing step: unmute what SAFE muted, put auto-mix back, return to this step's scene. */
+  async resume(): Promise<Fired[]> {
+    const d = this.deps
+    const out: Fired[] = []
+    if (this.safeAt === null) return out
+    const step = this.show.steps[this.index]
+    if (this.rehearsal) {
+      out.push({ what: 'Resume', ok: true, reason: 'rehearsal: not sent' })
+    } else {
+      for (const ch of this.safeMuted) if (d.unmuteMic) out.push({ what: `Unmute ${ch}`, ...d.unmuteMic(ch) })
+      if (this.safeAutoWasOn && d.autoMixOn) { d.autoMixOn(); out.push({ what: 'Auto-mix on', ok: true }) }
+      if (step?.scene) out.push({ what: `OBS scene ${step.scene}`, ...(await d.setScene(step.scene)) })
+    }
+    this.safeAt = null
+    d.log(`RESUME: ${out.map((f) => `${f.what} ${f.ok ? 'ok' : 'FAILED ' + f.reason}`).join('; ')}`)
+    this.lastFired = out
+    this.recorder?.event('resume', { fired: out })
     this.emit('changed')
     return out
   }
@@ -393,6 +463,7 @@ export class ShowRunner extends EventEmitter<{ changed: [] }> {
       profile: this.show.profile ?? '',
       countdownStep: this.show.countdownStep ?? '',
       autoStart: !!this.show.autoStart,
+      previewFirst: this.show.previewFirst !== false,
       steps: this.show.steps,
       index: this.index,
       started: this.started,

@@ -4,6 +4,7 @@ Stand-ins for the gear you don't have at home, so you can run the room-control a
 
 - `fake-dlz.mjs`: a fake DLZ Creator. Same Socket.IO protocol as the mixer on port 80 (state snapshot, writes, meter frames). 1 to 4 talkers take turns with gaps, the odd overlap and different voice levels; `--zoom` adds a far-end voice on Player 2. Fader, mute and gain writes change its meters. It also keeps the console page's state: solo, pan, 48 V, processing bypass, phones and FX sends, FX toggles, 8 pad banks (bank 1 the stock samples, bank 2 FX hits that last while held), a media player with three tracks, a recorder and four snapshots. Those names follow the app's best information, which the Monday probe still has to confirm (see `../app/KEYS.md`).
 - For the show features: each `--zoom` far-end turn comes in at a different level (-34 to -16 dB), so Level Zoom has something to do. `--dead 3` makes Mic 3 send nothing but hiss and `--hot 2` makes Mic 2 run about 19 dB too hot, for the mic check. Soloing a mic on the Console page makes that person talk (sim only), so you can walk the mic check mic by mic. Mics have compressor and gate settings to save as presenters.
+- `--mic` makes **mic 1 a real microphone**: with the sim running, open `http://localhost:8089/mic` in a browser on the PC with the mic, click Start and allow access. Channel 1 then follows that mic (gain knob applies, `--mic-trim N` shifts the level in dB); the other mics stay simulated. Keep the tab open; if it stops, channel 1 drops back to room noise.
 - `fake-obs.mjs`: a fake OBS (obs-websocket 5, no password) with the scene names the run-of-show templates use. Program and Next previews are colour-bar test patterns with the scene name and a running clock. Virtual camera, stream and recording start and stop.
 - `fake-bolin-http.mjs`: a fake Bolin speaking the real Bolin HTTP API v2 (port 8081, password `secret`). Moves, zooms and presets really change and every command is printed. This is what `room.kgo.json` points at.
 - `fake-bolin.mjs` (older, VISCA only): a fake Bolin PTZ (VISCA over TCP, port 5678). Pan, tilt, zoom and 16 presets really change, and every command it receives is printed. Run it, then `CAMERA_HOST=127.0.0.1 CAMERA_DRY_RUN=0` (or `ROOM_CONFIG=room.kgo.json`) so the app sends to it.
@@ -58,3 +59,5 @@ npm start
 5. Run `start-home.cmd realobs` so the fake OBS isn't started.
 
 Starting Zoom/Teams on the page starts OBS's Virtual Camera; Public stream starts OBS's stream output, so check OBS's stream settings point nowhere live before you press it.
+
+- `fake-dm3.mjs`: a Yamaha DM3 stand-in (RCP text over TCP). `node fake-dm3.mjs [--port 49280] [--wiggle]`; set the mixer make to Yamaha DM3 and the address to this machine. Prints everything the app sends it.

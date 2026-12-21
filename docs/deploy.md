@@ -9,7 +9,7 @@
 docker compose up -d --build
 ```
 
-3. Open `http://localhost:8080`. Enter OBS, mixer and camera addresses on the **Devices** page. Inside Docker use `host.docker.internal` for services on the same computer (for example OBS: `ws://host.docker.internal:4455`).
+3. Open `http://localhost:8080`. Enter OBS, mixer and camera addresses on the **Setup** page. Inside Docker use `host.docker.internal` for services on the same computer (for example OBS: `ws://host.docker.internal:4455`).
 4. Settings live in `config/room.json` and shows, presenters and state in Docker volumes, so they survive updates.
 
 Optional `.env` next to `docker-compose.yml` (never commit it): `OBS_PASSWORD`, `CONTROL_PIN`, `CAMERA_DRY_RUN=0`, `CAMERA_USER`, `CAMERA_PASSWORD`, `APP_NAME`.
@@ -24,14 +24,14 @@ docker compose up -d --build
 Or, once a release image is published (see below), without building:
 
 ```bash
-docker pull ghcr.io/ac-pcr1/cuecard:v0.6.2
+docker pull ghcr.io/ac-pcr1/cuecard:v0.8.2
 ```
 
-and set `image: ghcr.io/ac-pcr1/cuecard:v0.6.2` in `docker-compose.yml` instead of `build: .`, then `docker compose up -d --force-recreate`.
+and set `image: ghcr.io/ac-pcr1/cuecard:v0.8.2` in `docker-compose.yml` instead of `build: .`, then `docker compose up -d --force-recreate`.
 
 `docker compose restart` does **not** pick up `.env` changes; use `up -d --force-recreate`.
 
-Back up first if you like: Devices page, **Download settings backup**, and in the editor, Archive, **Download all my shows**.
+Back up first if you like: Setup page, **Download settings backup**, and in the editor, Archive, **Download all my shows**.
 
 ## Making a release
 
@@ -40,11 +40,15 @@ Back up first if you like: Devices page, **Download settings backup**, and in th
 3. Tag and push the tag:
 
 ```bash
-git tag v0.6.2
-git push origin v0.6.2
+git tag v0.8.2
+git push origin v0.8.2
 ```
 
 The **Release** workflow checks the tag matches `package.json`, runs the tests, builds the image, pushes it to `ghcr.io/<owner>/cuecard` (as the version and as `latest`), and creates a GitHub release with the changelog section as notes.
+
+## Windows program (no Docker)
+
+Each release has `cuecard-<version>-windows.zip`: unzip it anywhere, double-click `start.bat`, open http://localhost:8080. It opens the page in your browser by itself; `start-app-window.bat` starts it and opens it in its own window instead (close the minimised "Cue Card server" window to stop), and in Edge or Chrome the menu has **Install Cue Card** to make it a taskbar app. Shows, settings and state are saved in the folders next to `cuecard.exe`. To update, unzip the newer version over the old one but keep `room.json`, `shows`, `presenters` and `state`. It is built by the Release workflow with `app/scripts/build-exe.mjs` (Node single-executable). Windows may show a SmartScreen warning because the program is not code-signed: More info, Run anyway.
 
 ## Setting up a new Windows machine
 
@@ -54,4 +58,8 @@ The **Release** workflow checks the tag matches `package.json`, runs the tests, 
 powershell -ExecutionPolicy Bypass -File scripts\install-prereqs.ps1 -EnableWebSocket
 ```
 
-Then open Cue Card, **Devices**, **OBS setup**, and press **Create missing** to add the scenes and the countdown source inside OBS.
+Then open Cue Card, **Setup**, **OBS setup**, and press **Create missing** to add the scenes and the countdown source inside OBS.
+
+### Trying the Stream output without an account (Windows program)
+
+The Windows zip already includes it: double-click `test-stream\start-test-stream.bat`. Otherwise download MediaMTX (`mediamtx_*_windows_amd64.zip`) from https://github.com/bluenviron/mediamtx/releases, unzip, run `mediamtx.exe` and leave it open. In Cue Card, Setup > OBS setup > Stream destination shows "Local test server: running"; press **Use local test server**. Watch with VLC at `rtmp://localhost:1935/live/test`. With Docker: `docker compose --profile test up -d`.

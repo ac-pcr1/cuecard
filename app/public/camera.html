@@ -5,6 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Camera</title>
 <link rel="icon" type="image/svg+xml" href="/logo.svg">
+<link rel="manifest" href="/manifest.webmanifest">
+<meta name="theme-color" content="#101214">
 <script src="/brand.js"></script>
 <style>
   .keys { display:grid; grid-template-columns:repeat(3,52px); grid-auto-rows:auto; justify-content:center; gap:6px 14px; margin:6px 0; } .keys .kc { text-align:center; font-size:11px; white-space:nowrap; font-size:12px; color:var(--muted); } .keys button { width:52px; height:48px; padding:0; font-weight:700; font-size:18px; border-radius:10px; }
@@ -68,12 +70,12 @@
 </style>
 </head>
 <body>
-<header>
+<header data-help="/help#camera">
   <img data-logo width="26" height="26" alt="" style="flex:none">
-  <a class="pill" href="/?operator=1">&#9664; Operator page</a>
+  <a class="pill" href="/?operator=1">&#9664; Run show</a>
   <h1>Camera</h1>
-  <a class="pill" href="/devices">Devices &#9654;</a>
-  <a class="pill" href="/help#camera">? Help</a>
+  <div id="camPick" class="cpick" hidden></div>
+  <a class="pill" href="/devices">Setup &#9654;</a>
   <span id="pStatus" class="pill"><span class="dot"></span><span id="stat">Camera</span></span>
   <span id="tagDry" class="tag dry" hidden>DRY RUN: nothing is sent</span>
   <span id="ctl" class="tag">WATCH ONLY</span>
@@ -96,7 +98,7 @@
   <section class="panel">
     <h2 style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px 12px">Presets <span class="pmode" id="pmPreset" role="group" aria-label="Preset action"><button data-pm="recall" class="on" aria-pressed="true">Recall</button><button data-pm="edit">Rename</button><button data-pm="save">Save</button><button data-pm="delete">Delete</button></span><input type="checkbox" id="editMode" hidden><input type="checkbox" id="delMode" hidden><input type="checkbox" id="saveMode" hidden></h2>
     <div class="presets" id="presets"></div>
-    <p class="muted" id="hint" style="font-size:13px">Tap a preset to recall it. Turn on Save mode to store the current view into a preset (it asks first).</p>
+    <p class="muted" id="hint" style="font-size:13px"><span data-say="cam.hint">Tap a preset to recall it. Turn on Save mode to store the current view into a preset (it asks first).</span></p>
   </section>
   <section class="panel" id="adv" hidden>
     <h2>Advanced</h2>
@@ -120,7 +122,7 @@ async function post(path, body) {
   let r
   try { r = await fetch(path, { method: 'POST', body: JSON.stringify(body || {}) }) } catch { return { ok: false, reason: "Can't reach the app: check it is running, then tap again" } }
   const j = await r.json().catch(() => ({ ok: false, reason: 'HTTP ' + r.status }))
-  if (r.status === 403) j.reason = 'Watch only: this device has no control'
+  if (r.status === 403) j.reason = uiT('err.watch.camera')
   return j
 }
 function say(r, okText) { const m = $('msg'); m.className = r.ok ? 'ok' : ''; m.textContent = r.ok ? (r.dryRun ? 'Dry run: not sent' : (okText || '') + (r.note ? ' (' + r.note + ')' : '')) : (r.reason || 'Refused') }
@@ -131,18 +133,19 @@ function render(c) {
   $('pStatus').className = 'pill ' + cls
   $('stat').textContent = c.label + ': ' + ({ connected: 'connected', connecting: 'connecting', down: 'not reachable', 'not-configured': 'not set up' }[c.status] || c.status)
   $('tagDry').hidden = !c.dryRun
-  $('ctl').textContent = c.control ? 'CONTROL' : 'WATCH ONLY'
+  $('ctl').textContent = 'WATCH ONLY'; $('ctl').classList.toggle('hideok', !!c.control)
   const box = $('presets')
   if (box.childElementCount !== c.presets) box.innerHTML = Array.from({ length: c.presets }, (_, i) => `<button data-p="${i + 1}">${i + 1}</button>`).join('')
   for (const b of box.children) b.classList.toggle('on', Number(b.dataset.p) === c.lastPreset)
   document.querySelectorAll('button, #saveMode, #speed').forEach((e) => (e.disabled = !c.control))
+  document.querySelectorAll('#camPick button').forEach((e) => (e.disabled = false))
 }
 function labelPresets() {
   for (const b of $('presets').children) {
     const n = Number(b.dataset.p), nm = presetNames[n], snap = presetInfo[n]?.snapshot
     const want = nm ? `${n}<small>${nm.replace(/[<>&]/g, '')}</small>` : String(n)
     if (b.innerHTML !== want) b.innerHTML = want
-    const bg = snap ? `linear-gradient(#0008,#0008), url(/api/camera/preset/${n}.jpg?v=${snap})` : ''
+    const bg = snap ? `linear-gradient(#0008,#0008), url(/api/camera/preset/${n}.jpg?v=${snap}${CAM ? '&cam=' + encodeURIComponent(CAM) : ''})` : ''
     if (b.dataset.bg !== bg) { b.dataset.bg = bg; b.style.backgroundImage = bg }
   }
 }
@@ -154,12 +157,12 @@ async function loadNames() {
   for (const p of r) { presetInfo[p.number] = p; if (p.name) presetNames[p.number] = p.name }
   labelPresets()
 }
-async function refresh() { render(await (await fetch('/api/camera')).json()); labelPresets(); loadNames(); initAdv() }
+async function refresh() { const c = await (await fetch('/api/camera')).json(); uiCamPicker($('camPick'), c.cameras, () => { presetNames = {}; presetInfo = {}; for (const b of $('presets').children) { b.dataset.bg = ''; b.style.backgroundImage = '' }; advLoaded = null; advReady = false; refresh() }); render(c); labelPresets(); loadNames(); initAdv() }
 
 // live picture of the camera's OBS source, about once a second
 async function liveTick() {
   if (document.hidden) return
-  const r = await fetch('/api/camera/live').then((x) => (x.status === 403 ? { error: 'Unlock to see the live picture' } : x.json())).catch(() => ({ error: 'no answer' }))
+  const r = await fetch('/api/camera/live').then((x) => (x.status === 403 ? { error: uiT('err.watch.live') } : x.json())).catch(() => ({ error: 'no answer' }))
   if (r.image) { $('live').src = r.image; $('liveMsg').hidden = true } else { $('liveMsg').hidden = false; $('liveMsg').textContent = r.error || 'no picture' }
 }
 liveTick(); setInterval(liveTick, 1000)
@@ -200,12 +203,12 @@ $('presets').addEventListener('click', async (e) => {
   const n = Number(e.target.dataset?.p)
   if (!n) return
   if ($('delMode').checked) {
-    if (await uiConfirm(`Delete preset ${n}'s name and picture? (The camera keeps the position until you save over it.)`, { ok: 'Delete', danger: true })) say(await post(`/api/camera/preset/${n}/delete`), `Preset ${n} cleared`)
+    if (await uiConfirm(uiT('cam.delete', { n }), { ok: 'Delete', danger: true })) say(await post(`/api/camera/preset/${n}/delete`), `Preset ${n} cleared`)
     await loadNames(); return
   }
   if ($('editMode').checked) {
     const name = await uiPrompt(`Name for preset ${n} (leave empty to clear)`, presetNames[n] || ''); if (name !== null) say(await post(`/api/camera/preset/${n}/name`, { name }), 'Renamed')
-    if (await uiConfirm(`Take a new preview picture for preset ${n} from the camera as it is now?`, { ok: 'Take new picture' })) { const r = await post(`/api/camera/preset/${n}/snapshot`); say(r, 'New picture saved') }
+    if (await uiConfirm(uiT('cam.retake', { n }), { ok: 'Take new picture' })) { const r = await post(`/api/camera/preset/${n}/snapshot`); say(r, 'New picture saved') }
     await loadNames(); return
   }
   if ($('saveMode').checked) {
@@ -220,12 +223,15 @@ $('presets').addEventListener('click', async (e) => {
 // ---- advanced panel: drawn from whatever the camera driver says it can do ----
 let advReady = false, advCur = null, advGroups = []
 const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]))
+const advNote = (t) => { advReady = false; $('adv').hidden = false; $('advTabs').innerHTML = ''; $('advBody').innerHTML = '<p class="muted">' + t + '</p>' }
 async function initAdv() {
-  if (advReady || !C?.control || C.status !== 'connected') return
   const mode = await fetch('/api/mode').then((r) => r.json()).catch(() => ({}))
-  if (mode.mode !== 'advanced') return
+  if (mode.mode !== 'advanced') { advReady = false; $('adv').hidden = true; return }
+  if (!C?.control) return advNote('Camera settings need control (watch only now).')
+  if (C.status !== 'connected') return advNote('Camera settings need a connected camera.')
+  if (advReady) return
   const g = await fetch('/api/camera/groups').then((r) => r.json()).catch(() => null)
-  if (!g?.groups?.length) return
+  if (!g?.groups?.length) return advNote('This camera has no advanced settings.')
   advReady = true; advGroups = g.groups; $('adv').hidden = false
   let last = ''
   $('advTabs').innerHTML = advGroups.map((x) => (x.section !== last ? `<span class="sec">${esc(last = x.section)}</span>` : '') + `<button data-g="${x.id}">${esc(x.label)}</button>`).join('')
@@ -286,21 +292,12 @@ $('ggo').onclick = async () => {
   amsg(r.ok ? (r.dryRun ? 'Dry run: not sent' : 'Going there') : (r.reason || 'Refused'), r.ok)
 }
 
-new EventSource('/api/events').addEventListener('room', (e) => { const r = JSON.parse(e.data); render({ ...r.camera, control: C ? C.control : false }) })
+new EventSource('/api/events').addEventListener('room', (e) => { const r = JSON.parse(e.data); const l = r.cameras || [], m = l.find((c) => c.id === (CAM || l[0]?.id)) || r.camera; render({ ...r.camera, ...m, cameras: l, control: C ? C.control : false }) })
 refresh(); setInterval(refresh, 3000)
 </script>
 <script>
 // "Watch only" pages get an Unlock button when a PIN is set (the operator page has one too).
-fetch('/api/whoami').then((r) => r.json()).then((w) => {
-  if (w.control || !w.pinAvailable) return
-  const b = document.createElement('button'); b.className = 'pill'; b.textContent = 'Unlock'
-  b.onclick = async () => {
-    const pin = await uiPrompt('Control PIN', '', { password: true }); if (!pin) return
-    const r = await fetch('/api/unlock', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ pin }) }).then((x) => x.json())
-    if (r.ok) location.reload(); else await uiAlert(r.reason || 'Wrong PIN')
-  }
-  ;(document.querySelector('header') || document.body).appendChild(b)
-}).catch(() => {})
+uiUnlockButton()
 </script>
 </body>
 </html>

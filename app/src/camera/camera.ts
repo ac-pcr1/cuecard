@@ -54,14 +54,19 @@ export interface CameraAdvanced {
 export type CameraOptions = { presets: number; dryRun: boolean; log: (m: string) => void; deadmanMs?: number }
 export type CamResult = Result & { dryRun?: boolean }
 
-/** Picks the driver named in room.json. Add new makes and models here. */
+/** The camera makes this build can talk to. Add a make here (and a driver file) to support another. */
+export type CameraMake = { id: string; label: string; port: number; create(cfg: RoomConfig['camera'], log: (m: string) => void): CameraDriver }
+export const CAMERA_MAKES: CameraMake[] = [
+  { id: 'visca-ip', label: 'VISCA over IP (most PTZ cameras)', port: 5678, create: (c, log) => new ViscaIpCamera(c.host, c.port, log) },
+  { id: 'bolin-http', label: 'Bolin (HTTP, with presets and image settings)', port: 80, create: (c, log) => new BolinHttpCamera(c.host, c.port, c.username, c.password, log) },
+]
+
+/** Picks the driver named for this camera in room.json. */
 export function createDriver(cfg: RoomConfig['camera'], log: (m: string) => void): CameraDriver | null {
   if (!cfg.host) return null
-  switch (cfg.driver) {
-    case 'visca-ip': return new ViscaIpCamera(cfg.host, cfg.port, log)
-    case 'bolin-http': return new BolinHttpCamera(cfg.host, cfg.port, cfg.username, cfg.password, log)
-    default: return null
-  }
+  const make = CAMERA_MAKES.find((m) => m.id === cfg.driver)
+  if (!make) { log(`camera "${cfg.id}": make "${cfg.driver}" is not supported by this build; it is ignored`); return null }
+  return make.create(cfg, log)
 }
 
 /** Guard, dry-run and a dead-man stop in front of any CameraDriver. */

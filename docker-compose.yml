@@ -7,6 +7,12 @@
 #
 # LOCAL (Linux host sitting next to OBS): use `network_mode: host`, and 127.0.0.1 addresses work.
 services:
+  # Throwaway local stream server for trying the Stream output without an account.
+  # Start with: docker compose --profile test up -d   (OBS then sends to rtmp://localhost:1935/live)
+  test-stream:
+    image: bluenviron/mediamtx:latest
+    profiles: ["test"]
+    ports: ["1935:1935", "8554:8554"]
   room-control:
     build: .
     ports: ["8080:8080"]

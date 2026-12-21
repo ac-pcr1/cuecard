@@ -5,6 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Auto-mix</title>
 <link rel="icon" type="image/svg+xml" href="/logo.svg">
+<link rel="manifest" href="/manifest.webmanifest">
+<meta name="theme-color" content="#101214">
 <script src="/brand.js"></script>
 <style>
   :root { color-scheme: light dark; --ok:#2e9e5b; --warn:#d08a00; --bad:#c0392b; --muted:#888; }
@@ -15,7 +17,12 @@
   .ok { border-color:var(--ok); color:var(--ok); } .bad { border-color:var(--bad); color:var(--bad); } .warn { border-color:var(--warn); color:var(--warn); }
   button { font-size:16px; padding:10px 16px; border-radius:8px; border:1px solid var(--muted); background:transparent; cursor:pointer; }
   button.big { font-size:20px; padding:14px 22px; }
+  #autoBtn { min-width:110px; }
   #autoBtn.on { background:var(--ok); color:white; border-color:var(--ok); }
+  .bar2 { display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin:14px 0; }
+  .bar2 button, .bar2 select { box-sizing:border-box; font-size:16px; padding:0 16px; border-radius:8px; }
+  .bar2 select { padding:0 10px; border:1px solid var(--muted); background:transparent; color:CanvasText; font-family:inherit; }
+  .prof { display:inline-flex; align-items:center; gap:8px; color:var(--muted); }
   .strips { display:grid; grid-template-columns: repeat(auto-fill, minmax(90px,1fr)); gap:10px; margin:16px 0; }
   .strip { border:1px solid var(--muted); border-radius:8px; padding:8px; text-align:center; }
   .meter { height:140px; width:18px; margin:6px auto; background:#8883; position:relative; border-radius:3px; overflow:hidden; }
@@ -26,22 +33,22 @@
 </style>
 </head>
 <body>
-<header>
+<header data-help="/help#mics">
   <img data-logo width="26" height="26" alt="" style="flex:none">
-  <a class="pill" href="/?operator=1">&#9664; Operator page</a>
+  <a class="pill" href="/?operator=1">&#9664; Run show</a>
   <strong>DLZ auto-mix</strong>
   <span id="conn" class="pill">connecting</span>
   <span id="dry" class="pill"></span>
   <span id="meters" class="pill"></span>
 </header>
-<p>
-  <button id="autoBtn" class="big">Auto: off</button>
-  <select id="profile"><option>default</option><option>two-person</option></select>
-  <button id="loadProfile">Load profile</button>
-</p>
+<div class="bar2">
+  <button id="autoBtn">Auto: off</button>
+  <label class="prof">Profile <select id="profile"><option>default</option><option>two-person</option></select></label>
+</div>
 <div class="strips" id="strips"></div>
 <h3>What the loop changed</h3>
 <ol id="actions" reversed></ol>
+<script src="/ui.js"></script>
 <script>
 const STRIPS = [['i.0','Mic 1'],['i.1','Mic 2'],['i.2','Mic 3'],['i.3','Mic 4'],['p.0','Player 1'],['p.1','Player 2'],['p.2','Player 3'],['m','Master']]
 const stripsEl = document.getElementById('strips')
@@ -52,7 +59,7 @@ for (const [ch, label] of STRIPS) {
 const post = (p, body) => fetch(p, { method:'POST', headers:{'content-type':'application/json'}, body: body ? JSON.stringify(body) : undefined }).then(r => r.json())
 let autoOn = false
 document.getElementById('autoBtn').onclick = () => post('/api/auto/' + (autoOn ? 'off' : 'on')).then(refresh)
-document.getElementById('loadProfile').onclick = () => post('/api/profile/' + document.getElementById('profile').value).then(refresh)
+uiPick(document.getElementById('profile'), { verb: 'Load', track: true, run: (name) => post('/api/profile/' + name).then(refresh), done: (n) => '\u2713 ' + n + ' loaded' })
 
 function setPill(id, text, cls) { const e = document.getElementById(id); e.textContent = text; e.className = 'pill ' + (cls||'') }
 async function refresh() {

@@ -8,6 +8,7 @@
  *   player play | pause | stop | next | prev
  *   rec start | pause | stop
  *   cam preset 3 | cam home        camera preset / home position
+ *   fade player1 -20 over 3s       move a fader to a level (dB, or "off") over a time; add "ease" for a smooth start and end
  *   set i.0.comp.thresh -18        any key the guard allows
  * Everything still goes through the write guard.
  */
@@ -19,8 +20,9 @@ export type Cue =
   | { kind: 'snapshot'; name: string }
   | { kind: 'set'; key: string; value: number | string }
   | { kind: 'cmd'; cmd: string }
-  | { kind: 'cam'; action: 'preset'; n: number }
-  | { kind: 'cam'; action: 'home' }
+  | { kind: 'fade'; key: string; to: number; ms: number; curve: 'linear' | 'ease' }
+  | { kind: 'cam'; action: 'preset'; n: number; cam?: string }
+  | { kind: 'cam'; action: 'home'; cam?: string }
 
 const CH: Record<string, string> = {
   mic1: 'i.0', mic2: 'i.1', mic3: 'i.2', mic4: 'i.3', player1: 'p.0', player2: 'p.1', player3: 'p.2', samples: 's', main: 'm',
@@ -48,18 +50,35 @@ export function parseCue(line: string): Cue | string {
       const c = ch(w1)
       return c ? { kind: 'set', key: `${c}.mute`, value: w0 === 'mute' ? 1 : 0 } : `unknown channel "${w1}" (mic1-4, player1-3, samples, main)`
     }
+    case 'fade': {
+      const c = ch(w1)
+      if (!c) return `unknown channel "${w1}" (mic1-4, player1-3, samples, main)`
+      const m = /^fade \S+ (-?\d+(?:\.\d+)?|off) over (\d+(?:\.\d+)?)(s|ms)?( linear| ease)?$/.exec(t.toLowerCase())
+      if (!m) return 'fade needs a level and a time, e.g. "fade player1 -20 over 3s" or "fade mic1 off over 2s ease"'
+      const to = m[1] === 'off' ? -96 : Number(m[1])
+      const ms = Math.round(Number(m[2]) * (m[3] === 'ms' ? 1 : 1000))
+      if (!(to >= -96 && to <= 6)) return 'fade level must be from -96 to 6 dB, or "off"'
+      if (!(ms >= 100 && ms <= 600_000)) return 'fade time must be from 0.1 s to 10 minutes'
+      return { kind: 'fade', key: `${c}.mix`, to, ms, curve: m[4]?.trim() === 'ease' ? 'ease' : 'linear' }
+    }
     case 'fx': {
       if (!FX[w1] || !['on', 'off'].includes(w2)) return 'fx needs reverb, delay, phone or voice, then on or off'
       return { kind: 'set', key: `fx.${FX[w1]}.enabled`, value: w2 === 'on' ? 1 : 0 }
     }
     case 'player': return PLAYER[w1] ? { kind: 'cmd', cmd: PLAYER[w1] } : 'player needs play, pause, stop, next or prev'
     case 'cam': {
-      if (w1 === 'home') return { kind: 'cam', action: 'home' }
-      if (w1 === 'preset') {
-        const n = Number(w2)
-        return Number.isInteger(n) && n >= 1 && n <= 255 && /^\d+$/.test(w2) ? { kind: 'cam', action: 'preset', n } : 'cam preset needs a preset number, e.g. "cam preset 3"'
+      // "cam preset 3", "cam home", or with a camera name first: "cam stage preset 3", "cam stage home"
+      const words = t.split(' ').slice(1)
+      let cam: string | undefined
+      if (words[0] && words[0] !== 'home' && words[0] !== 'preset') cam = words.shift()
+      const [a, b] = words
+      const tag = cam ? { cam } : {}
+      if (a === 'home') return { kind: 'cam', action: 'home', ...tag }
+      if (a === 'preset') {
+        const n = Number(b)
+        return Number.isInteger(n) && n >= 1 && n <= 255 && /^\d+$/.test(b ?? '') ? { kind: 'cam', action: 'preset', n, ...tag } : 'cam preset needs a preset number (1-255)'
       }
-      return 'cam needs "preset N" or "home"'
+      return 'cam needs "preset N" or "home" (name the camera first if you have several: cam stage preset 2)'
     }
     case 'rec': return REC[w1] ? { kind: 'cmd', cmd: REC[w1] } : 'rec needs start, pause or stop'
     case 'set': {
@@ -81,13 +100,16 @@ export function describeCue(c: Cue): string {
     case 'snapshot': return `Snapshot ${c.name}`
     case 'set': return `${c.key} = ${c.value}`
     case 'cmd': return c.cmd
-    case 'cam': return c.action === 'home' ? 'Camera home' : `Camera preset ${c.n}`
+    case 'fade': return `Fade ${c.key.replace('.mix', '')} to ${c.to <= -96 ? 'off' : c.to + ' dB'} over ${c.ms / 1000}s`
+    case 'cam': return (c.cam ? `Camera ${c.cam} ` : 'Camera ') + (c.action === 'home' ? 'home' : `preset ${c.n}`)
   }
 }
 
 export interface CueTarget {
   set(key: string, value: number | string): { ok: boolean; reason?: string }
   command(cmd: string, args?: Record<string, unknown>): { ok: boolean; reason?: string }
+  /** Optional: timed fades. Without it a fade cue sets the end level at once. */
+  fade?(key: string, to: number, ms: number, curve: 'linear' | 'ease'): { ok: boolean; reason?: string }
 }
 
 export async function runCue(c: Cue, t: CueTarget, wait = (ms: number) => new Promise((r) => setTimeout(r, ms))) {
@@ -105,6 +127,7 @@ export async function runCue(c: Cue, t: CueTarget, wait = (ms: number) => new Pr
     case 'snapshot': return t.command('SNAP_LOAD', { name: c.name })
     case 'set': return t.set(c.key, c.value)
     case 'cmd': return t.command(c.cmd)
+    case 'fade': return t.fade ? t.fade(c.key, c.to, c.ms, c.curve) : t.set(c.key, c.to)
     case 'cam': return { ok: false, reason: 'camera cues run through the room, not the mixer' }
   }
 }

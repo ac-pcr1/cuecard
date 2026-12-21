@@ -2,6 +2,8 @@
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Countdown look</title>
 <link rel="icon" type="image/svg+xml" href="/logo.svg">
+<link rel="manifest" href="/manifest.webmanifest">
+<meta name="theme-color" content="#101214">
 <script src="/brand.js"></script>
 <style>
   :root { --bg:#101214; --panel:#1a1d21; --panel2:#23272c; --line:#33383f; --text:#e8eaed; --muted:#8b939c; --ok:#2ea85f; --accent:#3b82f6; }
@@ -25,9 +27,9 @@
   .muted { color:var(--muted); font-size:13px; }
   @media (max-width:760px) { main { grid-template-columns:minmax(0,1fr); } }
 </style></head><body>
-<header>
+<header data-help="/help">
   <img data-logo width="26" height="26" alt="" style="flex:none">
-  <a class="pill" href="/?operator=1">&#9664; Operator page</a><h1>Countdown look</h1></header>
+  <a class="pill" href="/?operator=1">&#9664; Run show</a><h1>Countdown look</h1></header>
 <main>
 <form id="f" onsubmit="return false">
   <h2>Colours <button type="button" class="pill" id="favEdit" style="text-transform:none;letter-spacing:0">Edit favourites</button></h2>
@@ -95,7 +97,7 @@ const say = (t) => { $('msg').textContent = t; setTimeout(() => { if ($('msg').t
 async function post(body) { return fetch('/api/countdown/style', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }).then((r) => r.json()).catch(() => ({ ok: false })) }
 async function save(s) {
   const r = await post({ style: s })
-  if (!r.ok) return await uiAlert('Could not save. If this page is watch-only, unlock first (button at the top).')
+  if (!r.ok) return await uiAlert('Could not save: watch only. Unlock first (button at the top).')
   fill(r.style); say('Saved'); $('pv').contentWindow.location.reload()
 }
 $('save').onclick = () => save(read())
@@ -113,14 +115,5 @@ $('logoFile').onchange = async (e) => {
   st = { ...read(), logo: out }; save(st)
 }
 fetch('/api/countdown').then((r) => r.json()).then((d) => fill(d.style))
-fetch('/api/whoami').then((r) => r.json()).then((w) => {
-  if (w.control || !w.pinAvailable) return
-  const b = document.createElement('button'); b.className = 'pill'; b.textContent = 'Unlock'
-  b.onclick = async () => {
-    const pin = await uiPrompt('Control PIN', '', { password: true }); if (!pin) return
-    const r = await fetch('/api/unlock', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ pin }) }).then((x) => x.json())
-    if (r.ok) location.reload(); else await uiAlert(r.reason || 'Wrong PIN')
-  }
-  document.querySelector('header').appendChild(b)
-}).catch(() => {})
+uiUnlockButton()
 </script></body></html>

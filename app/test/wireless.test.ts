@@ -131,7 +131,7 @@ test('wireless config defaults, env, bad ids dropped, unknown driver gives no dr
   assert.equal(c.wireless.receivers[0].port, 2202)
   assert.equal(c.wireless.receivers[0].channels, 2)
   assert.equal(createWirelessDrivers(c.wireless, () => {}).length, 1)
-  assert.deepEqual(createWirelessDrivers({ ...c.wireless, driver: 'nope' }, () => {}), [])
+  assert.deepEqual(createWirelessDrivers({ ...c.wireless, receivers: c.wireless.receivers.map((r) => ({ ...r, driver: 'nope' })) }, () => {}), [])
   assert.equal(createWirelessDrivers({ ...c.wireless, receivers: [{ ...c.wireless.receivers[0], host: '' }] }, () => {}).length, 0)
 })
 
@@ -148,7 +148,7 @@ function bootW(port: number, opts: { control?: boolean; dryRun?: boolean; receiv
   const dir = mkdtempSync(join(tmpdir(), 'wlhttp-'))
   mkdirSync(join(dir, 'shows'))
   const roomPath = join(dir, 'room.json')
-  const rxCfg = [{ id: 'rx1', label: 'Rack A', host: '10.0.0.2', port: 2202, channels: 2 }, { id: 'rx2', label: 'Rack B', host: '', port: 2202, channels: 2 }]
+  const rxCfg = [{ id: 'rx1', label: 'Rack A', host: '10.0.0.2', port: 2202, channels: 2, driver: 'shure-cmd' }, { id: 'rx2', label: 'Rack B', host: '', port: 2202, channels: 2, driver: 'shure-cmd' }]
   writeFileSync(roomPath, JSON.stringify({ wireless: { receivers: rxCfg } }))
   const app = new App({ host: '', port: 80, dryRun: true, profilesDir: join(process.cwd(), 'profiles') })
   const cfg = { ...DEFAULT_ROOM, wireless: { ...DEFAULT_ROOM.wireless, dryRun, receivers: receivers ? rxCfg : [] } }

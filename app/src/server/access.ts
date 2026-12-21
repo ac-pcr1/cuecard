@@ -54,6 +54,17 @@ export class Access {
     return this.valid(t)
   }
 
+  /** Why this device has control: this machine, an allowed address, or a PIN session ('' when it has none). */
+  via(req: IncomingMessage): 'local' | 'allowFrom' | 'pin' | '' {
+    const a = this.remoteAddress(req)
+    if (isLoopback(a)) return 'local'
+    if (this.control.allowFrom.map(normalize).includes(a)) return 'allowFrom'
+    return this.control.remote && this.valid(/(?:^|;\s*)dlz_ctl=([a-f0-9]{32})/.exec(req.headers.cookie ?? '')?.[1]) ? 'pin' : ''
+  }
+
+  /** True when this device has control only because it unlocked with the PIN (so Lock means something). */
+  viaPin(req: IncomingMessage): boolean { return this.via(req) === 'pin' }
+
   pinAvailable() {
     return this.control.remote && this.control.pin.length >= 4
   }

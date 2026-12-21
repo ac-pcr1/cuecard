@@ -1,0 +1,155 @@
+{
+  "_about": "Wording for the app, one entry per message. simple = plain and short; advanced = the same message with the technical detail. {name} marks a value filled in at runtime. Rules are in docs/wording.md.",
+  "bar.control": {
+    "simple": "CONTROL",
+    "advanced": "CONTROL – {via}"
+  },
+  "bar.control.local": {
+    "simple": "",
+    "advanced": "this machine"
+  },
+  "bar.control.allowFrom": {
+    "simple": "",
+    "advanced": "address in control.allowFrom"
+  },
+  "bar.control.pin": {
+    "simple": "",
+    "advanced": "PIN session"
+  },
+  "bar.watch": {
+    "simple": "WATCH ONLY – cannot make changes",
+    "advanced": "WATCH ONLY – no PIN session, address not in control.allowFrom"
+  },
+  "err.watch": {
+    "simple": "Watch only – cannot make changes",
+    "advanced": "403 watch only: no PIN session and address not in control.allowFrom"
+  },
+  "err.watch.camera": {
+    "simple": "Watch only – cannot make changes",
+    "advanced": "403 watch only: camera changes need control"
+  },
+  "err.watch.live": {
+    "simple": "Watch only – unlock to view",
+    "advanced": "403: the live picture needs control (unlock with the PIN)"
+  },
+  "btn.lock": {
+    "simple": "Lock",
+    "advanced": "Lock"
+  },
+  "btn.unlock": {
+    "simple": "Unlock",
+    "advanced": "Unlock (PIN)"
+  },
+  "dev.79": {
+    "simple": "OBS &rarr; Tools &rarr; WebSocket Server Settings &rarr; Enable (port 4455, set a password). The installer script can do this for you",
+    "advanced": "Tools &rarr; WebSocket Server Settings &rarr; Enable (port 4455, set a password)"
+  },
+  "dev.82": {
+    "simple": "OBS &rarr; Settings &rarr; Output (Advanced) &rarr; Recording &rarr; Custom Output (FFmpeg), URL <code>srt://&hellip;</code>, container mpegts. See Help",
+    "advanced": "Settings &rarr; Output (Advanced) &rarr; Recording &rarr; Custom Output (FFmpeg), <code>srt://&hellip;</code>, mpegts"
+  },
+  "dev.90": {
+    "simple": "Show what is live, fullscreen, on monitors of the OBS PC. Not the control surface&rsquo;s display",
+    "advanced": "Fullscreen live output on the OBS PC&rsquo;s monitors"
+  },
+  "dev.98": {
+    "simple": "Cue Card cannot close a projector. Click that screen, press <b>Esc</b>, then press <b>Mark closed</b> so Cue Card knows. A screen marked open is skipped when you open it again, so windows do not stack",
+    "advanced": "OBS has no close request. Click the screen, press <b>Esc</b>, then <b>Mark closed</b>. Open screens are skipped on re-open"
+  },
+  "dev.103": {
+    "simple": "The picture shows on the room screens when the OBS scene <b>Room screens</b> is live (use it as a step&rsquo;s scene, or in a Holding step). Saving without a picture keeps the one already saved",
+    "advanced": "Shown while the OBS scene <b>Room screens</b> is live. Saving without a picture keeps the current one"
+  },
+  "dev.118": {
+    "simple": "Zoom/Teams participants are part of the show. The scene sent to them must not contain the Zoom/Teams window, or they would see themselves",
+    "advanced": "Scene sent to Zoom/Teams must not contain the Zoom/Teams window"
+  },
+  "dev.121": {
+    "simple": "Make the Virtual Camera send this scene (Start Virtual Camera &rarr; Output Type). Scenes that contain the Zoom/Teams window are marked and can&rsquo;t be chosen. In Zoom or Teams, pick &ldquo;OBS Virtual Camera&rdquo; as the camera",
+    "advanced": "Set Virtual Camera output type to this scene; in Zoom/Teams pick &ldquo;OBS Virtual Camera&rdquo;. Scenes containing the Zoom/Teams window are blocked"
+  },
+  "dev.125": {
+    "simple": "The window source in OBS that shows Zoom or Teams, so Cue Card can keep it out of the scene above",
+    "advanced": "OBS window-capture source for Zoom/Teams"
+  },
+  "dev.129": {
+    "simple": "Leave empty to find it automatically (a source named &ldquo;Zoom window&rdquo; or containing Zoom or Teams). Press Save abo",
+    "advanced": "Empty = auto-detect (&ldquo;Zoom window&rdquo;, or a name containing Zoom/Teams). Sa"
+  },
+  "dev.151": {
+    "simple": "Drawn from your Cue Card settings and what Cue Card can see right now. It shows the path the app expects; the cabling inside your rack is not checked. Switch between Picture and Soun",
+    "advanced": "Built from settings and live status. Expected path only; physical cabling is not checke"
+  },
+  "dev.157": {
+    "simple": " and device addresses, presenters, mix profiles, countdown look, camera preset names and pictures, and saved room-screen layouts. Passwords and PINs are not included; the ones you have now are",
+    "advanced": ", device addresses, presenters, mix profiles, countdown look, camera presets, screen layouts. Passwords and PINs excluded; current ones"
+  },
+  "dev.162": {
+    "simple": "Every show you have saved, in one file you can keep or move to another computer. Importing adds them back; a show with the same name is replaced, templates are never ",
+    "advanced": "All saved shows in one file. Import replaces same-named shows; templates un"
+  },
+  "dev.167": {
+    "simple": "Every time a show was run, saved, edited or imported. Restore puts that version back as the current show (your current one is kept in this list first)",
+    "advanced": "Run, save, edit and import events. Restore makes that version current; the current one is kept first"
+  },
+  "dev.396": {
+    "simple": "Open that scene, press + under Sources, choose <b>Window Capture</b>, pick the Zoom/Teams window and name it something different, like &ldquo;Zoom capture&rdquo; (OBS does not allow a scene and a source with the same name). It is found automatically",
+    "advanced": "Add a <b>Window Capture</b> source for Zoom/Teams with a different name (e.g. &ldquo;Zoom capture&rdquo;); scene and source names must differ"
+  },
+  "op.393": {
+    "simple": "Downloads are plain files you can keep anywhere. Importing saves them under My shows; templates are never changed. Changes you have not saved are not in the downloa",
+    "advanced": "Plain files. Import saves to My shows; templates untouched. Unsaved changes are not include"
+  },
+  "op.408": {
+    "simple": "Have the person talk at their normal level while the mic listens. Dead means nothing came through; hot means peaks near clipping. \"Set gain\" writes the suggested input gain (through dry run if it's on",
+    "advanced": "Talk at normal level. Dead = no signal; hot = peaks near clipping. \"Set gain\" writes the suggested input gain (dry run respected"
+  },
+  "op.855": {
+    "simple": "Start them automatically when a step begins (only starts, never stops; skips ones already live and manual ones)",
+    "advanced": "Auto-start when a step begins (start only; skips live and manual outputs)"
+  },
+  "op.856": {
+    "simple": "Preview first (OBS Studio Mode): the next scene waits in OBS preview, and Next takes it to program. Off: Next cuts straight to the scene.",
+    "advanced": "Preview first (Studio Mode): Next takes the staged scene to program. Off: Next cuts directly."
+  },
+  "op.857": {
+    "simple": "Off: they are only checked, and the step's light goes amber if one is not live. On: includes the stream, which goes live when the first step that needs it begins.",
+    "advanced": "Off: checked only; step light goes amber if not live. On: stream starts with the first step that needs it."
+  },
+  "out.inShow": {
+    "simple": "Part of this show",
+    "advanced": "In show"
+  },
+  "out.notInShow": {
+    "simple": "Not part of this show",
+    "advanced": "Not in show"
+  },
+  "out.inShow.off": {
+    "simple": "Part of this show: not live yet",
+    "advanced": "In show: off"
+  },
+  "out.autoStart": {
+    "simple": " (starts with the first step that needs it)",
+    "advanced": " (auto-start)"
+  },
+  "out.pending.start": {
+    "simple": "Asked OBS to start at {time}. OBS accepted it but the output has not gone live. Check OBS.",
+    "advanced": "Start sent {time}; OBS has not reported live. Check OBS."
+  },
+  "out.pending.stop": {
+    "simple": "Asked OBS to stop at {time}. OBS accepted it but the output has not stopped. Check OBS.",
+    "advanced": "Stop sent {time}; OBS has not reported stopped. Check OBS."
+  },
+  "cam.hint": {
+    "simple": "Tap a preset to recall it. Turn on Save mode to store the current view into a preset (it asks first).",
+    "advanced": "Tap = recall. Save mode stores the current view (asks first)."
+  },
+  "cam.delete": {
+    "simple": "Delete preset {n}'s name and picture? (The camera keeps the position until you save over it.)",
+    "advanced": "Clear name and picture for preset {n}? Camera position is kept."
+  },
+  "cam.retake": {
+    "simple": "Take a new preview picture for preset {n} from the camera as it is now?",
+    "advanced": "Retake preview picture for preset {n}?"
+  }
+}

@@ -178,6 +178,11 @@
     const t = document.createElement('span')
     t.textContent = w.demo ? '\u25CF DEMO \u2013 simulated room, anyone can play. Nothing here reaches real equipment.' : w.control ? '\u25CF ' + uiT('bar.control', { via: w.via ? uiT('bar.control.' + w.via) : '' }).replace(/ \u2013 $/, '') : uiT('bar.watch')
     bar.replaceChildren(t)
+    if (w.demo) {
+      const mk = (txt, fn) => { const b = document.createElement('button'); b.textContent = txt; b.onclick = fn; bar.appendChild(b) }
+      mk('Tour', () => window.uiDemoTour(true))
+      mk('Reset demo', () => window.uiDemoReset())
+    }
     if (w.control && w.via === 'pin') {
       const l = document.createElement('button'); l.textContent = uiT('btn.lock')
       l.onclick = async () => { await fetch('/api/lock', { method: 'POST' }); location.reload() }
@@ -199,12 +204,31 @@
       const [w, m, c] = await Promise.all([fetch('/api/whoami').then((r) => r.json()), fetch('/api/mode').then((r) => r.json()), Object.keys(table).length ? Promise.resolve(null) : fetch('/copy.json').then((r) => r.json())])
       if (c) table = Object.fromEntries(Object.entries(c).filter(([k, v]) => !k.startsWith('_') && v && v.simple !== undefined))
       mode = m.mode === 'advanced' ? 'advanced' : 'simple'; who = w; paint(); say()
+      if (w.demo) window.uiDemoTour(false)
     } catch { last = ''; who = null; bar.className = 'watch'; bar.textContent = 'Cannot reach Cue Card' }
   }
   // Static page text: a span with a data-say attribute shows the simple or advanced wording for the current mode.
   const say = () => document.querySelectorAll('[data-say]').forEach((el) => { const e = table[el.dataset.say]; if (e && el._said !== mode) { el._said = mode; el.innerHTML = e[mode] } })
   new MutationObserver(say).observe(document.documentElement, { childList: true, subtree: true })
   window.uiRefreshWording = check
+  // ---- public demo: Reset demo button and the first-visit "Try this" card
+  window.uiDemoReset = async () => {
+    if (!await uiConfirm('Put the demo back to its starting state? Everyone using it will see the reset.', { ok: 'Reset demo' })) return
+    await fetch('/api/demo/reset', { method: 'POST' }).catch(() => {})
+    bar.textContent = 'Resetting the demo\u2026'
+    const back = async () => { try { const w = await fetch('/api/whoami').then((r) => r.json()); if (w.demo) return location.reload() } catch {} setTimeout(back, 1500) }
+    setTimeout(back, 3000)
+  }
+  window.uiDemoTour = (force) => {
+    if (location.pathname !== '/' && location.pathname !== '/index.html') return
+    if (!force && localStorage.getItem('demoTour')) return
+    if (document.getElementById('demoTour')) return
+    const c = document.createElement('div'); c.id = 'demoTour'; c.setAttribute('role', 'dialog'); c.setAttribute('aria-label', 'Try the demo')
+    c.style.cssText = 'position:fixed;top:calc(var(--modebar) + 70px);right:16px;width:min(340px,calc(100vw - 32px));z-index:1500;background:#16203f;color:#e8eefc;border:1px solid #3b82f6;border-radius:12px;padding:14px 16px;box-shadow:0 10px 30px #0008;font:14px/1.45 system-ui,sans-serif'
+    c.innerHTML = '<b style="font-size:16px">Try the demo</b><ol style="margin:8px 0 10px;padding-left:20px"><li>Press the big blue <b>START SHOW</b> button, then <b>NEXT STEP</b> to walk the run of show.</li><li>Tap <b>Mute</b> under a mic and watch its meter react.</li><li>Open <b>Menu &rsaquo; Console</b> for the full mixer.</li><li>Switch the top-right toggle to <b>Advanced</b> to see more.</li></ol><div style="color:#9db2e6;font-size:12px;margin-bottom:10px">It is a simulated room: nothing here reaches real equipment. Anyone can play, and it resets itself after a quiet half hour.</div><button style="min-height:36px;padding:0 16px;border-radius:8px;border:0;background:#3b82f6;color:#fff;font-weight:700;cursor:pointer">Got it</button>'
+    c.querySelector('button').onclick = () => { localStorage.setItem('demoTour', '1'); c.remove() }
+    document.body.appendChild(c)
+  }
   check(); setInterval(check, 5000); document.addEventListener('visibilitychange', () => { if (!document.hidden) check() })
 })()
 

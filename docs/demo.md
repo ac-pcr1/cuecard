@@ -9,6 +9,13 @@ What `DEMO=1` does:
 - **Locks the settings and network tools**: saving mixer, camera or receiver addresses, the connection tester, backup restore, show import, OBS setup and projector tools, screen layouts, update checks and Quiet mode all answer "Not available in the demo". Visitors can run the show, mute, fade, move the camera, edit and save shows.
 - Copies the demo room config over `/config/room.json` on every start, so a restart puts it back to the starting point.
 
+Looking after it:
+
+- **Reset demo** (button in the blue banner, next to **Tour**) puts everything back to the starting state: shows, presenters, countdown look, room settings and the simulators. The program restarts itself, so the page is gone for a few seconds and comes back on its own.
+- **Automatic reset**: after 30 quiet minutes with nothing changed since the last reset, it resets itself. Change the time with `DEMO_IDLE_MIN` (minutes).
+- **Limits**: at most 20 saved shows and 20 presenters, and 80 changes per second per visitor. Past those, the app says "Demo limit" and suggests Reset demo.
+- **First visit**: a "Try the demo" card with four steps. **Tour** in the banner brings it back.
+
 Run it locally to try it: `docker build -t cuecard-demo . && docker run --rm -p 8080:8080 -e DEMO=1 cuecard-demo`.
 
 Notes:

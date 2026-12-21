@@ -16,6 +16,7 @@
  *   CONTROL_PIN    turn on control from other devices with this PIN (4+ characters)
  */
 import { existsSync, readFileSync } from 'node:fs'
+import { DEMO, RESET_EXIT, superviseDemo, startIdleReset } from './demo.js'
 import { fileURLToPath } from 'node:url'
 import { isSea } from 'node:sea'
 import { ScreenCloser } from './screenclose.js'
@@ -52,8 +53,9 @@ const profilesDir = join(root, 'profiles')
 const roomPath = resolve(process.env.ROOM_CONFIG ?? join(root, 'room.json'))
 // DEMO=1: public demo against the built-in simulators. Anyone may control; settings and network tools are locked (see http.ts).
 // The simulators start from here (not from the container entrypoint), so it works however the host launches the program.
-const demo = process.env.DEMO === '1'
-if (demo) startDemoSims()
+const demo = DEMO
+if (demo && !process.env.DEMO_CHILD) superviseDemo(root, roomPath) // never returns: runs the program below as a child and restarts it on reset
+if (demo) { startDemoSims(); startIdleReset(() => process.exit(RESET_EXIT)) }
 const config = loadRoom(roomPath)
 if (demo) config.control = { ...config.control, open: true }
 const host = config.dlz.host

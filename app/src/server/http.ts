@@ -90,8 +90,9 @@ const PAGES: Record<string, string> = { '/help': 'help.html', '/help.html': 'hel
 /** Pages only served in Advanced mode. */
 const ADVANCED_PAGES = new Set(['/console', '/console.html', '/camera', '/camera.html', '/wireless', '/wireless.html'])
 
+import { DEMO, RESET_EXIT, MAX_SAVED_SHOWS, MAX_PRESENTERS, makeRateLimiter, noteActivity } from '../demo.js'
+const demoRate = makeRateLimiter()
 /** Public demo (DEMO=1): these POST routes change settings, probe the network, touch files or the host, so they are refused. */
-const DEMO = process.env.DEMO === '1'
 const DEMO_LOCKED = /^\/api\/(devices\/(test|save)|mixer|cameras|wireless\/receivers|backup\/|show\/(import|history\/restore)|update\/|obs\/|screens\/|quiet)/
 
 export function startHttp(app: App, room: Room, access: Access, port: number, host: string, publicDir: string, roomPath = '', backup?: SettingsBackup) {
@@ -330,7 +331,15 @@ export function startHttp(app: App, room: Room, access: Access, port: number, ho
         return json(res, 200, { ok: true }, { 'set-cookie': 'dlz_ctl=; Max-Age=0; Path=/' })
       }
       if (!access.canControl(req)) return json(res, 403, { ok: false, reason: T('err.watch') })
-      if (DEMO && DEMO_LOCKED.test(path)) return json(res, 403, { ok: false, reason: 'Not available in the demo: settings, device addresses, backups and OBS setup are locked.' })
+      if (DEMO) {
+        if (!demoRate(access.remoteAddress(req))) return json(res, 429, { ok: false, reason: 'Too many requests, slow down a little.' })
+        if (DEMO_LOCKED.test(path)) return json(res, 403, { ok: false, reason: 'Not available in the demo: settings, device addresses, backups and OBS setup are locked.' })
+        if (path === '/api/demo/reset') { json(res, 200, { ok: true }); setTimeout(() => process.exit(RESET_EXIT), 300); return }
+        const st = room.state()
+        if (/^\/api\/show\/(save|saveas)$/.test(path) && (st.show.savedShows?.length ?? 0) >= MAX_SAVED_SHOWS) return json(res, 403, { ok: false, reason: `Demo limit: ${MAX_SAVED_SHOWS} saved shows. Use Reset demo to start fresh.` })
+        if (path === '/api/presenters/save' && (st.presenters?.length ?? 0) >= MAX_PRESENTERS) return json(res, 403, { ok: false, reason: `Demo limit: ${MAX_PRESENTERS} presenters. Use Reset demo to start fresh.` })
+        noteActivity()
+      }
 
       if (path === '/api/devices/test') {
         const b = await body(req)

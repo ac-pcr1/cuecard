@@ -39,3 +39,12 @@ test('an unknown make falls back to the DLZ driver and says so', () => {
   assert.equal(m.model, 'unknown'); assert.ok(logs.some((l) => l.includes('"nope"')))
   m.close()
 })
+
+test('the console view says which extras the make has (DLZ: all, DM3: none)', async () => {
+  const { consoleState } = await import('../src/dlz/console.js')
+  const { YamahaDm3 } = await import('../src/mixer/yamaha-dm3.js')
+  const dm = new YamahaDm3({ host: '' }), dlz = createMixer('mackie-dlz', { host: '' })
+  assert.deepEqual(consoleState(dm).features, [])
+  assert.ok(consoleState(dlz).features.includes('pads') && consoleState(dlz).features.includes('aux'))
+  dm.close(); dlz.close()
+})

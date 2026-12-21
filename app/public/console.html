@@ -84,7 +84,7 @@
   <span id="tagDry" class="tag dry" hidden title="Changes are logged by the app and not sent to the mixer">MIXER DRY RUN</span>
   <span id="tagMode" class="tag watch">WATCH ONLY</span>
   <button id="unlockBtn" hidden>Unlock</button>
-  <label id="layer" class="muted">Faders:
+  <label id="layer" class="muted" data-feat="aux">Faders:
     <select id="layerSel">
       <option value="main">Main mix</option>
       <option value="aux.0">Phones 1 sends</option><option value="aux.1">Phones 2 sends</option>
@@ -96,7 +96,7 @@
 <main>
   <section class="panel" id="strips"></section>
   <div id="grid">
-    <section class="panel">
+    <section class="panel" data-feat="pads">
       <h2>Sample pads</h2>
       <div class="banks" id="banks"></div>
       <div class="pads" id="pads"></div>
@@ -107,7 +107,7 @@
         <button class="ctl tog" data-key="ctrl.fade.enable">Fade</button>
       </div>
     </section>
-    <section class="panel">
+    <section class="panel" data-feat="fx">
       <h2>FX</h2>
       <div class="togs">
         <button class="ctl tog fx" data-key="fx.rev.enabled">Reverb</button>
@@ -120,7 +120,7 @@
       </div>
       <div class="togs" id="fxReturns"></div>
     </section>
-    <section class="panel">
+    <section class="panel" data-feat="player">
       <h2>Player</h2>
       <div class="big" id="plName">&ndash;</div>
       <div class="muted tab" id="plState">&ndash;</div>
@@ -133,7 +133,7 @@
         <button class="ctl" data-cmd="MEDIA_NEXT" title="Next">&#9197;</button>
       </div>
     </section>
-    <section class="panel">
+    <section class="panel" data-feat="recorder">
       <h2>Recorder</h2>
       <div class="big tab" id="recTime">0:00</div>
       <div class="muted" id="recState">&ndash;</div>
@@ -323,6 +323,7 @@ $('unlockBtn').onclick = async () => {
 
 function render(c) {
   C = c
+  document.querySelectorAll('[data-feat]').forEach((e) => { e.hidden = !(c.features || []).includes(e.dataset.feat) }) // makes without pads, FX, player or recorder hide them
   const mx = c.status
   pill('pMixer', mx === 'ready' ? 'ok' : mx === 'disconnected' ? 'bad' : 'warn', mx === 'ready' ? `Mixer OK (${c.model})` : 'Mixer ' + mx)
   $('tagDry').hidden = !c.dryRun

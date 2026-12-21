@@ -30,6 +30,9 @@ export interface MixerEvents {
   reply: [cmd: string, data: unknown]
 }
 
+export type MixerFeature = 'pads' | 'fx' | 'player' | 'recorder' | 'aux'
+export const ALL_FEATURES: ReadonlyArray<MixerFeature> = ['pads', 'fx', 'player', 'recorder', 'aux']
+
 export interface Mixer extends EventEmitter<MixerEvents> {
   /** Common-vocabulary state, filled once the console has synced. */
   readonly state: Map<string, Scalar>
@@ -40,6 +43,8 @@ export interface Mixer extends EventEmitter<MixerEvents> {
   lastMeterAt: number
   /** What the console reported itself as ('unknown' until synced). */
   model: string
+  /** What this make has beyond faders, mutes and scenes: the Console page hides the rest. Absent = everything (the DLZ). */
+  readonly features?: ReadonlyArray<MixerFeature>
   /** Scene / snapshot names the console reports (may be empty). */
   snapshots: string[]
   connect(): void

@@ -3,7 +3,7 @@
  * snapshots. Read-only: it only reads the synced state map. Writes go through the guard.
  */
 import type { Scalar } from './connection.js'
-import type { Mixer } from '../mixer/mixer.js'
+import { ALL_FEATURES, type Mixer } from '../mixer/mixer.js'
 
 export type Strip = {
   id: string
@@ -85,6 +85,7 @@ export function consoleState(dlz: Mixer) {
     status: dlz.status,
     dryRun: dlz.dryRun,
     model: dlz.model,
+    features: dlz.features ?? ALL_FEATURES,
     strips,
     fx: {
       reverb: opt('fx.rev.enabled'),

@@ -69,6 +69,8 @@ export class YamahaDm3 extends EventEmitter<MixerEvents> implements Mixer {
   lastMeterAt = 0
   model = 'unknown'
   snapshots: string[] = []
+  /** Faders, mutes and scenes only: no pads, FX, player, recorder or headphone mixes. */
+  readonly features = [] as const
   /** What the console says is the current scene, e.g. "A3" (also in state as `snapshot`). */
   private sock: Socket | null = null
   private buf = ''

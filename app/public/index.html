@@ -79,7 +79,7 @@
   #menu small { display:block; color:var(--muted); font-size:12px; }
   #menuBtn svg { width:15px; height:15px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; } #menuBtn .caret { font-size:10px; opacity:.8; } #menuBtn[aria-expanded=true] { background:color-mix(in srgb, var(--accent) 40%, var(--panel2)); }
   #menuBtn.navpill { border-color:transparent; background:none; min-width:0; padding:5px 10px; } #menuBtn.navpill:hover, #menuBtn[aria-expanded=true] { background:var(--panel2); border-color:var(--line); }
-  #helpBtn { width:34px; height:34px; box-sizing:border-box; padding:0; border-radius:50%; display:inline-flex; align-items:center; justify-content:center; background:var(--panel2); border:2px solid var(--accent); color:var(--accent); text-decoration:none; }
+  #helpBtn { margin-left:8px; width:34px; height:34px; box-sizing:border-box; padding:0; border-radius:50%; display:inline-flex; align-items:center; justify-content:center; background:var(--panel2); border:2px solid var(--accent); color:var(--accent); text-decoration:none; }
   #helpBtn svg { width:20px; height:20px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; } #helpBtn:hover { background:var(--accent); color:#fff; }
   #tod { margin-left:4px; font-size:17px; font-weight:600; }
 
@@ -337,10 +337,10 @@
       </div>
     </span>
     <a id="devBtn" class="pill navpill" href="/devices" title="Setup: addresses and what is connected"><span class="dot"></span><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.9.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span>Setup</span></a>
-    <a id="helpBtn" href="/help" title="Help and manual" aria-label="Help and manual"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="M9.3 9.2a2.8 2.8 0 1 1 4.1 2.5c-.9.5-1.4 1.1-1.4 2.1"/><circle cx="12" cy="17" r=".6" fill="currentColor"/></svg></a>
     <span id="modeSeg" class="seg" title="Simple: just run the show. Advanced: adds the control pages and setup tools.">
       <button id="mSimple" data-mode="simple">Simple</button><button id="mAdv" data-mode="advanced">Advanced</button>
     </span>
+    <a id="helpBtn" href="/help" title="Help and manual" aria-label="Help and manual"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="M9.3 9.2a2.8 2.8 0 1 1 4.1 2.5c-.9.5-1.4 1.1-1.4 2.1"/><circle cx="12" cy="17" r=".6" fill="currentColor"/></svg></a>
   </header>
 
   <section id="ros" class="panel">

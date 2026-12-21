@@ -12,6 +12,8 @@ export type AppOptions = {
   port: number
   /** which mixer make (see MIXER_MAKES); default the Mackie DLZ */
   driver?: string
+  /** which console channel each of our keys is (see Yamaha driver) */
+  map?: Record<string, string>
   dryRun: boolean
   profilesDir: string
   tickMs?: number
@@ -29,7 +31,7 @@ export class App extends EventEmitter<{ actions: [Action[]]; desk: [key: string,
 
   constructor(private opts: AppOptions) {
     super()
-    this.mixer = createMixer(opts.driver, { host: opts.host, port: opts.port, dryRun: opts.dryRun }, this.log)
+    this.mixer = createMixer(opts.driver, { host: opts.host, port: opts.port, dryRun: opts.dryRun, map: opts.map, log: this.log }, this.log)
     this.engine = new AutoMixEngine(DEFAULT_PROFILE)
     this.mixer.on('meters', (f) => this.engine.onMeters(f))
     this.mixer.on('change', (k, v, prev) => {

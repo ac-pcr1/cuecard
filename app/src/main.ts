@@ -41,7 +41,7 @@ const profilesDir = join(root, 'profiles')
 const roomPath = resolve(process.env.ROOM_CONFIG ?? join(root, 'room.json'))
 const config = loadRoom(roomPath)
 const host = config.dlz.host
-const app = new App({ host, port: config.dlz.port, driver: config.dlz.driver, dryRun, profilesDir })
+const app = new App({ host, port: config.dlz.port, driver: config.dlz.driver, map: config.dlz.map, dryRun, profilesDir })
 const room = new Room(app, config, profilesDir, join(root, 'shows'), log)
 room.version = version
 room.update.start(version)

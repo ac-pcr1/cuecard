@@ -12,6 +12,7 @@
  */
 import type { EventEmitter } from 'node:events'
 import { DlzConnection } from '../dlz/connection.js'
+import { YamahaDm3 } from './yamaha-dm3.js'
 import type { MeterFrame } from '../dlz/meters.js'
 
 export type Value = number | string
@@ -50,12 +51,14 @@ export interface Mixer extends EventEmitter<MixerEvents> {
   num(key: string, fallback?: number): number
 }
 
-export type MixerOptions = { host: string; port?: number; dryRun?: boolean }
+/** `map` = which console channel each of our keys is (makes that need it, e.g. the Yamaha); `log` = where a driver says what it would send in dry run. */
+export type MixerOptions = { host: string; port?: number; dryRun?: boolean; map?: Record<string, string>; log?: (m: string) => void }
 
 /** The mixer makes this build can talk to. Add a make here (and a driver file) to support another. */
 export type MixerMake = { id: string; label: string; port: number; create(o: MixerOptions): Mixer }
 export const MIXER_MAKES: MixerMake[] = [
   { id: 'mackie-dlz', label: 'Mackie DLZ Creator / Creator XS', port: 80, create: (o) => new DlzConnection(o) },
+  { id: 'yamaha-dm3', label: 'Yamaha DM3 (RCP, untested on hardware)', port: 49280, create: (o) => new YamahaDm3(o) },
 ]
 
 export function createMixer(driver: string | undefined, o: MixerOptions, log: (m: string) => void = console.error): Mixer {

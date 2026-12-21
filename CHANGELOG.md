@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Yamaha DM3 mixer driver (dry run, not yet tried on a real desk)**: set `"dlz": {"driver": "yamaha-dm3", "host": "...", "port": 49280, "map": {"i.0": "InCh 1", "p.0": "StInCh 1", "m": "St 1"}}` in room.json. Faders, mutes, desk moves, scene list and recall (banks A/B) work through the same pages, cues, fades, SAFE and recording as the DLZ. Meters are not read yet, so auto-mix is off on this make. Dry run logs the exact line it would send. See `docs/adding-a-driver.md`.
+
 - **Show recording**: every show and rehearsal is logged with times (steps and what they fired, SAFE, outputs, OBS scene, mic and fader moves made on the desk, and notes from the new **Note** button). Setup > Backup > Show recordings shows a timeline with planned vs actual time per step, and CSV download.
 
 - **Timed fades in cues**: `fade player1 -20 over 3s` (also `off`, `ease`, `500ms`). Starts from the live level, yields to a hand-moved fader, stopped by SAFE.

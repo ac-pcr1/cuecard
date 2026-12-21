@@ -15,7 +15,7 @@ export type RoomConfig = {
   room: string
   /** The mixer's address. Empty means not configured; DLZ_HOST / DLZ_PORT override. */
   /** The mixer. (Named dlz for old config files; `driver` picks the make, see mixer/mixer.ts.) */
-  dlz: { host: string; port: number; driver: string }
+  dlz: { host: string; port: number; driver: string; /** console channel per key, for makes that need it */ map?: Record<string, string> }
   obs: { url: string; password?: string }
   companion: { url: string }
   /** Camera: obsSource drives the on-air light; the rest picks and addresses the control driver. */

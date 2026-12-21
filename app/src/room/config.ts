@@ -5,7 +5,7 @@
 import { readFileSync, writeFileSync, renameSync } from 'node:fs'
 import { DEFAULT_LOUDNESS, type LoudnessConfig } from '../engine/loudness.js'
 
-export type ReceiverDef = { id: string; label: string; host: string; port: number; channels: number }
+export type ReceiverDef = { id: string; label: string; host: string; port: number; channels: number; /** which wireless make's driver talks to it (see wireless/wireless.ts WIRELESS_MAKES) */ driver: string }
 export type DanteRoute = { from: string; to: string; note: string }
 export type OutputKind = 'virtualcam' | 'stream' | 'record' | 'manual'
 export type OutputDef = { id: string; label: string; kind: OutputKind; note?: string; /** OBS output name (e.g. the NDI or SRT plugin's) to watch, so a manual output can show live/off */ obsOutput?: string; /** virtualcam only: the OBS scene sent to Zoom/Teams (set in OBS), used to warn if it contains the Zoom window */ showsScene?: string }
@@ -58,7 +58,7 @@ function normalizeWireless(raw: Partial<RoomConfig['wireless']> | undefined): Ro
   const receivers: ReceiverDef[] = []
   for (const r of Array.isArray(raw?.receivers) ? raw!.receivers : []) {
     if (!r || typeof r.id !== 'string' || !/^[a-z0-9_-]{1,20}$/i.test(r.id)) { console.error(`room config: wireless receiver id ${JSON.stringify(r?.id)} is not allowed (letters, digits, - and _); skipped`); continue }
-    receivers.push({ id: r.id, label: String(r.label ?? r.id).slice(0, 60), host: String(r.host ?? '').trim(), port: Number(r.port) || 2202, channels: Math.min(8, Math.max(1, Number(r.channels) || 2)) })
+    receivers.push({ id: r.id, label: String(r.label ?? r.id).slice(0, 60), host: String(r.host ?? '').trim(), port: Number(r.port) || 2202, channels: Math.min(8, Math.max(1, Number(r.channels) || 2)), driver: typeof r.driver === 'string' && r.driver.trim() ? r.driver.trim() : (raw?.driver ?? d.driver) })
   }
   return { driver: raw?.driver ?? d.driver, dryRun: raw?.dryRun ?? d.dryRun, receivers }
 }
@@ -152,6 +152,33 @@ export function saveAddresses(path: string, a: AddressEdit): { ok: true } | { ok
   return { ok: true }
 }
 
+
+/** Replace the wireless receiver list in room.json (Setup > Wireless receivers). Applied on the next start. */
+export function saveReceivers(path: string, list: unknown, knownDrivers: string[]): { ok: true } | { ok: false; reason: string } {
+  if (!Array.isArray(list) || list.length > 24) return { ok: false, reason: 'give a list of at most 24 receivers' }
+  const out: ReceiverDef[] = []
+  const seen = new Set<string>()
+  for (const r of list as Array<Record<string, unknown>>) {
+    const id = typeof r?.id === 'string' ? r.id.trim() : ''
+    if (!/^[a-z0-9_-]{1,20}$/i.test(id)) return { ok: false, reason: `receiver name "${id}" is not allowed: use letters, digits, - and _ (up to 20)` }
+    if (seen.has(id.toLowerCase())) return { ok: false, reason: `two receivers are called "${id}"` }
+    seen.add(id.toLowerCase())
+    const host = typeof r.host === 'string' ? r.host.trim() : ''
+    if (/[\s/]/.test(host)) return { ok: false, reason: `address of "${id}" must be a host name or IP, no spaces or slashes` }
+    const port = Number(r.port)
+    if (!(Number.isInteger(port) && port >= 1 && port <= 65535)) return { ok: false, reason: `port of "${id}" must be 1-65535` }
+    const channels = Number(r.channels)
+    if (!(Number.isInteger(channels) && channels >= 1 && channels <= 8)) return { ok: false, reason: `channels of "${id}" must be 1-8` }
+    const driver = typeof r.driver === 'string' ? r.driver.trim() : ''
+    if (!knownDrivers.includes(driver)) return { ok: false, reason: `"${id}": unknown make "${driver}"` }
+    out.push({ id, label: String(r.label ?? id).trim().slice(0, 60) || id, host, port, channels, driver })
+  }
+  let raw: Record<string, any> = {}
+  try { raw = JSON.parse(readFileSync(path, 'utf8')) } catch (e) { if ((e as NodeJS.ErrnoException).code !== 'ENOENT') return { ok: false, reason: `room config is not valid JSON: ${(e as Error).message}` } }
+  raw.wireless = { ...raw.wireless, receivers: out }
+  try { writeFileSync(path + '.tmp', JSON.stringify(raw, null, 2) + '\n'); renameSync(path + '.tmp', path) } catch (e) { return { ok: false, reason: (e as Error).message } }
+  return { ok: true }
+}
 
 /** Remember which scene goes to Zoom/Teams and what the Zoom window source is called (written to room.json; the caller updates the live config). */
 export function saveZoomFeed(path: string, a: { scene: string; source: string }): { ok: true } | { ok: false; reason: string } {

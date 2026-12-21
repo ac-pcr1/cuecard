@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Wireless: each receiver has its own make; Setup has a **Wireless receivers** editor (add, change, remove). `docs/adding-a-driver.md` explains supported makes and how to add one.
+
 - The **Devices** page is now called **Setup** (same address, `/devices`); its first tab is still Devices.
 
 ## 0.8.0

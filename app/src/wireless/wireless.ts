@@ -3,7 +3,7 @@
  * API, page) only knows this interface, so another make is a new driver, not a rewrite.
  */
 import type { EventEmitter } from 'node:events'
-import type { RoomConfig } from '../room/config.js'
+import type { ReceiverDef, RoomConfig } from '../room/config.js'
 import { ShureReceiver } from './shure.js'
 
 export type Result = { ok: boolean; reason?: string }
@@ -33,12 +33,22 @@ export interface WirelessDriver extends EventEmitter<{ status: [WirelessStatus];
   setMute(ch: number, on: boolean): Result
 }
 
-/** Picks the driver named in room.json. Add new makes and models here. */
+/** The wireless makes this build can talk to. Add a make here (and a driver file) to support another. */
+export type WirelessMake = { id: string; label: string; port: number; create(r: ReceiverDef, log: (m: string) => void): WirelessDriver }
+export const WIRELESS_MAKES: WirelessMake[] = [
+  { id: 'shure-cmd', label: 'Shure (SLX-D, ULX-D, QLX-D, Axient: command port 2202)', port: 2202, create: (r, log) => new ShureReceiver(r, log) },
+]
+
+/** One driver per receiver, by the make set on that receiver (older config: the top-level driver). */
 export function createWirelessDrivers(cfg: RoomConfig['wireless'], log: (m: string) => void): WirelessDriver[] {
-  switch (cfg.driver) {
-    case 'shure-cmd': return cfg.receivers.filter((r) => r.host).map((r) => new ShureReceiver(r, log))
-    default: return []
+  const out: WirelessDriver[] = []
+  for (const r of cfg.receivers) {
+    if (!r.host) continue
+    const make = WIRELESS_MAKES.find((m) => m.id === (r.driver || cfg.driver))
+    if (!make) { log(`wireless: receiver "${r.id}" uses make "${r.driver}", which this build does not support; it is ignored`); continue }
+    out.push(make.create(r, log))
   }
+  return out
 }
 
 export type WirelessState = {

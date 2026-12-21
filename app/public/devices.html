@@ -69,7 +69,14 @@
 <main>
   <nav id="tabs" aria-label="Setup sections"><button data-p="devices" class="on">Devices</button><button data-p="obs">OBS setup</button><button data-p="zoom">Zoom / Teams</button><button data-p="flow">Signal flow</button><button data-p="backup">Backup</button></nav>
   <div class="tabp" data-p="devices"><div id="list"></div>
-  <div id="bar"><button id="save" disabled>Save addresses</button><span id="saveRes" class="res"></span></div></div>
+  <div id="bar"><button id="save" disabled>Save addresses</button><span id="saveRes" class="res"></span></div>
+  <div class="card" id="rxCard" style="margin-top:16px">
+    <div class="chead"><h2>Wireless receivers</h2><span id="rxRes" class="res"></span></div>
+    <div class="sub">Add, change or remove receivers. Each one has its own make, so different brands can sit side by side. Changes apply after you restart the app.</div>
+    <div id="rxRows" class="list"></div>
+    <div class="foot"><button id="rxAdd" type="button" class="ctl">Add a receiver</button><button id="rxSave" type="button" class="ctl primary">Save receivers</button></div>
+    <div class="muted" style="font-size:12px;margin-top:6px">Only the makes listed are built in. Sennheiser, Audio-Technica and others are not yet: their mics can still be mixed through the console, but Cue Card will not show their battery or RF. Adding a make is one small file (see <code>docs/adding-a-driver.md</code>).</div>
+  </div></div>
   <section class="tabp" data-p="obs" id="obsSetup" hidden>
     <div class="card">
       <div class="chead"><h2>Scenes and sources</h2><span id="osRes" class="res"></span></div>
@@ -366,6 +373,31 @@ $('osStream').onclick = () => uiBusy($('osStream'), 'Sending', async () => {
   const o = $('osStreamRes'); o.className = 'res ' + (r.ok ? 'ok' : 'no'); o.textContent = r.ok ? 'OBS stream destination set.' : (r.reason || 'Refused')
   if (r.ok) $('osKey').value = ''
 })
+let rxMakes = [], rxList = []
+const rxRow = (r, i) => `<div class="field" data-rx="${i}" style="display:grid;grid-template-columns:90px 1fr 1.4fr 1fr 70px 60px auto;gap:6px;align-items:center">
+  <input data-f="id" value="${esc(r.id)}" placeholder="name" title="Short name: letters, digits, - and _" ${r._old ? 'readonly' : ''}>
+  <input data-f="label" value="${esc(r.label)}" placeholder="Label">
+  <select data-f="driver">${rxMakes.map((m) => `<option value="${esc(m.id)}" ${m.id === r.driver ? 'selected' : ''}>${esc(m.label)}</option>`).join('')}</select>
+  <input data-f="host" value="${esc(r.host)}" placeholder="address">
+  <input data-f="port" type="number" value="${r.port}" title="Port">
+  <input data-f="channels" type="number" min="1" max="8" value="${r.channels}" title="Channels">
+  <button type="button" class="ctl" data-rm="${i}">Remove</button></div>`
+function rxDraw() { $('rxRows').innerHTML = rxList.length ? rxList.map(rxRow).join('') : '<span class="muted">No receivers yet.</span>' }
+function rxRead() { return [...document.querySelectorAll('[data-rx]')].map((row) => { const o = {}; row.querySelectorAll('[data-f]').forEach((e) => { o[e.dataset.f] = e.value }); return o }) }
+async function rxLoad() {
+  const r = await fetch('/api/wireless/setup').then((x) => x.json()).catch(() => null); if (!r) return
+  rxMakes = r.makes; rxList = r.receivers.map((x) => ({ ...x, _old: true })); rxDraw(); $('rxSave').disabled = !r.canSave
+}
+$('rxAdd').onclick = () => { rxList = rxRead(); rxList.push({ id: 'rx' + (rxList.length + 1), label: '', driver: rxMakes[0]?.id, host: '', port: rxMakes[0]?.port ?? 2202, channels: 2 }); rxDraw() }
+$('rxRows').onclick = (e) => { const b = e.target.closest('[data-rm]'); if (!b) return; rxList = rxRead(); rxList.splice(Number(b.dataset.rm), 1); rxDraw() }
+$('rxRows').onchange = (e) => { if (e.target.dataset.f !== 'driver') return; const row = e.target.closest('[data-rx]'); const m = rxMakes.find((x) => x.id === e.target.value); if (m) row.querySelector('[data-f=port]').value = m.port }
+$('rxSave').onclick = () => uiBusy($('rxSave'), 'Saving', async () => {
+  const rows = rxRead().map((o) => ({ ...o, port: Number(o.port), channels: Number(o.channels) }))
+  const r = await fetch('/api/wireless/receivers', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ receivers: rows }) }).then((x) => x.json()).catch(() => ({ ok: false, reason: 'cannot reach the app' }))
+  const o = $('rxRes'); o.className = 'res ' + (r.ok ? 'ok' : 'no'); o.textContent = r.ok ? 'Saved. Restart the app to apply.' : (r.reason || 'Not saved')
+  if (r.ok) rxLoad()
+})
+rxLoad()
 let lyImage
 async function osMons() {
   const r = await fetch('/api/screens').then((x) => x.json()).catch(() => ({ monitors: [], layouts: [] }))

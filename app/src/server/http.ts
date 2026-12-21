@@ -76,7 +76,8 @@ import type { Room } from '../room/room.js'
 import type { Access } from './access.js'
 import { consoleState } from '../dlz/console.js'
 import { testConnect } from '../room/devices.js'
-import { saveAddresses, saveZoomFeed } from '../room/config.js'
+import { saveAddresses, saveReceivers, saveZoomFeed } from '../room/config.js'
+import { WIRELESS_MAKES } from '../wireless/wireless.js'
 import { brandName, brandScript } from '../brand.js'
 import type { SettingsBackup } from '../room/backup.js'
 import { loadCopy, say } from '../copy.js'
@@ -211,6 +212,7 @@ export function startHttp(app: App, room: Room, access: Access, port: number, ho
         const r = await testConnect(host, 1935, 1200)
         return json(res, 200, { running: r.ok, canStart: room.testStream.canStart && !r.ok, canStop: room.testStream.managed, docker: process.env.ROOM_CONFIG === '/config/room.json' })
       }
+      if (req.method === 'GET' && path === '/api/wireless/setup') return json(res, 200, { makes: WIRELESS_MAKES.map((m) => ({ id: m.id, label: m.label, port: m.port })), receivers: room.config.wireless.receivers, canSave: !!roomPath })
       if (req.method === 'GET' && path === '/api/devices') return json(res, 200, { devices: room.devices.list(), dante: room.config.dante, control: access.canControl(req) })
       if (req.method === 'GET' && path.startsWith('/api/camera/')) {
         if (!access.canControl(req)) return json(res, 403, { ok: false, reason: T('err.watch.camera') })
@@ -305,6 +307,11 @@ export function startHttp(app: App, room: Room, access: Access, port: number, ho
       if (path === '/api/devices/test') {
         const b = await body(req)
         return json(res, 200, await testConnect(String(b.host ?? '').trim(), Number(b.port)))
+      }
+      if (req.method === 'POST' && path === '/api/wireless/receivers') {
+        if (!roomPath) return json(res, 200, { ok: false, reason: 'no room config file to save to' })
+        const r = saveReceivers(roomPath, (await body(req)).receivers, WIRELESS_MAKES.map((m) => m.id))
+        return json(res, 200, r.ok ? { ok: true, restartNeeded: true } : r)
       }
       if (path === '/api/devices/save') {
         if (!roomPath) return json(res, 200, { ok: false, reason: 'no room config file to save to' })

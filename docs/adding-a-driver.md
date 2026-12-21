@@ -65,3 +65,15 @@ Run with `DLZ_DRY_RUN` left on and watch the log; every write shows as `[dry-run
 7. OSC or RCP: if the RCP steps above fail or the unit stays silent, try OSC (UDP 49900, `/yosc:req/set/MIXER:Current/InCh/Fader/Level/1/1 -32768`, counted from 1) with a throwaway script first; note which one answers, and whether OSC replies or notifies at all.
 
 Not done: meters (so auto-mix cannot run on this make), preamp gain and phantom power (the paths are known; phantom is deliberately not written), sends.
+
+## Wireless templates (Sennheiser, Audio-Technica)
+
+`app/src/wireless/template.ts` is a generic receiver for text protocols over TCP or UDP: connection, retry, polling, state. A make is a small table in `app/src/wireless/templates.ts` (`hello`, `poll`, `parse`, `mute`). Three are roughed in, each marked `[template, not working yet]` in the Setup list:
+
+| Make id | Covers | Connection |
+|---|---|---|
+| `sennheiser-ssc1` | SL rack / MCR, EW-DX EM 2 / EM 4 (Dante), TCC2 | UDP 45, JSON/OSC-style, no login |
+| `sennheiser-g4` | EM 300/500 G4, SR IEM G4 (firmware 1.7.0+) | UDP 53212, text |
+| `audio-technica-ip` | ESW, System 20 PRO (TCP 17200), 3000 series (TCP 17300) | TCP lines; alerts also by UDP 17000 (not used yet, we poll) |
+
+Their command slots are empty, so they connect, send nothing and refuse to mute: they cannot affect a receiver. To finish one, read the vendor protocol document for the model, fill the `TODO(spec)` slots, test against a fake receiver like `test/wireless-template.test.ts`, then remove "template" from its label in `wireless.ts`. Not roughed in: Sennheiser SSCv2 (HTTPS with a password and a self-signed certificate; needs its own transport). Receivers behind Docker Desktop may need the UDP port published if a make relies on pushed UDP alerts; polling avoids that.

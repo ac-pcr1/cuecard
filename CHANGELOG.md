@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **Wireless templates** for Sennheiser (SSCv1, EM G4) and Audio-Technica (IP control), listed in Setup > Wireless as "template, not working yet": they connect and listen but send nothing and refuse to mute, until their commands are filled in from the vendor specs. A generic text-protocol receiver (`wireless/template.ts`) does the connection work. See `docs/adding-a-driver.md`.
 - **Run-of-show header uses icon buttons** (Rehearse, Record, Note, Edit) with tooltips, so they no longer jump around the title on narrow screens. Record shows a red dot when on and pulses while a show is being recorded; Rehearse turns into a stop icon while rehearsing.
 - **Setup split into tabs**: Devices, Mixer, Cameras, Wireless, Shows (export/import, history), Recordings and Backup (settings backup, updates) each have their own tab, so none is one long scroll. The Devices list names the mixer make you chose (it always said Mackie DLZ before). Camera and receiver rows no longer spill past the card on narrow screens.
 - **Console page follows the mixer make**: on a Yamaha DM3 the sample pads, FX, player, recorder and headphone-mix selector are hidden (they are DLZ features); faders, mutes and scenes stay. `sim/fake-dm3.mjs` is a stand-in DM3 for home testing.

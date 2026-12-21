@@ -5,6 +5,8 @@
 import type { EventEmitter } from 'node:events'
 import type { ReceiverDef, RoomConfig } from '../room/config.js'
 import { ShureReceiver } from './shure.js'
+import { ProtocolReceiver } from './template.js'
+import { AUDIO_TECHNICA_IP, SENNHEISER_G4, SENNHEISER_SSC1 } from './templates.js'
 
 export type Result = { ok: boolean; reason?: string }
 export type WirelessStatus = 'connected' | 'connecting' | 'down'
@@ -37,6 +39,10 @@ export interface WirelessDriver extends EventEmitter<{ status: [WirelessStatus];
 export type WirelessMake = { id: string; label: string; port: number; create(r: ReceiverDef, log: (m: string) => void): WirelessDriver }
 export const WIRELESS_MAKES: WirelessMake[] = [
   { id: 'shure-cmd', label: 'Shure (SLX-D, ULX-D, QLX-D, Axient: command port 2202)', port: 2202, create: (r, log) => new ShureReceiver(r, log) },
+  // TEMPLATES: connect and listen, send nothing, refuse to mute until their commands are filled in (see templates.ts).
+  { id: 'sennheiser-ssc1', label: 'Sennheiser SSCv1: SL, EW-DX EM, TCC2 (UDP 45) [template, not working yet]', port: 45, create: (r, log) => new ProtocolReceiver(r, SENNHEISER_SSC1, log) },
+  { id: 'sennheiser-g4', label: 'Sennheiser EM G4 / SR IEM G4 (UDP 53212) [template, not working yet]', port: 53212, create: (r, log) => new ProtocolReceiver(r, SENNHEISER_G4, log) },
+  { id: 'audio-technica-ip', label: 'Audio-Technica ESW, System 20 PRO, 3000 series (TCP 17200, 3000 series 17300) [template, not working yet]', port: 17200, create: (r, log) => new ProtocolReceiver(r, AUDIO_TECHNICA_IP, log) },
 ]
 
 /** One driver per receiver, by the make set on that receiver (older config: the top-level driver). */

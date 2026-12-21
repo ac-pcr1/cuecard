@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **One pattern for "pick, then load"**: dropdowns that load something (auto-mix profile, show templates and saved shows) no longer have a separate Load button. Choosing a value shows an inline question with Load and Cancel (red for the show replace), then a short "loaded" note. Shared as `uiPick` in `ui.js` for future pickers.
 - **Test sim: real microphone on channel 1**: `node fake-dlz.mjs --mic`, then open `http://localhost:8089/mic` in a browser and click Start; mic 1 shows the PC microphone's actual level (other mics stay simulated).
 ## 0.8.1
 

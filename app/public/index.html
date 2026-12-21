@@ -93,6 +93,7 @@
   @keyframes recpulse { 50% { opacity:.35 } }
   #ros .head h2 { flex:1 1 150px; min-width:0; margin:0; overflow-wrap:anywhere; }
   .head { display:flex; flex-wrap:wrap; align-items:center; gap:6px; padding:8px 10px; border-bottom:1px solid var(--line); }
+  #editor .head .pickask, #editor .head .pickdone { order:5; flex:1 0 100%; } #editor .head .pickdone:empty { display:none; }
   .head h2 { font-size:14px; margin:0; flex:1; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); }
   #steps { list-style:none; margin:0; padding:6px; overflow:auto; flex:1; }
   #steps li { border-radius:8px; border:1px solid transparent; }
@@ -426,7 +427,7 @@
 <div id="editor"><div class="box">
   <div class="head" style="border:0; padding:0 0 8px">
     <h2>Edit run of show</h2>
-    <select id="tplSel" style="width:auto" aria-label="Template or saved show"></select><button id="tplLoad">Load</button><button id="edX" aria-label="Close editor" style="min-width:var(--touch); font-size:22px; padding:0">&times;</button>
+    <select id="tplSel" style="width:auto" aria-label="Template or saved show"></select><button id="edX" aria-label="Close editor" style="min-width:var(--touch); font-size:22px; padding:0">&times;</button>
   </div>
   <details id="arch" style="margin:0 0 8px"><summary class="muted" style="cursor:pointer;font-size:13px">Archive: download or import shows</summary>
     <div style="display:flex;gap:8px;flex-wrap:wrap;padding:8px 0">
@@ -958,7 +959,7 @@ function edRender() {
   const editing = draft.steps.some((s) => edOpen.has(s.id))
   $('edRows').classList.toggle('hasOpen', editing)
   // a step is open: everything else about the show waits until Done, so it is clear what to press next
-  for (const id of ['tplSel', 'tplLoad', 'arch', 'edNameRow', 'edOuts', 'edAddRow', 'edSave', 'edQuick']) { const el = $(id); if (el) el.inert = editing }
+  for (const id of ['tplSel', 'arch', 'edNameRow', 'edOuts', 'edAddRow', 'edSave', 'edQuick']) { const el = $(id); if (el) el.inert = editing }
   $('edHint').hidden = !editing
   const last = draft.steps.length - 1
   const isCd = (st, k) => (draft.countdownStep ? draft.countdownStep === st.id : k === 0)
@@ -1123,12 +1124,14 @@ $('impFile').onchange = async () => {
   await uiAlert(r.ok ? lines.join('\n') : (r.reason || 'Nothing was imported') + (lines.length ? '\n' + lines.join('\n') : ''))
   if (r.ok) { await refresh(); if (r.imported.length + r.replaced.length === 1) $('editor').classList.remove('open') }
 }
-$('tplLoad').onclick = async () => {
-  const [kind, nm] = [$('tplSel').value.slice(0, 1), $('tplSel').value.slice(2)]
-  if (!await uiConfirm(`Replace the whole run of show with ${kind === 't' ? 'the template' : 'your show'} "${nm}"?`, { ok: 'Replace the show', danger: true })) return
-  const r = await post(kind === 't' ? '/api/show/template/' + nm : '/api/show/saved/' + nm)
-  if (r.ok) { await refresh(); $('editor').classList.remove('open') }
-}
+uiPick($('tplSel'), { verb: 'Replace the show', danger: true,
+  question: (v, l) => `Replace the whole run of show with ${v.startsWith('t:') ? 'the template' : 'your show'} \u201c${l}\u201d?`,
+  done: (v, l) => '\u2713 ' + l + ' loaded',
+  run: async (v) => {
+    const r = await post(v.startsWith('t:') ? '/api/show/template/' + v.slice(2) : '/api/show/saved/' + v.slice(2))
+    if (!r.ok) return false
+    await refresh(); $('editor').classList.remove('open')
+  } })
 
 // ---- About / status panel (click the logo) ----
 { const E = (v) => esc(v ?? '')

@@ -223,3 +223,48 @@ window.uiCamPicker = (box, cameras, onChange) => {
   if (!box._wired) { box._wired = true; box.addEventListener('click', (e) => { const b = e.target.closest('[data-cid]'); if (!b) return; window.CAM = b.dataset.cid; try { localStorage.setItem('cam', window.CAM) } catch {} box.dataset.h = ''; onChange && onChange() }) }
 }
 { const st = document.createElement('style'); st.textContent = '.cpick{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0}.cpick[hidden]{display:none}.cpick button.on{background:var(--accent,#3b6fd4);border-color:var(--accent,#3b6fd4);color:#fff}'; document.head.appendChild(st) }
+
+// Pick then confirm: one dropdown, and once a value is chosen an inline "Load X? [Load] [Cancel]" appears.
+//   uiPick(select, {verb, question(value, label), run(value), done(value, label), danger, track})
+//   track:true remembers the last loaded value and asks nothing when it is re-picked. Returns {set(value), reset()}.
+(() => {
+  const css = document.createElement('style')
+  css.textContent = `
+  .pickask { display:inline-flex; align-items:center; gap:8px; flex-wrap:wrap; } .pickask[hidden] { display:none; }
+  .pickask .pq { font-size:14px; }
+  .pickask button.go { background:#1e3a8a; border:1px solid #3b82f6; color:#fff; font-weight:700; }
+  .pickask button.go.danger { background:#7f1d1d; border-color:#ef4444; }
+  .pickdone { font-size:13px; color:var(--muted,#8b939c); }`
+  document.head.appendChild(css)
+  window.uiPick = (sel, o) => {
+    const ask = document.createElement('span'); ask.className = 'pickask'; ask.hidden = true
+    ask.innerHTML = '<span class="pq"></span><button type="button" class="go"></button><button type="button">Cancel</button>'
+    const done = document.createElement('span'); done.className = 'pickdone'; done.setAttribute('role', 'status')
+    const anchor = sel.closest('label') || sel
+    anchor.after(ask); ask.after(done)
+    const [pq, go, no] = [ask.querySelector('.pq'), ask.querySelector('.go'), ask.querySelector('button:not(.go)')]
+    const verb = o.verb || 'Load'; go.textContent = verb; go.classList.toggle('danger', !!o.danger)
+    let cur = o.track ? sel.value : null, timer
+    const label = () => sel.selectedOptions[0]?.textContent || sel.value
+    const hide = () => { ask.hidden = true }
+    sel.addEventListener('change', () => {
+      done.textContent = ''
+      if (o.track && sel.value === cur) return hide()
+      pq.textContent = o.question ? o.question(sel.value, label()) : `${verb} \u201c${label()}\u201d?`
+      ask.hidden = false
+    })
+    no.onclick = () => { if (o.track) sel.value = cur; hide(); sel.focus() }
+    ask.addEventListener('keydown', (e) => { if (e.key === 'Escape') no.onclick() })
+    go.onclick = async () => {
+      const v = sel.value, l = label(); hide()
+      try {
+        const r = await o.run(v)
+        if (r === false) { if (o.track) sel.value = cur; return }
+        if (o.track) cur = v
+        done.textContent = o.done ? o.done(v, l) : '\u2713 ' + l + ' loaded'
+      } catch { if (o.track) sel.value = cur; done.textContent = 'Could not load ' + l }
+      clearTimeout(timer); timer = setTimeout(() => { done.textContent = '' }, 4000)
+    }
+    return { set(v) { sel.value = v; cur = v; hide() }, reset() { hide(); done.textContent = '' } }
+  }
+})()

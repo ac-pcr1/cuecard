@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **start-app-window.bat** now starts the server in a minimised "Cue Card server" window, waits until it answers, then opens the app window (Edge, or Chrome if Edge is missing). It also honours `HTTP_PORT` and has the same optional `set` lines as `start.bat`.
 ## 0.8.2
 
 - **Menu**: the top-bar "Pages" button is now **Menu** (three-line icon). Groups are Control (Console, Mix detail, Camera, Wireless) and Displays (Room screens as a collapsible sub-menu, Countdown look). Setup stays as its own button with the status light.

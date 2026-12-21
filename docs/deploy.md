@@ -48,7 +48,7 @@ The **Release** workflow checks the tag matches `package.json`, runs the tests, 
 
 ## Windows program (no Docker)
 
-Each release has `cuecard-<version>-windows.zip`: unzip it anywhere, double-click `start.bat`, open http://localhost:8080. It opens the page in your browser by itself; `start-app-window.bat` opens it in its own window instead, and in Edge or Chrome the menu has **Install Cue Card** to make it a taskbar app. Shows, settings and state are saved in the folders next to `cuecard.exe`. To update, unzip the newer version over the old one but keep `room.json`, `shows`, `presenters` and `state`. It is built by the Release workflow with `app/scripts/build-exe.mjs` (Node single-executable). Windows may show a SmartScreen warning because the program is not code-signed: More info, Run anyway.
+Each release has `cuecard-<version>-windows.zip`: unzip it anywhere, double-click `start.bat`, open http://localhost:8080. It opens the page in your browser by itself; `start-app-window.bat` starts it and opens it in its own window instead (close the minimised "Cue Card server" window to stop), and in Edge or Chrome the menu has **Install Cue Card** to make it a taskbar app. Shows, settings and state are saved in the folders next to `cuecard.exe`. To update, unzip the newer version over the old one but keep `room.json`, `shows`, `presenters` and `state`. It is built by the Release workflow with `app/scripts/build-exe.mjs` (Node single-executable). Windows may show a SmartScreen warning because the program is not code-signed: More info, Run anyway.
 
 ## Setting up a new Windows machine
 

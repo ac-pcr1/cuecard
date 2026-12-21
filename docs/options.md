@@ -43,7 +43,7 @@ Updating and releases: see `deploy.md`. Show-day setup: see `kgo-setup.md`.
 
 ## Windows program files
 
-`start.bat` (console window), `start-app-window.bat` (opens as an app window), `close-room-screens.ps1` and `quiet-mode.ps1` (used by the app; Windows only).
+`start.bat` (console window), `start-app-window.bat` (starts the server and opens the page as an app window), `close-room-screens.ps1` and `quiet-mode.ps1` (used by the app; Windows only).
 
 ## Page addresses
 

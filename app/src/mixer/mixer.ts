@@ -12,7 +12,7 @@
  */
 import type { EventEmitter } from 'node:events'
 import { DlzConnection } from '../dlz/connection.js'
-import { YamahaDm3 } from './yamaha-dm3.js'
+import { YamahaDm3, DM3_DEFAULT_MAP, DM3_SECTIONS, parseChannel } from './yamaha-dm3.js'
 import type { MeterFrame } from '../dlz/meters.js'
 
 export type Value = number | string
@@ -55,10 +55,14 @@ export interface Mixer extends EventEmitter<MixerEvents> {
 export type MixerOptions = { host: string; port?: number; dryRun?: boolean; map?: Record<string, string>; log?: (m: string) => void }
 
 /** The mixer makes this build can talk to. Add a make here (and a driver file) to support another. */
-export type MixerMake = { id: string; label: string; port: number; create(o: MixerOptions): Mixer }
+export type MixerMake = {
+  id: string; label: string; port: number; create(o: MixerOptions): Mixer
+  /** Makes whose channels are not fixed: which console channel each of our keys is. Sections = name -> how many. */
+  map?: { sections: Record<string, number>; defaults: Record<string, string>; valid(ch: string): boolean }
+}
 export const MIXER_MAKES: MixerMake[] = [
   { id: 'mackie-dlz', label: 'Mackie DLZ Creator / Creator XS', port: 80, create: (o) => new DlzConnection(o) },
-  { id: 'yamaha-dm3', label: 'Yamaha DM3 (RCP, untested on hardware)', port: 49280, create: (o) => new YamahaDm3(o) },
+  { id: 'yamaha-dm3', label: 'Yamaha DM3 (RCP, untested on hardware)', port: 49280, create: (o) => new YamahaDm3(o), map: { sections: DM3_SECTIONS, defaults: DM3_DEFAULT_MAP, valid: (c) => !!parseChannel(c) } },
 ]
 
 export function createMixer(driver: string | undefined, o: MixerOptions, log: (m: string) => void = console.error): Mixer {

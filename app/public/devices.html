@@ -70,6 +70,16 @@
   <nav id="tabs" aria-label="Setup sections"><button data-p="devices" class="on">Devices</button><button data-p="obs">OBS setup</button><button data-p="zoom">Zoom / Teams</button><button data-p="flow">Signal flow</button><button data-p="backup">Backup</button></nav>
   <div class="tabp" data-p="devices"><div id="list"></div>
   <div id="bar"><button id="save" disabled>Save addresses</button><span id="saveRes" class="res"></span></div>
+  <div class="card" id="mxCard" style="margin-top:16px">
+    <div class="chead"><h2>Mixer</h2><span id="mxRes" class="res"></span></div>
+    <div class="sub">Which console the room has, its address, and (for consoles whose channels are not fixed) which console channel is which microphone or player. Changes apply after you restart the app.</div>
+    <div style="display:grid;grid-template-columns:1.6fr 1.4fr 80px;gap:6px;align-items:center;margin-bottom:8px">
+      <select id="mxMake"></select><input id="mxHost" placeholder="address"><input id="mxPort" type="number" title="Port">
+    </div>
+    <div id="mxMap" style="display:none"></div>
+    <div class="foot"><button id="mxSave" type="button" class="ctl primary">Save mixer</button></div>
+    <div class="muted" style="font-size:12px;margin-top:6px">Writes to the console stay in dry run (logged, not sent) until the app is started with <code>DLZ_DRY_RUN=0</code>. Auto-mix needs meters, which not every make provides yet.</div>
+  </div>
   <div class="card" id="camCard" style="margin-top:16px">
     <div class="chead"><h2>Cameras</h2><span id="cmRes" class="res"></span></div>
     <div class="sub">Add as many PTZ cameras as you have. Each has its own make, address, OBS source (the name of that camera in OBS) and presets. Steps in the show choose which camera to use; the camera page and operator page switch between them. Changes apply after you restart the app.</div>
@@ -409,6 +419,38 @@ $('runList').onclick = async (e) => {
     <table style="width:100%;font-size:13px"><tr><th align="left" style="width:70px">Elapsed</th><th align="left" style="width:90px">Time</th><th align="left">What</th></tr>${r.events.map((e) => `<tr><td>${mm(e.ms)}</td><td class="muted">${esc(new Date(e.at).toLocaleTimeString())}</td><td>${esc(e.text)}</td></tr>`).join('')}</table>`
 }
 runsLoad(); setInterval(() => { if (!document.querySelector('.tabp[data-p="backup"]')?.hidden) runsLoad() }, 5000)
+let mxMakes = [], mxCur = null
+const MX_KEYS = [['i.0', 'Mic 1'], ['i.1', 'Mic 2'], ['i.2', 'Mic 3'], ['i.3', 'Mic 4'], ['p.0', 'Music'], ['p.1', 'Zoom (far end)'], ['p.2', 'Player 3'], ['m', 'Main']]
+function mxDrawMap(map) {
+  const make = mxMakes.find((m) => m.id === $('mxMake').value), box = $('mxMap')
+  if (!make || !make.map) { box.style.display = 'none'; box.innerHTML = ''; return }
+  const secs = Object.entries(make.map.sections)
+  box.style.display = ''
+  box.innerHTML = '<div class="muted" style="font-size:12px;margin-bottom:4px">Channel numbers are the ones printed on the console.</div>' + MX_KEYS.map(([k, label]) => {
+    const m = /^([A-Za-z]+) (\d+)$/.exec((map && map[k]) || '') || []
+    return `<div data-mk="${k}" style="display:grid;grid-template-columns:140px 1fr 80px;gap:6px;align-items:center;margin-bottom:4px"><span>${esc(label)}</span>
+      <select data-s><option value="">not used</option>${secs.map(([n]) => `<option ${n === m[1] ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select>
+      <input data-n type="number" min="1" value="${m[2] || ''}"></div>`
+  }).join('')
+}
+function mxReadMap() { const o = {}; document.querySelectorAll('[data-mk]').forEach((r) => { const s = r.querySelector('[data-s]').value, n = r.querySelector('[data-n]').value; o[r.dataset.mk] = s && n ? s + ' ' + n : '' }); return o }
+async function mxLoad() {
+  const r = await fetch('/api/mixer/setup').then((x) => x.json()).catch(() => null); if (!r) return
+  mxMakes = r.makes; mxCur = r
+  $('mxMake').innerHTML = r.makes.map((m) => `<option value="${esc(m.id)}" ${m.id === r.driver ? 'selected' : ''}>${esc(m.label)}</option>`).join('')
+  $('mxHost').value = r.host || ''; $('mxPort').value = r.port; $('mxSave').disabled = !r.canSave
+  const m = r.makes.find((x) => x.id === r.driver); mxDrawMap(r.map || (m && m.map && m.map.defaults))
+}
+$('mxMake').onchange = () => { const m = mxMakes.find((x) => x.id === $('mxMake').value); if (m) { $('mxPort').value = m.port; mxDrawMap(m.map && m.map.defaults) } }
+$('mxSave').onclick = () => uiBusy($('mxSave'), 'Saving', async () => {
+  const make = mxMakes.find((m) => m.id === $('mxMake').value)
+  const body = { driver: $('mxMake').value, host: $('mxHost').value, port: Number($('mxPort').value) }
+  if (make && make.map) body.map = mxReadMap()
+  const r = await fetch('/api/mixer', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }).then((x) => x.json()).catch(() => ({ ok: false, reason: 'cannot reach the app' }))
+  const o = $('mxRes'); o.className = 'res ' + (r.ok ? 'ok' : 'no'); o.textContent = r.ok ? 'Saved. Restart the app to apply.' : (r.reason || 'Not saved')
+  if (r.ok) mxLoad()
+})
+mxLoad()
 let cmMakes = [], cmList = []
 const cmRow = (r, i) => `<div data-cm="${i}" style="border:1px solid var(--line);border-radius:8px;padding:8px;margin-bottom:8px;display:grid;grid-template-columns:90px 1fr 1.4fr 1fr 70px;gap:6px;align-items:center">
   <input data-f="id" value="${esc(r.id)}" placeholder="name" title="Short name used in cues, e.g. cam stage preset 2" ${r._old ? 'readonly' : ''}>

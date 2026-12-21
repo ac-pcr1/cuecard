@@ -69,6 +69,7 @@
 import { isSea } from 'node:sea'
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http'
 import { readFile } from 'node:fs/promises'
+import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { networkInterfaces, hostname, platform, release } from 'node:os'
 import type { App } from '../app.js'
@@ -76,8 +77,9 @@ import type { Room } from '../room/room.js'
 import type { Access } from './access.js'
 import { consoleState } from '../dlz/console.js'
 import { testConnect } from '../room/devices.js'
-import { saveAddresses, saveCameras, saveReceivers, saveZoomFeed } from '../room/config.js'
+import { saveAddresses, saveCameras, saveMixer, saveReceivers, saveZoomFeed } from '../room/config.js'
 import { WIRELESS_MAKES } from '../wireless/wireless.js'
+import { MIXER_MAKES } from '../mixer/mixer.js'
 import { CAMERA_MAKES } from '../camera/camera.js'
 import { brandName, brandScript } from '../brand.js'
 import type { SettingsBackup } from '../room/backup.js'
@@ -213,6 +215,11 @@ export function startHttp(app: App, room: Room, access: Access, port: number, ho
         const r = await testConnect(host, 1935, 1200)
         return json(res, 200, { running: r.ok, canStart: room.testStream.canStart && !r.ok, canStop: room.testStream.managed, docker: process.env.ROOM_CONFIG === '/config/room.json' })
       }
+      if (req.method === 'GET' && path === '/api/mixer/setup') {
+        let d = room.config.dlz // the saved file wins, so the card shows what a restart will use
+        try { if (roomPath) d = { ...d, ...JSON.parse(readFileSync(roomPath, 'utf8')).dlz } } catch { /* keep the running one */ }
+        return json(res, 200, { makes: MIXER_MAKES.map((m) => ({ id: m.id, label: m.label, port: m.port, map: m.map ? { sections: m.map.sections, defaults: m.map.defaults } : null })), driver: d.driver, host: d.host, port: d.port, map: d.map ?? null, canSave: !!roomPath })
+      }
       if (req.method === 'GET' && path === '/api/wireless/setup') return json(res, 200, { makes: WIRELESS_MAKES.map((m) => ({ id: m.id, label: m.label, port: m.port })), receivers: room.config.wireless.receivers, canSave: !!roomPath })
       if (req.method === 'GET' && path === '/api/cameras/setup') return json(res, 200, { makes: CAMERA_MAKES.map((m) => ({ id: m.id, label: m.label, port: m.port })), cameras: room.units.map((u) => u.def).map((c) => ({ id: c.id, label: c.label, obsSource: c.obsSource, driver: c.driver, host: c.host, port: c.port, username: c.username, hasPassword: !!c.password, presets: c.presets })), canSave: !!roomPath })
       if (req.method === 'GET' && path === '/api/devices') return json(res, 200, { devices: room.devices.list(), dante: room.config.dante, control: access.canControl(req) })
@@ -323,6 +330,11 @@ export function startHttp(app: App, room: Room, access: Access, port: number, ho
       if (path === '/api/devices/test') {
         const b = await body(req)
         return json(res, 200, await testConnect(String(b.host ?? '').trim(), Number(b.port)))
+      }
+      if (req.method === 'POST' && path === '/api/mixer') {
+        if (!roomPath) return json(res, 200, { ok: false, reason: 'no room config file to save to' })
+        const r = saveMixer(roomPath, await body(req), MIXER_MAKES)
+        return json(res, 200, r.ok ? { ok: true, restartNeeded: true } : r)
       }
       if (req.method === 'POST' && path === '/api/cameras') {
         if (!roomPath) return json(res, 200, { ok: false, reason: 'no room config file to save to' })

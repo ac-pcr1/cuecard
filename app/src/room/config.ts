@@ -211,6 +211,42 @@ export function saveCameras(path: string, list: unknown, knownDrivers: string[])
   return { ok: true }
 }
 
+/** Save the mixer make, address and channel map in room.json (Setup > Mixer). Applied on the next start. */
+export function saveMixer(
+  path: string,
+  e: { driver?: unknown; host?: unknown; port?: unknown; map?: unknown },
+  makes: Array<{ id: string; map?: { valid(ch: string): boolean } }>,
+): { ok: true } | { ok: false; reason: string } {
+  const make = makes.find((m) => m.id === e.driver)
+  if (!make) return { ok: false, reason: `unknown mixer make "${String(e.driver)}"` }
+  const host = typeof e.host === 'string' ? e.host.trim() : ''
+  if (/[\s/]/.test(host)) return { ok: false, reason: 'mixer address must be a host name or IP, no spaces or slashes' }
+  const port = Number(e.port)
+  if (!(Number.isInteger(port) && port >= 1 && port <= 65535)) return { ok: false, reason: 'mixer port must be 1-65535' }
+  let map: Record<string, string> | undefined
+  if (make.map) {
+    if (!e.map || typeof e.map !== 'object' || Array.isArray(e.map)) return { ok: false, reason: 'give the channel map' }
+    map = {}
+    for (const [k, v] of Object.entries(e.map as Record<string, unknown>)) {
+      if (!/^(i\.[0-3]|p\.[0-2]|s|m)$/.test(k)) return { ok: false, reason: `"${k}" is not a channel of ours` }
+      if (v === '' || v == null) continue // not used
+      if (typeof v !== 'string' || !make.map.valid(v)) return { ok: false, reason: `"${String(v)}" is not a channel this console has (for ${k})` }
+      map[k] = v
+    }
+    const used = Object.values(map)
+    const dup = used.find((c, i) => used.indexOf(c) !== i)
+    if (dup) return { ok: false, reason: `${dup} is used for two things` }
+    if (!Object.keys(map).length) return { ok: false, reason: 'map at least one channel' }
+  }
+  let raw: Record<string, any> = {}
+  try { raw = JSON.parse(readFileSync(path, 'utf8')) } catch (er) { if ((er as NodeJS.ErrnoException).code !== 'ENOENT') return { ok: false, reason: `room config is not valid JSON: ${(er as Error).message}` } }
+  const dlz: Record<string, unknown> = { ...raw.dlz, driver: make.id, host, port }
+  if (map) dlz.map = map; else delete dlz.map
+  raw.dlz = dlz
+  try { writeFileSync(path + '.tmp', JSON.stringify(raw, null, 2) + '\n'); renameSync(path + '.tmp', path) } catch (er) { return { ok: false, reason: (er as Error).message } }
+  return { ok: true }
+}
+
 /** Replace the wireless receiver list in room.json (Setup > Wireless receivers). Applied on the next start. */
 export function saveReceivers(path: string, list: unknown, knownDrivers: string[]): { ok: true } | { ok: false; reason: string } {
   if (!Array.isArray(list) || list.length > 24) return { ok: false, reason: 'give a list of at most 24 receivers' }

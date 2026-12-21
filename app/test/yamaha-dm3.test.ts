@@ -110,3 +110,26 @@ test('a console that skips replies still becomes ready; losing the link clears s
     await until(() => m.status === 'ready', 9000)
   } finally { m.close(); dm.stop() }
 })
+
+test('Setup saves the mixer make, address and channel map, and refuses nonsense', async () => {
+  const { mkdtempSync, writeFileSync, readFileSync } = await import('node:fs')
+  const { tmpdir } = await import('node:os')
+  const { join } = await import('node:path')
+  const { saveMixer } = await import('../src/room/config.js')
+  const p = join(mkdtempSync(join(tmpdir(), 'mx-')), 'room.json')
+  writeFileSync(p, JSON.stringify({ dlz: { host: '', port: 80, driver: 'mackie-dlz' }, keep: 1 }))
+  const ok = saveMixer(p, { driver: 'yamaha-dm3', host: ' 10.0.0.5 ', port: 49280, map: { 'i.0': 'InCh 1', 'p.0': 'InCh 5', 'p.1': '', m: 'St 1' } }, MIXER_MAKES)
+  assert.deepEqual(ok, { ok: true })
+  const j = JSON.parse(readFileSync(p, 'utf8'))
+  assert.deepEqual(j.dlz, { host: '10.0.0.5', port: 49280, driver: 'yamaha-dm3', map: { 'i.0': 'InCh 1', 'p.0': 'InCh 5', m: 'St 1' } })
+  assert.equal(j.keep, 1)
+  const bad = (e: any) => (saveMixer(p, { driver: 'yamaha-dm3', host: 'x', port: 49280, map: { 'i.0': 'InCh 1' }, ...e }, MIXER_MAKES) as any).reason
+  assert.match(bad({ map: { 'i.0': 'InCh 99' } }), /not a channel/)
+  assert.match(bad({ map: { 'i.0': 'InCh 1', 'i.1': 'InCh 1' } }), /two things/)
+  assert.match(bad({ map: { x: 'InCh 1' } }), /not a channel of ours/)
+  assert.match(bad({ driver: 'nope' }), /unknown mixer make/)
+  assert.match(bad({ port: 0 }), /port/)
+  // switching back to a make with no map drops the map
+  assert.deepEqual(saveMixer(p, { driver: 'mackie-dlz', host: '1.2.3.4', port: 80 }, MIXER_MAKES), { ok: true })
+  assert.equal(JSON.parse(readFileSync(p, 'utf8')).dlz.map, undefined)
+})

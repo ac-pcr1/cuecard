@@ -17,7 +17,14 @@
   .ok { border-color:var(--ok); color:var(--ok); } .bad { border-color:var(--bad); color:var(--bad); } .warn { border-color:var(--warn); color:var(--warn); }
   button { font-size:16px; padding:10px 16px; border-radius:8px; border:1px solid var(--muted); background:transparent; cursor:pointer; }
   button.big { font-size:20px; padding:14px 22px; }
+  #autoBtn { min-width:110px; }
   #autoBtn.on { background:var(--ok); color:white; border-color:var(--ok); }
+  .bar2 { display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin:14px 0; }
+  .bar2 button, .bar2 select { box-sizing:border-box; height:42px; font-size:16px; padding:0 16px; border-radius:8px; }
+  .bar2 select { padding:0 10px; border:1px solid var(--muted); background:transparent; color:CanvasText; font-family:inherit; }
+  .prof { display:inline-flex; align-items:center; gap:8px; color:var(--muted); }
+  #profAsk { display:inline-flex; align-items:center; gap:8px; } #profAsk[hidden] { display:none; }
+  .bar2 button.go { background:#1e3a8a; border-color:#3b82f6; color:#fff; font-weight:700; }
   .strips { display:grid; grid-template-columns: repeat(auto-fill, minmax(90px,1fr)); gap:10px; margin:16px 0; }
   .strip { border:1px solid var(--muted); border-radius:8px; padding:8px; text-align:center; }
   .meter { height:140px; width:18px; margin:6px auto; background:#8883; position:relative; border-radius:3px; overflow:hidden; }
@@ -36,11 +43,12 @@
   <span id="dry" class="pill"></span>
   <span id="meters" class="pill"></span>
 </header>
-<p>
-  <button id="autoBtn" class="big">Auto: off</button>
-  <select id="profile"><option>default</option><option>two-person</option></select>
-  <button id="loadProfile">Load profile</button>
-</p>
+<div class="bar2">
+  <button id="autoBtn">Auto: off</button>
+  <label class="prof">Profile <select id="profile"><option>default</option><option>two-person</option></select></label>
+  <span id="profAsk" hidden><span id="profQ"></span> <button id="profYes" class="go">Load</button><button id="profNo">Cancel</button></span>
+  <span id="profDone" class="db"></span>
+</div>
 <div class="strips" id="strips"></div>
 <h3>What the loop changed</h3>
 <ol id="actions" reversed></ol>
@@ -54,7 +62,15 @@ for (const [ch, label] of STRIPS) {
 const post = (p, body) => fetch(p, { method:'POST', headers:{'content-type':'application/json'}, body: body ? JSON.stringify(body) : undefined }).then(r => r.json())
 let autoOn = false
 document.getElementById('autoBtn').onclick = () => post('/api/auto/' + (autoOn ? 'off' : 'on')).then(refresh)
-document.getElementById('loadProfile').onclick = () => post('/api/profile/' + document.getElementById('profile').value).then(refresh)
+const profSel = document.getElementById('profile'), profAsk = document.getElementById('profAsk'), profDone = document.getElementById('profDone')
+let profCur = profSel.value, profTimer
+profSel.onchange = () => { profDone.textContent = ''; if (profSel.value === profCur) { profAsk.hidden = true; return } document.getElementById('profQ').textContent = 'Load \u201c' + profSel.value + '\u201d?'; profAsk.hidden = false }
+document.getElementById('profNo').onclick = () => { profSel.value = profCur; profAsk.hidden = true }
+document.getElementById('profYes').onclick = async () => {
+  const name = profSel.value; profAsk.hidden = true
+  try { await post('/api/profile/' + name); profCur = name; profDone.textContent = '\u2713 ' + name + ' loaded' } catch { profSel.value = profCur; profDone.textContent = 'Could not load ' + name }
+  clearTimeout(profTimer); profTimer = setTimeout(() => { profDone.textContent = '' }, 4000); refresh()
+}
 
 function setPill(id, text, cls) { const e = document.getElementById(id); e.textContent = text; e.className = 'pill ' + (cls||'') }
 async function refresh() {

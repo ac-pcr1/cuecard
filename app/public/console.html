@@ -399,7 +399,7 @@ es.addEventListener('meters', (e) => meters(JSON.parse(e.data)))
 es.addEventListener('status', () => refresh())
 es.onerror = () => pill('pMixer', 'bad', 'App not reachable')
 es.onopen = () => refresh() // every (re)connect re-reads who we are
-setInterval(async () => { try { const w = await fetch('/api/whoami').then((r) => r.json()); if (w.control !== control) refresh() } catch {} }, 5000)
+setInterval(async () => { if (document.hidden) return; try { const w = await fetch('/api/whoami').then((r) => r.json()); if (w.control !== control) refresh() } catch {} }, 5000)
 refresh()
 </script>
 </body>

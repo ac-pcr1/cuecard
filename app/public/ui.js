@@ -193,6 +193,7 @@
     }
   }
   const check = async () => {
+    if (document.hidden) return
     try {
       const [w, m, c] = await Promise.all([fetch('/api/whoami').then((r) => r.json()), fetch('/api/mode').then((r) => r.json()), Object.keys(table).length ? Promise.resolve(null) : fetch('/copy.json').then((r) => r.json())])
       if (c) table = Object.fromEntries(Object.entries(c).filter(([k, v]) => !k.startsWith('_') && v && v.simple !== undefined))
@@ -203,7 +204,7 @@
   const say = () => document.querySelectorAll('[data-say]').forEach((el) => { const e = table[el.dataset.say]; if (e && el._said !== mode) { el._said = mode; el.innerHTML = e[mode] } })
   new MutationObserver(say).observe(document.documentElement, { childList: true, subtree: true })
   window.uiRefreshWording = check
-  check(); setInterval(check, 5000)
+  check(); setInterval(check, 5000); document.addEventListener('visibilitychange', () => { if (!document.hidden) check() })
 })()
 
 // ---- several cameras: every /api/camera call carries ?cam=<id> for the camera chosen here (empty = the first)
@@ -276,6 +277,7 @@ window.uiCamPicker = (box, cameras, onChange) => {
 window.uiUnlockButton = () => {
   let btn = null
   const check = async () => {
+    if (document.hidden) return
     try {
       const w = await fetch('/api/whoami').then((r) => r.json())
       const need = !w.control && w.pinAvailable
@@ -290,7 +292,7 @@ window.uiUnlockButton = () => {
       } else if (!need && btn) { btn.remove(); btn = null }
     } catch {}
   }
-  check(); setInterval(check, 5000)
+  check(); setInterval(check, 5000); document.addEventListener('visibilitychange', () => { if (!document.hidden) check() })
 }
 
 // Standard page header: <header data-help="/help#topic"> gets a round help icon at the far right.

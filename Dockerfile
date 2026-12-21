@@ -8,6 +8,9 @@ RUN npm run build && npm prune --omit=dev
 
 FROM node:22-slim
 ENV NODE_ENV=production HTTP_PORT=8080 ROOM_CONFIG=/config/room.json
+# The app never runs npm. Dropping it (and corepack) from the runtime image also drops the copies of
+# cross-spawn and other packages bundled inside npm, which vulnerability scanners flag in the base image.
+RUN rm -rf /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/corepack /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack
 WORKDIR /app
 COPY --from=build /app/package.json ./
 COPY --from=build /app/node_modules ./node_modules

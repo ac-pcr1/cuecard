@@ -193,7 +193,7 @@ export class Room {
       obs: { status: this.obs.status, version: this.obs.obsVersion, simulated: this.obs.simulated, program: this.obs.program, preview: this.obs.preview, studio: this.obs.studio, scenes: this.obs.scenes, error: this.obs.status === 'connected' ? '' : this.obs.lastError },
       camera: { label: this.config.camera.label, active: this.cameraActive, status: this.camera.status, lastPreset: this.camera.lastPreset, dryRun: this.camera.dryRun, presets: this.config.camera.presets },
       companion: { configured: this.companion.configured },
-      outputs: this.config.outputs.map((o) => ({ id: o.id, label: o.label, kind: o.kind, note: o.note, state: this.obs.outputState(o) })),
+      outputs: this.config.outputs.map((o) => ({ id: o.id, label: o.label, kind: o.kind, note: o.note, state: this.obs.outputState(o), trouble: this.obs.outputTrouble(o) })),
       wireless: { ...this.wireless.state(), dryRun: this.wireless.dryRun },
       mode: this.mode.get(),
       devices: this.devices.list(),
@@ -299,6 +299,7 @@ export class Room {
   presentationState() { return this.obs.presentationState() }
   presentationPrepare(type: PresType) { return this.obs.presentationPrepare(type) }
   presentationUse(type: PresType, value: string) { return this.obs.presentationUse(type, value) }
+  dismissOutputTrouble(id: string) { const o = this.config.outputs.find((x) => x.id === id); if (o) this.obs.dismissTrouble(o) }
   obsSetupCheck() { return this.obs.setupCheck(this.neededScenes(), this.config.camera.obsSource || 'Camera', 'Countdown') }
   obsSetupFix(baseUrl: string) { return this.obs.setupFix(this.neededScenes(), 'Countdown', baseUrl.replace(/\/$/, '') + '/countdown', 'Holding') }
   /** Monitors now plus the saved layouts and whether each layout's screens are all found. */

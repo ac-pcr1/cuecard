@@ -119,6 +119,8 @@ const handlers = {
     return { imageData: pattern(d.sourceName, Math.min(960, Number(d.imageWidth) || 480)) }
   },
   GetStreamStatus: () => outState('stream'),
+  // test hook, not a real OBS request: announce any output state, e.g. {kind:'stream', state:'RECONNECTING', active:true}
+  SimOutputEvent: (d) => { const ev = { stream: 'StreamStateChanged', virtualcam: 'VirtualcamStateChanged', record: 'RecordStateChanged' }[d.kind]; event(ev, { outputActive: !!d.active, outputState: 'OBS_WEBSOCKET_OUTPUT_' + d.state }) },
   StartStream: () => { if (!setOut('stream', true)) throw 500 },
   StopStream: () => { if (!setOut('stream', false)) throw 501 },
   GetVirtualCamStatus: () => ({ outputActive: outputs.virtualcam }),

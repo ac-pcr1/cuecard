@@ -62,9 +62,53 @@ export class Obs extends EventEmitter<{ status: [ObsStatus]; changed: [] }> {
     this.ws.on('CurrentPreviewSceneChanged', (d) => { this.preview = d.sceneName; this.emit('changed') })
     this.ws.on('StudioModeStateChanged', (d) => { this.studio = d.studioModeEnabled; this.emit('changed') })
     this.ws.on('SceneListChanged', () => this.refreshScenes())
-    this.ws.on('StreamStateChanged', (d) => { this.active.stream = d.outputActive; this.emit('changed') })
-    this.ws.on('VirtualcamStateChanged', (d) => { this.active.virtualcam = d.outputActive; this.emit('changed') })
-    this.ws.on('RecordStateChanged', (d) => { this.active.record = d.outputActive; this.emit('changed') })
+    this.ws.on('StreamStateChanged', (d) => { this.active.stream = d.outputActive; this.onOutputEvent('stream', d.outputState); this.emit('changed') })
+    this.ws.on('VirtualcamStateChanged', (d) => { this.active.virtualcam = d.outputActive; this.onOutputEvent('virtualcam', d.outputState); this.emit('changed') })
+    this.ws.on('RecordStateChanged', (d) => { this.active.record = d.outputActive; this.onOutputEvent('record', d.outputState); this.emit('changed') })
+  }
+
+  /**
+   * What went wrong with an output, worked out from OBS's own state events (OBS does not send the error text):
+   * reconnecting = OBS lost the server and is retrying; failed = it never got connected after a start;
+   * dropped = it was live and stopped without Cue Card asking. Cleared when it is live again, or by dismiss().
+   */
+  private trouble: Record<string, { what: 'reconnecting' | 'failed' | 'dropped'; since: number }> = {}
+  private starting: Record<string, boolean> = {}
+  private wasLive: Record<string, boolean> = {}
+  private stopAsked: Record<string, number> = {}
+
+  private onOutputEvent(key: string, state: string | undefined) {
+    const set = (what: 'reconnecting' | 'failed' | 'dropped') => {
+      if (this.trouble[key]?.what !== what) this.log(`obs: ${key} ${what}`)
+      this.trouble[key] = { what, since: this.trouble[key]?.since ?? Date.now() }
+    }
+    switch (state) {
+      case 'OBS_WEBSOCKET_OUTPUT_STARTING': this.starting[key] = true; delete this.trouble[key]; break
+      case 'OBS_WEBSOCKET_OUTPUT_STARTED': case 'OBS_WEBSOCKET_OUTPUT_RECONNECTED': case 'OBS_WEBSOCKET_OUTPUT_RESUMED':
+        this.starting[key] = false; this.wasLive[key] = true; delete this.trouble[key]; break
+      case 'OBS_WEBSOCKET_OUTPUT_RECONNECTING': set('reconnecting'); break
+      case 'OBS_WEBSOCKET_OUTPUT_STOPPED': {
+        const asked = Date.now() - (this.stopAsked[key] ?? 0) < 30000
+        if (asked) delete this.trouble[key]
+        else if (this.starting[key]) set('failed')
+        else if (this.wasLive[key] || this.trouble[key]) set('dropped')
+        this.starting[key] = false; this.wasLive[key] = false
+        break
+      }
+    }
+  }
+
+  /** '' when fine; otherwise what is wrong with this output. */
+  outputTrouble(o: OutputDef): '' | 'reconnecting' | 'failed' | 'dropped' {
+    if (this.status !== 'connected') return ''
+    const key = o.kind === 'manual' ? this.nameFor(o) : o.kind
+    return (key && this.trouble[key]?.what) || ''
+  }
+
+  /** The operator has seen it: forget a failed or dropped output (a reconnecting one clears itself). */
+  dismissTrouble(o: OutputDef) {
+    const key = o.kind === 'manual' ? this.nameFor(o) : o.kind
+    if (key && this.trouble[key]?.what !== 'reconnecting') { delete this.trouble[key]; this.emit('changed') }
   }
 
   async connect(): Promise<void> {
@@ -154,7 +198,11 @@ export class Obs extends EventEmitter<{ status: [ObsStatus]; changed: [] }> {
     for (const n of this.watchNames) {
       try {
         const r = (await (this.ws as unknown as { call(r: string, d: object): Promise<{ outputActive: boolean }> }).call('GetOutputStatus', { outputName: n })).outputActive
-        if (this.named[n] !== r) { this.named[n] = r; changed = true }
+        if (this.named[n] !== r) {
+          if (this.named[n] === true && !r && Date.now() - (this.stopAsked[n] ?? 0) > 30000) { this.trouble[n] = { what: 'dropped', since: Date.now() }; this.log(`obs: ${n} dropped`) }
+          if (r) delete this.trouble[n]
+          this.named[n] = r; changed = true
+        }
       } catch { if (n in this.named) { delete this.named[n]; changed = true } }
     }
     if (changed) this.emit('changed')
@@ -176,6 +224,7 @@ export class Obs extends EventEmitter<{ status: [ObsStatus]; changed: [] }> {
       const nm = this.nameFor(o)
       if (!nm) return { ok: false, reason: `${o.label} isn't controlled from here: OBS has no output by that name` }
       try {
+        if (!on) this.stopAsked[nm] = Date.now(); else delete this.trouble[nm]
         await (this.ws as unknown as { call(r: string, d: object): Promise<unknown> }).call(on ? 'StartOutput' : 'StopOutput', { outputName: nm })
         this.log(`obs: ${o.label} ${on ? 'start' : 'stop'}`)
         return { ok: true }
@@ -183,6 +232,7 @@ export class Obs extends EventEmitter<{ status: [ObsStatus]; changed: [] }> {
     }
     const req = { stream: ['StartStream', 'StopStream'], virtualcam: ['StartVirtualCam', 'StopVirtualCam'], record: ['StartRecord', 'StopRecord'] }[o.kind]
     try {
+      if (!on) this.stopAsked[o.kind] = Date.now(); else delete this.trouble[o.kind]
       await this.ws.call((on ? req[0] : req[1]) as 'StartStream')
       this.log(`obs: ${o.label} ${on ? 'start' : 'stop'}`)
       return { ok: true }

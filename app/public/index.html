@@ -280,6 +280,7 @@
     <span id="pObs" class="pill"><span class="dot"></span><span>OBS</span></span>
     <span id="pWl" class="pill" hidden><span class="dot"></span><span>Wireless</span></span>
     <span id="pCam" class="pill"><span class="dot"></span><span>Camera</span></span>
+    <span id="pOut" class="pill bad" hidden><span class="dot"></span><span>Output</span></span>
     <span id="pZoom" class="pill"><span class="dot"></span><span>Zoom/Teams</span></span>
     <span id="pLoud" class="pill advOnly" title="Approximate program loudness from the mixer's master meter (no K-weighting). Tap to reset the integrated value."><span class="dot"></span><span>Loudness --</span></span>
     </span>
@@ -320,6 +321,7 @@
 
   <main id="center">
     <div id="previews">
+      <div id="outBanner" class="panel" hidden style="position:absolute;left:0;right:0;top:0;z-index:4;padding:8px 12px;border-color:var(--bad,#c0392b);background:#5a1410f2;display:flex;gap:10px;align-items:center"><b id="outBannerTxt" style="flex:1"></b><button id="outBannerOk" class="ctl" hidden>Dismiss</button></div>
       <div id="obsBanner" class="panel" hidden style="position:absolute;left:0;right:0;top:0;z-index:3;padding:8px 12px;border-color:var(--bad,#c0392b);background:#2a1514ee">OBS is not connected, so there are no pictures and scenes will not switch. <a href="/devices" style="color:var(--accent)">Open Devices</a></div>
       <div class="pv prog"><img id="imgProg" alt=""><div class="none" id="noProg">No picture</div><div class="lbl" id="lblProg">PROGRAM</div></div>
       <div class="pv next"><img id="imgNext" alt=""><div class="none" id="noNext">No next scene</div><div class="lbl" id="lblNext">NEXT</div></div>
@@ -527,8 +529,8 @@ $('wlList').addEventListener('click', async (e) => {
 })
 document.querySelectorAll('#modeSeg button').forEach((b) => b.onclick = async () => { await post('/api/mode/' + b.dataset.mode); await window.uiRefreshWording?.() })
 { let hp = null, ht = null
-  const FIX = { pMixer: 'Check the mixer address on Devices, and that the mixer is on the same network.', pObs: 'Start OBS and turn on its WebSocket server (Tools menu), then check the address on Devices.', pWl: 'Open Wireless to see which receiver or battery needs attention.', pCam: 'Check the camera address on Devices. A red or grey light can also just mean it is on standby.', pZoom: 'The Zoom/Teams output is not running. Start it from its card if the show needs it.' }
-  const items = () => ['pMixer', 'pObs', 'pWl', 'pCam', 'pZoom'].map($).filter((e) => !e.hidden).map((e) => ({ id: e.id, level: e.classList.contains('bad') ? 'bad' : e.classList.contains('warn') ? 'warn' : 'ok', text: e.textContent.trim() }))
+  const FIX = { pOut: 'OBS cannot keep this output connected. Check the internet connection and the stream key or server in OBS (Settings, Stream); look at the OBS window for the exact error.', pMixer: 'Check the mixer address on Devices, and that the mixer is on the same network.', pObs: 'Start OBS and turn on its WebSocket server (Tools menu), then check the address on Devices.', pWl: 'Open Wireless to see which receiver or battery needs attention.', pCam: 'Check the camera address on Devices. A red or grey light can also just mean it is on standby.', pZoom: 'The Zoom/Teams output is not running. Start it from its card if the show needs it.' }
+  const items = () => ['pMixer', 'pObs', 'pWl', 'pCam', 'pZoom', 'pOut'].map($).filter((e) => !e.hidden).map((e) => ({ id: e.id, level: e.classList.contains('bad') ? 'bad' : e.classList.contains('warn') ? 'warn' : 'ok', text: e.textContent.trim() }))
   const hhtml = () => { const it = items(), order = { bad: 0, warn: 1, ok: 2 }, col = { bad: 'var(--bad)', warn: 'var(--warn)', ok: 'var(--ok)' }
     it.sort((a, b) => order[a.level] - order[b.level])
     const need = it.filter((x) => x.level !== 'ok').length
@@ -571,7 +573,7 @@ function render(r) {
   const zoom = r.outputs.find((o) => o.id === 'zoom')
   if (zoom) pill('pZoom', zoom.state === 'live' ? 'live' : zoom.state === 'off' ? '' : 'bad', 'Zoom/Teams ' + (zoom.state === 'live' ? 'LIVE' : zoom.state))
   $('pZoom').hidden = !zoom
-  { const ps = ['pMixer','pObs','pWl','pCam','pZoom'].map($).filter((e) => !e.hidden)
+  { const ps = ['pMixer','pObs','pWl','pCam','pZoom','pOut'].map($).filter((e) => !e.hidden)
     const bad = ps.filter((e) => e.classList.contains('bad')).length, warn = ps.filter((e) => e.classList.contains('warn')).length
     const test = !!(r.mixer.dryRun || r.obs.simulated), n = bad + warn
     const h = $('health'); h.className = 'pill ' + (n ? (bad && !test ? 'bad' : 'warn') : 'ok')
@@ -631,8 +633,9 @@ function render(r) {
   for (const id of Object.keys(outWant)) { const o = r.outputs.find((x) => x.id === id); if (!o || o.state === (outWant[id].on ? 'live' : 'off') || Date.now() - outWant[id].at > 120000) delete outWant[id] }
   $('outputs').innerHTML = [...r.outputs].sort((a, b) => inShow.has(b.id) - inShow.has(a.id)).map((o) => `<div class="out panel ${o.state === 'live' ? 'live' : ''} ${inShow.has(o.id) || o.state === 'live' ? '' : 'idle'}">
       <div class="row"><span class="dot" style="background:${o.state === 'live' ? 'var(--live)' : o.state === 'off' ? 'var(--muted)' : 'transparent'};${o.state === 'unknown' ? 'border:1px dashed var(--muted)' : ''}"></span>
-      <span class="name">${esc(o.label)}</span>${outWant[o.id] ? `<span class="st" style="color:var(--warn)">${outWant[o.id].waiting ? (outWant[o.id].on ? 'STARTING…' : 'STOPPING…') : 'REQUESTED'}</span>` : `<span class="st" style="color:${o.state === 'live' ? 'var(--live)' : 'var(--muted)'}">${o.state === 'live' ? 'LIVE' : o.state === 'off' ? 'OFF' : o.kind === 'manual' ? 'MANUAL' : 'NO OBS'}</span>`}</div>
+      <span class="name">${esc(o.label)}</span>${outWant[o.id] ? `<span class="st" style="color:var(--warn)">${outWant[o.id].waiting ? (outWant[o.id].on ? 'STARTING…' : 'STOPPING…') : 'REQUESTED'}</span>` : `<span class="st" style="color:${o.trouble ? 'var(--bad)' : o.state === 'live' ? 'var(--live)' : 'var(--muted)'}">${o.trouble ? ({ reconnecting: 'RECONNECTING', failed: 'FAILED', dropped: 'DROPPED' })[o.trouble] : o.state === 'live' ? 'LIVE' : o.state === 'off' ? 'OFF' : o.kind === 'manual' ? 'MANUAL' : 'NO OBS'}</span>`}</div>
       <div class="note" style="color:${inShow.has(o.id) && o.state === 'off' ? 'var(--warn)' : 'var(--muted)'}">${inShow.has(o.id) ? (o.state === 'live' ? uiT('out.inShow') : o.state === 'off' ? uiT('out.inShow.off') + (sh.autoStart ? uiT('out.autoStart') : '') : uiT('out.inShow')) : uiT('out.notInShow')}</div>
+      ${o.trouble ? `<div class="note" style="color:var(--bad)">${esc(({ reconnecting: 'OBS lost the server and is retrying.', failed: 'OBS could not connect to the server.', dropped: 'OBS stopped this output by itself.' })[o.trouble])} Check OBS.${o.trouble !== 'reconnecting' ? ` <button class="ctl" data-dismiss="${esc(o.id)}">Dismiss</button>` : ''}</div>` : ''}
       ${outWant[o.id] && !outWant[o.id].waiting ? `<div class="note" style="color:var(--warn)">${esc(uiT(outWant[o.id].on ? 'out.pending.start' : 'out.pending.stop', { time: new Date(outWant[o.id].at).toLocaleTimeString() }))}</div>` : ''}
       ${o.kind === 'manual' && o.state === 'unknown' ? `<div class="note">${esc(o.note || '')}</div>` : `<div class="note">${esc(o.note || ({ virtualcam: 'OBS virtual camera', stream: 'OBS stream output', record: 'OBS recording' })[o.kind] || '')}${r.obs.simulated ? ' <b style="color:var(--warn)">(simulated OBS)</b>' : ''}</div><button class="ctl" data-out="${esc(o.id)}" data-on="${o.state === 'live' ? 0 : 1}" ${o.state === 'unknown' ? 'disabled' : ''}>${o.state === 'live' ? 'Stop' : 'Start'}</button>`}
     </div>`).join('')
@@ -732,6 +735,18 @@ function previews(p) {
   }
   const obsUp = R?.obs.status === 'connected'
   $('obsBanner').hidden = obsUp
+  { // outputs OBS says are in trouble (lost server, never connected, stopped by itself)
+    const WHAT = { reconnecting: 'is reconnecting: OBS lost the server', failed: 'could not connect to the server', dropped: 'stopped by itself' }
+    const bad = (R?.outputs || []).filter((o) => o.trouble)
+    $('pOut').hidden = !bad.length
+    if (bad.length) { $('pOut').lastElementChild.textContent = bad.map((o) => o.label + ' ' + ({ reconnecting: 'reconnecting', failed: 'failed', dropped: 'dropped' })[o.trouble]).join(', ') }
+    $('outBanner').hidden = !bad.length || !obsUp
+    if (bad.length) {
+      $('outBannerTxt').textContent = '\u26A0 ' + bad.map((o) => o.label + ' ' + WHAT[o.trouble]).join('; ') + '. Check OBS.'
+      $('outBannerOk').hidden = !bad.some((o) => o.trouble !== 'reconnecting')
+      $('outBannerOk').onclick = () => bad.filter((o) => o.trouble !== 'reconnecting').forEach((o) => post('/api/output/' + o.id + '/dismiss'))
+    }
+  }
   show('imgProg', 'noProg', 'lblProg', p.program, 'PROGRAM', obsUp ? 'No picture' : 'No picture')
   show('imgNext', 'noNext', 'lblNext', p.next, 'NEXT', !obsUp ? 'No picture' : p.next.scene ? 'No picture' : 'Next step has no scene')
 }
@@ -817,6 +832,8 @@ document.addEventListener('click', async (e) => {
     if (j?.ok) { muteWant[ch] = { want, until: Date.now() + 2500 }; if (R) render(R) }
     return
   }
+  const dm = e.target.closest('[data-dismiss]')
+  if (dm) { post('/api/output/' + dm.dataset.dismiss + '/dismiss'); return }
   const o = e.target.closest('[data-out]')
   if (o) {
     const out = R.outputs.find((x) => x.id === o.dataset.out)
@@ -1073,6 +1090,10 @@ $('tplLoad').onclick = async () => {
     await load(); timer = setInterval(draw, 1000)
   }
 }
+
+// Browser Back would leave the operator page (and its control session): keep it here and say so
+{ history.replaceState({ cc: 0 }, ''); history.pushState({ cc: 1 }, '')
+  addEventListener('popstate', () => { history.pushState({ cc: 1 }, ''); toast('Back is off on this page. Use the links to move around.') }) }
 
 // ---- live data ------------------------------------------------------------
 async function refresh() {

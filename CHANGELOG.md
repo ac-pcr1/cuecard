@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- **Output trouble is no longer silent:** when OBS loses the stream server and is reconnecting, never manages to connect after a Start, or stops an output by itself, Cue Card shows a red banner on the operator page, a red header pill, a RECONNECTING / FAILED / DROPPED label on the output card, and counts it in the health indicator. Failed and dropped warnings have a Dismiss button; reconnecting clears itself. (OBS does not send its error text, so the message says to check OBS.)
+- **Browser Back is blocked on the operator page,** with a short note, so it cannot drop you out of your control session. Use the page links to move around.
+
 - Show editor: while a step is open, Save, Save as, Load, Add step and the show-wide settings are greyed out and inactive, the Done button is bright, and a note says to press Done to continue. Also fixed stray gaps in the editor's Advanced-mode help lines.
 
 - Help: a new section, "Running it on Windows, Mac or Linux", with the steps for each system and what works where.

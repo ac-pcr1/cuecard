@@ -61,6 +61,7 @@
  *   POST /api/show/save         body: the whole show {name, steps}
  *   POST /api/safe             drop to the safe state in room.json
  *   POST /api/screens/close-all | /api/screens/auto-close {"on":true}   Windows program: close OBS's room-screen windows (also on End show, if auto-close is on)
+ *   POST /api/output/:id/dismiss   forget a failed or dropped output warning
  *   POST /api/output/:id/start|stop   POST /api/outputs/stop-all   stop everything OBS is sending (the end-of-show cleanup)
  */
 import { isSea } from 'node:sea'
@@ -491,6 +492,7 @@ export function startHttp(app: App, room: Room, access: Access, port: number, ho
       }
       if (path === '/api/obs/presentation/prepare') { const b = await body(req); return json(res, 200, await room.presentationPrepare(String(b.type) as 'slides')) }
       if (path === '/api/obs/presentation/use') { const b = await body(req); return json(res, 200, await room.presentationUse(String(b.type) as 'slides', String(b.value ?? ''))) }
+      { const m2 = /^\/api\/output\/([\w-]+)\/dismiss$/.exec(path); if (m2) { room.dismissOutputTrouble(m2[1]); pushRoom(); return json(res, 200, { ok: true }) } }
       if (path === '/api/screens/close-all') { const r = await room.closeRoomScreens(); pushRoom(); return json(res, 200, r) }
       if (path === '/api/screens/auto-close') { room.closer.setAutoClose((await body(req)).on === true); return json(res, 200, { ok: true, autoClose: room.closer.autoClose }) }
       if ((m = /^\/api\/output\/([a-z0-9_-]{1,40})\/(start|stop)$/i.exec(path))) {

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Local test stream server**: `docker compose --profile test up -d` starts MediaMTX; Devices shows whether it is running and a **Use local test server** button points OBS at it.
+
 - **Quiet mode (Windows program):** Devices > OBS setup > Quiet mode mutes Windows sounds and pop-up notifications for the current user with one button, and restores the old settings on "Turn off and restore" (`quiet-mode.ps1`, shipped in the zip). Not available in Docker.
 
 - **PC sounds kept out of the show:** Devices > OBS setup now checks OBS's Desktop Audio and offers "Mute it" when the computer's own sounds (error beeps, notifications) would go out with the show. Help has a new section on keeping PC sounds and pop-ups out of the show (the Windows "No Sounds" scheme is the main protection when the PC's audio feeds the mixer).

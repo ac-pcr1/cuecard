@@ -70,6 +70,7 @@
   <h3>How NDI and SRT are watched</h3>
   <p>If OBS has an output whose name or type contains <b>NDI</b> or <b>SRT</b>, the app finds it on its own. The card then shows LIVE or OFF and has Start and Stop. If OBS has no such output, the card shows MANUAL: check it in OBS. To pick an output by its exact OBS name instead, set <code>obsOutput</code> on that output in the room settings. The About panel and the app log show which OBS output was found.</p>
   <h3>Trying the Stream output without an account</h3>
+  <div class="tip">Docker users: run <code>docker compose --profile test up -d</code>, then press <b>Use local test server</b> in Devices &rarr; OBS setup &rarr; Stream destination. That does steps 1 and 2 for you.</div>
   <ol>
     <li>Run a throwaway server (<a href="https://github.com/bluenviron/mediamtx" target="_blank" rel="noopener">MediaMTX</a>) on the same computer: <code>docker run --rm -it -p 1935:1935 -p 8554:8554 bluenviron/mediamtx</code></li>
     <li>OBS <b>Settings &rarr; Stream</b>: Service <b>Custom</b>, Server <code>rtmp://localhost:1935/live</code>, Stream key <code>test</code> (keep the key exactly as typed in both places).</li>

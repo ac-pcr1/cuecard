@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Fixed: the red "Check OBS" bar showed permanently over the Program/Next previews (it ignored its hidden state).
 - **Local test stream server**: `docker compose --profile test up -d` starts MediaMTX; Devices shows whether it is running and a **Use local test server** button points OBS at it.
 
 - **Quiet mode (Windows program):** Devices > OBS setup > Quiet mode mutes Windows sounds and pop-up notifications for the current user with one button, and restores the old settings on "Turn off and restore" (`quiet-mode.ps1`, shipped in the zip). Not available in Docker.

@@ -59,3 +59,7 @@ powershell -ExecutionPolicy Bypass -File scripts\install-prereqs.ps1 -EnableWebS
 ```
 
 Then open Cue Card, **Devices**, **OBS setup**, and press **Create missing** to add the scenes and the countdown source inside OBS.
+
+### Trying the Stream output without an account (Windows program)
+
+Download MediaMTX (`mediamtx_*_windows_amd64.zip`) from https://github.com/bluenviron/mediamtx/releases, unzip, run `mediamtx.exe` and leave it open. In Cue Card, Devices > OBS setup > Stream destination shows "Local test server: running"; press **Use local test server**. Watch with VLC at `rtmp://localhost:1935/live/test`. With Docker: `docker compose --profile test up -d`.

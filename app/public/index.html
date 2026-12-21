@@ -53,6 +53,10 @@
   #status #health { cursor:pointer; background:none; border:0; padding:3px 4px; min-height:0; font-size:15px; font-weight:700; gap:4px; }
   #status #health .dot { display:none; }
   #status #health.ok { color:var(--ok); } #status #health.warn { color:var(--warn); } #status #health.bad { color:#ff8a84; }
+  .navpill { text-decoration:none; color:inherit; font-weight:700; font-size:13px; padding:5px 12px; border-color:var(--accent); background:color-mix(in srgb, var(--accent) 18%, var(--panel2)); }
+  .navpill svg { width:15px; height:15px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
+  .navpill:hover { background:color-mix(in srgb, var(--accent) 32%, var(--panel2)); }
+  .navpill.bad { border-color:var(--bad,#c0392b); }
   .pill { display:inline-flex; align-items:center; gap:6px; padding:3px 8px; border-radius:999px; background:var(--panel2); border:1px solid var(--line); font-size:12px; white-space:nowrap; }
   .dot { width:9px; height:9px; border-radius:50%; background:var(--muted); flex:none; }
   .ok .dot { background:var(--ok); } .warn .dot { background:var(--warn); } .bad .dot { background:var(--bad); } .live .dot { background:var(--live); box-shadow:0 0 6px var(--live); }
@@ -303,7 +307,7 @@
     <span class="pill" id="pTalker"><span class="dot"></span><span id="talker">No one talking</span></span>
     <span id="tod" class="tab">--:--:--</span>
     <span id="ver" class="muted advOnly" style="font-size:10px"></span>
-    <a id="devBtn" class="pill" href="/devices" title="Setup: addresses and what is connected" style="text-decoration:none;color:inherit"><span class="dot"></span><span>Setup</span></a>
+    <a id="devBtn" class="pill navpill" href="/devices" title="Setup: addresses and what is connected"><span class="dot"></span><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.9.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span>Setup</span></a>
     <a id="helpBtn" class="pill" href="/help" title="Help and manual" aria-label="Help" style="font-weight:700;text-decoration:none;color:inherit;justify-content:center;min-width:34px">?</a>
     <span id="modeSeg" class="seg" title="Simple: just run the show. Advanced: adds the control pages and setup tools.">
       <button id="mSimple" data-mode="simple">Simple</button><button id="mAdv" data-mode="advanced">Advanced</button>

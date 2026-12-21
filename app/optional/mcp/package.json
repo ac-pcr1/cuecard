@@ -1,11 +1,11 @@
 {
-  "name": "dlz-automix-mcp",
-  "version": "0.1.0",
+  "name": "cuecard-mcp",
+  "version": "0.2.0",
   "private": true,
-  "description": "Optional Claude layer: an MCP server that drives the dlz-automix app through its local HTTP API",
+  "description": "Optional Claude layer: an MCP server that reads Cue Card and steps the run of show through its HTTP API",
   "type": "module",
-  "bin": { "dlz-automix-mcp": "dist/index.js" },
-  "scripts": { "build": "tsc -p tsconfig.json", "start": "node dist/index.js" },
+  "bin": { "cuecard-mcp": "dist/index.js" },
+  "scripts": { "build": "tsc -p tsconfig.json", "start": "node dist/index.js", "test": "tsc -p tsconfig.json && node --test dist/test.js" },
   "dependencies": { "@modelcontextprotocol/sdk": "^1.32.0", "zod": "^3.25.0" },
   "devDependencies": { "@types/node": "^22.10.0", "typescript": "^5.9.0" }
 }

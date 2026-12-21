@@ -63,3 +63,17 @@ Then open Cue Card, **Setup**, **OBS setup**, and press **Create missing** to ad
 ### Trying the Stream output without an account (Windows program)
 
 The Windows zip already includes it: double-click `test-stream\start-test-stream.bat`. Otherwise download MediaMTX (`mediamtx_*_windows_amd64.zip`) from https://github.com/bluenviron/mediamtx/releases, unzip, run `mediamtx.exe` and leave it open. In Cue Card, Setup > OBS setup > Stream destination shows "Local test server: running"; press **Use local test server**. Watch with VLC at `rtmp://localhost:1935/live/test`. With Docker: `docker compose --profile test up -d`.
+
+## Public demo
+
+`Dockerfile.demo` builds one image with Cue Card and the simulators (mixer, OBS, Bolin camera, two Shure receivers) running together, for a hosted demo anyone can open. It never touches real equipment.
+
+```bash
+docker build -f Dockerfile.demo -t cuecard-demo .
+docker run --rm -p 8080:8080 cuecard-demo
+```
+
+- It listens on `$PORT` if the host sets one, otherwise 8080.
+- `DEMO=1` lets every visitor control the page. Settings that point the app at other machines (device addresses and tests, backup restore, OBS stream key, show import, screen and update actions) answer "Not available in the demo".
+- All visitors share one room, so one person's Next is everyone's Next. State resets when the container restarts.
+- To use a host that builds the file named `Dockerfile`, point it at `Dockerfile.demo` if it allows that, or deploy from a branch where `Dockerfile.demo` has replaced `Dockerfile`.

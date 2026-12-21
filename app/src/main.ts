@@ -49,6 +49,7 @@ room.closer = new ScreenCloser(join(root, 'state', 'screen-close.json'), [join(r
 room.quiet = new QuietMode([join(root, 'quiet-mode.ps1'), join(root, 'scripts', 'quiet-mode.ps1')])
 room.testStream = new TestStream([join(root, 'test-stream', 'mediamtx.exe'), join(root, 'mediamtx.exe')])
 const access = new Access(config.control, join(root, 'state', 'unlock.json'))
+access.demo = process.env.DEMO === '1'
 
 app.start()
 room.start()

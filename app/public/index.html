@@ -187,6 +187,8 @@
   #backBtn:disabled { opacity:.35; }
   #safeBtn { grid-area:safe; background:transparent; border:2px solid var(--bad); color:#ff8a84; font-size:20px; font-weight:800; letter-spacing:.06em; margin-left:14px; }
   #safeBtn.arm { background:var(--bad); color:#fff; animation:blink .5s infinite alternate; }
+  .mic.isMuted .bar, .ms.isMuted .bar { background:#59606a !important; opacity:.45; }
+  .mic.isMuted .lab, .ms.isMuted .lb { opacity:.55; text-decoration:line-through; }
   #safeBtn.on { background:var(--bad); color:#fff; box-shadow:0 0 0 3px #0008 inset; }
   #safeBtn small { display:block; font-size:11px; font-weight:600; letter-spacing:.02em; opacity:.9; }
   @keyframes blink { to { filter:brightness(1.4); } }
@@ -722,6 +724,7 @@ function meters(lv) {
     const db = l.gain ?? l.post ?? l.pre
     const el = document.querySelector(`#mic-${m.ch.replace('.', '_')}`)
     if (!el || db === undefined) continue
+    el.classList.toggle('isMuted', !!m.muted); document.querySelector(`#ms-${m.ch.replace('.', '_')}`)?.classList.toggle('isMuted', !!m.muted)
     el.querySelector('.bar').style.height = Math.max(0, Math.min(100, (db + 60) / 60 * 100)) + '%'
     const ms = document.querySelector(`#ms-${m.ch.replace('.', '_')} .bar`); if (ms) ms.style.width = Math.max(0, Math.min(100, (db + 60) / 60 * 100)) + '%'
     const live = !m.muted && db > bestDb
@@ -788,14 +791,20 @@ function safeShow() {
   if (armed) { b.innerHTML = 'TAP AGAIN<small>' + Math.ceil((3000 - (Date.now() - safeArmed)) / 1000) + 's to fire</small>'; return }
   if (safeTick) { clearInterval(safeTick); safeTick = 0 }
   safeArmed = 0
-  b.innerHTML = on ? 'SAFE ON<small>mics muted · next step resumes</small>' : 'SAFE'
-  b.title = on ? 'Safe is on: mics muted and the safe scene is showing. Pressing Next (or jumping to a step) ends it.' : 'Mutes the mics and switches to the safe scene (tap twice)'
+  b.innerHTML = on ? 'SAFE ON<small>tap to resume this step</small>' : 'SAFE'
+  b.title = on ? 'Safe is on: mics muted and the safe scene is showing. Tap to resume this step (unmutes, back to the step scene), or press Next to move on.' : 'Mutes the mics and switches to the safe scene (tap twice)'
 }
 $('safeBtn').onclick = async () => {
+  if (R?.show?.safeAt) {
+    if (!await uiConfirm('Exit SAFE and stay on this step? It unmutes the mics SAFE muted, puts auto-mix back if it was on, and returns to this step\'s scene.', { ok: 'Resume step' })) return
+    const r = await post('/api/safe/resume')
+    if (r.fired) toast('SAFE off: ' + r.fired.map((f) => `${f.what} ${f.ok ? '✓' : '✗'}`).join(', '), 5000)
+    return
+  }
   if (safeArmed && Date.now() - safeArmed < 3000) {
     safeArmed = 0; safeShow()
     const r = await post('/api/safe')
-    if (r.fired) toast((R.show.rehearsal ? 'SAFE ON (rehearsal: nothing sent)' : 'SAFE ON') + ': ' + r.fired.map((f) => `${f.what} ${f.ok ? '✓' : '✗'}`).join(', ') + '. The next step resumes the show.', 6000)
+    if (r.fired) toast((R.show.rehearsal ? 'SAFE ON (rehearsal: nothing sent)' : 'SAFE ON') + ': ' + r.fired.map((f) => `${f.what} ${f.ok ? '✓' : '✗'}`).join(', ') + '. Tap SAFE ON to resume this step, or press Next.', 6000)
     return
   }
   safeArmed = Date.now(); safeShow()

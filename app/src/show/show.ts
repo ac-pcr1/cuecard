@@ -80,6 +80,10 @@ export interface ShowDeps {
   press(p: CompanionPress): Promise<{ ok: boolean; reason?: string }>
   muteMic(ch: string): { ok: boolean; reason?: string }
   autoMixOff(): void
+  /** Optional: needed for "Resume" after SAFE. */
+  unmuteMic?(ch: string): { ok: boolean; reason?: string }
+  autoMixOn?(): void
+  autoMixIsOn?(): boolean
   /** Clean end-of-show stop of every live output (optional; used by stopAfter steps). */
   stopOutputs?(): Promise<unknown>
   log(m: string): void
@@ -130,6 +134,8 @@ export class ShowRunner extends EventEmitter<{ changed: [] }> {
   stepStartedAt = Date.now()
   rehearsal = false
   safeAt: number | null = null
+  private safeAutoWasOn = false
+  private safeMuted: string[] = []
   /** False until a step has been run: the first step is shown as ready, its clock not running, nothing fired. */
   started = false
   /** False while a hold-clock step waits for Start clock. */
@@ -395,6 +401,8 @@ export class ShowRunner extends EventEmitter<{ changed: [] }> {
     const p = d.room.safe
     this.safeAt = Date.now()
     const out: Fired[] = []
+    this.safeAutoWasOn = !!d.autoMixIsOn?.()
+    this.safeMuted = [...p.muteMics]
     if (this.rehearsal) {
       out.push({ what: 'Safe', ok: true, reason: 'rehearsal: not sent' })
     } else {
@@ -404,6 +412,26 @@ export class ShowRunner extends EventEmitter<{ changed: [] }> {
       for (const c of p.companion) out.push({ what: `Companion ${c.page}/${c.row}/${c.col}`, ...(await d.press(c)) })
     }
     d.log(`SAFE: ${out.map((f) => `${f.what} ${f.ok ? 'ok' : 'FAILED ' + f.reason}`).join('; ')}`)
+    this.lastFired = out
+    this.emit('changed')
+    return out
+  }
+
+  /** Leave SAFE without changing step: unmute what SAFE muted, put auto-mix back, return to this step's scene. */
+  async resume(): Promise<Fired[]> {
+    const d = this.deps
+    const out: Fired[] = []
+    if (this.safeAt === null) return out
+    const step = this.show.steps[this.index]
+    if (this.rehearsal) {
+      out.push({ what: 'Resume', ok: true, reason: 'rehearsal: not sent' })
+    } else {
+      for (const ch of this.safeMuted) if (d.unmuteMic) out.push({ what: `Unmute ${ch}`, ...d.unmuteMic(ch) })
+      if (this.safeAutoWasOn && d.autoMixOn) { d.autoMixOn(); out.push({ what: 'Auto-mix on', ok: true }) }
+      if (step?.scene) out.push({ what: `OBS scene ${step.scene}`, ...(await d.setScene(step.scene)) })
+    }
+    this.safeAt = null
+    d.log(`RESUME: ${out.map((f) => `${f.what} ${f.ok ? 'ok' : 'FAILED ' + f.reason}`).join('; ')}`)
     this.lastFired = out
     this.emit('changed')
     return out

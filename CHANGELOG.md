@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- SAFE: tap **SAFE ON** to resume the current step (unmutes what SAFE muted, auto-mix back on, step scene back) without moving on. Muted mics show greyed-out, struck-through meters.
+
 - Windows program: Devices has a **Start test server** / **Stop test server** button for the bundled MediaMTX.
 
 - SAFE button: shows a 3-second countdown while armed, and stays red as "SAFE ON" after firing until the next step resumes the show.

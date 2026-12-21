@@ -496,6 +496,7 @@ export function startHttp(app: App, room: Room, access: Access, port: number, ho
         if (!/^(rtmps?|srt):\/\/[^\s]{3,300}$/i.test(server)) return json(res, 200, { ok: false, reason: 'the server must start with rtmp://, rtmps:// or srt://' })
         return json(res, 200, await room.setStream(server, key))
       }
+      if (path === '/api/safe/resume') return json(res, 200, { ok: true, fired: await room.show.resume() })
       if (path === '/api/safe' || path === '/api/panic') return json(res, 200, { ok: true, fired: await room.show.safe() })
       if (path === '/api/outputs/stop-all') {
         const r = await room.stopAllOutputs()

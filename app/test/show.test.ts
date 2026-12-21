@@ -350,3 +350,23 @@ test('validateShow: previewFirst defaults on, off only when exactly false', () =
 })
 const calls2: string[] = []
 const { runner: runnerOff, calls: calls3 } = setup({ stageScene: async () => ({ ok: true }), takeScene: async () => ({ ok: true }) })
+
+test('resume leaves SAFE and stays on the step', async () => {
+  let auto = true
+  const { runner, calls } = setup({
+    unmuteMic: (ch: string) => (calls2.push(`unmute ${ch}`), { ok: true }),
+    autoMixOn: () => { auto = true; calls2.push('auto on') },
+    autoMixOff: () => { auto = false },
+    autoMixIsOn: () => auto,
+  })
+  const calls2: string[] = []
+  await runner.goTo(1)
+  await runner.safe()
+  assert.ok(runner.safeAt)
+  calls.length = 0
+  await runner.resume()
+  assert.equal(runner.safeAt, null)
+  assert.equal(runner.index, 1, 'still on the same step')
+  assert.deepEqual(calls2, ['unmute i.0', 'unmute i.1', 'auto on'])
+  assert.deepEqual(calls, ['scene Presenter'], "returns to the step's scene")
+})

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Help: a new section, "Running it on Windows, Mac or Linux", with the steps for each system and what works where.
+
 - Presentation helper shows a live picture of the Presentation source after "Use this", and only follows the program (any file) for PowerPoint; other windows are matched by their title.
 
 - **Presentation helper:** Devices > OBS setup > Presentation sets up an OBS scene called "Presentation" for slides: PowerPoint on this PC (follows any slide show), a whole screen, a laptop over NDI, or a capture card. Choose the window, screen or sender from a list; use the scene in a show step.

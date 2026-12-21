@@ -80,6 +80,36 @@
   <div class="tip">A LIVE light means OBS says the output is running. Whether Zoom, Teams, a viewer or a screen is really receiving it is checked on their side (Teams camera preview, VLC, NDI Studio Monitor). If the OBS pill reads <b>SIM</b>, the app is talking to the simulator, not real OBS.</div>
 </section>
 
+<section id="platforms" data-t="Windows, Mac and Linux">
+  <h2>Running it on Windows, Mac or Linux</h2>
+  <p>Two things are involved: the computer that runs this app (usually the OBS computer), and the devices people use to operate it (any phone, tablet or laptop with a browser).</p>
+  <h3>Operator devices (any system)</h3>
+  <ul>
+    <li>Open <code>http://&lt;address of the app computer&gt;:8080</code> in any browser. The address is in the About panel (tap the logo). Other devices are watch only until unlocked with the PIN.</li>
+    <li>In Edge or Chrome, the browser menu has <b>Install Cue Card</b>: it then opens in its own window with an icon.</li>
+  </ul>
+  <h3>The computer that runs the app</h3>
+  <table>
+    <tr><th>System</th><th>How to run it</th><th>Notes</th></tr>
+    <tr><td><b>Windows</b>, program</td><td>Download <code>cuecard-&lt;version&gt;-windows.zip</code> from the project's Releases page, unzip it, double-click <code>start.bat</code> (or <code>start-app-window.bat</code> for its own window). It opens <code>http://localhost:8080</code>.</td><td>No Docker needed. Data is saved in the folders next to <code>cuecard.exe</code>. To update, unzip the new version over the old one and keep <code>room.json</code>, <code>shows</code>, <code>presenters</code> and <code>state</code>. Windows may warn about an unsigned program: More info, Run anyway. Only this version has <b>Close all room screens</b>.</td></tr>
+    <tr><td><b>Windows</b>, Docker</td><td>Install Docker Desktop, then in the cuecard folder: <code>docker compose up -d --build</code>.</td><td>OBS on the same computer: <code>ws://host.docker.internal:4455</code>. To update: <code>git pull</code>, then the same command.</td></tr>
+    <tr><td><b>Mac</b></td><td>Docker Desktop for Mac, same commands: <code>docker compose up -d --build</code>.</td><td>Same OBS address as Windows Docker. Building on the Mac makes an image for your chip. The Windows program and Close all room screens are not available. The Presentation helper uses Windows source names, so on Mac OBS it may say a source type is missing: add the source in OBS yourself. <b>Not tested on a Mac.</b></td></tr>
+    <tr><td><b>Linux</b></td><td>Docker as above (for OBS on the same machine, use <code>network_mode: host</code> in <code>docker-compose.yml</code>), or without Docker: Node 22, then <code>cd app &amp;&amp; npm ci &amp;&amp; npm run build &amp;&amp; node dist/src/main.js</code>.</td><td>Same limits as Mac for the Windows-only features.</td></tr>
+  </table>
+  <div class="tip">Run only one copy at a time: the Windows program and Docker both use port 8080, and each keeps its own shows and settings. To move them, copy the folders (Docker: <code>config</code> and <code>data</code>) or use <b>Devices &rarr; Backup</b>.</div>
+  <h3>What works where</h3>
+  <table>
+    <tr><th></th><th>Windows program</th><th>Docker (any system)</th></tr>
+    <tr><td>Show control, mixer, camera, wireless, OBS</td><td>Yes</td><td>Yes</td></tr>
+    <tr><td>Presentation helper</td><td>Yes</td><td>Yes (Windows OBS)</td></tr>
+    <tr><td>Opens the page by itself, app window</td><td>Yes</td><td>No: open the address yourself</td></tr>
+    <tr><td>Close all room screens</td><td>Yes</td><td>No: press Esc on each screen, then Mark closed</td></tr>
+    <tr><td>Update check (Devices &rarr; Backup)</td><td>Yes</td><td>Yes</td></tr>
+  </table>
+  <h3>Slides from another computer</h3>
+  <p>Presenters on a Mac or Windows laptop can send their screen over NDI (NDI Screen Capture) or HDMI into a capture card. On <b>Devices &rarr; OBS setup &rarr; Presentation</b> choose NDI or capture card, press <b>Set up and find</b>, pick the sender and press <b>Use this</b>.</p>
+</section>
+
 <section id="obs" data-t="Before you start: OBS">
   <h2>Before you start: OBS must be running</h2>
   <p>OBS is the video core. This app does not make the picture. It tells OBS what to do (switch scenes, start the stream or virtual camera) and shows you OBS's pictures. If OBS is not running or not set up as below, you will see <b>"OBS is not connected"</b> and scenes will not switch.</p>

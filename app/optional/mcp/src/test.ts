@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { summarizeShow, checkGoto, makeApi } from './client.js'
+import { summarizeShow, checkGoto, makeApi, scopesFor } from './client.js'
 
 const room = { show: { name: 'Demo', started: true, index: 1, rehearsal: false, safeAt: 0, steps: [{ title: 'Open' }, { title: 'Welcome' }, { title: 'Q&A' }], lights: ['green', 'green', 'amber'] }, obs: { status: 'connected' }, outputs: [{ label: 'Zoom', state: 'live' }, { label: 'NDI', state: 'off' }] }
 
@@ -24,4 +24,22 @@ test('a refusal from the app comes back with its reason, and an unreachable app 
   assert.deepEqual(await refuse('/api/show/next', true), { ok: false, status: 403, reason: 'Watch only' })
   const down = makeApi('http://x', (async () => { throw new Error('ECONNREFUSED') }) as any)
   assert.match((await down('/api/room')).reason, /Cannot reach Cue Card/)
+})
+
+test('the token goes out as a bearer header, and only when there is one', async () => {
+  let seen: any
+  const spy = (async (_u: string, init: any) => { seen = init.headers; return new Response('{}') }) as any
+  await makeApi('http://x', spy, 'tok-123')('/api/room')
+  assert.equal(seen.authorization, 'Bearer tok-123')
+  await makeApi('http://x', spy)('/api/room')
+  assert.equal(seen.authorization, undefined)
+})
+
+test('tools follow the token scopes, and fail closed when the app says nothing', () => {
+  assert.deepEqual(scopesFor({ token: { name: 'c', scope: ['read'] } }, true), ['read'])
+  assert.deepEqual(scopesFor({ token: { name: 'c', scope: ['read', 'show.step', 'x'] } }, true), ['read', 'show.step'])
+  assert.deepEqual(scopesFor({ control: true }, true), [], 'a token the app did not recognise gets nothing')
+  assert.deepEqual(scopesFor({ control: true }, false), ['read', 'show.step'])
+  assert.deepEqual(scopesFor({ control: false }, false), ['read'])
+  assert.deepEqual(scopesFor({ ok: false, reason: 'down' }, false), ['read'])
 })

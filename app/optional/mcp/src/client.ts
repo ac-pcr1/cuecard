@@ -4,10 +4,10 @@
  */
 export type Api = (path: string, post?: boolean) => Promise<any>
 
-export function makeApi(base: string, fetchFn: typeof fetch = fetch): Api {
+export function makeApi(base: string, fetchFn: typeof fetch = fetch, token?: string): Api {
   return async (path, post = false) => {
     try {
-      const res = await fetchFn(base.replace(/\/$/, '') + path, { method: post ? 'POST' : 'GET', headers: { 'content-type': 'application/json' }, body: post ? '{}' : undefined })
+      const res = await fetchFn(base.replace(/\/$/, '') + path, { method: post ? 'POST' : 'GET', headers: { 'content-type': 'application/json', ...(token ? { authorization: `Bearer ${token}` } : {}) }, body: post ? '{}' : undefined })
       const j: any = await res.json().catch(() => ({}))
       if (!res.ok) return { ok: false, status: res.status, reason: j.reason ?? `Cue Card answered ${res.status}` }
       return j
@@ -47,4 +47,19 @@ export function checkGoto(room: any, number: number, title?: string): string | n
   if (title && (steps[number - 1].title ?? '').trim().toLowerCase() !== title.trim().toLowerCase())
     return `Step ${number} is "${steps[number - 1].title}", not "${title}". Check get_show and ask the user.`
   return null
+}
+
+export type Scope = 'read' | 'show.step'
+
+/**
+ * What this server may offer, from the app's own answer to /api/whoami. A token's scopes win; with no token the
+ * address decides (control: read and step, otherwise read only). An app that cannot be reached, or one too old to
+ * report a scope, gets no more than read, so a tool is never offered that the app would refuse.
+ */
+export function scopesFor(who: any, hasToken: boolean): Scope[] {
+  if (hasToken) {
+    const s = who?.token?.scope
+    return Array.isArray(s) ? (s.filter((x: unknown) => x === 'read' || x === 'show.step') as Scope[]) : []
+  }
+  return who && who.control === true ? ['read', 'show.step'] : ['read']
 }

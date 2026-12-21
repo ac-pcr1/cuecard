@@ -4,8 +4,8 @@
  * One file per run in state/show-runs/ (JSON lines, so a crash loses nothing). Read back as a timeline or CSV.
  * Separate from ShowHistory, which keeps versions of the show *definition*.
  */
-import { appendFileSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync } from 'node:fs'
-import { join } from 'node:path'
+import { appendFileSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs'
+import { dirname, join } from 'node:path'
 
 export type RunMeta = { type: 'run'; id: string; show: string; startedAt: string; rehearsal: boolean; steps: Array<{ title: string; durationMin?: number }> }
 export type RunEvent = { type: string; ms: number; at: string; [k: string]: unknown }
@@ -40,12 +40,25 @@ export class ShowRecorder {
   private id: string | null = null
   private t0 = 0
   private faders = new Map<string, { timer: NodeJS.Timeout; value: number; prev: number }>()
-  constructor(private dir: string, private now: () => number = Date.now) {}
+  /** Recording is a choice: off until somebody switches it on (and the choice is remembered across restarts). */
+  enabled = false
+  constructor(private dir: string, private now: () => number = Date.now, private prefFile?: string) {
+    if (prefFile) { try { this.enabled = JSON.parse(readFileSync(prefFile, 'utf8')).enabled === true } catch { /* no choice saved: off */ } }
+  }
+
+  /** Switch recording on or off. Returns true when the choice was saved. */
+  setEnabled(on: boolean): boolean {
+    this.enabled = on
+    if (!on) this.end('recording switched off')
+    if (!this.prefFile) return true
+    try { mkdirSync(dirname(this.prefFile), { recursive: true }); writeFileSync(this.prefFile + '.tmp', JSON.stringify({ enabled: on }) + '\n'); renameSync(this.prefFile + '.tmp', this.prefFile); return true } catch { return false }
+  }
 
   get current(): string | null { return this.id }
 
   begin(show: { name: string; steps: Array<{ title: string; durationMin?: number }> }, rehearsal: boolean) {
     this.end('a new run started')
+    if (!this.enabled) return
     try {
       mkdirSync(this.dir, { recursive: true })
       const d = new Date(this.now())

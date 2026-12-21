@@ -267,7 +267,7 @@ export function startHttp(app: App, room: Room, access: Access, port: number, ho
       if (req.method === 'GET' && path === '/api/obs/setup') {
         try { return json(res, 200, { ok: true, ...(await room.obsSetupCheck()) }) } catch (e) { return json(res, 200, { ok: false, reason: (e as Error).message }) }
       }
-      if (req.method === 'GET' && path === '/api/show/runs') return json(res, 200, { ok: true, runs: room.recorder.list(), recording: room.recorder.current })
+      if (req.method === 'GET' && path === '/api/show/runs') return json(res, 200, { ok: true, runs: room.recorder.list(), recording: room.recorder.current, enabled: room.recorder.enabled })
       { const m = /^\/api\/show\/runs\/([a-z0-9-]+)(\.csv)?$/.exec(path)
         if (req.method === 'GET' && m) {
           if (m[2]) { const c = room.recorder.csv(m[1]); if (c === null) return json(res, 404, { ok: false, reason: 'no such recording' }); res.setHeader('content-type', 'text/csv; charset=utf-8'); res.setHeader('content-disposition', `attachment; filename="${m[1]}.csv"`); return res.end(c) }
@@ -550,7 +550,13 @@ export function startHttp(app: App, room: Room, access: Access, port: number, ho
         if (!/^(rtmps?|srt):\/\/[^\s]{3,300}$/i.test(server)) return json(res, 200, { ok: false, reason: 'the server must start with rtmp://, rtmps:// or srt://' })
         return json(res, 200, await room.setStream(server, key))
       }
-      if (path === '/api/show/mark') { const t = String((await body(req, 2_000)).text ?? '').trim().slice(0, 200); if (!t) return json(res, 200, { ok: false, reason: 'write a note first' }); if (!room.recorder.current) return json(res, 200, { ok: false, reason: 'no show is being recorded (start the show first)' }); room.recorder.event('mark', { text: t }); return json(res, 200, { ok: true }) }
+      if (path === '/api/show/recording') {
+        const on = (await body(req, 1_000)).on === true
+        const saved = room.recorder.setEnabled(on)
+        if (on && room.show.started && !room.recorder.current) { room.recorder.begin(room.show.show, room.show.rehearsal); room.recorder.event('mark', { text: 'recording switched on during the show' }) }
+        return json(res, 200, { ok: true, enabled: room.recorder.enabled, active: !!room.recorder.current, saved })
+      }
+      if (path === '/api/show/mark') { const t = String((await body(req, 2_000)).text ?? '').trim().slice(0, 200); if (!t) return json(res, 200, { ok: false, reason: 'write a note first' }); if (!room.recorder.current) return json(res, 200, { ok: false, reason: room.recorder.enabled ? 'no show is running yet (start the show first)' : 'recording is off: switch Record on first' }); room.recorder.event('mark', { text: t }); return json(res, 200, { ok: true }) }
       { const m = /^\/api\/show\/runs\/([a-z0-9-]+)\/delete$/.exec(path); if (m) return json(res, 200, room.recorder.remove(m[1]) ? { ok: true } : { ok: false, reason: 'cannot delete that recording' }) }
       if (path === '/api/safe/resume') return json(res, 200, { ok: true, fired: await room.show.resume() })
       if (path === '/api/safe' || path === '/api/panic') return json(res, 200, { ok: true, fired: await room.show.safe() })

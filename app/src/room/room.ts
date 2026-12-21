@@ -193,7 +193,7 @@ export class Room {
     )
     this.history = new ShowHistory(join(showsDir, '..', 'state', 'show-history'))
     this.show.history = this.history
-    this.recorder = new ShowRecorder(join(showsDir, '..', 'state', 'show-runs'))
+    this.recorder = new ShowRecorder(join(showsDir, '..', 'state', 'show-runs'), Date.now, join(showsDir, '..', 'state', 'recording.json'))
     this.show.recorder = this.recorder
     app.on('desk', (k, v, prev) => this.recorder.desk(k, v, prev))
     { let lastScene = '', lastOut = new Map<string, string>()
@@ -222,6 +222,7 @@ export class Room {
     const mic = this.app.engine.status(Date.now()).mics
     return {
       room: this.config.room,
+      recording: { enabled: this.recorder.enabled, active: !!this.recorder.current },
       mixer: { status: this.app.mixer.status, dryRun: this.app.mixer.dryRun, model: this.app.mixer.model, make: this.config.dlz.driver, address: this.config.dlz.host ? `${this.config.dlz.host}:${this.config.dlz.port}` : '' },
       metersArriving: Date.now() - this.app.mixer.lastMeterAt < 3000,
       version: this.version,

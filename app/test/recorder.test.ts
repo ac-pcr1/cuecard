@@ -14,6 +14,7 @@ const wait = (ms: number) => new Promise((r) => setTimeout(r, ms))
 test('a run is recorded and read back as a timeline and CSV', () => {
   let t = 1_000_000
   const r = new ShowRecorder(mkdtempSync(join(tmpdir(), 'runs-')), () => t)
+  r.enabled = true
   r.event('step', { index: 0, title: 'ignored: not recording' })
   r.begin(show, false)
   t += 5000; r.event('step', { index: 0, title: 'Holding', fired: [{ what: 'OBS scene Holding', ok: true }] })
@@ -32,6 +33,7 @@ test('a run is recorded and read back as a timeline and CSV', () => {
 
 test('desk moves: mutes at once, faders once they settle, and a new run closes the old one', async () => {
   const r = new ShowRecorder(mkdtempSync(join(tmpdir(), 'runs-')))
+  r.enabled = true
   r.begin(show, true)
   r.desk('i.0.mute', 1, 0)
   for (const v of [-10, -9, -8]) { r.desk('p.0.mix', v, -12); await wait(20) }
@@ -62,4 +64,18 @@ test('the app tells a hand-move on the desk from its own writes', () => {
     assert.deepEqual(desk, ['i.1.mute=1'])
     app.stop()
   } finally { MIXER_MAKES.pop() }
+})
+
+test('recording is off until switched on, the choice is remembered, and switching off ends a run', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'runs-')), pref = join(dir, 'pref', 'recording.json')
+  const r = new ShowRecorder(join(dir, 'runs'), Date.now, pref)
+  assert.equal(r.enabled, false)
+  r.begin(show, false); r.event('step', { index: 0, title: 'x' })
+  assert.equal(r.current, null); assert.equal(r.list().length, 0, 'nothing is written while off')
+  assert.equal(r.setEnabled(true), true)
+  assert.equal(new ShowRecorder(join(dir, 'runs'), Date.now, pref).enabled, true, 'remembered after a restart')
+  r.begin(show, false); assert.ok(r.current)
+  r.setEnabled(false)
+  assert.equal(r.current, null); assert.equal(r.list()[0].ended, 'recording switched off')
+  assert.equal(new ShowRecorder(join(dir, 'runs'), Date.now, pref).enabled, false)
 })

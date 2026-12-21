@@ -222,8 +222,9 @@
     </div>
     <div class="card" id="runCard">
       <div class="chead"><h2>Show recordings</h2><span id="runRes" class="res"></span></div>
+      <label style="display:flex;gap:8px;align-items:center;margin-bottom:6px"><input type="checkbox" id="runOn"> <b>Record shows</b> <span class="muted">(off unless you switch it on; the Record button on the operator page does the same)</span></label>
       <div class="sub">A timed log of every show and rehearsal: each step and what it fired, SAFE, outputs going live or off, the OBS scene, mics and faders moved on the desk by hand, and notes you add with the <b>Note</b> button. The last 60 are kept.</div>
-      <div id="runList" class="list"><span class="muted">None yet. They appear once a show or rehearsal starts.</span></div>
+      <div id="runList" class="list"><span class="muted">None yet. Switch Record shows on, then they appear once a show or rehearsal starts.</span></div>
       <div id="runView" hidden style="margin-top:10px"></div>
     </div>
     <div class="card">
@@ -398,10 +399,12 @@ $('osStream').onclick = () => uiBusy($('osStream'), 'Sending', async () => {
 })
 async function runsLoad() {
   const r = await fetch('/api/show/runs').then((x) => x.json()).catch(() => null); if (!r) return
+  if (document.activeElement !== $('runOn')) $('runOn').checked = !!r.enabled
   const dur = (ms) => Math.floor(ms / 60000) + ':' + String(Math.floor(ms / 1000) % 60).padStart(2, '0')
   $('runList').innerHTML = r.runs.length ? r.runs.map((x) => `<div><span class="grow"><b>${esc(x.show)}</b>${x.rehearsal ? ' <span class="muted">(rehearsal)</span>' : ''}<br><span class="muted">${esc(new Date(x.startedAt).toLocaleString())} · ${dur(x.durationMs)} · ${x.events} events · ${esc(x.ended)}</span></span>
-    <button type="button" class="ctl" data-runview="${esc(x.id)}">View</button><a class="btn" href="/api/show/runs/${esc(x.id)}.csv" download>CSV</a><button type="button" class="ctl" data-rundel="${esc(x.id)}">Delete</button></div>`).join('') : '<span class="muted">None yet. They appear once a show or rehearsal starts.</span>'
+    <button type="button" class="ctl" data-runview="${esc(x.id)}">View</button><a class="btn" href="/api/show/runs/${esc(x.id)}.csv" download>CSV</a><button type="button" class="ctl" data-rundel="${esc(x.id)}">Delete</button></div>`).join('') : '<span class="muted">None yet. Switch Record shows on, then they appear once a show or rehearsal starts.</span>'
 }
+$('runOn').onchange = async () => { const r = await fetch('/api/show/recording', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ on: $('runOn').checked }) }).then((x) => x.json()).catch(() => ({ ok: false })); const o = $('runRes'); o.className = 'res ' + (r.ok ? 'ok' : 'no'); o.textContent = r.ok ? (r.enabled ? 'Recording on' : 'Recording off') : 'Not changed'; runsLoad() }
 $('runList').onclick = async (e) => {
   const v = e.target.closest('[data-runview]'), d = e.target.closest('[data-rundel]')
   if (d) { if (await uiConfirm('Delete this recording?', { ok: 'Delete', danger: true })) { await fetch('/api/show/runs/' + d.dataset.rundel + '/delete', { method: 'POST' }); $('runView').hidden = true; runsLoad() } return }

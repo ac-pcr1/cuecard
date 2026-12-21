@@ -323,6 +323,7 @@
     <div class="head">
       <h2 id="showName">Run of show</h2>
       <button id="rehBtn" class="ctl" title="Walk through the steps with nothing going live">Rehearse</button>
+      <button id="recBtn" class="ctl" title="Switch show recording on or off. When on, each show or rehearsal is logged with times (see Setup, Backup)">Record: off</button>
       <button id="noteBtn" class="ctl" title="Add a note to the show recording, with the time">Note</button>
       <button id="editBtn" class="ctl advOnly">Edit</button>
     </div>
@@ -569,6 +570,7 @@ function muteBtn(b, m) {
   b.setAttribute('aria-pressed', m.muted)
 }
 function render(r) {
+  renderRec(r.recording)
   R = r
   if (typeof safeShow === 'function') safeShow()
   document.body.classList.toggle('adv', r.mode === 'advanced')
@@ -821,6 +823,8 @@ $('safeBtn').onclick = async () => {
   safeArmed = Date.now(); safeShow()
   safeTick = setInterval(safeShow, 250)
 }
+function renderRec(rc) { const b = $('recBtn'); if (!b || !rc) return; b.textContent = rc.enabled ? (rc.active ? 'Recording' : 'Record: on') : 'Record: off'; b.classList.toggle('on', !!rc.enabled); $('noteBtn').hidden = !rc.enabled }
+$('recBtn').onclick = async () => { const on = !$('recBtn').classList.contains('on'); const r = await post('/api/show/recording', { on }); if (r.ok) { renderRec({ enabled: r.enabled, active: r.active }); toast(r.enabled ? 'Recording on: shows and rehearsals are logged' : 'Recording off') } else toast(r.reason || 'Not changed') }
 $('noteBtn').onclick = async () => { const t = await uiPrompt('Note for the show recording (it is saved with the time):', ''); if (!t) return; const r = await post('/api/show/mark', { text: t }); toast(r.ok ? 'Noted' : (r.reason || 'Not saved')) }
 $('rehBtn').onclick = () => post('/api/show/rehearsal/' + (R.show.rehearsal ? 'off' : 'on'))
 $('autoBtn').onclick = () => post('/api/auto/' + (R.autoMix ? 'off' : 'on'))

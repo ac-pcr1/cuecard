@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **Setup split into tabs**: Devices, Mixer, Cameras and Wireless each have their own tab, so none is one long scroll. The Devices list names the mixer make you chose (it always said Mackie DLZ before). Camera and receiver rows no longer spill past the card on narrow screens.
 - **Console page follows the mixer make**: on a Yamaha DM3 the sample pads, FX, player, recorder and headphone-mix selector are hidden (they are DLZ features); faders, mutes and scenes stay. `sim/fake-dm3.mjs` is a stand-in DM3 for home testing.
 - **Setup > Mixer card**: choose the mixer make, its address and port, and (for the Yamaha) which console channel is each mic, music, Zoom and main. Saved to room.json; applies after a restart.
 - **Yamaha DM3 mixer driver (dry run, not yet tried on a real desk)**: set `"dlz": {"driver": "yamaha-dm3", "host": "...", "port": 49280, "map": {"i.0": "InCh 1", "p.0": "StInCh 1", "m": "St 1"}}` in room.json. Faders, mutes, desk moves, scene list and recall (banks A/B) work through the same pages, cues, fades, SAFE and recording as the DLZ. Meters are not read yet, so auto-mix is off on this make. Dry run logs the exact line it would send. See `docs/adding-a-driver.md`.

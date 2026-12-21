@@ -6,6 +6,7 @@ import { Obs, type PresType } from '../obs/obs.js'
 import { CountdownStyleStore } from './countdown-style.js'
 import { ShowHistory } from '../show/history.js'
 import { ShowRecorder } from '../show/recorder.js'
+import { MIXER_MAKES } from '../mixer/mixer.js'
 import { ScreenLayouts, fingerprintOf, matchScreens, describeFp } from './screens.js'
 import { ShowRunner } from '../show/show.js'
 import { Companion } from './companion.js'
@@ -84,7 +85,7 @@ export class Room {
     this.closer = new ScreenCloser(join(showsDir, '..', 'state', 'screen-close.json'), [])
     this.update = new UpdateCheck(join(showsDir, '..', 'state', 'update.json'), undefined, undefined, log)
     this.devices.register({
-      id: 'mixer', kind: 'mixer', label: 'Mixer (Mackie DLZ Creator)', editable: true,
+      id: 'mixer', kind: 'mixer', label: `Mixer (${MIXER_MAKES.find((m) => m.id === config.dlz.driver)?.label.replace(/ \(.*\)$/, '') ?? 'Mackie DLZ Creator'})`, editable: true,
       address: () => (config.dlz.host ? `${config.dlz.host}:${config.dlz.port}` : ''),
       status: () => (app.mixer.status === 'ready' ? 'connected' : app.mixer.status === 'disconnected' ? 'down' : 'connecting'),
       dryRun: () => app.mixer.dryRun,

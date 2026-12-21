@@ -74,6 +74,7 @@
   <img data-logo width="26" height="26" alt="" style="flex:none">
   <a class="pill" href="/?operator=1">&#9664; Operator page</a>
   <h1>Camera</h1>
+  <div id="camPick" class="cpick" hidden></div>
   <a class="pill" href="/devices">Setup &#9654;</a>
   <a class="pill" href="/help#camera">? Help</a>
   <span id="pStatus" class="pill"><span class="dot"></span><span id="stat">Camera</span></span>
@@ -138,13 +139,14 @@ function render(c) {
   if (box.childElementCount !== c.presets) box.innerHTML = Array.from({ length: c.presets }, (_, i) => `<button data-p="${i + 1}">${i + 1}</button>`).join('')
   for (const b of box.children) b.classList.toggle('on', Number(b.dataset.p) === c.lastPreset)
   document.querySelectorAll('button, #saveMode, #speed').forEach((e) => (e.disabled = !c.control))
+  document.querySelectorAll('#camPick button').forEach((e) => (e.disabled = false))
 }
 function labelPresets() {
   for (const b of $('presets').children) {
     const n = Number(b.dataset.p), nm = presetNames[n], snap = presetInfo[n]?.snapshot
     const want = nm ? `${n}<small>${nm.replace(/[<>&]/g, '')}</small>` : String(n)
     if (b.innerHTML !== want) b.innerHTML = want
-    const bg = snap ? `linear-gradient(#0008,#0008), url(/api/camera/preset/${n}.jpg?v=${snap})` : ''
+    const bg = snap ? `linear-gradient(#0008,#0008), url(/api/camera/preset/${n}.jpg?v=${snap}${CAM ? '&cam=' + encodeURIComponent(CAM) : ''})` : ''
     if (b.dataset.bg !== bg) { b.dataset.bg = bg; b.style.backgroundImage = bg }
   }
 }
@@ -156,7 +158,7 @@ async function loadNames() {
   for (const p of r) { presetInfo[p.number] = p; if (p.name) presetNames[p.number] = p.name }
   labelPresets()
 }
-async function refresh() { render(await (await fetch('/api/camera')).json()); labelPresets(); loadNames(); initAdv() }
+async function refresh() { const c = await (await fetch('/api/camera')).json(); uiCamPicker($('camPick'), c.cameras, () => { presetNames = {}; presetInfo = {}; for (const b of $('presets').children) { b.dataset.bg = ''; b.style.backgroundImage = '' }; advLoaded = null; advReady = false; refresh() }); render(c); labelPresets(); loadNames(); initAdv() }
 
 // live picture of the camera's OBS source, about once a second
 async function liveTick() {
@@ -291,7 +293,7 @@ $('ggo').onclick = async () => {
   amsg(r.ok ? (r.dryRun ? 'Dry run: not sent' : 'Going there') : (r.reason || 'Refused'), r.ok)
 }
 
-new EventSource('/api/events').addEventListener('room', (e) => { const r = JSON.parse(e.data); render({ ...r.camera, control: C ? C.control : false }) })
+new EventSource('/api/events').addEventListener('room', (e) => { const r = JSON.parse(e.data); const l = r.cameras || [], m = l.find((c) => c.id === (CAM || l[0]?.id)) || r.camera; render({ ...r.camera, ...m, cameras: l, control: C ? C.control : false }) })
 refresh(); setInterval(refresh, 3000)
 </script>
 <script>

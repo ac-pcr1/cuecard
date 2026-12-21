@@ -19,8 +19,8 @@ export type Cue =
   | { kind: 'snapshot'; name: string }
   | { kind: 'set'; key: string; value: number | string }
   | { kind: 'cmd'; cmd: string }
-  | { kind: 'cam'; action: 'preset'; n: number }
-  | { kind: 'cam'; action: 'home' }
+  | { kind: 'cam'; action: 'preset'; n: number; cam?: string }
+  | { kind: 'cam'; action: 'home'; cam?: string }
 
 const CH: Record<string, string> = {
   mic1: 'i.0', mic2: 'i.1', mic3: 'i.2', mic4: 'i.3', player1: 'p.0', player2: 'p.1', player3: 'p.2', samples: 's', main: 'm',
@@ -54,12 +54,18 @@ export function parseCue(line: string): Cue | string {
     }
     case 'player': return PLAYER[w1] ? { kind: 'cmd', cmd: PLAYER[w1] } : 'player needs play, pause, stop, next or prev'
     case 'cam': {
-      if (w1 === 'home') return { kind: 'cam', action: 'home' }
-      if (w1 === 'preset') {
-        const n = Number(w2)
-        return Number.isInteger(n) && n >= 1 && n <= 255 && /^\d+$/.test(w2) ? { kind: 'cam', action: 'preset', n } : 'cam preset needs a preset number, e.g. "cam preset 3"'
+      // "cam preset 3", "cam home", or with a camera name first: "cam stage preset 3", "cam stage home"
+      const words = t.split(' ').slice(1)
+      let cam: string | undefined
+      if (words[0] && words[0] !== 'home' && words[0] !== 'preset') cam = words.shift()
+      const [a, b] = words
+      const tag = cam ? { cam } : {}
+      if (a === 'home') return { kind: 'cam', action: 'home', ...tag }
+      if (a === 'preset') {
+        const n = Number(b)
+        return Number.isInteger(n) && n >= 1 && n <= 255 && /^\d+$/.test(b ?? '') ? { kind: 'cam', action: 'preset', n, ...tag } : 'cam preset needs a preset number (1-255)'
       }
-      return 'cam needs "preset N" or "home"'
+      return 'cam needs "preset N" or "home" (name the camera first if you have several: cam stage preset 2)'
     }
     case 'rec': return REC[w1] ? { kind: 'cmd', cmd: REC[w1] } : 'rec needs start, pause or stop'
     case 'set': {
@@ -81,7 +87,7 @@ export function describeCue(c: Cue): string {
     case 'snapshot': return `Snapshot ${c.name}`
     case 'set': return `${c.key} = ${c.value}`
     case 'cmd': return c.cmd
-    case 'cam': return c.action === 'home' ? 'Camera home' : `Camera preset ${c.n}`
+    case 'cam': return (c.cam ? `Camera ${c.cam} ` : 'Camera ') + (c.action === 'home' ? 'home' : `preset ${c.n}`)
   }
 }
 

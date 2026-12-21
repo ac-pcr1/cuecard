@@ -70,6 +70,13 @@
   <nav id="tabs" aria-label="Setup sections"><button data-p="devices" class="on">Devices</button><button data-p="obs">OBS setup</button><button data-p="zoom">Zoom / Teams</button><button data-p="flow">Signal flow</button><button data-p="backup">Backup</button></nav>
   <div class="tabp" data-p="devices"><div id="list"></div>
   <div id="bar"><button id="save" disabled>Save addresses</button><span id="saveRes" class="res"></span></div>
+  <div class="card" id="camCard" style="margin-top:16px">
+    <div class="chead"><h2>Cameras</h2><span id="cmRes" class="res"></span></div>
+    <div class="sub">Add as many PTZ cameras as you have. Each has its own make, address, OBS source (the name of that camera in OBS) and presets. Steps in the show choose which camera to use; the camera page and operator page switch between them. Changes apply after you restart the app.</div>
+    <div id="cmRows" class="list"></div>
+    <div class="foot"><button id="cmAdd" type="button" class="ctl">Add a camera</button><button id="cmSave" type="button" class="ctl primary">Save cameras</button></div>
+    <div class="muted" style="font-size:12px;margin-top:6px">Leave a password blank to keep the saved one. A camera whose make is not listed can still be shown in OBS as a plain video source; see <code>docs/adding-a-driver.md</code> to add its control.</div>
+  </div>
   <div class="card" id="rxCard" style="margin-top:16px">
     <div class="chead"><h2>Wireless receivers</h2><span id="rxRes" class="res"></span></div>
     <div class="sub">Add, change or remove receivers. Each one has its own make, so different brands can sit side by side. Changes apply after you restart the app.</div>
@@ -373,6 +380,34 @@ $('osStream').onclick = () => uiBusy($('osStream'), 'Sending', async () => {
   const o = $('osStreamRes'); o.className = 'res ' + (r.ok ? 'ok' : 'no'); o.textContent = r.ok ? 'OBS stream destination set.' : (r.reason || 'Refused')
   if (r.ok) $('osKey').value = ''
 })
+let cmMakes = [], cmList = []
+const cmRow = (r, i) => `<div data-cm="${i}" style="border:1px solid var(--line);border-radius:8px;padding:8px;margin-bottom:8px;display:grid;grid-template-columns:90px 1fr 1.4fr 1fr 70px;gap:6px;align-items:center">
+  <input data-f="id" value="${esc(r.id)}" placeholder="name" title="Short name used in cues, e.g. cam stage preset 2" ${r._old ? 'readonly' : ''}>
+  <input data-f="label" value="${esc(r.label)}" placeholder="Label">
+  <select data-f="driver">${cmMakes.map((m) => `<option value="${esc(m.id)}" ${m.id === r.driver ? 'selected' : ''}>${esc(m.label)}</option>`).join('')}</select>
+  <input data-f="host" value="${esc(r.host)}" placeholder="address">
+  <input data-f="port" type="number" value="${r.port}" title="Port">
+  <input data-f="obsSource" value="${esc(r.obsSource)}" placeholder="OBS source name" title="The source in OBS that shows this camera">
+  <input data-f="username" value="${esc(r.username || '')}" placeholder="login (Bolin)">
+  <input data-f="password" type="password" value="" placeholder="${r.hasPassword ? 'password (saved)' : 'password'}" autocomplete="new-password">
+  <input data-f="presets" type="number" min="1" max="255" value="${r.presets}" title="Presets">
+  <button type="button" class="ctl" data-cmrm="${i}">Remove</button></div>`
+function cmDraw() { $('cmRows').innerHTML = cmList.map(cmRow).join('') || '<span class="muted">No cameras.</span>' }
+function cmRead() { return [...document.querySelectorAll('[data-cm]')].map((row, k) => { const o = {}; row.querySelectorAll('[data-f]').forEach((e) => { o[e.dataset.f] = e.value }); o.hasPassword = cmList[k]?.hasPassword; o._old = cmList[k]?._old; return o }) }
+async function cmLoad() {
+  const r = await fetch('/api/cameras/setup').then((x) => x.json()).catch(() => null); if (!r) return
+  cmMakes = r.makes; cmList = r.cameras.map((x) => ({ ...x, _old: true })); cmDraw(); $('cmSave').disabled = !r.canSave
+}
+$('cmAdd').onclick = () => { cmList = cmRead(); let n = cmList.length + 1; while (cmList.some((c) => c.id === 'cam' + n)) n++; cmList.push({ id: 'cam' + n, label: 'Camera ' + n, obsSource: 'Camera ' + n, driver: cmMakes[0]?.id, host: '', port: cmMakes[0]?.port ?? 5678, username: 'admin', presets: 16 }); cmDraw() }
+$('cmRows').onclick = (e) => { const b = e.target.closest('[data-cmrm]'); if (!b) return; if (cmList.length <= 1) { const o = $('cmRes'); o.className = 'res no'; o.textContent = 'Keep at least one camera'; return } cmList = cmRead(); cmList.splice(Number(b.dataset.cmrm), 1); cmDraw() }
+$('cmRows').onchange = (e) => { if (e.target.dataset.f !== 'driver') return; const row = e.target.closest('[data-cm]'); const m = cmMakes.find((x) => x.id === e.target.value); if (m) row.querySelector('[data-f=port]').value = m.port }
+$('cmSave').onclick = () => uiBusy($('cmSave'), 'Saving', async () => {
+  const rows = cmRead().map((o) => ({ id: o.id, label: o.label, driver: o.driver, host: o.host, port: Number(o.port), obsSource: o.obsSource, username: o.username, password: o.password, presets: Number(o.presets) }))
+  const r = await fetch('/api/cameras', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ cameras: rows }) }).then((x) => x.json()).catch(() => ({ ok: false, reason: 'cannot reach the app' }))
+  const o = $('cmRes'); o.className = 'res ' + (r.ok ? 'ok' : 'no'); o.textContent = r.ok ? 'Saved. Restart the app to apply.' : (r.reason || 'Not saved')
+  if (r.ok) cmLoad()
+})
+cmLoad()
 let rxMakes = [], rxList = []
 const rxRow = (r, i) => `<div class="field" data-rx="${i}" style="display:grid;grid-template-columns:90px 1fr 1.4fr 1fr 70px 60px auto;gap:6px;align-items:center">
   <input data-f="id" value="${esc(r.id)}" placeholder="name" title="Short name: letters, digits, - and _" ${r._old ? 'readonly' : ''}>

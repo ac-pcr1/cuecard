@@ -377,6 +377,7 @@
         <button data-cm="-1,0">&#9664;</button><button id="cHome">Home</button><button data-cm="1,0">&#9654;</button>
         <span></span><button data-cm="0,-1">&#9660;</button><span></span>
       </div>
+      <div id="cPick" class="cpick" hidden></div>
       <div class="keys"><button data-cz="1" title="Tele: zoom in" aria-label="Lens tele (zoom in)">T</button><button data-cf="1" title="Focus far" aria-label="Focus far">F</button><button id="cAf" title="Auto focus" aria-label="Auto focus" style="touch-action:manipulation;font-size:14px">AF</button><button data-cz="-1" title="Wide: zoom out" aria-label="Lens wide (zoom out)">W</button><button data-cf="-1" title="Focus near" aria-label="Focus near">N</button><span></span><span class="kc">lens</span><span class="kc">focus</span><span class="kc">auto</span></div></div></div>
       <div class="crow"><span class="muted" style="font-size:12px">Speed</span><input id="cSpeed" type="range" min="1" max="12" value="6" style="flex:1"></div>
       <div class="crow" style="justify-content:space-between"><span class="muted" style="font-size:12px">Presets</span><span class="pmode" id="cPm" role="group" aria-label="Preset action"><button data-pm="recall" class="on" aria-pressed="true">Recall</button><button data-pm="edit">Rename</button><button data-pm="save">Save</button><button data-pm="delete">Delete</button></span><input type="checkbox" id="cEdit" hidden><input type="checkbox" id="cDel" hidden><input type="checkbox" id="cSave" hidden></div>
@@ -471,9 +472,11 @@ async function loadCamNames() {
   for (const p of r) { camInfo[p.number] = p; if (p.name) camNames[p.number] = p.name }
   renderCamPresets()
 }
+const curCam = () => { const l = R?.cameras || []; return l.find((c) => c.id === (CAM || l[0]?.id)) || R?.camera || {} }
 function renderCamPresets() {
-  const n = R?.camera?.presets || 0, box = $('cPresets')
-  const want = Array.from({ length: n }, (_, i) => `<button data-cp="${i + 1}" class="ctl ${R.camera.lastPreset === i + 1 ? 'on' : ''}" ${camInfo[i + 1]?.snapshot ? `style="background-image:linear-gradient(#0008,#0008),url(/api/camera/preset/${i + 1}.jpg?v=${camInfo[i + 1].snapshot})"` : ''}>${i + 1}${camNames[i + 1] ? `<small>${esc(camNames[i + 1])}</small>` : ''}</button>`).join('')
+  uiCamPicker($('cPick'), R?.cameras, () => { camNames = {}; camInfo = {}; $('cPresets').dataset.h = ''; loadCamNames(); renderCamPresets() })
+  const n = curCam().presets || 0, box = $('cPresets')
+  const want = Array.from({ length: n }, (_, i) => `<button data-cp="${i + 1}" class="ctl ${curCam().lastPreset === i + 1 ? 'on' : ''}" ${camInfo[i + 1]?.snapshot ? `style="background-image:linear-gradient(#0008,#0008),url(/api/camera/preset/${i + 1}.jpg?v=${camInfo[i + 1].snapshot}${CAM ? '&cam=' + encodeURIComponent(CAM) : ''})"` : ''}>${i + 1}${camNames[i + 1] ? `<small>${esc(camNames[i + 1])}</small>` : ''}</button>`).join('')
   if (box.dataset.h !== want) { box.dataset.h = want; box.innerHTML = want }
 }
 function camHold(btn, send, stop) {
@@ -579,7 +582,10 @@ function render(r) {
   if (mx === 'ready' && !r.metersArriving) $('pMixer').className = 'pill warn'
   pill('pObs', r.obs.status === 'connected' ? 'ok' : r.obs.status === 'connecting' ? 'warn' : 'bad', 'OBS ' + (r.obs.simulated ? 'SIM ' : '') + (r.obs.status === 'connected' ? (r.obs.program || 'OK') : r.obs.status))
   $('pObs').title = r.obs.error || (r.obs.simulated ? 'Connected to the OBS simulator, not real OBS: nothing really goes out' : r.obs.version ? 'OBS ' + r.obs.version : '')
-  pill('pCam', r.camera.active === true ? 'ok' : r.camera.active === false ? 'warn' : 'bad', r.camera.label + (r.camera.active === true ? ' on air' : r.camera.active === false ? ' standby' : ' ?'))
+  if ((r.cameras || []).length > 1) {
+    const on = r.cameras.filter((c) => c.active === true), unk = r.cameras.every((c) => c.active === null)
+    pill('pCam', on.length ? 'ok' : unk ? 'bad' : 'warn', on.length ? on.map((c) => c.label).join(' + ') + ' on air' : unk ? 'Cameras ?' : 'Cameras standby')
+  } else pill('pCam', r.camera.active === true ? 'ok' : r.camera.active === false ? 'warn' : 'bad', r.camera.label + (r.camera.active === true ? ' on air' : r.camera.active === false ? ' standby' : ' ?'))
   const zoom = r.outputs.find((o) => o.id === 'zoom')
   if (zoom) pill('pZoom', zoom.state === 'live' ? 'live' : zoom.state === 'off' ? '' : 'bad', 'Zoom/Teams ' + (zoom.state === 'live' ? 'LIVE' : zoom.state))
   $('pZoom').hidden = !zoom
@@ -912,7 +918,7 @@ function edRender() {
   const last = draft.steps.length - 1
   const isCd = (st, k) => (draft.countdownStep ? draft.countdownStep === st.id : k === 0)
   $('edRows').innerHTML = draft.steps.map((s, i) => {
-    const camTxt = s.camera ? (camNames[s.camera] || 'preset ' + s.camera) : ''
+    const camTxt = s.camera ? (((R.cameras || []).length > 1 && s.cameraId ? ((R.cameras.find((c) => c.id === s.cameraId) || {}).label || s.cameraId) + ' ' : '') + ((!s.cameraId || s.cameraId === CAM || (!CAM && s.cameraId === R.cameras?.[0]?.id)) && camNames[s.camera] || 'preset ' + s.camera)) : ''
     const sum = [s.scene, camTxt && '\u{1F4F7} ' + camTxt, s.durationMin && s.durationMin + ' min', i === 0 && s.holdClock && 'manual clock', i === last && s.stopAfter && 'stops outputs'].filter(Boolean).map((t) => `<span>${esc(t)}</span>`).join('')
     const hasAudio = false || Object.keys(s.presenters || {}).length || (s.cues || []).length
     return `<div class="stc ${edOpen.has(s.id) ? 'open' : ''}" data-i="${i}" data-id="${esc(s.id)}">
@@ -925,8 +931,9 @@ function edRender() {
         <label class="muted">Length (minutes)<input data-f="durationMin" type="number" min="0" step="0.5" value="${s.durationMin ?? ''}" placeholder="none" style="width:100%"></label>
       </div>
       <div><div class="muted" style="font-size:13px;margin-bottom:4px">Camera preset (recalled after the scene; tap again to clear)</div>
+        ${(R.cameras || []).length > 1 ? `<label class="muted" style="display:block;margin-bottom:6px">Which camera<select data-f="cameraId" style="width:100%">${R.cameras.map((c, k) => `<option value="${esc(c.id)}" ${(s.cameraId || R.cameras[0].id).toLowerCase() === c.id.toLowerCase() ? 'selected' : ''}>${esc(c.label)}</option>`).join('')}</select></label>` : ''}
         <input type="hidden" data-f="camera" value="${s.camera ?? ''}">
-        <div class="chips">${Array.from({ length: R.camera?.presets || 16 }, (_, k) => k + 1).map((n) => `<button type="button" class="chip ${n === s.camera ? 'on' : ''}" data-cam="${n}">${n}${camNames[n] ? ': ' + esc(camNames[n]) : ''}</button>`).join('')}</div></div>
+        <div class="chips">${Array.from({ length: Math.max(R.camera?.presets || 16, ...(R.cameras || []).map((c) => c.presets)) }, (_, k) => k + 1).map((n) => `<button type="button" class="chip ${n === s.camera ? 'on' : ''}" data-cam="${n}">${n}${camNames[n] ? ': ' + esc(camNames[n]) : ''}</button>`).join('')}</div></div>
       <div class="g">${isCd(s, i) || i === last ? `<label class="muted" style="grid-column:1/-1">${isCd(s, i) ? 'Message on the viewer countdown' : 'Closing message'}<input data-f="message" value="${esc(s.message || '')}" placeholder="${isCd(s, i) ? 'e.g. We begin shortly' : 'e.g. Thank you for attending'}" style="width:100%"></label>` : ''}
         ${i === 0 ? `<label class="ck"><input type="checkbox" data-f="holdClock" ${s.holdClock ? 'checked' : ''} style="width:auto"> I start the clock myself (the step runs, the countdown waits for Start clock)</label>` : ''}
         ${i === last ? `<label class="ck"><input type="checkbox" data-f="stopAfter" ${s.stopAfter ? 'checked' : ''} style="width:auto"> Stop all outputs when time is up</label>` : ''}</div>
@@ -947,7 +954,7 @@ function edRead() {
     const s = draft.steps[Number(tr.dataset.i)]
     const v = (f) => tr.querySelector(`[data-f="${f}"]`).value.trim()
     const ck = (f) => tr.querySelector(`[data-f="${f}"]`)?.checked || undefined
-    s.title = v('title'); s.notes = v('notes') || undefined; s.scene = v('scene') || undefined; s.camera = v('camera') ? Number(v('camera')) : undefined;
+    s.title = v('title'); s.notes = v('notes') || undefined; s.scene = v('scene') || undefined; s.camera = v('camera') ? Number(v('camera')) : undefined; { const ci = tr.querySelector('[data-f="cameraId"]')?.value; s.cameraId = s.camera && ci && ci !== R.cameras[0].id ? ci : undefined };
     s.durationMin = v('durationMin') ? Number(v('durationMin')) : undefined
     s.message = tr.querySelector('[data-f="message"]')?.value.trim() || undefined
     s.stopAfter = ck('stopAfter'); s.holdClock = ck('holdClock') // only the last / first step offer these; others drop them

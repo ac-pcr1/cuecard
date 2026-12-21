@@ -18,8 +18,10 @@ export type RoomConfig = {
   obs: { url: string; password?: string }
   companion: { url: string }
   /** Camera: obsSource drives the on-air light; the rest picks and addresses the control driver. */
-  camera: { obsSource: string; label: string; driver: string; host: string; port: number; username: string; password: string; presets: number; dryRun: boolean }
+  camera: { id: string; obsSource: string; label: string; driver: string; host: string; port: number; username: string; password: string; presets: number; dryRun: boolean }
   /** Wireless-mic receivers, one entry each. driver picks the implementation. */
+  /** Every PTZ camera; `camera` above is always the first of these. */
+  cameras: RoomConfig['camera'][]
   wireless: { driver: string; dryRun: boolean; receivers: ReceiverDef[] }
   /** Dante routing is set in Dante Controller; this records it so the room documents itself. */
   dante: { note: string; routes: DanteRoute[] }
@@ -44,7 +46,8 @@ export const DEFAULT_ROOM: RoomConfig = {
   dlz: { host: '', port: 80 },
   obs: { url: 'ws://127.0.0.1:4455', password: '' },
   companion: { url: '' },
-  camera: { obsSource: 'Camera', label: 'Camera', driver: 'visca-ip', host: '', port: 5678, username: 'admin', password: '', presets: 16, dryRun: true },
+  camera: { id: 'cam1', obsSource: 'Camera', label: 'Camera', driver: 'visca-ip', host: '', port: 5678, username: 'admin', password: '', presets: 16, dryRun: true },
+  cameras: [],
   wireless: { driver: 'shure-cmd', dryRun: true, receivers: [] },
   dante: { note: '', routes: [] },
   outputs: [],
@@ -62,6 +65,21 @@ function normalizeWireless(raw: Partial<RoomConfig['wireless']> | undefined): Ro
   }
   return { driver: raw?.driver ?? d.driver, dryRun: raw?.dryRun ?? d.dryRun, receivers }
 }
+
+function normalizeCameras(raw: any): RoomConfig['camera'][] {
+  const src: any[] = Array.isArray(raw.cameras) && raw.cameras.length ? raw.cameras : [raw.camera ?? {}]
+  const out: RoomConfig['camera'][] = []
+  const used = new Set<string>()
+  src.slice(0, MAX_CAMERAS).forEach((c, i) => {
+    let id = typeof c?.id === 'string' && /^[a-z0-9_-]{1,20}$/i.test(c.id) ? c.id : `cam${i + 1}`
+    if (used.has(id.toLowerCase())) id = `cam${i + 1}`
+    used.add(id.toLowerCase())
+    const label = typeof c?.label === 'string' && c.label.trim() ? c.label : src.length > 1 ? `Camera ${i + 1}` : DEFAULT_ROOM.camera.label
+    out.push({ ...DEFAULT_ROOM.camera, ...c, id, label, obsSource: typeof c?.obsSource === 'string' && c.obsSource ? c.obsSource : src.length > 1 ? label : DEFAULT_ROOM.camera.obsSource })
+  })
+  return out
+}
+export const MAX_CAMERAS = 6
 
 function normalizeDante(raw: Partial<RoomConfig['dante']> | undefined): RoomConfig['dante'] {
   const routes: DanteRoute[] = []
@@ -86,7 +104,8 @@ export function loadRoom(path: string): RoomConfig {
     dlz: { ...DEFAULT_ROOM.dlz, ...raw.dlz },
     obs: { ...DEFAULT_ROOM.obs, ...raw.obs },
     companion: { ...DEFAULT_ROOM.companion, ...raw.companion },
-    camera: { ...DEFAULT_ROOM.camera, ...raw.camera },
+    cameras: [],
+    camera: DEFAULT_ROOM.camera,
     wireless: normalizeWireless(raw.wireless),
     dante: normalizeDante(raw.dante),
     safe: { ...DEFAULT_ROOM.safe, ...(raw as { panic?: object }).panic, ...raw.safe }, // "panic" = old name, still read
@@ -99,6 +118,8 @@ export function loadRoom(path: string): RoomConfig {
   if (process.env.DLZ_HOST) c.dlz.host = process.env.DLZ_HOST
   if (process.env.DLZ_PORT) c.dlz.port = Number(process.env.DLZ_PORT)
   if (process.env.WIRELESS_DRY_RUN === '0') c.wireless.dryRun = false
+  c.cameras = normalizeCameras(raw as any)
+  c.camera = c.cameras[0]
   if (process.env.CAMERA_HOST) c.camera.host = process.env.CAMERA_HOST
   if (process.env.CAMERA_PORT) c.camera.port = Number(process.env.CAMERA_PORT)
   if (process.env.CAMERA_USER) c.camera.username = process.env.CAMERA_USER
@@ -139,8 +160,13 @@ export function saveAddresses(path: string, a: AddressEdit): { ok: true } | { ok
   if (host !== undefined && /[\s/]/.test(host)) return { ok: false, reason: 'mixer address must be a host name or IP, no spaces or slashes' }
   if (host !== undefined) raw.dlz = { ...raw.dlz, host }
   if (a.dlzPort !== undefined) raw.dlz = { ...raw.dlz, port: a.dlzPort }
-  if (camHost !== undefined) raw.camera = { ...raw.camera, host: camHost }
-  if (a.cameraPort !== undefined) raw.camera = { ...raw.camera, port: a.cameraPort }
+  if (Array.isArray(raw.cameras) && raw.cameras.length) { // several cameras: the address boxes edit the first
+    if (camHost !== undefined) raw.cameras[0] = { ...raw.cameras[0], host: camHost }
+    if (a.cameraPort !== undefined) raw.cameras[0] = { ...raw.cameras[0], port: a.cameraPort }
+  } else {
+    if (camHost !== undefined) raw.camera = { ...raw.camera, host: camHost }
+    if (a.cameraPort !== undefined) raw.camera = { ...raw.camera, port: a.cameraPort }
+  }
   if (obsUrl !== undefined) raw.obs = { ...raw.obs, url: obsUrl }
   if (a.companionUrl !== undefined) raw.companion = { ...raw.companion, url: a.companionUrl.trim() }
   try {
@@ -152,6 +178,37 @@ export function saveAddresses(path: string, a: AddressEdit): { ok: true } | { ok
   return { ok: true }
 }
 
+
+/** Replace the camera list in room.json (Setup > Cameras). A blank password keeps the one already saved. Applied on the next start. */
+export function saveCameras(path: string, list: unknown, knownDrivers: string[]): { ok: true } | { ok: false; reason: string } {
+  if (!Array.isArray(list) || list.length < 1 || list.length > MAX_CAMERAS) return { ok: false, reason: `give 1 to ${MAX_CAMERAS} cameras` }
+  let raw: Record<string, any> = {}
+  try { raw = JSON.parse(readFileSync(path, 'utf8')) } catch (e) { if ((e as NodeJS.ErrnoException).code !== 'ENOENT') return { ok: false, reason: `room config is not valid JSON: ${(e as Error).message}` } }
+  const old: any[] = Array.isArray(raw.cameras) && raw.cameras.length ? raw.cameras : raw.camera ? [{ id: 'cam1', ...raw.camera }] : []
+  const out: Array<Record<string, unknown>> = []
+  const seen = new Set<string>()
+  for (const r of list as Array<Record<string, unknown>>) {
+    const id = typeof r?.id === 'string' ? r.id.trim() : ''
+    if (!/^[a-z0-9_-]{1,20}$/i.test(id)) return { ok: false, reason: `camera name "${id}" is not allowed: use letters, digits, - and _ (up to 20)` }
+    if (seen.has(id.toLowerCase())) return { ok: false, reason: `two cameras are called "${id}"` }
+    seen.add(id.toLowerCase())
+    const host = typeof r.host === 'string' ? r.host.trim() : ''
+    if (/[\s/]/.test(host)) return { ok: false, reason: `address of "${id}" must be a host name or IP, no spaces or slashes` }
+    const port = Number(r.port)
+    if (!(Number.isInteger(port) && port >= 1 && port <= 65535)) return { ok: false, reason: `port of "${id}" must be 1-65535` }
+    const presets = Number(r.presets)
+    if (!(Number.isInteger(presets) && presets >= 1 && presets <= 255)) return { ok: false, reason: `presets of "${id}" must be 1-255` }
+    const driver = typeof r.driver === 'string' ? r.driver.trim() : ''
+    if (!knownDrivers.includes(driver)) return { ok: false, reason: `"${id}": unknown make "${driver}"` }
+    const before = old.find((o) => o?.id === id) ?? (old.length === 1 && list.length === 1 ? old[0] : undefined)
+    const pw = typeof r.password === 'string' && r.password !== '' ? r.password : String(before?.password ?? '')
+    out.push({ ...(before ?? {}), id, label: String(r.label ?? id).trim().slice(0, 60) || id, obsSource: String(r.obsSource ?? '').trim().slice(0, 100) || String(r.label ?? id), driver, host, port, username: String(r.username ?? before?.username ?? 'admin').slice(0, 60), password: pw, presets })
+  }
+  raw.cameras = out
+  delete raw.camera
+  try { writeFileSync(path + '.tmp', JSON.stringify(raw, null, 2) + '\n'); renameSync(path + '.tmp', path) } catch (e) { return { ok: false, reason: (e as Error).message } }
+  return { ok: true }
+}
 
 /** Replace the wireless receiver list in room.json (Setup > Wireless receivers). Applied on the next start. */
 export function saveReceivers(path: string, list: unknown, knownDrivers: string[]): { ok: true } | { ok: false; reason: string } {

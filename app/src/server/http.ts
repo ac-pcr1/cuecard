@@ -76,8 +76,9 @@ import type { Room } from '../room/room.js'
 import type { Access } from './access.js'
 import { consoleState } from '../dlz/console.js'
 import { testConnect } from '../room/devices.js'
-import { saveAddresses, saveReceivers, saveZoomFeed } from '../room/config.js'
+import { saveAddresses, saveCameras, saveReceivers, saveZoomFeed } from '../room/config.js'
 import { WIRELESS_MAKES } from '../wireless/wireless.js'
+import { CAMERA_MAKES } from '../camera/camera.js'
 import { brandName, brandScript } from '../brand.js'
 import type { SettingsBackup } from '../room/backup.js'
 import { loadCopy, say } from '../copy.js'
@@ -213,23 +214,32 @@ export function startHttp(app: App, room: Room, access: Access, port: number, ho
         return json(res, 200, { running: r.ok, canStart: room.testStream.canStart && !r.ok, canStop: room.testStream.managed, docker: process.env.ROOM_CONFIG === '/config/room.json' })
       }
       if (req.method === 'GET' && path === '/api/wireless/setup') return json(res, 200, { makes: WIRELESS_MAKES.map((m) => ({ id: m.id, label: m.label, port: m.port })), receivers: room.config.wireless.receivers, canSave: !!roomPath })
+      if (req.method === 'GET' && path === '/api/cameras/setup') return json(res, 200, { makes: CAMERA_MAKES.map((m) => ({ id: m.id, label: m.label, port: m.port })), cameras: room.units.map((u) => u.def).map((c) => ({ id: c.id, label: c.label, obsSource: c.obsSource, driver: c.driver, host: c.host, port: c.port, username: c.username, hasPassword: !!c.password, presets: c.presets })), canSave: !!roomPath })
       if (req.method === 'GET' && path === '/api/devices') return json(res, 200, { devices: room.devices.list(), dante: room.config.dante, control: access.canControl(req) })
       if (req.method === 'GET' && path.startsWith('/api/camera/')) {
         if (!access.canControl(req)) return json(res, 403, { ok: false, reason: T('err.watch.camera') })
         let gm: RegExpExecArray | null
-        if (path === '/api/camera/live') return json(res, 200, await room.cameraLive())
-        if (path === '/api/camera/groups') return json(res, 200, { groups: room.camera.groups() })
-        if (path === '/api/camera/position') return json(res, 200, await room.camera.position())
-        if (path === '/api/camera/presets') { const c = await room.camera.presetNames(); return json(res, 200, room.presetBook.list(room.state().camera.presets, Array.isArray(c) ? c : [])) }
+        const u = room.unit(url.searchParams.get('cam'))
+        if (!u) return json(res, 404, { ok: false, reason: 'no such camera' })
+        if (path === '/api/camera/live') return json(res, 200, await room.cameraLive(u))
+        if (path === '/api/camera/groups') return json(res, 200, { groups: u.control.groups() })
+        if (path === '/api/camera/position') return json(res, 200, await u.control.position())
+        if (path === '/api/camera/presets') { const c = await u.control.presetNames(); return json(res, 200, u.book.list(u.def.presets, Array.isArray(c) ? c : [])) }
         if ((gm = /^\/api\/camera\/preset\/(\d{1,3})\.jpg$/.exec(path))) {
-          const img = room.presetBook.snapshot(Number(gm[1]))
+          const img = u.book.snapshot(Number(gm[1]))
           if (!img) { res.statusCode = 404; return res.end() }
           res.setHeader('content-type', img.type); res.setHeader('cache-control', 'private, max-age=3600')
           return res.end(img.data)
         }
-        if ((gm = /^\/api\/camera\/group\/([a-z0-9]{1,20})$/.exec(path))) return json(res, 200, await room.camera.readGroup(gm[1]))
+        if ((gm = /^\/api\/camera\/group\/([a-z0-9]{1,20})$/.exec(path))) return json(res, 200, await u.control.readGroup(gm[1]))
       }
-      if (req.method === 'GET' && path === '/api/camera') return json(res, 200, { ...room.state().camera, control: access.canControl(req) })
+      if (req.method === 'GET' && path === '/api/camera') {
+        const u = room.unit(url.searchParams.get('cam'))
+        if (!u) return json(res, 404, { ok: false, reason: 'no such camera' })
+        const st = room.state()
+        const me = st.cameras.find((c) => c.id === u?.id) ?? st.camera
+        return json(res, 200, { ...st.camera, ...me, label: u?.def.label ?? st.camera.label, cameras: st.cameras, control: access.canControl(req) })
+      }
       if (req.method === 'GET' && path === '/api/wireless') return json(res, 200, { ...room.state().wireless, control: access.canControl(req) })
       if (req.method === 'GET' && path === '/api/quiet') return json(res, 200, room.quiet.available ? { available: true, ...(await room.quiet.status()) } : { available: false })
       if (req.method === 'GET' && path === '/api/update') return json(res, 200, room.update.state())
@@ -308,6 +318,11 @@ export function startHttp(app: App, room: Room, access: Access, port: number, ho
         const b = await body(req)
         return json(res, 200, await testConnect(String(b.host ?? '').trim(), Number(b.port)))
       }
+      if (req.method === 'POST' && path === '/api/cameras') {
+        if (!roomPath) return json(res, 200, { ok: false, reason: 'no room config file to save to' })
+        const r = saveCameras(roomPath, (await body(req, 60_000)).cameras, CAMERA_MAKES.map((m) => m.id))
+        return json(res, 200, r.ok ? { ok: true, restartNeeded: true } : r)
+      }
       if (req.method === 'POST' && path === '/api/wireless/receivers') {
         if (!roomPath) return json(res, 200, { ok: false, reason: 'no room config file to save to' })
         const r = saveReceivers(roomPath, (await body(req)).receivers, WIRELESS_MAKES.map((m) => m.id))
@@ -329,7 +344,9 @@ export function startHttp(app: App, room: Room, access: Access, port: number, ho
       }
 
       if (path.startsWith('/api/camera/')) {
-        const cam = room.camera
+        const u = room.unit(url.searchParams.get('cam'))
+        if (!u) return json(res, 200, { ok: false, reason: 'no such camera' })
+        const cam = u.control
         const dir = (v: unknown) => (v === -1 || v === 0 || v === 1 ? v : null)
         const bad = { ok: false, reason: 'direction must be -1, 0 or 1' }
         let cm: RegExpExecArray | null
@@ -340,10 +357,10 @@ export function startHttp(app: App, room: Room, access: Access, port: number, ho
         if (path === '/api/camera/home') return json(res, 200, cam.home())
         if ((cm = /^\/api\/camera\/preset\/(\d{1,3})\/(name|snapshot|delete)$/.exec(path))) {
           const n = Number(cm[1])
-          if (!Number.isInteger(n) || n < 1 || n > room.state().camera.presets) return json(res, 200, { ok: false, reason: 'no such preset' })
-          if (cm[2] === 'name') { const b = await body(req); return json(res, 200, room.presetBook.setName(n, String(b.name ?? '')) ? { ok: true } : { ok: false, reason: 'could not save the name' }) }
-          if (cm[2] === 'delete') return json(res, 200, room.presetBook.clear(n) ? { ok: true } : { ok: false, reason: 'could not delete' })
-          return json(res, 200, await room.snapshotPreset(n))
+          if (!Number.isInteger(n) || n < 1 || n > u.def.presets) return json(res, 200, { ok: false, reason: 'no such preset' })
+          if (cm[2] === 'name') { const b = await body(req); return json(res, 200, u.book.setName(n, String(b.name ?? '')) ? { ok: true } : { ok: false, reason: 'could not save the name' }) }
+          if (cm[2] === 'delete') return json(res, 200, u.book.clear(n) ? { ok: true } : { ok: false, reason: 'could not delete' })
+          return json(res, 200, await room.snapshotPreset(n, u))
         }
         if (path === '/api/camera/goto') { const b = await body(req); return json(res, 200, await cam.goto({ pan: Number(b.pan), tilt: Number(b.tilt), zoom: Number(b.zoom) })) }
         if ((cm = /^\/api\/camera\/group\/([a-z0-9]{1,20})$/.exec(path))) {
@@ -359,8 +376,8 @@ export function startHttp(app: App, room: Room, access: Access, port: number, ho
             const b = await body(req)
             r = cam.save(n, b.confirm === true, b.name)
             if (r.ok) {
-              if (typeof b.name === 'string') room.presetBook.setName(n, b.name)
-              const snap = await room.snapshotPreset(n)
+              if (typeof b.name === 'string') u.book.setName(n, b.name)
+              const snap = await room.snapshotPreset(n, u)
               if (!snap.ok) r = { ...r, note: snap.reason }
             }
           }

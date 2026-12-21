@@ -23,6 +23,8 @@ import { CameraControl, createDriver } from '../camera/camera.js'
 import { PresetBook } from '../camera/presets.js'
 import { WirelessControl, createWirelessDrivers } from '../wireless/wireless.js'
 
+export type CameraUnit = { id: string; def: RoomConfig['camera']; control: CameraControl; book: PresetBook; active: boolean | null }
+
 export class Room {
   readonly obs: Obs
   readonly countdownStyle: CountdownStyleStore
@@ -41,6 +43,8 @@ export class Room {
   quiet = new QuietMode([])
   testStream = new TestStream([])
   readonly camera: CameraControl
+  /** Every camera (the first is `camera`). */
+  readonly units: CameraUnit[]
   readonly presetBook: PresetBook
   readonly wireless: WirelessControl
   readonly loudness: LoudnessMeter
@@ -63,8 +67,14 @@ export class Room {
     this.companion = new Companion(config.companion.url, log)
     this.presenters = new Presenters(join(showsDir, '..', 'presenters'))
     this.loudness = new LoudnessMeter(config.loudness)
-    this.camera = new CameraControl(createDriver(config.camera, log), { presets: config.camera.presets, dryRun: config.camera.dryRun, log })
-    this.presetBook = new PresetBook(join(showsDir, '..', 'state', 'camera-presets'))
+    this.units = (config.cameras.length ? config.cameras : [config.camera]).map((def, i) => ({
+      id: def.id, def,
+      control: new CameraControl(createDriver(def, log), { presets: def.presets, dryRun: def.dryRun, log }),
+      book: new PresetBook(join(showsDir, '..', 'state', i === 0 ? 'camera-presets' : `camera-presets-${def.id}`)),
+      active: null as boolean | null,
+    }))
+    this.camera = this.units[0].control
+    this.presetBook = this.units[0].book
     this.wireless = new WirelessControl(createWirelessDrivers(config.wireless, log), { dryRun: config.wireless.dryRun, log })
     this.mode = new ModeStore(join(showsDir, '..', 'state', 'mode.json'))
     this.closer = new ScreenCloser(join(showsDir, '..', 'state', 'screen-close.json'), [])
@@ -87,12 +97,12 @@ export class Room {
       status: () => 'connected',
       error: () => 'Not checked: Companion is only called when a step presses a button.',
     })
-    this.devices.register({
-      id: 'camera', kind: 'camera', label: `${config.camera.label} (camera)`, editable: true,
-      address: () => (config.camera.host ? `${config.camera.host}:${config.camera.port}` : ''),
-      status: () => (this.camera.status === 'not-configured' ? 'down' : this.camera.status),
-      dryRun: () => this.camera.dryRun,
-    })
+    this.units.forEach((u, i) => this.devices.register({
+      id: i === 0 ? 'camera' : `camera-${u.id}`, kind: 'camera', label: `${u.def.label} (camera)`, editable: i === 0,
+      address: () => (u.def.host ? `${u.def.host}:${u.def.port}` : ''),
+      status: () => (u.control.status === 'not-configured' ? 'down' : u.control.status),
+      dryRun: () => u.control.dryRun,
+    }))
     if (!config.wireless.receivers.length) this.devices.register({ id: 'wireless', kind: 'wireless', label: 'Wireless receivers', address: () => '', status: () => 'down' })
     for (const r of config.wireless.receivers)
       this.devices.register({
@@ -137,10 +147,15 @@ export class Room {
           const r = this.presenters.load(n, ch, (k, v) => app.manualSet(k, v))
           return app.dlz.dryRun && r.ok ? { ok: true, reason: 'dry run: logged, not sent' } : r
         },
-        cameraStatus: () => this.camera.status,
-        cameraPresets: () => config.camera.presets,
+        cameraStatus: (id) => (this.unit(id)?.control.status ?? 'not-configured'),
+        cameraPresets: (id) => this.unit(id)?.def.presets ?? 0,
+        cameraKnown: (id) => !!this.unit(id),
         runCue: async (c) => {
-          if (c.kind === 'cam') return c.action === 'home' ? this.camera.home() : this.camera.recall(c.n)
+          if (c.kind === 'cam') {
+            const u = this.unit(c.cam)
+            if (!u) return { ok: false, reason: `no camera called "${c.cam}"` }
+            return c.action === 'home' ? u.control.home() : u.control.recall(c.n)
+          }
           if (app.dlz.status !== 'ready') return { ok: false, reason: 'mixer not connected' }
           const r = await runCue(c, target)
           return app.dlz.dryRun && r.ok ? { ok: true, reason: 'dry run: logged, not sent' } : r
@@ -168,7 +183,8 @@ export class Room {
     this.history = new ShowHistory(join(showsDir, '..', 'state', 'show-history'))
     this.show.history = this.history
     this.poll = setInterval(async () => {
-      this.cameraActive = await this.obs.sourceActive(config.camera.obsSource)
+      for (const u of this.units) u.active = await this.obs.sourceActive(u.def.obsSource)
+      this.cameraActive = this.units[0].active
     }, 2000)
     const zl = () => void this.refreshZoomLoop()
     this.zoomTimer = setInterval(zl, 10_000); this.zoomTimer.unref?.()
@@ -178,7 +194,7 @@ export class Room {
 
   start() {
     void this.obs.connect()
-    this.camera.driver?.connect()
+    for (const u of this.units) u.control.driver?.connect()
     this.wireless.connect()
   }
 
@@ -199,6 +215,7 @@ export class Room {
       mics: mic.map((m) => ({ ch: m.ch, label: m.label, muted: this.app.dlz.num(`${m.ch}.mute`) === 1, handsOff: m.handsOff })),
       obs: { status: this.obs.status, version: this.obs.obsVersion, simulated: this.obs.simulated, program: this.obs.program, preview: this.obs.preview, studio: this.obs.studio, scenes: this.obs.scenes, error: this.obs.status === 'connected' ? '' : this.obs.lastError },
       camera: { label: this.config.camera.label, active: this.cameraActive, status: this.camera.status, lastPreset: this.camera.lastPreset, dryRun: this.camera.dryRun, presets: this.config.camera.presets },
+      cameras: this.units.map((u) => ({ id: u.id, label: u.def.label, active: u.active, status: u.control.status, lastPreset: u.control.lastPreset, dryRun: u.control.dryRun, presets: u.def.presets })),
       companion: { configured: this.companion.configured },
       outputs: this.config.outputs.map((o) => ({ id: o.id, label: o.label, kind: o.kind, note: o.note, state: this.obs.outputState(o), trouble: this.obs.outputTrouble(o) })),
       wireless: { ...this.wireless.state(), dryRun: this.wireless.dryRun },
@@ -253,16 +270,22 @@ export class Room {
     try { return readdirSync(this.profilesDir).filter((f) => f.endsWith('.json')).map((f) => f.slice(0, -5)).filter((n) => /^[a-z0-9_-]{1,40}$/i.test(n)).sort() } catch { return [] }
   }
 
+  /** The camera with this name (case does not matter); none given means the first. */
+  unit(id?: string | null): CameraUnit | undefined {
+    this.units[0].control = this.camera; this.units[0].book = this.presetBook // `camera` and `presetBook` stay the first camera's, even if swapped
+    return id ? this.units.find((u) => u.id.toLowerCase() === id.toLowerCase()) : this.units[0]
+  }
+
   /** One live frame of the camera's OBS source for the camera pages. */
-  async cameraLive(): Promise<{ image: string | null; error: string }> {
-    const image = await this.obs.screenshot(this.config.camera.obsSource, 480)
-    return { image, error: image ? '' : `no picture from OBS source "${this.config.camera.obsSource}"${this.obs.lastScreenshotError ? ': ' + this.obs.lastScreenshotError : ''}` }
+  async cameraLive(u: CameraUnit = this.units[0]): Promise<{ image: string | null; error: string }> {
+    const image = await this.obs.screenshot(u.def.obsSource, 480)
+    return { image, error: image ? '' : `no picture from OBS source "${u.def.obsSource}"${this.obs.lastScreenshotError ? ': ' + this.obs.lastScreenshotError : ''}` }
   }
 
   /** Takes a small picture of the camera's OBS source and keeps it as the preview for a preset. */
-  async snapshotPreset(n: number): Promise<{ ok: boolean; reason?: string }> {
-    const img = await this.obs.screenshot(this.config.camera.obsSource, 320)
-    return this.presetBook.saveSnapshot(n, img) ? { ok: true } : { ok: false, reason: `no picture from OBS source "${this.config.camera.obsSource}"${this.obs.lastScreenshotError ? ': ' + this.obs.lastScreenshotError : ''}` }
+  async snapshotPreset(n: number, u: CameraUnit = this.units[0]): Promise<{ ok: boolean; reason?: string }> {
+    const img = await this.obs.screenshot(u.def.obsSource, 320)
+    return u.book.saveSnapshot(n, img) ? { ok: true } : { ok: false, reason: `no picture from OBS source "${u.def.obsSource}"${this.obs.lastScreenshotError ? ': ' + this.obs.lastScreenshotError : ''}` }
   }
 
   /** Scenes the show uses: the standard five, the safe scene, and every scene a step names. */
@@ -380,8 +403,7 @@ export class Room {
   stop() {
     clearInterval(this.poll)
     clearInterval(this.checkTimer)
-    this.camera.stop()
-    this.camera.driver?.close()
+    for (const u of this.units) { u.control.stop(); u.control.driver?.close() }
     this.wireless.close()
     this.obs.close()
   }

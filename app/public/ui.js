@@ -205,3 +205,21 @@
   window.uiRefreshWording = check
   check(); setInterval(check, 5000)
 })()
+
+// ---- several cameras: every /api/camera call carries ?cam=<id> for the camera chosen here (empty = the first)
+window.CAM = localStorage.getItem('cam') || ''
+{
+  const f = window.fetch.bind(window)
+  window.fetch = (u, o) => f(typeof u === 'string' && window.CAM && u.startsWith('/api/camera') ? u + (u.includes('?') ? '&' : '?') + 'cam=' + encodeURIComponent(window.CAM) : u, o)
+}
+window.uiCamPicker = (box, cameras, onChange) => {
+  if (!box) return
+  cameras = cameras || []
+  if (window.CAM && !cameras.some((c) => c.id === window.CAM)) window.CAM = ''
+  const cur = window.CAM || cameras[0]?.id
+  box.hidden = cameras.length < 2
+  const h = cameras.map((c) => `<button type="button" data-cid="${c.id}" class="${c.id === cur ? 'on' : ''}" title="${(c.status || '')}${c.active === true ? ', on air' : ''}">${c.label.replace(/[<>&"]/g, '')}${c.active === true ? ' \u25CF' : ''}</button>`).join('')
+  if (box.dataset.h !== h) { box.dataset.h = h; box.innerHTML = h }
+  if (!box._wired) { box._wired = true; box.addEventListener('click', (e) => { const b = e.target.closest('[data-cid]'); if (!b) return; window.CAM = b.dataset.cid; try { localStorage.setItem('cam', window.CAM) } catch {} box.dataset.h = ''; onChange && onChange() }) }
+}
+{ const st = document.createElement('style'); st.textContent = '.cpick{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0}.cpick[hidden]{display:none}.cpick button.on{background:var(--accent,#3b6fd4);border-color:var(--accent,#3b6fd4);color:#fff}'; document.head.appendChild(st) }

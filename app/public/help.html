@@ -280,6 +280,18 @@
   <p>Other devices on the network can watch the show but not make changes, unless someone unlocks them with the PIN. The bar at the top of every page shows which: <b>CONTROL</b> or <b>WATCH ONLY</b>.</p>
 </section>
 
+<section id="quiet" data-t="Keep PC sounds and pop-ups out of the show">
+  <h2>Keep PC sounds and pop-ups out of the show</h2>
+  <p>An error beep, a Windows notification or an OBS error window on the OBS computer must not reach the audience.</p>
+  <ol>
+    <li><b>Sound:</b> <b>Devices &rarr; OBS setup</b> checks OBS's <i>Desktop Audio</i> (the computer's own sounds). If it is on, press <b>Mute it</b>. The show's sound should arrive from the mixer only. Muting it also silences any slide video with sound played on this PC, so route that through the mixer.</li>
+    <li><b>Windows sounds:</b> Settings &rarr; System &rarr; Sound &rarr; More sound settings &rarr; <b>Sounds</b> tab &rarr; Sound Scheme: <b>No Sounds</b>. Also make sure the room speakers are fed by the mixer, not by this PC's own audio output.</li>
+    <li><b>Notifications:</b> Settings &rarr; System &rarr; Notifications &rarr; turn on <b>Do not disturb</b> for the show, so no pop-up appears on screen.</li>
+    <li><b>Pictures:</b> capture slides with a <b>Window Capture</b> (the Presentation helper does this), not a Display Capture of a whole monitor. A window capture cannot show other windows' pop-ups. Keep the OBS main window on the control display, not on a room screen.</li>
+  </ol>
+  <p>Cue Card cannot see OBS's own pop-up error windows, but it does warn on the operator page when a stream or output drops or fails to connect.</p>
+</section>
+
 <section id="trouble" data-t="Troubleshooting">
   <h2>Troubleshooting</h2>
   <table>

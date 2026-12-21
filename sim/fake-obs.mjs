@@ -65,6 +65,7 @@ const setOut = (k, on) => {
 const plugin = { 'NDI Main Output': { kind: 'ndi_output', active: false }, 'SRT Output': { kind: 'srt_output', active: false } }
 const sceneItems = { 'Presenter + Zoom': ['Camera', 'Zoom window'], 'Presenter': ['Camera'], 'Two-shot': ['Camera'], 'Wide': ['Camera'], 'Slides': ['Slides PC'], 'Holding': [], 'Safe': [] }
 const kinds = {}
+const muted = {}
 const handlers = {
   GetSceneItemList: (d) => { if (!scenes.includes(d.sceneName)) throw 600; return { sceneItems: (sceneItems[d.sceneName] ?? []).map((sourceName, i) => ({ sourceName, sceneItemId: i + 1, isGroup: null })) } },
   GetInputList: () => ({ inputs: inputs.map((inputName) => ({ inputName, inputKind: kinds[inputName] ?? (/Slides PC|Zoom window/.test(inputName) ? 'window_capture' : 'sim'), unversionedInputKind: 'sim' })) }),
@@ -121,6 +122,9 @@ const handlers = {
   GetStreamStatus: () => outState('stream'),
   // test hook, not a real OBS request: announce any output state, e.g. {kind:'stream', state:'RECONNECTING', active:true}
   SimOutputEvent: (d) => { const ev = { stream: 'StreamStateChanged', virtualcam: 'VirtualcamStateChanged', record: 'RecordStateChanged' }[d.kind]; event(ev, { outputActive: !!d.active, outputState: 'OBS_WEBSOCKET_OUTPUT_' + d.state }) },
+  GetSpecialInputs: () => ({ desktop1: 'Desktop Audio', desktop2: null, mic1: null, mic2: null, mic3: null, mic4: null }),
+  GetInputMute: (d) => ({ inputMuted: !!muted[d.inputName] }),
+  SetInputMute: (d) => { muted[d.inputName] = !!d.inputMuted; console.log(`mute ${d.inputName} -> ${!!d.inputMuted}`) },
   StartStream: () => { if (!setOut('stream', true)) throw 500 },
   StopStream: () => { if (!setOut('stream', false)) throw 501 },
   GetVirtualCamStatus: () => ({ outputActive: outputs.virtualcam }),

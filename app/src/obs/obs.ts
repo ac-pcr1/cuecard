@@ -266,6 +266,31 @@ export class Obs extends EventEmitter<{ status: [ObsStatus]; changed: [] }> {
     return false
   }
 
+  /** OBS's "Desktop Audio" inputs (the computer's own sounds: error beeps, notifications) and whether each is muted. */
+  async desktopAudio(): Promise<Array<{ name: string; muted: boolean }>> {
+    if (this.status !== 'connected') return []
+    const call = this.ws as unknown as { call(r: string, d?: object): Promise<any> }
+    try {
+      const sp = await call.call('GetSpecialInputs')
+      const out: Array<{ name: string; muted: boolean }> = []
+      for (const k of ['desktop1', 'desktop2']) {
+        const name = sp[k]
+        if (typeof name === 'string' && name) out.push({ name, muted: !!(await call.call('GetInputMute', { inputName: name })).inputMuted })
+      }
+      return out
+    } catch { return [] }
+  }
+
+  /** Mute OBS's Desktop Audio so the computer's own sounds cannot go out with the show. Undo it in OBS's mixer. */
+  async muteDesktopAudio(): Promise<{ ok: boolean; reason?: string }> {
+    if (this.status !== 'connected') return { ok: false, reason: 'OBS not connected' }
+    try {
+      for (const d of await this.desktopAudio()) await (this.ws as unknown as { call(r: string, d: object): Promise<unknown> }).call('SetInputMute', { inputName: d.name, inputMuted: true })
+      this.log('obs: desktop audio muted')
+      return { ok: true }
+    } catch (e) { return { ok: false, reason: (e as Error).message } }
+  }
+
   /** What the show needs in OBS, and whether it is there. Read-only. */
   async setupCheck(needScenes: string[], cameraSource: string, countdownName: string): Promise<{ scenes: Array<{ name: string; ok: boolean }>; camera: { name: string; ok: boolean }; countdown: { name: string; ok: boolean } }> {
     if (this.status !== 'connected') throw new Error('OBS not connected')

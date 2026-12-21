@@ -300,7 +300,8 @@ export class Room {
   presentationPrepare(type: PresType) { return this.obs.presentationPrepare(type) }
   presentationUse(type: PresType, value: string) { return this.obs.presentationUse(type, value) }
   dismissOutputTrouble(id: string) { const o = this.config.outputs.find((x) => x.id === id); if (o) this.obs.dismissTrouble(o) }
-  obsSetupCheck() { return this.obs.setupCheck(this.neededScenes(), this.config.camera.obsSource || 'Camera', 'Countdown') }
+  async obsSetupCheck() { return { ...(await this.obs.setupCheck(this.neededScenes(), this.config.camera.obsSource || 'Camera', 'Countdown')), desktopAudio: await this.obs.desktopAudio() } }
+  muteDesktopAudio() { return this.obs.muteDesktopAudio() }
   obsSetupFix(baseUrl: string) { return this.obs.setupFix(this.neededScenes(), 'Countdown', baseUrl.replace(/\/$/, '') + '/countdown', 'Holding') }
   /** Monitors now plus the saved layouts and whether each layout's screens are all found. */
   async screensState() {

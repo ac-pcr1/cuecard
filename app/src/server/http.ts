@@ -53,6 +53,7 @@
  *   GET  /api/screens   POST /api/screens/identify | /layout {name,monitors,image} | /layout/delete {id} | /apply {id} | /released {monitors?}   saved display layouts (fingerprinted monitors + picture); GET /screen-image/<id>, /screen-show/<id> (OBS browser source)
  *   POST /api/obs/projector {monitors:[...]}   list monitors / open the fullscreen program projector on each
  *   GET  /api/obs/presentation   POST /api/obs/presentation/prepare {type} | /use {type,value}   the Presentation scene: slides, screen, NDI or capture card
+ *   POST /api/obs/desktop-audio/mute   mute OBS's Desktop Audio (the PC's own sounds)
  *   GET  /api/obs/setup   POST /api/obs/setup/fix   what OBS is missing for the show / create it (scenes, countdown source)   POST /api/obs/stream {server,key}
  *   GET  /api/show/history   POST /api/show/history/restore {id}   GET /api/show/history/<id>   shows that were saved, edited, imported or run, with a snapshot of each to go back to
  *   GET  /api/backup/export     settings file (room settings, presenters, profiles, countdown look, camera presets; no passwords)
@@ -493,6 +494,7 @@ export function startHttp(app: App, room: Room, access: Access, port: number, ho
       if (path === '/api/obs/presentation/prepare') { const b = await body(req); return json(res, 200, await room.presentationPrepare(String(b.type) as 'slides')) }
       if (path === '/api/obs/presentation/use') { const b = await body(req); return json(res, 200, await room.presentationUse(String(b.type) as 'slides', String(b.value ?? ''))) }
       { const m2 = /^\/api\/output\/([\w-]+)\/dismiss$/.exec(path); if (m2) { room.dismissOutputTrouble(m2[1]); pushRoom(); return json(res, 200, { ok: true }) } }
+      if (path === '/api/obs/desktop-audio/mute') return json(res, 200, await room.muteDesktopAudio())
       if (path === '/api/screens/close-all') { const r = await room.closeRoomScreens(); pushRoom(); return json(res, 200, r) }
       if (path === '/api/screens/auto-close') { room.closer.setAutoClose((await body(req)).on === true); return json(res, 200, { ok: true, autoClose: room.closer.autoClose }) }
       if ((m = /^\/api\/output\/([a-z0-9_-]{1,40})\/(start|stop)$/i.exec(path))) {

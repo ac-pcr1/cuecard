@@ -319,8 +319,10 @@ async function osCheck() {
   box.innerHTML = r.scenes.map((s) => row(s.ok, 'Scene <b>' + esc(s.name) + '</b>' + (s.ok ? '' : ' missing'))).join('')
     + row(r.camera.ok, 'Source <b>' + esc(r.camera.name) + '</b> (the camera)' + (r.camera.ok ? '' : ' missing: add it in OBS, see below'))
     + row(r.countdown.ok, 'Browser source <b>' + esc(r.countdown.name) + '</b> (viewer countdown)' + (r.countdown.ok ? '' : ' missing'))
+    + (r.desktopAudio || []).map((d) => row(d.muted, d.muted ? 'PC sounds are kept out of the show (<b>' + esc(d.name) + '</b> is muted)' : '<b>' + esc(d.name) + '</b> is on: the PC&rsquo;s own sounds (error beeps, notifications) would go out with the show. <button type="button" class="ctl" data-mutedesk>Mute it</button> <span class="muted">Slide videos with sound on this PC would be silent too.</span>')).join('')
   fix.hidden = r.scenes.every((s) => s.ok) && r.countdown.ok
 }
+$('osList').addEventListener('click', async (e) => { if (!e.target.closest('[data-mutedesk]')) return; await post('/api/obs/desktop-audio/mute'); osCheck() })
 $('osRe').onclick = osCheck
 $('osFix').onclick = () => uiBusy($('osFix'), 'Creating', async () => {
   const r = await fetch('/api/obs/setup/fix', { method: 'POST' }).then((x) => x.json()).catch(() => ({ ok: false, created: [], failed: ['cannot reach the app'] }))

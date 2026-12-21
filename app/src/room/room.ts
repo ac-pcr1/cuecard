@@ -222,7 +222,7 @@ export class Room {
     const mic = this.app.engine.status(Date.now()).mics
     return {
       room: this.config.room,
-      mixer: { status: this.app.mixer.status, dryRun: this.app.mixer.dryRun, model: this.app.mixer.model },
+      mixer: { status: this.app.mixer.status, dryRun: this.app.mixer.dryRun, model: this.app.mixer.model, make: this.config.dlz.driver, address: this.config.dlz.host ? `${this.config.dlz.host}:${this.config.dlz.port}` : '' },
       metersArriving: Date.now() - this.app.mixer.lastMeterAt < 3000,
       version: this.version,
       autoMix: this.app.engine.enabled,

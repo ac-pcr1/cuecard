@@ -58,3 +58,5 @@ npm start
 5. Run `start-home.cmd realobs` so the fake OBS isn't started.
 
 Starting Zoom/Teams on the page starts OBS's Virtual Camera; Public stream starts OBS's stream output, so check OBS's stream settings point nowhere live before you press it.
+
+- `fake-dm3.mjs`: a Yamaha DM3 stand-in (RCP text over TCP). `node fake-dm3.mjs [--port 49280] [--wiggle]`; set the mixer make to Yamaha DM3 and the address to this machine. Prints everything the app sends it.

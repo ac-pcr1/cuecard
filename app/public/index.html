@@ -1101,7 +1101,7 @@ $('tplLoad').onclick = async () => {
     const w = r.wireless, urls = (about.addresses || []).map((a) => `http://${a}:${about.port}/`)
     return `<div style="display:flex;align-items:center;gap:12px;padding-right:34px"><img src="/logo.svg" width="52" height="52" alt=""><div><div style="font-size:22px;font-weight:700">${E(about.name)}</div><div style="color:var(--muted,#8b939c)">Version ${E(about.version)}${about.build ? ' · build ' + E(about.build) : ''}</div></div></div>
     ${sec('Status')}<table style="width:100%;font-size:14px">
-      ${row('Mixer', lamp(r.mixer.status === 'ready', r.mixer.status === 'connecting') + E(r.mixer.status) + (r.mixer.model ? ' · ' + E(r.mixer.model) : '') + ' · ' + mode(r.mixer.dryRun))}
+      ${row('Mixer', lamp(r.mixer.status === 'ready', r.mixer.status === 'connecting') + E(r.mixer.status) + (r.mixer.model && r.mixer.model !== 'unknown' ? ' · ' + E(r.mixer.model) : '') + (r.mixer.status !== 'ready' ? ' · ' + (r.mixer.address ? 'looking for ' + E(r.mixer.make || '') + ' at ' + E(r.mixer.address) : 'no address set') : '') + ' · ' + mode(r.mixer.dryRun))}
       ${row('OBS', lamp(r.obs.status === 'connected', r.obs.status === 'connecting') + E(r.obs.status) + (r.obs.simulated ? ' · <b>SIMULATOR, nothing really goes out</b>' : r.obs.version ? ' · OBS ' + E(r.obs.version) : '') + (r.obs.program ? ' · on air: ' + E(r.obs.program) : ''))}
       ${row('Camera', lamp(r.camera.status === 'connected', r.camera.status === 'connecting') + E(r.camera.label) + ': ' + E(r.camera.status) + ' · ' + mode(r.camera.dryRun))}
       ${row('Wireless', w && w.worst !== 'none' ? lamp(w.worst === 'ok', w.worst === 'warn') + E(w.worst) + ' · ' + mode(r.wireless.dryRun) : 'no receivers set up')}

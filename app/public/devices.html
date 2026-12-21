@@ -141,7 +141,7 @@
       <div class="sub">Where OBS sends the stream. The key goes straight to OBS and is not stored here.</div>
       <div class="field"><input id="osSrv" type="text" placeholder="rtmp://host/app  (or rtmps://, srt://)"><input id="osKey" type="password" placeholder="Stream key" autocomplete="off"></div>
       <div class="sub" id="tsLine"></div>
-      <div class="foot"><button id="tsUse" type="button" class="ctl" hidden>Use local test server</button><button id="osStream" type="button" class="ctl primary">Send to OBS</button></div>
+      <div class="foot"><button id="tsStart" type="button" class="ctl" hidden>Start test server</button><button id="tsStop" type="button" class="ctl" hidden>Stop test server</button><button id="tsUse" type="button" class="ctl" hidden>Use local test server</button><button id="osStream" type="button" class="ctl primary">Send to OBS</button></div>
       <details class="how"><summary>Local test</summary><div>Use <code>rtmp://localhost:1935/live</code> and key <code>test</code>.</div></details>
     </div>
   </section>
@@ -340,13 +340,20 @@ $('osFix').onclick = () => uiBusy($('osFix'), 'Creating', async () => {
 async function tsCheck() {
   const r = await fetch('/api/obs/teststream').then((x) => x.json()).catch(() => null); if (!r) return
   $('tsLine').innerHTML = r.running ? 'Local test server: <b>running</b>. Nothing leaves this computer.'
-    : 'Local test server: <b>not running</b>. To try streaming without an account, start it: <code>docker compose --profile test up -d</code>'
+    : 'Local test server: <b>not running</b>. To try streaming without an account, start it (Windows program: the Start button; Docker: <code>docker compose --profile test up -d</code>)'
   $('tsUse').hidden = !r.running
+  $('tsStart').hidden = !r.canStart; $('tsStop').hidden = !r.canStop
 }
 $('tsUse').onclick = () => uiBusy($('tsUse'), 'Sending', async () => {
   const r = await fetch('/api/obs/teststream/use', { method: 'POST' }).then((x) => x.json()).catch(() => ({ ok: false }))
   const o = $('osStreamRes'); o.className = 'res ' + (r.ok ? 'ok' : 'no'); o.textContent = r.ok ? 'OBS now sends to the local test server.' : (r.reason || 'Refused')
 })
+$('tsStart').onclick = () => uiBusy($('tsStart'), 'Starting', async () => {
+  const r = await fetch('/api/obs/teststream/start', { method: 'POST' }).then((x) => x.json()).catch(() => ({ ok: false }))
+  if (!r.ok) { const o = $('osStreamRes'); o.className = 'res no'; o.textContent = r.reason || 'Could not start' }
+  await new Promise((z) => setTimeout(z, 1500)); await tsCheck()
+})
+$('tsStop').onclick = () => uiBusy($('tsStop'), 'Stopping', async () => { await fetch('/api/obs/teststream/stop', { method: 'POST' }); await new Promise((z) => setTimeout(z, 500)); await tsCheck() })
 tsCheck(); setInterval(tsCheck, 5000)
 $('osStream').onclick = () => uiBusy($('osStream'), 'Sending', async () => {
   const r = await fetch('/api/obs/stream', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ server: $('osSrv').value, key: $('osKey').value }) }).then((x) => x.json()).catch(() => ({ ok: false, reason: 'cannot reach the app' }))

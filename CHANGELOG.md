@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Windows program: Devices has a **Start test server** / **Stop test server** button for the bundled MediaMTX.
+
 - SAFE button: shows a 3-second countdown while armed, and stays red as "SAFE ON" after firing until the next step resumes the show.
 
 ## 0.7.1

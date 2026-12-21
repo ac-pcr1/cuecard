@@ -204,7 +204,7 @@ export function startHttp(app: App, room: Room, access: Access, port: number, ho
         let host = '127.0.0.1'
         try { const h = new URL(room.config.obs.url).hostname; if (h) host = h } catch { /* keep default */ }
         const r = await testConnect(host, 1935, 1200)
-        return json(res, 200, { running: r.ok, docker: process.env.ROOM_CONFIG === '/config/room.json' })
+        return json(res, 200, { running: r.ok, canStart: room.testStream.canStart && !r.ok, canStop: room.testStream.managed, docker: process.env.ROOM_CONFIG === '/config/room.json' })
       }
       if (req.method === 'GET' && path === '/api/devices') return json(res, 200, { devices: room.devices.list(), dante: room.config.dante, control: access.canControl(req) })
       if (req.method === 'GET' && path.startsWith('/api/camera/')) {
@@ -487,6 +487,8 @@ export function startHttp(app: App, room: Room, access: Access, port: number, ho
         for (const n of ns) { const r = await room.obsProjector(n); if (!r.ok) failed.push(`monitor ${n + 1}: ${r.reason}`); else if (r.already) already++ }
         return json(res, 200, failed.length ? { ok: false, reason: failed.join('; ') } : { ok: true, opened: ns.length - already, already })
       }
+      if (req.method === 'POST' && path === '/api/obs/teststream/start') return json(res, 200, room.testStream.start())
+      if (req.method === 'POST' && path === '/api/obs/teststream/stop') return json(res, 200, room.testStream.stop())
       if (req.method === 'POST' && path === '/api/obs/teststream/use') return json(res, 200, await room.setStream('rtmp://localhost:1935/live', 'test'))
       if (req.method === 'POST' && path === '/api/obs/stream') {
         const b = (await body(req, 10_000)) as { server?: unknown; key?: unknown }

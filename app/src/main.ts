@@ -20,6 +20,7 @@ import { fileURLToPath } from 'node:url'
 import { isSea } from 'node:sea'
 import { ScreenCloser } from './screenclose.js'
 import { QuietMode } from './quiet.js'
+import { TestStream } from './teststream.js'
 import { spawn } from 'node:child_process'
 import { dirname, join, resolve } from 'node:path'
 import { networkInterfaces } from 'node:os'
@@ -46,6 +47,7 @@ room.version = version
 room.update.start(version)
 room.closer = new ScreenCloser(join(root, 'state', 'screen-close.json'), [join(root, 'close-room-screens.ps1'), join(root, 'scripts', 'close-room-screens.ps1')])
 room.quiet = new QuietMode([join(root, 'quiet-mode.ps1'), join(root, 'scripts', 'quiet-mode.ps1')])
+room.testStream = new TestStream([join(root, 'test-stream', 'mediamtx.exe'), join(root, 'mediamtx.exe')])
 const access = new Access(config.control, join(root, 'state', 'unlock.json'))
 
 app.start()
@@ -71,6 +73,7 @@ if (isSea() && process.env.CUECARD_OPEN !== '0') {
 }
 
 const shutdown = () => {
+  room.testStream.stop()
   room.stop()
   app.stop()
   process.exit(0)

@@ -18,7 +18,7 @@
  *   GET  /api/room              everything the operator page shows
  *   GET  /api/camera            camera status, last preset, presets, control
  *   POST /api/camera/move {pan,tilt,speed} | zoom {dir,speed} | focus {dir} | autofocus/(on|off) | home
- *   POST /api/camera/preset/:n/recall | /save {confirm:true, name?}
+ *   POST /api/camera/preset/:n/recall | /save {confirm:true, name?}   POST /api/camera/nudge {pan?,tilt?,zoom?} a small relative move (degrees, zoom units)
  *   GET  /api/camera/preset/:n.jpg   preview picture   POST /api/camera/preset/:n/name {name} | /snapshot | /delete (clears our name and picture; the position stays on the camera)
  *   GET  /api/camera/groups | /api/camera/group/:id | /api/camera/position | /api/camera/presets   advanced (needs control: they show stream keys)
  *   POST /api/camera/group/:id {values} | /api/camera/goto {pan,tilt,zoom}
@@ -236,7 +236,10 @@ export function startHttp(app: App, room: Room, access: Access, port: number, ho
       if (req.method === 'GET' && path === '/api/cameras/setup') return json(res, 200, { makes: CAMERA_MAKES.map((m) => ({ id: m.id, label: m.label, port: m.port })), cameras: room.units.map((u) => u.def).map((c) => ({ id: c.id, label: c.label, obsSource: c.obsSource, driver: c.driver, host: c.host, port: c.port, username: c.username, hasPassword: !!c.password, presets: c.presets })), canSave: !!roomPath })
       if (req.method === 'GET' && path === '/api/devices') return json(res, 200, { devices: room.devices.list(), dante: room.config.dante, control: access.canControl(req) })
       if (req.method === 'GET' && path.startsWith('/api/camera/')) {
-        if (!access.canControl(req)) return json(res, 403, { ok: false, reason: T('err.watch.camera') })
+        // a camera.ptz token may read where the camera is and its preset names (never the stream settings behind /groups)
+        const tk = access.token(req)
+        const ptzRead = !!tk && tk !== 'invalid' && tk.scope.includes('camera.ptz') && (path === '/api/camera/position' || path === '/api/camera/presets')
+        if (!ptzRead && !access.canControl(req)) return json(res, 403, { ok: false, reason: T('err.watch.camera') })
         let gm: RegExpExecArray | null
         const u = room.unit(url.searchParams.get('cam'))
         if (!u) return json(res, 404, { ok: false, reason: 'no such camera' })
@@ -421,6 +424,7 @@ export function startHttp(app: App, room: Room, access: Access, port: number, ho
         if (path === '/api/camera/focus') { const d = dir((await body(req)).dir); return json(res, 200, d === null ? bad : cam.focus(d)) }
         if ((cm = /^\/api\/camera\/autofocus\/(on|off)$/.exec(path))) return json(res, 200, cam.autoFocus(cm[1] === 'on'))
         if (path === '/api/camera/home') return json(res, 200, cam.home())
+        if (path === '/api/camera/nudge') { const b = await body(req); return json(res, 200, await cam.nudge({ pan: b.pan, tilt: b.tilt, zoom: b.zoom })) }
         if ((cm = /^\/api\/camera\/preset\/(\d{1,3})\/(name|snapshot|delete)$/.exec(path))) {
           const n = Number(cm[1])
           if (!Number.isInteger(n) || n < 1 || n > u.def.presets) return json(res, 200, { ok: false, reason: 'no such preset' })

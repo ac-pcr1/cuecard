@@ -20,10 +20,13 @@ import type { RoomConfig } from '../room/config.js'
  *               -60 to +6 dB). Still goes through the write guard.
  *   show.edit   save, save-as or import a show, and turn rehearsal on. The show may not carry cues, Companion presses,
  *               auto-start or auto-stop, because those make a show fire the mixer, Companion or outputs on its own.
- * Never grantable, whatever the config says: SAFE, outputs, devices, camera, OBS setup, backup restore, settings.
+ *   camera.ptz  recall a camera preset (POST /api/camera/preset/N/recall), go home (POST /api/camera/home), nudge the
+ *               camera a little (POST /api/camera/nudge, at most 20 degrees pan or tilt or 3000 zoom per call), and read its
+ *               position and preset names. Not: save or delete presets, focus, image or stream settings, or absolute moves.
+ * Never grantable, whatever the config says: SAFE, outputs, devices, other camera settings, OBS setup, backup restore, settings.
  */
-export type Scope = 'read' | 'show.step' | 'mixer.trim' | 'show.edit'
-export const SCOPES: readonly Scope[] = ['read', 'show.step', 'mixer.trim', 'show.edit']
+export type Scope = 'read' | 'show.step' | 'mixer.trim' | 'show.edit' | 'camera.ptz'
+export const SCOPES: readonly Scope[] = ['read', 'show.step', 'mixer.trim', 'show.edit', 'camera.ptz']
 export type TokenGrant = { name: string; scope: Scope[] }
 
 /** The scope a request needs, or null when no token scope covers it (so a token can never do it). Path and method only. */
@@ -33,17 +36,27 @@ export function routeScope(method: string, path: string): Scope | null {
   if (/^\/api\/show\/(next|back|goto\/\d{1,3})$/.test(path)) return 'show.step'
   if (/^\/api\/mute\/i\.[0-3]\/(on|off)$/.test(path) || path === '/api/set') return 'mixer.trim'
   if (/^\/api\/show\/(save|saveas|import|rehearsal\/on)$/.test(path)) return 'show.edit'
+  if (/^\/api\/camera\/(preset\/\d{1,3}\/recall|home|nudge)$/.test(path)) return 'camera.ptz'
   return null
 }
 
 /** Routes whose request body must be checked before a token may use them. */
-export const needsBodyCheck = (path: string) => path === '/api/set' || /^\/api\/show\/(save|saveas|import)$/.test(path)
+export const needsBodyCheck = (path: string) => path === '/api/set' || path === '/api/camera/nudge' || /^\/api\/show\/(save|saveas|import)$/.test(path)
 
 const MIC_FADER = /^i\.[0-3]\.mix$/
 export const TRIM_MIN = -60, TRIM_MAX = 6
+/** Largest nudge one call may ask for: degrees of pan or tilt, and zoom units (the camera's range is 0 to 16384). */
+export const NUDGE_MAX_DEG = 20, NUDGE_MAX_ZOOM = 3000
 
 /** Why a scoped token may not send this body, or null when it may. */
 export function bodyProblem(path: string, b: any): string | null {
+  if (path === '/api/camera/nudge') {
+    const limit: Record<string, number> = { pan: NUDGE_MAX_DEG, tilt: NUDGE_MAX_DEG, zoom: NUDGE_MAX_ZOOM }
+    const keys = Object.keys(b ?? {})
+    if (!keys.length || keys.some((k) => !(k in limit))) return 'a nudge takes pan, tilt and zoom only'
+    for (const k of keys) if (typeof b[k] !== 'number' || !Number.isFinite(b[k]) || Math.abs(b[k]) > limit[k]) return `a nudge of ${k} must be a number from -${limit[k]} to ${limit[k]}`
+    return null
+  }
   if (path === '/api/set') {
     if (!MIC_FADER.test(String(b?.key))) return 'a token may only set a mic fader (i.0.mix to i.3.mix)'
     if (typeof b.value !== 'number' || !Number.isFinite(b.value) || b.value < TRIM_MIN || b.value > TRIM_MAX) return `a mic fader from a token must be a number from ${TRIM_MIN} to ${TRIM_MAX} dB`

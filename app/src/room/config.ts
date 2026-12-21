@@ -42,7 +42,7 @@ export type RoomConfig = {
     /** Addresses that always get control without a PIN, e.g. the Companion box. */
     allowFrom: string[]
     /** Bearer tokens for tools such as the MCP server, each limited to named scopes (see server/access.ts). */
-    tokens?: { name: string; /** SHA-256 of the token, hex (npm run token) */ sha256: string; scope: ('read' | 'show.step' | 'mixer.trim' | 'show.edit')[] }[]
+    tokens?: { name: string; /** SHA-256 of the token, hex (npm run token) */ sha256: string; scope: ('read' | 'show.step' | 'mixer.trim' | 'show.edit' | 'camera.ptz')[] }[]
     /** Everyone gets control (public demo, DEMO=1). Never set it for a real room. */
     open?: boolean
   }
@@ -73,7 +73,7 @@ function normalizeWireless(raw: Partial<RoomConfig['wireless']> | undefined): Ro
   return { driver: raw?.driver ?? d.driver, dryRun: raw?.dryRun ?? d.dryRun, receivers }
 }
 
-const TOKEN_SCOPES = ['read', 'show.step', 'mixer.trim', 'show.edit']
+const TOKEN_SCOPES = ['read', 'show.step', 'mixer.trim', 'show.edit', 'camera.ptz']
 /** Keep only well-formed token entries (a name, a sha256, known scopes); say why anything is dropped. */
 function normalizeTokens(raw: unknown): NonNullable<RoomConfig['control']['tokens']> {
   const out: NonNullable<RoomConfig['control']['tokens']> = []

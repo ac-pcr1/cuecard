@@ -248,3 +248,40 @@ test('devices/save takes cameraHost and cameraPort; bad port refused', async () 
     assert.equal((await cpost(18125, '/api/devices/save', { cameraPort: 0 })).json.ok, false)
   } finally { s.close() }
 })
+
+// ---- nudge: a small relative move built from position + goto
+function advStub(start = { pan: 10, tilt: 0, zoom: 1000 }) {
+  const { d, calls } = stub()
+  let pos = { ...start }
+  ;(d as any).advanced = {
+    groups: () => [], read: async () => ({ fields: [], values: {} }), write: async () => ({ ok: true }), presets: async () => [],
+    position: async () => ({ ...pos }),
+    goto: async (p: typeof pos) => (calls.push(`goto ${p.pan} ${p.tilt} ${p.zoom}`), (pos = { ...p }), { ok: true }),
+  }
+  return { d, calls }
+}
+
+test('nudge adds the change to where the camera is, clamps to the camera range, and goes there', async () => {
+  const { d, calls } = advStub()
+  const c = ctl(d)
+  const r = await c.nudge({ pan: 5, tilt: -3, zoom: 500 })
+  assert.equal(r.ok, true)
+  assert.deepEqual(r.to, { pan: 15, tilt: -3, zoom: 1500 })
+  assert.deepEqual(calls, ['goto 15 -3 1500'])
+  assert.deepEqual((await c.nudge({ pan: 400, tilt: 400, zoom: 99999 })).to, { pan: 170, tilt: 90, zoom: 16384 })
+  assert.deepEqual((await c.nudge({ pan: -999, tilt: -999, zoom: -99999 })).to, { pan: -170, tilt: -30, zoom: 0 })
+})
+
+test('nudge: refuses non-numbers, a camera with no position control, and does not send in dry run', async () => {
+  const a = advStub()
+  assert.equal((await ctl(a.d).nudge({ pan: NaN })).ok, false)
+  assert.equal((await ctl(a.d).nudge({ tilt: 'x' as any })).ok, false)
+  assert.deepEqual(a.calls, [])
+  const plain = stub()
+  const r = await ctl(plain.d).nudge({ pan: 1 })
+  assert.equal(r.ok, false); assert.match(r.reason ?? '', /no position control/)
+  const dry = advStub()
+  const rd = await ctl(dry.d, { dryRun: true }).nudge({ pan: 5 })
+  assert.equal(rd.ok, true); assert.equal(rd.dryRun, true)
+  assert.deepEqual(dry.calls, [], 'dry run reads the position but sends no move')
+})

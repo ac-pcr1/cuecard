@@ -49,8 +49,8 @@ export function checkGoto(room: any, number: number, title?: string): string | n
   return null
 }
 
-export type Scope = 'read' | 'show.step' | 'mixer.trim' | 'show.edit'
-const KNOWN: readonly string[] = ['read', 'show.step', 'mixer.trim', 'show.edit']
+export type Scope = 'read' | 'show.step' | 'mixer.trim' | 'show.edit' | 'camera.ptz'
+const KNOWN: readonly string[] = ['read', 'show.step', 'mixer.trim', 'show.edit', 'camera.ptz']
 
 /**
  * What this server may offer, from the app's own answer to /api/whoami. A token's scopes win; with no token the

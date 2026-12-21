@@ -53,7 +53,7 @@
   #status #health { cursor:pointer; background:none; border:0; padding:3px 4px; min-height:0; font-size:15px; font-weight:700; gap:4px; }
   #status #health .dot { display:none; }
   #status #health.ok { color:var(--ok); } #status #health.warn { color:var(--warn); } #status #health.bad { color:#ff8a84; }
-  .pill.navpill { text-decoration:none; color:inherit; font-weight:700; font-size:13px; padding:5px 12px; border-color:var(--accent); background:color-mix(in srgb, var(--accent) 18%, var(--panel2)); }
+  .pill.navpill { box-sizing:border-box; height:34px; min-width:96px; justify-content:center; text-decoration:none; color:inherit; font-weight:700; font-size:13px; padding:5px 12px; border-color:var(--accent); background:color-mix(in srgb, var(--accent) 18%, var(--panel2)); }
   .navpill svg { width:15px; height:15px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
   .pill.navpill:hover { background:color-mix(in srgb, var(--accent) 32%, var(--panel2)); }
   .pill.navpill.bad { border-color:var(--bad,#c0392b); }
@@ -78,8 +78,8 @@
   #menu a b { font-weight:600; } #menu a b i { font-style:normal; opacity:.6; font-size:12px; }
   #menu small { display:block; color:var(--muted); font-size:12px; }
   #menuBtn svg { width:15px; height:15px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; } #menuBtn .caret { font-size:10px; opacity:.8; } #menuBtn[aria-expanded=true] { background:color-mix(in srgb, var(--accent) 40%, var(--panel2)); }
-  #helpBtn { width:36px; height:36px; padding:0; border-radius:50%; display:inline-flex; align-items:center; justify-content:center; background:var(--panel2); border:2px solid var(--accent); color:var(--accent); text-decoration:none; }
-  #helpBtn svg { width:22px; height:22px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; } #helpBtn:hover { background:var(--accent); color:#fff; }
+  #helpBtn { width:34px; height:34px; box-sizing:border-box; padding:0; border-radius:50%; display:inline-flex; align-items:center; justify-content:center; background:var(--panel2); border:2px solid var(--accent); color:var(--accent); text-decoration:none; }
+  #helpBtn svg { width:20px; height:20px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; } #helpBtn:hover { background:var(--accent); color:#fff; }
   #tod { margin-left:4px; font-size:17px; font-weight:600; }
 
   /* run of show */

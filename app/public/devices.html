@@ -38,7 +38,12 @@
   .res { font-size:13px; } .res.ok { color:#7ee2a8; } .res.no { color:#ff9a93; }
   .zr { display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin:4px 0; } .zb { background:var(--panel2); border:1px solid var(--line); border-radius:8px; padding:6px 10px; font-size:13px; min-width:150px; } .zb small { display:block; color:var(--muted); font-size:11px; } .za { color:var(--muted); } .zr > .zb:first-child { width:270px; box-sizing:border-box; } #zfScene { background:var(--panel2); color:inherit; border:1px solid var(--line); border-radius:8px; padding:8px; min-height:var(--touch); }
   .zbadge { font-size:12px; font-weight:700; padding:3px 8px; border-radius:6px; background:#3a3f46; color:#cfd6de; } .zbadge.ok { background:#14391f; color:#7ee2a8; } .zbadge.bad { background:#4a1714; color:#ffd9d6; }
-  #tabs { display:flex; gap:6px; margin:6px 0 12px; flex-wrap:wrap; } #tabs button { background:var(--panel2); border:1px solid var(--line); border-radius:999px; padding:8px 16px; color:inherit; cursor:pointer; font-size:14px; } #tabs button.on { background:#1e3a8a; border-color:#3b82f6; font-weight:700; }
+  main { display:grid; grid-template-columns:150px minmax(0,1fr); gap:0 18px; align-items:start; max-width:1180px !important; }
+  main > .tabp { grid-column:2; }
+  #tabs { grid-column:1; grid-row:1 / span 20; position:sticky; top:8px; display:flex; flex-direction:column; gap:1px; margin:6px 0 12px; }
+  #tabs b { font-size:11px; letter-spacing:.08em; text-transform:uppercase; color:var(--muted); margin:14px 0 4px 10px; font-weight:600; } #tabs b:first-child { margin-top:0; }
+  #tabs button { min-height:0; background:none; border:0; border-left:3px solid transparent; border-radius:0 6px 6px 0; padding:7px 10px; color:var(--muted); cursor:pointer; font-size:14px; text-align:left; } #tabs button:hover { background:var(--panel2); color:inherit; } #tabs button.on { background:var(--panel2); border-left-color:#3b82f6; color:#fff; font-weight:700; }
+  @media (max-width:760px) { main { display:block; } #tabs { position:static; flex-direction:row; flex-wrap:wrap; gap:4px; } #tabs b { display:none; } #tabs button { border:1px solid var(--line); border-radius:999px; } #tabs button.on { border-color:#3b82f6; } }
   .tabp[hidden] { display:none !important; }
   #bar { display:flex; gap:8px; align-items:center; margin:12px 0; }
   /* cards: one pattern for every tab (title, one-line description, controls, footer with the main action left and the status right) */
@@ -75,7 +80,7 @@
   <span id="ctl" class="tag">WATCH ONLY</span>
 </header>
 <main>
-  <nav id="tabs" aria-label="Setup sections"><button data-p="devices" class="on">Devices</button><button data-p="mixer">Mixer</button><button data-p="cameras">Cameras</button><button data-p="wireless">Wireless</button><button data-p="obs">OBS setup</button><button data-p="zoom">Zoom / Teams</button><button data-p="flow">Signal flow</button><button data-p="shows">Shows</button><button data-p="recordings">Recordings</button><button data-p="backup">Backup</button></nav>
+  <nav id="tabs" aria-label="Setup sections"><b>Equipment</b><button data-p="devices" class="on">Devices</button><button data-p="mixer">Mixer</button><button data-p="cameras">Cameras</button><button data-p="wireless">Wireless</button><b>Show</b><button data-p="obs">OBS setup</button><button data-p="zoom">Zoom / Teams</button><button data-p="shows">Shows</button><button data-p="recordings">Recordings</button><b>System</b><button data-p="flow">Signal flow</button><button data-p="backup">Backup</button></nav>
   <div class="tabp" data-p="devices"><div id="list"></div>
   <div id="bar"><button id="save" disabled>Save addresses</button><span id="saveRes" class="res"></span></div>
   </div>

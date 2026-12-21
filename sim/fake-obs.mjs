@@ -12,6 +12,7 @@
  * camera and recording start and stop, and their state changes are announced like OBS does.
  */
 import { WebSocketServer } from 'ws'
+import { demoPicture, setTracking } from './demo-pictures.mjs'
 
 const i = process.argv.indexOf('--port')
 const PORT = Number(i >= 0 ? process.argv[i + 1] : 4455)
@@ -21,6 +22,9 @@ const inputs = ['Camera', 'Slides PC', 'Zoom window', 'DLZ audio (NDI)']
 let program = 'Holding'
 let preview = 'Presenter'
 let studio = false
+let tracking = false
+// the camera input is whatever the room calls it ("Camera", "Video Capture Device 2", ...)
+const isCam = (n) => /^(camera|video capture device)/i.test(String(n))
 const outputs = { stream: false, virtualcam: false, record: false }
 const startedAt = { stream: 0, virtualcam: 0, record: 0 }
 
@@ -41,97 +45,6 @@ ${bars.map((c, k) => `<rect x="${(k * w) / 7}" y="0" width="${w / 7 + 1}" height
 </svg>`
   return 'data:image/svg+xml;base64,' + Buffer.from(svg).toString('base64')
 }
-
-// ---- Demo pictures --------------------------------------------------------------------------
-// The scenes the demo shows use look like a small event instead of test bars: an animated holding
-// slide, a slide deck that advances by itself, and a room (stage, host, presenter, lectern, demo
-// table, audience) seen through the fake camera. The camera view follows where fake-bolin-http.mjs
-// is pointing, so recalling a preset visibly pans, tilts and zooms the picture.
-const uri = (svg) => 'data:image/svg+xml;base64,' + Buffer.from(svg).toString('base64')
-const CAMERA_URL = process.env.SIM_CAMERA_URL ?? 'http://127.0.0.1:8081'
-let camPos = { pan: 0, tilt: 0, zoom: 0 }
-setInterval(() => {
-  fetch(CAMERA_URL + '/sim/position', { signal: AbortSignal.timeout(400) })
-    .then((r) => r.json())
-    .then((p) => { if (Number.isFinite(p.pan)) camPos = p })
-    .catch(() => { /* no camera sim running: the view stays at home */ })
-}, 250).unref()
-
-// The room in world coordinates (2000 x 800). Camera pan 0 / tilt 0 looks at (1000, 400); one pan or
-// tilt degree is 8 world units. The presets in demo/seed-camera.mjs are placed so each one frames its subject.
-const ROOM = (() => {
-  let seed = 11
-  const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647
-  const person = (x, headY, shirt, hair) => `<g><rect x="${x - 34}" y="${headY + 30}" width="68" height="170" rx="16" fill="${shirt}"/><rect x="${x - 26}" y="${headY + 195}" width="22" height="90" fill="#1d2230"/><rect x="${x + 4}" y="${headY + 195}" width="22" height="90" fill="#1d2230"/><circle cx="${x}" cy="${headY}" r="28" fill="#d9a77d"/><path d="M${x - 29} ${headY - 4} A29 29 0 0 1 ${x + 29} ${headY - 4} Q${x} ${headY - 22} ${x - 29} ${headY - 4}Z" fill="${hair}"/></g>`
-  let s = `<defs><linearGradient id="wall" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#12304a"/><stop offset="1" stop-color="#1f4d6e"/></linearGradient><linearGradient id="floor" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3b2e25"/><stop offset="1" stop-color="#17110d"/></linearGradient><radialGradient id="spot" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#fff3c4" stop-opacity=".38"/><stop offset="1" stop-color="#fff3c4" stop-opacity="0"/></radialGradient></defs>`
-  s += `<rect width="2000" height="525" fill="url(#wall)"/><rect y="525" width="2000" height="275" fill="url(#floor)"/>`
-  s += `<rect x="420" y="470" width="1500" height="62" fill="#54402f"/><rect x="420" y="470" width="1500" height="8" fill="#7b6046"/>`
-  s += `<rect x="820" y="80" width="660" height="290" rx="6" fill="#0b1b2b" stroke="#2f6f96" stroke-width="6"/>`
-  s += `<text x="1150" y="205" font-family="Arial,sans-serif" font-size="68" font-weight="bold" fill="#fff" text-anchor="middle">HARBOUR SUMMIT</text><text x="1150" y="262" font-family="Arial,sans-serif" font-size="30" fill="#7fc8ea" text-anchor="middle">Tidewater launch  -  2026</text>`
-  s += [0, 1, 2, 3].map((k) => `<path d="M850 ${320 + k * 11} q70 -22 140 0 t140 0 t140 0 t140 0 t100 0" fill="none" stroke="#2f9bd1" stroke-width="3" opacity="${0.8 - k * 0.18}"/>`).join('')
-  s += `<rect x="520" y="110" width="150" height="360" fill="#1d6f8f"/><text x="595" y="300" font-family="Arial,sans-serif" font-size="30" font-weight="bold" fill="#fff" text-anchor="middle" transform="rotate(-90 595 300)">TIDEWATER</text>`
-  s += `<ellipse cx="1280" cy="470" rx="330" ry="330" fill="url(#spot)"/><ellipse cx="690" cy="470" rx="280" ry="300" fill="url(#spot)"/>`
-  // host (camera preset 2 frames here), on the left, with a mic stand
-  s += person(680, 345, '#7a2e3b', '#3a2517') + `<line x1="745" y1="360" x2="745" y2="520" stroke="#999" stroke-width="5"/><circle cx="745" cy="352" r="9" fill="#444"/>`
-  // presenter (preset 3), behind the lectern (preset 4)
-  s += person(1292, 322, '#264d7a', '#1b1b1f')
-  s += `<polygon points="1180,380 1300,380 1316,562 1164,562" fill="#5d4232"/><rect x="1172" y="370" width="136" height="14" rx="3" fill="#8a6849"/><rect x="1205" y="352" width="56" height="18" rx="2" fill="#aeb4bd"/><path d="M1236 370 L1236 335 Q1236 322 1250 322" fill="none" stroke="#bbb" stroke-width="4"/><circle cx="1252" cy="322" r="6" fill="#333"/>`
-  s += `<text x="1240" y="470" font-family="Arial,sans-serif" font-size="22" font-weight="bold" fill="#e9d9bd" text-anchor="middle">HARBOUR</text>`
-  // demo table (preset 6) with a laptop
-  s += `<rect x="1470" y="440" width="180" height="16" rx="3" fill="#6d5846"/><rect x="1485" y="456" width="10" height="70" fill="#4a3a2d"/><rect x="1625" y="456" width="10" height="70" fill="#4a3a2d"/><rect x="1520" y="430" width="80" height="10" fill="#9aa0a8"/><rect x="1527" y="388" width="66" height="42" rx="3" fill="#10202f"/><rect x="1532" y="393" width="56" height="32" fill="#1b6ca8"/><path d="M1536 418 l10 -8 l8 5 l12 -12 l16 10" fill="none" stroke="#bfe6fb" stroke-width="2"/>`
-  // audience (preset 5) in rows from behind, front rows lower and larger
-  for (let r = 0; r < 4; r++) {
-    const y = 548 + r * 50, hr = 17 + r * 3
-    for (let x = 250 + (r % 2) * 26 + rnd() * 10; x < 1760; x += 52 + rnd() * 10) {
-      const hue = Math.floor(rnd() * 360), tone = 25 + Math.floor(rnd() * 30)
-      s += `<ellipse cx="${x.toFixed(0)}" cy="${y + hr + 14}" rx="${hr + 12}" ry="${hr + 4}" fill="hsl(${hue},30%,${tone}%)"/><circle cx="${x.toFixed(0)}" cy="${y}" r="${hr}" fill="hsl(${20 + Math.floor(rnd() * 20)},${35 + Math.floor(rnd() * 20)}%,${30 + Math.floor(rnd() * 28)}%)"/>`
-    }
-  }
-  return s
-})()
-
-function cameraView(name, w) {
-  const h = Math.round((w * 9) / 16)
-  const { pan, tilt, zoom } = camPos
-  const scale = 1 + (zoom / 16384) * 3.5
-  const vw = 1000 / scale, vh = (1000 * 9) / 16 / scale
-  const vx = 1000 + pan * 8 - vw / 2, vy = 400 - tilt * 8 - vh / 2
-  const clock = new Date().toLocaleTimeString('en-US', { hour12: false })
-  const f = Math.max(9, Math.round(w / 38))
-  return uri(`<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">
-<svg x="0" y="0" width="${w}" height="${h}" viewBox="${vx.toFixed(1)} ${vy.toFixed(1)} ${vw.toFixed(1)} ${vh.toFixed(1)}" preserveAspectRatio="xMidYMid slice">${ROOM}</svg>
-<rect x="0" y="${h - f * 2.2}" width="${w}" height="${f * 2.2}" fill="#000" opacity=".55"/>
-<text x="${f}" y="${h - f * 0.7}" font-family="monospace" font-size="${f}" fill="#9fe3a8">CAM 1 (sim)  P ${pan.toFixed(1)}  T ${tilt.toFixed(1)}  Z ${Math.round(zoom)}</text>
-<text x="${w - f}" y="${h - f * 0.7}" font-family="monospace" font-size="${f}" fill="#ddd" text-anchor="end">${/camera/i.test(name) ? 'CAMERA' : name.toUpperCase()}  ${clock}</text>
-</svg>`)
-}
-
-function slideView(w) {
-  const h = Math.round((w * 9) / 16)
-  const n = Math.floor(Date.now() / 8000) % 4
-  const head = (t) => `<rect width="1280" height="110" fill="#12304a"/><text x="60" y="72" font-family="Arial,sans-serif" font-size="44" font-weight="bold" fill="#fff">${t}</text><rect x="60" y="640" width="1160" height="3" fill="#cfd8e0"/><text x="60" y="690" font-family="Arial,sans-serif" font-size="22" fill="#6b7a88">Tidewater  -  Harbour Summit 2026</text><text x="1220" y="690" font-family="Arial,sans-serif" font-size="22" fill="#6b7a88" text-anchor="end">${n + 1} / 4</text>`
-  const body = [
-    `<rect width="1280" height="720" fill="#12304a"/><rect y="470" width="1280" height="250" fill="#1d6f8f"/><text x="640" y="300" font-family="Arial,sans-serif" font-size="120" font-weight="bold" fill="#fff" text-anchor="middle">Tidewater</text><text x="640" y="380" font-family="Arial,sans-serif" font-size="44" fill="#9fd6ef" text-anchor="middle">Harbour logs, finally readable</text><text x="640" y="600" font-family="Arial,sans-serif" font-size="30" fill="#fff" text-anchor="middle">Harbour Summit 2026</text>`,
-    head('The problem') + ['Logs scattered across five systems', 'Two days to answer a simple question', 'No one trusts the numbers'].map((t, k) => `<circle cx="100" cy="${230 + k * 120}" r="12" fill="#1d6f8f"/><text x="140" y="${243 + k * 120}" font-family="Arial,sans-serif" font-size="46" fill="#1b2733">${t}</text>`).join(''),
-    head('Logs processed per week') + [120, 190, 250, 330, 430].map((v, k) => `<rect x="${160 + k * 200}" y="${600 - v}" width="130" height="${v}" fill="#1d6f8f"/><text x="${225 + k * 200}" y="${590 - v}" font-family="Arial,sans-serif" font-size="30" fill="#1b2733" text-anchor="middle">${v}k</text><text x="${225 + k * 200}" y="628" font-family="Arial,sans-serif" font-size="26" fill="#6b7a88" text-anchor="middle">W${k + 1}</text>`).join(''),
-    `<rect width="1280" height="720" fill="#12304a"/><text x="640" y="330" font-family="Arial,sans-serif" font-size="110" font-weight="bold" fill="#fff" text-anchor="middle">Thank you</text><text x="640" y="430" font-family="Arial,sans-serif" font-size="46" fill="#9fd6ef" text-anchor="middle">Questions?</text><text x="640" y="600" font-family="Arial,sans-serif" font-size="30" fill="#fff" text-anchor="middle">hello@tidewater.example</text>`,
-  ][n]
-  return uri(`<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 1280 720"><rect width="1280" height="720" fill="${n === 0 || n === 3 ? '#12304a' : '#f4f7fa'}"/>${body}</svg>`)
-}
-
-function holdingView(w) {
-  const h = Math.round((w * 9) / 16)
-  const t = Date.now() / 1000
-  const clock = new Date().toLocaleTimeString('en-US', { hour12: false })
-  const waves = [0, 1, 2, 3, 4].map((k) => `<path d="M${-200 + ((t * (30 + k * 12)) % 200)} ${470 + k * 38} q50 -26 100 0 t100 0 t100 0 t100 0 t100 0 t100 0 t100 0 t100 0 t100 0 t100 0 t100 0 t100 0 t100 0 t100 0" fill="none" stroke="#2f9bd1" stroke-width="${4 - k * 0.5}" opacity="${0.85 - k * 0.14}"/>`).join('')
-  return uri(`<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 1280 720"><defs><linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0b1b2b"/><stop offset="1" stop-color="#16456a"/></linearGradient></defs><rect width="1280" height="720" fill="url(#bg)"/>${waves}<text x="640" y="260" font-family="Arial,sans-serif" font-size="108" font-weight="bold" fill="#fff" text-anchor="middle">HARBOUR SUMMIT</text><text x="640" y="340" font-family="Arial,sans-serif" font-size="44" fill="#9fd6ef" text-anchor="middle">We start shortly</text><text x="640" y="660" font-family="monospace" font-size="34" fill="#cfe9f7" text-anchor="middle">${clock}</text></svg>`)
-}
-
-const picture = (name, w) =>
-  /^(presenter|two-shot|wide|camera)$/i.test(name) ? cameraView(name, w)
-  : /^(slides|slides pc)$/i.test(name) ? slideView(w)
-  : /^holding$/i.test(name) ? holdingView(w)
-  : pattern(name, w)
 
 const wss = new WebSocketServer({ port: PORT, host: process.env.SIM_HOST, handleProtocols: (p) => (p.has('obswebsocket.json') ? 'obswebsocket.json' : false) })
 wss.on('error', (e) => { if (e.code === 'EADDRINUSE') { console.error(`Port ${PORT} is already in use. Is another copy of this sim running? Close it (or press q in its window), or pick another port.`); process.exit(1) } throw e })
@@ -204,6 +117,9 @@ const handlers = {
     console.log(`transition -> program ${program}`)
   },
   SetCurrentPreviewScene: (d) => { if (!scenes.includes(d.sceneName)) throw 600; preview = d.sceneName; event('CurrentPreviewSceneChanged', { sceneName: preview }) },
+  // face-tracking filter on the Camera input (state only; the pictures follow a face while it is on)
+  GetSourceFilter: (d) => { if (!isCam(d.sourceName) || d.filterName !== 'Face Tracker') throw 600; return { filterEnabled: tracking, filterIndex: 0, filterKind: 'face_tracker_filter', filterSettings: {} } },
+  SetSourceFilterEnabled: (d) => { if (!isCam(d.sourceName) || d.filterName !== 'Face Tracker') throw 600; tracking = !!d.filterEnabled; setTracking(tracking); console.log(`filter ${d.filterName} on ${d.sourceName} -> ${tracking ? 'on' : 'off'}`) },
   GetSourceActive: (d) => {
     if (!inputs.includes(d.sourceName) && !scenes.includes(d.sourceName)) throw 600
     const onAir = d.sourceName === 'Camera' ? /presenter|two|wide/i.test(program) : d.sourceName === program
@@ -211,7 +127,7 @@ const handlers = {
   },
   GetSourceScreenshot: (d) => {
     if (!inputs.includes(d.sourceName) && !scenes.includes(d.sourceName)) throw 600
-    return { imageData: picture(d.sourceName, Math.min(960, Number(d.imageWidth) || 480)) }
+    return { imageData: (demoPicture(d.sourceName, Math.min(960, Number(d.imageWidth) || 480)) ?? pattern(d.sourceName, Math.min(960, Number(d.imageWidth) || 480))) }
   },
   GetStreamStatus: () => outState('stream'),
   // test hook, not a real OBS request: announce any output state, e.g. {kind:'stream', state:'RECONNECTING', active:true}

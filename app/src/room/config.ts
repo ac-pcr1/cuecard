@@ -19,7 +19,9 @@ export type RoomConfig = {
   obs: { url: string; password?: string }
   companion: { url: string }
   /** Camera: obsSource drives the on-air light; the rest picks and addresses the control driver. */
-  camera: { id: string; obsSource: string; label: string; driver: string; host: string; port: number; username: string; password: string; presets: number; dryRun: boolean }
+  camera: { id: string; obsSource: string; label: string; driver: string; host: string; port: number; username: string; password: string; presets: number; dryRun: boolean
+    /** Name of the face-tracking filter on obsSource that a step's "tracking" switches (default "Face Tracker"). */
+    trackingFilter?: string }
   /** Wireless-mic receivers, one entry each. driver picks the implementation. */
   /** Every PTZ camera; `camera` above is always the first of these. */
   cameras: RoomConfig['camera'][]

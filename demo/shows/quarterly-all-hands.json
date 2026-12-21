@@ -1,0 +1,117 @@
+{
+  "name": "Quarterly All-Hands",
+  "outputs": [],
+  "autoStart": false,
+  "previewFirst": true,
+  "steps": [
+    {
+      "id": "smxx5gvpr0",
+      "title": "Walk-in",
+      "notes": "Holding slide, walk-in playlist at low level. Wide shot of the lunchroom filling up.",
+      "scene": "Holding",
+      "camera": 1,
+      "durationMin": 10,
+      "message": "Quarterly all-hands - starting shortly"
+    },
+    {
+      "id": "smxx5gvpr1",
+      "title": "Mic and Zoom check",
+      "notes": "Check the handheld mic on the speaker and the host's lav. Bring up the Zoom monitor and confirm the remote offices can see and hear us. Presets: 1 Wide room, 2 Host, 3 Speaker, 4 Speaker close, 5 Audience, 6 Contest table.",
+      "scene": "Holding",
+      "camera": 1,
+      "durationMin": 3,
+      "message": "Starting in 3 minutes"
+    },
+    {
+      "id": "smxx5gvpr2",
+      "title": "Host welcome",
+      "notes": "Host on preset 2. Welcome the room and the remote offices, explain how to ask questions.",
+      "scene": "Presenter",
+      "camera": 2,
+      "durationMin": 3,
+      "message": "Welcome to the quarterly all-hands",
+      "tracking": true
+    },
+    {
+      "id": "smxx5gvpr3",
+      "title": "GM opening",
+      "notes": "Speaker at the logo wall with the handheld mic, preset 3.",
+      "scene": "Presenter",
+      "camera": 3,
+      "durationMin": 5,
+      "message": "A message from our general manager"
+    },
+    {
+      "id": "smxx5gvpr4",
+      "title": "The quarter in numbers",
+      "notes": "Slides full screen: year in review, then the evening news households chart. Return to Presenter on the GM's cue.",
+      "scene": "Slides",
+      "durationMin": 6
+    },
+    {
+      "id": "smxx5gvpr5",
+      "title": "GM on the numbers",
+      "notes": "Tight shot on the speaker, preset 4, while she talks through what drove the ratings.",
+      "scene": "Presenter",
+      "camera": 4,
+      "durationMin": 4,
+      "tracking": false
+    },
+    {
+      "id": "smxx5gvpr6",
+      "title": "Newsroom and sales updates",
+      "notes": "Speaker shot, preset 3. The news director, then the sales manager, each take the mic. Keep the handheld on the speaker channel.",
+      "scene": "Presenter",
+      "camera": 3,
+      "durationMin": 10,
+      "message": "Newsroom and sales updates"
+    },
+    {
+      "id": "smxx5gvpr7",
+      "title": "Awards and shout-outs",
+      "notes": "Host on preset 2 reads the shout-outs and service awards.",
+      "scene": "Presenter",
+      "camera": 2,
+      "durationMin": 5,
+      "message": "Shout-outs and service awards",
+      "tracking": true
+    },
+    {
+      "id": "smxx5gvpr8",
+      "title": "Questions from remote offices",
+      "notes": "Presenter plus the Zoom gallery. A producer reads questions from the Zoom chat; the camera stays on the speaker.",
+      "scene": "Presenter + Zoom",
+      "camera": 3,
+      "durationMin": 5,
+      "message": "Questions from our remote offices"
+    },
+    {
+      "id": "smxx5gvpr9",
+      "title": "Questions from the room",
+      "notes": "Audience shot, preset 5. The host brings the handheld to each questioner and repeats the question for the stream.",
+      "scene": "Wide",
+      "camera": 5,
+      "durationMin": 8,
+      "message": "Questions from the room"
+    },
+    {
+      "id": "smxx5gvpr10",
+      "title": "Host closes",
+      "notes": "Host on preset 2 thanks everyone and previews the holiday lunch next week.",
+      "scene": "Presenter",
+      "camera": 2,
+      "durationMin": 2,
+      "message": "Thank you for joining us",
+      "tracking": true
+    },
+    {
+      "id": "smxx5gvpr11",
+      "title": "Holding",
+      "notes": "Holding slide, music up. Stop the stream last.",
+      "scene": "Holding",
+      "camera": 1,
+      "durationMin": 5,
+      "message": "See you next quarter"
+    }
+  ]
+}

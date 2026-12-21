@@ -93,11 +93,12 @@ if (can('show.edit')) {
     notes: z.string().max(2000).optional(),
     scene: z.string().max(80).optional().describe('OBS scene name for this step'),
     camera: z.number().int().min(1).max(255).optional().describe('Camera preset number'),
+    tracking: z.boolean().optional().describe('Face tracking filter on the camera source: true follows the face, false holds still, left out leaves it as it is'),
     durationMin: z.number().positive().max(600).optional(),
     message: z.string().max(200).optional().describe('Shown to viewers on the countdown page'),
   })
   server.registerTool('save_show_as', {
-    description: 'Create a show with its own name and make it the current show (not started). Steps carry title, notes, OBS scene, camera preset, duration and message only: mixer cues, Companion presses and auto-start are not allowed from this server. Confirm with the user before replacing a show that is on air.',
+    description: 'Create a show with its own name and make it the current show (not started). Steps carry title, notes, OBS scene, camera preset, face tracking on/off, duration and message only: mixer cues, Companion presses and auto-start are not allowed from this server. Confirm with the user before replacing a show that is on air.',
     inputSchema: { name: z.string().min(1).max(60), steps: z.array(step).min(1).max(60) },
   }, async ({ name, steps }) => text(await api('/api/show/saveas', true, { name, show: { name, steps } })))
 

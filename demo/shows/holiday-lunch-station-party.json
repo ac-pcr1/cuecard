@@ -1,0 +1,177 @@
+{
+  "name": "Holiday Lunch - Station Party",
+  "outputs": [],
+  "autoStart": false,
+  "previewFirst": true,
+  "steps": [
+    {
+      "id": "smxx5h4t90",
+      "title": "Doors and buffet",
+      "notes": "Holding slide with the snow loop, party playlist at low level. Wide shot of the lunchroom filling up. Lunch buffet and the hot cocoa bar are open.",
+      "scene": "Holding",
+      "camera": 1,
+      "durationMin": 30,
+      "message": "Holiday lunch - doors are open"
+    },
+    {
+      "id": "smxx5h4t91",
+      "title": "Mic and Zoom check",
+      "notes": "Check the handheld on the speaker and the host's lav. Bring up the Zoom monitor on its stand and confirm the remote offices can hear us. Presets: 1 Wide room, 2 Host, 3 Speaker, 4 Speaker close, 5 Audience, 6 Contest table.",
+      "scene": "Holding",
+      "camera": 1,
+      "durationMin": 5,
+      "message": "Starting in a few minutes"
+    },
+    {
+      "id": "smxx5h4t92",
+      "title": "Welcome from the GM",
+      "notes": "Speaker at the logo wall with the handheld mic, preset 3. Welcome, thank the staff, set up the day.",
+      "scene": "Presenter",
+      "camera": 3,
+      "durationMin": 5,
+      "message": "Welcome to the holiday lunch"
+    },
+    {
+      "id": "smxx5h4t93",
+      "title": "Housekeeping",
+      "notes": "Host in the Santa hat on preset 2: where the food is, the schedule for the day, the Week of Cheer events.",
+      "scene": "Presenter",
+      "camera": 2,
+      "durationMin": 2,
+      "tracking": true
+    },
+    {
+      "id": "smxx5h4t94",
+      "title": "Year in review slides",
+      "notes": "Slides full screen: happy holidays title, the year in review, the households chart. Same slides are on the wall monitors.",
+      "scene": "Slides",
+      "durationMin": 6
+    },
+    {
+      "id": "smxx5h4t95",
+      "title": "GM on the year",
+      "notes": "Tight shot on the speaker, preset 4, for the personal thank-you.",
+      "scene": "Presenter",
+      "camera": 4,
+      "durationMin": 4,
+      "message": "A look back at our year",
+      "tracking": false
+    },
+    {
+      "id": "smxx5h4t96",
+      "title": "Shout-outs and service awards",
+      "notes": "Speaker on preset 3 reads the shout-outs and service awards. Winners come up on the left; the host hands out the awards on preset 2 if there are many.",
+      "scene": "Presenter",
+      "camera": 3,
+      "durationMin": 10,
+      "message": "Shout-outs and service awards"
+    },
+    {
+      "id": "smxx5h4t97",
+      "title": "Remote offices say hello",
+      "notes": "Presenter plus the Zoom gallery of the remote offices. A producer unmutes each office in turn; the camera stays on the speaker.",
+      "scene": "Presenter + Zoom",
+      "camera": 3,
+      "durationMin": 6,
+      "message": "Greetings from our remote offices"
+    },
+    {
+      "id": "smxx5h4t98",
+      "title": "Eat and mingle",
+      "notes": "Audience shot, preset 5, party music up. Nothing to say on air; the stream shows the room.",
+      "scene": "Wide",
+      "camera": 5,
+      "durationMin": 15,
+      "message": "Enjoy lunch"
+    },
+    {
+      "id": "smxx5h4t99",
+      "title": "Game intro: Who's the Grinchiest?",
+      "notes": "Host on preset 2 introduces the gift-wrapping contest: four contestants, oven mitts, two rounds.",
+      "scene": "Presenter",
+      "camera": 2,
+      "durationMin": 4,
+      "message": "Who's the Grinchiest?",
+      "tracking": true
+    },
+    {
+      "id": "smxx5h4t910",
+      "title": "Rules and scoring",
+      "notes": "Scoreboard slide with the points grid. Host reads the scoring aloud.",
+      "scene": "Slides",
+      "durationMin": 3
+    },
+    {
+      "id": "smxx5h4t911",
+      "title": "Round 1: gift wrap in oven mitts",
+      "notes": "Contest table, preset 6, in the Wide scene so the room reactions are in frame. Timer on the wall monitors. Watch the contestants' lav levels as they get loud.",
+      "scene": "Wide",
+      "camera": 6,
+      "durationMin": 8,
+      "message": "Round 1 - gift wrapping in oven mitts"
+    },
+    {
+      "id": "smxx5h4t912",
+      "title": "Round 1 scores",
+      "notes": "Scoreboard slide with the round 1 points.",
+      "scene": "Slides",
+      "durationMin": 2
+    },
+    {
+      "id": "smxx5h4t913",
+      "title": "Round 2: sweater dress-up",
+      "notes": "Two-shot on the contest tables, preset 6. Host does play-by-play on the handheld.",
+      "scene": "Two-shot",
+      "camera": 6,
+      "durationMin": 8,
+      "message": "Round 2 - ugly sweater dress-up"
+    },
+    {
+      "id": "smxx5h4t914",
+      "title": "Winner announced",
+      "notes": "Host on preset 2 announces the Grinchiest and hands over the prize.",
+      "scene": "Presenter",
+      "camera": 2,
+      "durationMin": 4,
+      "message": "And the Grinchiest is...",
+      "tracking": true
+    },
+    {
+      "id": "smxx5h4t915",
+      "title": "Raffle and prizes",
+      "notes": "Host on preset 2 draws the raffle. Cut to the audience on preset 5 when a winner cheers.",
+      "scene": "Presenter",
+      "camera": 2,
+      "durationMin": 8,
+      "message": "Raffle time",
+      "tracking": true
+    },
+    {
+      "id": "smxx5h4t916",
+      "title": "Audience reactions",
+      "notes": "Audience shot, preset 5, for the cheering and the group photo moment.",
+      "scene": "Wide",
+      "camera": 5,
+      "durationMin": 2,
+      "message": "Happy holidays!"
+    },
+    {
+      "id": "smxx5h4t917",
+      "title": "Closing toast",
+      "notes": "Speaker at the logo wall, preset 3, proposes the toast. Everyone raises a cup of cocoa.",
+      "scene": "Presenter",
+      "camera": 3,
+      "durationMin": 4,
+      "message": "A toast to the year ahead"
+    },
+    {
+      "id": "smxx5h4t918",
+      "title": "Thanks and holding",
+      "notes": "Holding slide, music up. Stop the stream last, after the music has faded.",
+      "scene": "Holding",
+      "camera": 1,
+      "durationMin": 10,
+      "message": "Happy holidays from Harbour City 7"
+    }
+  ]
+}

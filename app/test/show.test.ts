@@ -370,3 +370,38 @@ test('resume leaves SAFE and stays on the step', async () => {
   assert.deepEqual(calls2, ['unmute i.0', 'unmute i.1', 'auto on'])
   assert.deepEqual(calls, ['scene Presenter'], "returns to the step's scene")
 })
+
+// ---- per-step face tracking
+test('validateShow keeps tracking only when it is true or false', () => {
+  const s = (tracking: unknown) => validateShow({ steps: [{ id: 'a', title: 'A', tracking }] }).steps[0].tracking
+  assert.equal(s(true), true)
+  assert.equal(s(false), false)
+  for (const bad of ['on', 1, 0, null, undefined]) assert.equal(s(bad), undefined, String(bad))
+})
+
+test('a step switches tracking after the scene and before the camera preset; no field means no call', async () => {
+  const { runner, calls } = setup({ setTracking: async (on, cam) => (calls2.push(`tracking ${on} ${cam ?? 'first'}`), { ok: true }) })
+  const calls2: string[] = []
+  runner.setShow({ name: 'T', steps: [{ id: 'a', title: 'A', scene: 'Presenter', camera: 3, tracking: true }, { id: 'b', title: 'B', scene: 'Presenter', camera: 4, tracking: false }, { id: 'c', title: 'C', scene: 'Presenter' }] })
+  await runner.goTo(0)
+  assert.deepEqual(runner.lastFired.map((f) => f.what), ['OBS scene Presenter', 'Tracking on', 'Camera preset 3'])
+  await runner.next()
+  assert.deepEqual(runner.lastFired.map((f) => f.what), ['OBS scene Presenter', 'Tracking off', 'Camera preset 4'])
+  await runner.next()
+  assert.deepEqual(runner.lastFired.map((f) => f.what), ['OBS scene Presenter'])
+  assert.deepEqual(calls2, ['tracking true first', 'tracking false first'])
+  assert.ok(calls.length >= 0)
+})
+
+test('tracking reports a failure when the OBS filter is missing, and does nothing in rehearsal', async () => {
+  const { runner } = setup({ setTracking: async () => ({ ok: false, reason: 'no filter "Face Tracker" on OBS source "Camera"' }) })
+  runner.setShow({ name: 'T', steps: [{ id: 'a', title: 'A', tracking: true }] })
+  await runner.goTo(0)
+  assert.equal(runner.lastFired[0].ok, false)
+  assert.match(runner.lastFired[0].reason ?? '', /Face Tracker/)
+  const r2 = setup({ setTracking: async () => { throw new Error('must not be called') } })
+  r2.runner.setShow({ name: 'T', steps: [{ id: 'a', title: 'A', tracking: true }] })
+  r2.runner.setRehearsal(true)
+  await r2.runner.goTo(0)
+  assert.equal(r2.runner.lastFired[0].reason, 'rehearsal: not sent')
+})

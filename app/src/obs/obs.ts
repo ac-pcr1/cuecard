@@ -402,6 +402,16 @@ export class Obs extends EventEmitter<{ status: [ObsStatus]; changed: [] }> {
     }
   }
 
+  /** Switch a filter on a source on or off (e.g. the face-tracking filter on the camera). */
+  async setFilterEnabled(source: string, filter: string, enabled: boolean): Promise<{ ok: boolean; reason?: string }> {
+    if (this.status !== 'connected') return { ok: false, reason: 'OBS not connected' }
+    try {
+      await (this.ws as unknown as { call(r: string, d: object): Promise<unknown> }).call('SetSourceFilterEnabled', { sourceName: source, filterName: filter, filterEnabled: enabled })
+      this.log(`obs: filter ${filter} on ${source} ${enabled ? 'on' : 'off'}`)
+      return { ok: true }
+    } catch (e) { return { ok: false, reason: `no filter "${filter}" on OBS source "${source}" (${(e as Error).message})` } }
+  }
+
   private async ensureStudio(): Promise<void> {
     if (this.studio) return
     await this.ws.call('SetStudioModeEnabled', { studioModeEnabled: true })

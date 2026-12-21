@@ -8,6 +8,7 @@
  * Positions are pan/tilt in degrees and zoom in sim units (0 = widest, 16384 = tightest).
  */
 import { createHash } from 'node:crypto'
+import { PRESETS } from './presets.mjs'
 
 const arg = (n, d) => { const i = process.argv.indexOf(n); return i >= 0 ? process.argv[i + 1] : d }
 const HOST = arg('--host', '127.0.0.1')
@@ -15,14 +16,6 @@ const PORT = Number(arg('--port', 8081))
 const PASSWORD = arg('--password', 'secret')
 const base = `http://${HOST}:${PORT}`
 
-export const PRESETS = [
-  { number: 1, name: 'Wide',           pan: 0,   tilt: 0,  zoom: 0 },
-  { number: 2, name: 'Host',           pan: -40, tilt: 5,  zoom: 4500 },
-  { number: 3, name: 'Presenter',      pan: 35,  tilt: 8,  zoom: 7000 },
-  { number: 4, name: 'Lectern close',  pan: 30,  tilt: 12, zoom: 11000 },
-  { number: 5, name: 'Audience',       pan: -5,  tilt: -12, zoom: 2500 },
-  { number: 6, name: 'Demo table',     pan: 70,  tilt: -6, zoom: 6000 },
-]
 
 let cookie = ''
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))

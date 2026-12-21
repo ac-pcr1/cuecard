@@ -22,6 +22,8 @@ export type Step = {
   camera?: number
   /** which camera the preset is on (default: the first) */
   cameraId?: string
+  /** Switch the face-tracking filter on the camera's OBS source: true = follow, false = hold still, left out = leave as is. */
+  tracking?: boolean
   profile?: string
   /** Presenter profile per mic, e.g. {"i.0": "Dana"}. */
   presenters?: Record<string, string>
@@ -77,6 +79,8 @@ export interface ShowDeps {
   /** Optional: is there a camera with this name? (single-camera setups may leave it out) */
   cameraKnown?(id: string): boolean
   setScene(name: string): Promise<{ ok: boolean; reason?: string }>
+  /** Optional: turn the face-tracking filter on or off for a camera (default: the first). */
+  setTracking?(on: boolean, cameraId?: string): Promise<{ ok: boolean; reason?: string }>
   /** Studio Mode: put a scene in OBS preview / take a scene to program through the transition. */
   stageScene?(name: string): Promise<{ ok: boolean; reason?: string }>
   takeScene?(name: string): Promise<{ ok: boolean; reason?: string }>
@@ -121,6 +125,7 @@ export function validateShow(raw: any): Show {
       scene: clean(s.scene, 80) || undefined,
       camera: Number.isInteger(Number(s.camera)) && s.camera !== null && s.camera !== '' && Number(s.camera) >= 1 && Number(s.camera) <= 255 ? Number(s.camera) : undefined,
       cameraId: clean(s.cameraId, 20) || undefined,
+      tracking: typeof s.tracking === 'boolean' ? s.tracking : undefined,
       presenters: s.presenters && typeof s.presenters === 'object' && !Array.isArray(s.presenters)
         ? Object.fromEntries(Object.entries(s.presenters).filter(([ch, n]) => /^i\.[0-3]$/.test(ch) && typeof n === 'string' && n.trim()).map(([ch, n]) => [ch, clean(n, 40)]))
         : undefined,
@@ -387,6 +392,7 @@ export class ShowRunner extends EventEmitter<{ changed: [] }> {
     const plan: Array<[string, () => Promise<{ ok: boolean; reason?: string }>]> = []
     const take = this.show.previewFirst !== false && d.takeScene
     if (step.scene) plan.push([`OBS scene ${step.scene}`, () => (take ? d.takeScene!(step.scene!) : d.setScene(step.scene!))])
+    if (step.tracking !== undefined) plan.push([`Tracking ${step.tracking ? 'on' : 'off'}`, async () => (d.setTracking ? d.setTracking(step.tracking!, step.cameraId) : { ok: false, reason: 'tracking is not available' })])
     if (step.camera) plan.push([`Camera preset ${step.camera}`, () => d.runCue({ kind: 'cam', action: 'preset', n: step.camera!, ...(step.cameraId ? { cam: step.cameraId } : {}) })])
     for (const [ch, name] of Object.entries(step.presenters ?? {})) plan.push([`Presenter ${name} on ${ch}`, async () => d.loadPresenter(name, ch)])
     if (this.show.profile && !wasStarted) plan.push([`Mix profile ${this.show.profile}`, () => d.loadProfile(this.show.profile!)])

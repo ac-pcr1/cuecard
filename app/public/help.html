@@ -284,8 +284,9 @@
   <h2>Keep PC sounds and pop-ups out of the show</h2>
   <p>An error beep, a Windows notification or an OBS error window on the OBS computer must not reach the audience.</p>
   <ol>
-    <li><b>Sound:</b> <b>Devices &rarr; OBS setup</b> checks OBS's <i>Desktop Audio</i> (the computer's own sounds). If it is on, press <b>Mute it</b>. The show's sound should arrive from the mixer only. Muting it also silences any slide video with sound played on this PC, so route that through the mixer.</li>
-    <li><b>Windows sounds:</b> Settings &rarr; System &rarr; Sound &rarr; More sound settings &rarr; <b>Sounds</b> tab &rarr; Sound Scheme: <b>No Sounds</b>. Also make sure the room speakers are fed by the mixer, not by this PC's own audio output.</li>
+    <li><b>Sound, the main fix:</b> Settings &rarr; System &rarr; Sound &rarr; More sound settings &rarr; <b>Sounds</b> tab &rarr; Sound Scheme: <b>No Sounds</b>. If this computer's audio output feeds the mixer (for the Zoom/Teams return or slide videos), anything the PC plays reaches the room speakers, so this is what keeps error beeps out.</li>
+    <li><b>OBS Desktop Audio:</b> <b>Devices &rarr; OBS setup</b> checks it. If it is on, press <b>Mute it</b> so the PC's sounds stay off the stream. This does not affect what goes to the mixer. It also silences slide videos with sound played on this PC, so send those through the mixer.</li>
+    <li><b>Stronger separation (optional):</b> make the PC's default playback device one that does not feed the mixer, and in Zoom/Teams (Settings &rarr; Audio &rarr; Speaker) choose the device that does. System sounds then cannot reach the mixer. Slide videos play on the default device, so choose their device explicitly.</li>
     <li><b>Notifications:</b> Settings &rarr; System &rarr; Notifications &rarr; turn on <b>Do not disturb</b> for the show, so no pop-up appears on screen.</li>
     <li><b>Pictures:</b> capture slides with a <b>Window Capture</b> (the Presentation helper does this), not a Display Capture of a whole monitor. A window capture cannot show other windows' pop-ups. Keep the OBS main window on the control display, not on a room screen.</li>
   </ol>

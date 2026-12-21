@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+## 0.8.1
+
+- **New look**: bolder amber double-chevron logo (header, tab icon, wordmark, install icons); Setup tabs are now a grouped left sidebar (Equipment, Show, System); the back link is **Run show**; Pages, Setup and Help buttons share one height and Help sits at the far right.
 - **Operator page controls made clearer**: the big blue button is now a white play disc with START SHOW / NEXT STEP and the step it goes to; Back has an arrow icon; Help is a round question-mark icon; **Pages** is a bold button with a grid icon next to Setup, and its menu is wider, grouped (Control, Room screens, Look and setup) with an icon for each page, closes on Esc.
 - **Setup > Devices tidied**: devices are grouped under Sound, Video and Control; each row shows one coloured status word instead of badges; "Dry run" is one line at the top (a bold LIVE marks any device that is not in dry run); the 127.0.0.1 warning is a short hint under the address box; devices that are not set up shrink to one line with a Set up button.
 - Operator page: the **Setup** button in the top bar is now a bold button with a gear and an accent outline (still red-dotted when the mixer or OBS is unreachable), so it no longer looks like another status pill.

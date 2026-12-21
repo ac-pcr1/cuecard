@@ -18,7 +18,7 @@
  *   GET  /api/room              everything the operator page shows
  *   GET  /api/camera            camera status, last preset, presets, control
  *   POST /api/camera/move {pan,tilt,speed} | zoom {dir,speed} | focus {dir} | autofocus/(on|off) | home
- *   POST /api/camera/preset/:n/recall | /save {confirm:true, name?}
+ *   POST /api/camera/preset/:n/recall | /save {confirm:true, name?}   POST /api/camera/nudge {pan?,tilt?,zoom?} a small relative move (degrees, zoom units)
  *   GET  /api/camera/preset/:n.jpg   preview picture   POST /api/camera/preset/:n/name {name} | /snapshot | /delete (clears our name and picture; the position stays on the camera)
  *   GET  /api/camera/groups | /api/camera/group/:id | /api/camera/position | /api/camera/presets   advanced (needs control: they show stream keys)
  *   POST /api/camera/group/:id {values} | /api/camera/goto {pan,tilt,zoom}
@@ -76,7 +76,7 @@ import { join } from 'node:path'
 import { networkInterfaces, hostname, platform, release } from 'node:os'
 import type { App } from '../app.js'
 import type { Room } from '../room/room.js'
-import { routeScope, type Access } from './access.js'
+import { bodyProblem, needsBodyCheck, routeScope, type Access } from './access.js'
 import { consoleState } from '../dlz/console.js'
 import { testConnect } from '../room/devices.js'
 import { saveAddresses, saveCameras, saveMixer, saveReceivers, saveZoomFeed } from '../room/config.js'
@@ -154,15 +154,20 @@ export function startHttp(app: App, room: Room, access: Access, port: number, ho
     res.writeHead(code, { 'content-type': 'application/json', 'cache-control': 'no-store', ...headers })
     res.end(JSON.stringify(body))
   }
-  const readBody = (req: IncomingMessage, max = 200_000) =>
-    new Promise<string>((resolve, reject) => {
+  // A scoped token's body is read once to be checked; the handler then gets the same text.
+  const bodies = new WeakMap<IncomingMessage, string>()
+  const readBody = (req: IncomingMessage, max = 200_000): Promise<string> => {
+    const seen = bodies.get(req)
+    if (seen !== undefined) return Promise.resolve(seen)
+    return new Promise<string>((resolve, reject) => {
       let b = ''
       req.on('data', (c) => {
         b += c
         if (b.length > max) reject(new Error('body too large'))
       })
-      req.on('end', () => resolve(b))
+      req.on('end', () => { bodies.set(req, b); resolve(b) })
     })
+  }
   const body = async (req: IncomingMessage, max = 200_000) => JSON.parse((await readBody(req, max)) || '{}')
 
   const server = createServer(async (req, res) => {
@@ -231,7 +236,10 @@ export function startHttp(app: App, room: Room, access: Access, port: number, ho
       if (req.method === 'GET' && path === '/api/cameras/setup') return json(res, 200, { makes: CAMERA_MAKES.map((m) => ({ id: m.id, label: m.label, port: m.port })), cameras: room.units.map((u) => u.def).map((c) => ({ id: c.id, label: c.label, obsSource: c.obsSource, driver: c.driver, host: c.host, port: c.port, username: c.username, hasPassword: !!c.password, presets: c.presets })), canSave: !!roomPath })
       if (req.method === 'GET' && path === '/api/devices') return json(res, 200, { devices: room.devices.list(), dante: room.config.dante, control: access.canControl(req) })
       if (req.method === 'GET' && path.startsWith('/api/camera/')) {
-        if (!access.canControl(req)) return json(res, 403, { ok: false, reason: T('err.watch.camera') })
+        // a camera.ptz token may read where the camera is and its preset names (never the stream settings behind /groups)
+        const tk = access.token(req)
+        const ptzRead = !!tk && tk !== 'invalid' && tk.scope.includes('camera.ptz') && (path === '/api/camera/position' || path === '/api/camera/presets')
+        if (!ptzRead && !access.canControl(req)) return json(res, 403, { ok: false, reason: T('err.watch.camera') })
         let gm: RegExpExecArray | null
         const u = room.unit(url.searchParams.get('cam'))
         if (!u) return json(res, 404, { ok: false, reason: 'no such camera' })
@@ -348,6 +356,12 @@ export function startHttp(app: App, room: Room, access: Access, port: number, ho
       if (tok) {
         const need = routeScope(req.method ?? '', path)
         if (!need || !tok.scope.includes(need)) { console.warn(`[access] token "${tok.name}" refused ${req.method} ${path} (scope)`); return json(res, 403, { ok: false, reason: `token "${tok.name}" may not do that (scopes: ${tok.scope.join(', ')})` }) }
+        if (needsBodyCheck(path)) {
+          let b: unknown
+          try { b = JSON.parse((await readBody(req, path === '/api/set' ? 2_000 : 3_000_000)) || '{}') } catch { return json(res, 400, { ok: false, reason: 'the request body is not JSON' }) }
+          const why = bodyProblem(path, b)
+          if (why) { console.warn(`[access] token "${tok.name}" refused ${req.method} ${path}: ${why}`); return json(res, 403, { ok: false, reason: `token "${tok.name}": ${why}` }) }
+        }
         console.log(`[access] token "${tok.name}" ${req.method} ${path}`)
       }
       if (!tok && !access.canControl(req)) {
@@ -410,6 +424,7 @@ export function startHttp(app: App, room: Room, access: Access, port: number, ho
         if (path === '/api/camera/focus') { const d = dir((await body(req)).dir); return json(res, 200, d === null ? bad : cam.focus(d)) }
         if ((cm = /^\/api\/camera\/autofocus\/(on|off)$/.exec(path))) return json(res, 200, cam.autoFocus(cm[1] === 'on'))
         if (path === '/api/camera/home') return json(res, 200, cam.home())
+        if (path === '/api/camera/nudge') { const b = await body(req); return json(res, 200, await cam.nudge({ pan: b.pan, tilt: b.tilt, zoom: b.zoom })) }
         if ((cm = /^\/api\/camera\/preset\/(\d{1,3})\/(name|snapshot|delete)$/.exec(path))) {
           const n = Number(cm[1])
           if (!Number.isInteger(n) || n < 1 || n > u.def.presets) return json(res, 200, { ok: false, reason: 'no such preset' })

@@ -183,6 +183,21 @@ export class CameraControl {
     return (await this.adv((a) => a.goto(p))) as CamResult
   }
 
+  /**
+   * Move a little from where the camera is now: read the position, add the change, go there. Limits are the Bolin
+   * N2 range (pan -170 to 170, tilt -30 to 90, zoom 0 to 16384). Needs a driver with position control.
+   */
+  async nudge(d: { pan?: number; tilt?: number; zoom?: number }): Promise<CamResult & { to?: Position }> {
+    const dp = Number(d.pan ?? 0), dt = Number(d.tilt ?? 0), dz = Number(d.zoom ?? 0)
+    if (![dp, dt, dz].every((v) => Number.isFinite(v))) return { ok: false, reason: 'pan, tilt and zoom must be numbers' }
+    if (!this.advanced) return { ok: false, reason: 'this camera driver cannot be nudged (it has no position control)' }
+    const here = await this.position()
+    if (!('pan' in here)) return here as CamResult
+    const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v))
+    const to = { pan: clamp(here.pan + dp, -170, 170), tilt: clamp(here.tilt + dt, -30, 90), zoom: clamp(here.zoom + dz, 0, 16384) }
+    return { ...(await this.goto(to)), to }
+  }
+
   stop() {
     if (this.timer) clearTimeout(this.timer)
     this.timer = null

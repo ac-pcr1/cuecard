@@ -35,11 +35,22 @@ test('the token goes out as a bearer header, and only when there is one', async 
   assert.equal(seen.authorization, undefined)
 })
 
+test('a POST sends its JSON body', async () => {
+  let seen: any
+  const spy = (async (_u: string, init: any) => { seen = init; return new Response('{}') }) as any
+  await makeApi('http://x', spy)('/api/set', true, { key: 'i.0.mix', value: -3 })
+  assert.equal(seen.body, '{"key":"i.0.mix","value":-3}')
+  await makeApi('http://x', spy)('/api/show/next', true)
+  assert.equal(seen.body, '{}')
+})
+
 test('tools follow the token scopes, and fail closed when the app says nothing', () => {
   assert.deepEqual(scopesFor({ token: { name: 'c', scope: ['read'] } }, true), ['read'])
   assert.deepEqual(scopesFor({ token: { name: 'c', scope: ['read', 'show.step', 'x'] } }, true), ['read', 'show.step'])
+  assert.deepEqual(scopesFor({ token: { name: 'c', scope: ['read', 'mixer.trim', 'show.edit'] } }, true), ['read', 'mixer.trim', 'show.edit'])
+  assert.deepEqual(scopesFor({ token: { name: 'c', scope: ['read', 'camera.ptz', 'camera'] } }, true), ['read', 'camera.ptz'])
   assert.deepEqual(scopesFor({ control: true }, true), [], 'a token the app did not recognise gets nothing')
-  assert.deepEqual(scopesFor({ control: true }, false), ['read', 'show.step'])
+  assert.deepEqual(scopesFor({ control: true }, false), ['read', 'show.step'], 'writes need a scoped token, never just an address')
   assert.deepEqual(scopesFor({ control: false }, false), ['read'])
   assert.deepEqual(scopesFor({ ok: false, reason: 'down' }, false), ['read'])
 })

@@ -651,7 +651,7 @@ function render(r) {
   $('showName').textContent = sh.name
   document.title = (window.BRAND || 'Cue Card') + (sh.name ? ' \u00b7 ' + sh.name : '')
   $('steps').innerHTML = sh.steps.map((s, i) => `<li data-i="${i}" class="${!sh.started ? (i === 0 ? 'nxt' : '') : i < sh.index ? 'done' : i === sh.index ? 'cur' : i === sh.index + 1 ? 'nxt' : ''}"><button type="button" class="stepBtn" aria-label="Step ${i + 1}: ${esc(s.title)}" ${sh.started && i === sh.index ? 'aria-current="step"' : ''}>
-      <span class="n">${i + 1}</span><span class="t">${esc(s.title)}<div class="s">${[s.scene, s.camera ? 'cam ' + (camNames[s.camera] || s.camera) : '', s.durationMin ? s.durationMin + ' min' : '', ...Object.values(s.presenters || {}), s.cues?.length ? s.cues.length + ' cue' + (s.cues.length > 1 ? 's' : '') : ''].filter(Boolean).map(esc).join(' · ')}</div></span>
+      <span class="n">${i + 1}</span><span class="t">${esc(s.title)}<div class="s">${[s.scene, s.camera ? 'cam ' + (camNames[s.camera] || s.camera) : '', s.tracking === true ? 'tracking on' : s.tracking === false ? 'tracking off' : '', s.durationMin ? s.durationMin + ' min' : '', ...Object.values(s.presenters || {}), s.cues?.length ? s.cues.length + ' cue' + (s.cues.length > 1 ? 's' : '') : ''].filter(Boolean).map(esc).join(' · ')}</div></span>
       <span class="light ${i === (sh.started ? sh.index : 0) || i === (sh.started ? sh.index : 0) + 1 ? sh.lights[i] : ''}" title="preflight"></span></button></li>`).join('')
   const nxtI = sh.started ? sh.index + 1 : sh.index
   const cur = sh.steps[sh.index], nxt = sh.steps[nxtI]
@@ -993,7 +993,8 @@ function edRender() {
       <div><div class="muted" style="font-size:13px;margin-bottom:4px">Camera preset (recalled after the scene; tap again to clear)</div>
         ${(R.cameras || []).length > 1 ? `<label class="muted" style="display:block;margin-bottom:6px">Which camera<select data-f="cameraId" style="width:100%">${R.cameras.map((c, k) => `<option value="${esc(c.id)}" ${(s.cameraId || R.cameras[0].id).toLowerCase() === c.id.toLowerCase() ? 'selected' : ''}>${esc(c.label)}</option>`).join('')}</select></label>` : ''}
         <input type="hidden" data-f="camera" value="${s.camera ?? ''}">
-        <div class="chips">${Array.from({ length: Math.max(R.camera?.presets || 16, ...(R.cameras || []).map((c) => c.presets)) }, (_, k) => k + 1).map((n) => `<button type="button" class="chip ${n === s.camera ? 'on' : ''}" data-cam="${n}">${n}${camNames[n] ? ': ' + esc(camNames[n]) : ''}</button>`).join('')}</div></div>
+        <div class="chips">${Array.from({ length: Math.max(R.camera?.presets || 16, ...(R.cameras || []).map((c) => c.presets)) }, (_, k) => k + 1).map((n) => `<button type="button" class="chip ${n === s.camera ? 'on' : ''}" data-cam="${n}">${n}${camNames[n] ? ': ' + esc(camNames[n]) : ''}</button>`).join('')}</div>
+        <label class="muted" style="display:block;margin-top:8px">Face tracking (switches the tracking filter on the camera's OBS source)<select data-f="tracking" style="width:100%"><option value="" ${s.tracking === undefined ? 'selected' : ''}>(leave as it is)</option><option value="on" ${s.tracking === true ? 'selected' : ''}>On: follow the face</option><option value="off" ${s.tracking === false ? 'selected' : ''}>Off: hold still</option></select></label></div>
       <div class="g">${isCd(s, i) || i === last ? `<label class="muted" style="grid-column:1/-1">${isCd(s, i) ? 'Message on the viewer countdown' : 'Closing message'}<input data-f="message" value="${esc(s.message || '')}" placeholder="${isCd(s, i) ? 'e.g. We begin shortly' : 'e.g. Thank you for attending'}" style="width:100%"></label>` : ''}
         ${i === 0 ? `<label class="ck"><input type="checkbox" data-f="holdClock" ${s.holdClock ? 'checked' : ''} style="width:auto"> I start the clock myself (the step runs, the countdown waits for Start clock)</label>` : ''}
         ${i === last ? `<label class="ck"><input type="checkbox" data-f="stopAfter" ${s.stopAfter ? 'checked' : ''} style="width:auto"> Stop all outputs when time is up</label>` : ''}</div>
@@ -1014,7 +1015,7 @@ function edRead() {
     const s = draft.steps[Number(tr.dataset.i)]
     const v = (f) => tr.querySelector(`[data-f="${f}"]`).value.trim()
     const ck = (f) => tr.querySelector(`[data-f="${f}"]`)?.checked || undefined
-    s.title = v('title'); s.notes = v('notes') || undefined; s.scene = v('scene') || undefined; s.camera = v('camera') ? Number(v('camera')) : undefined; { const ci = tr.querySelector('[data-f="cameraId"]')?.value; s.cameraId = s.camera && ci && ci !== R.cameras[0].id ? ci : undefined };
+    s.title = v('title'); s.notes = v('notes') || undefined; s.scene = v('scene') || undefined; s.camera = v('camera') ? Number(v('camera')) : undefined; { const ci = tr.querySelector('[data-f="cameraId"]')?.value; s.cameraId = s.camera && ci && ci !== R.cameras[0].id ? ci : undefined }; { const tv = tr.querySelector('[data-f="tracking"]')?.value; s.tracking = tv === 'on' ? true : tv === 'off' ? false : undefined };
     s.durationMin = v('durationMin') ? Number(v('durationMin')) : undefined
     s.message = tr.querySelector('[data-f="message"]')?.value.trim() || undefined
     s.stopAfter = ck('stopAfter'); s.holdClock = ck('holdClock') // only the last / first step offer these; others drop them

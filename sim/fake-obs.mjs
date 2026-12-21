@@ -6,10 +6,13 @@
  *   node fake-obs.mjs [--port 4455]
  *
  * No password. Scenes match the run-of-show templates. Program and preview screenshots
- * are generated test patterns (colour bars, scene name, running clock). Stream, virtual
+ * are generated pictures: the Holding, Slides, Presenter, Wide and Two-shot scenes look like a small
+ * event (the camera scenes follow the fake Bolin camera's pan, tilt and zoom), and the other scenes are
+ * test patterns (colour bars, scene name, running clock). Stream, virtual
  * camera and recording start and stop, and their state changes are announced like OBS does.
  */
 import { WebSocketServer } from 'ws'
+import { demoPicture, setTracking } from './demo-pictures.mjs'
 
 const i = process.argv.indexOf('--port')
 const PORT = Number(i >= 0 ? process.argv[i + 1] : 4455)
@@ -19,6 +22,9 @@ const inputs = ['Camera', 'Slides PC', 'Zoom window', 'DLZ audio (NDI)']
 let program = 'Holding'
 let preview = 'Presenter'
 let studio = false
+let tracking = false
+// the camera input is whatever the room calls it ("Camera", "Video Capture Device 2", ...)
+const isCam = (n) => /^(camera|video capture device)/i.test(String(n))
 const outputs = { stream: false, virtualcam: false, record: false }
 const startedAt = { stream: 0, virtualcam: 0, record: 0 }
 
@@ -111,6 +117,9 @@ const handlers = {
     console.log(`transition -> program ${program}`)
   },
   SetCurrentPreviewScene: (d) => { if (!scenes.includes(d.sceneName)) throw 600; preview = d.sceneName; event('CurrentPreviewSceneChanged', { sceneName: preview }) },
+  // face-tracking filter on the Camera input (state only; the pictures follow a face while it is on)
+  GetSourceFilter: (d) => { if (!isCam(d.sourceName) || d.filterName !== 'Face Tracker') throw 600; return { filterEnabled: tracking, filterIndex: 0, filterKind: 'face_tracker_filter', filterSettings: {} } },
+  SetSourceFilterEnabled: (d) => { if (!isCam(d.sourceName) || d.filterName !== 'Face Tracker') throw 600; tracking = !!d.filterEnabled; setTracking(tracking); console.log(`filter ${d.filterName} on ${d.sourceName} -> ${tracking ? 'on' : 'off'}`) },
   GetSourceActive: (d) => {
     if (!inputs.includes(d.sourceName) && !scenes.includes(d.sourceName)) throw 600
     const onAir = d.sourceName === 'Camera' ? /presenter|two|wide/i.test(program) : d.sourceName === program
@@ -118,7 +127,7 @@ const handlers = {
   },
   GetSourceScreenshot: (d) => {
     if (!inputs.includes(d.sourceName) && !scenes.includes(d.sourceName)) throw 600
-    return { imageData: pattern(d.sourceName, Math.min(960, Number(d.imageWidth) || 480)) }
+    return { imageData: (demoPicture(d.sourceName, Math.min(960, Number(d.imageWidth) || 480)) ?? pattern(d.sourceName, Math.min(960, Number(d.imageWidth) || 480))) }
   },
   GetStreamStatus: () => outState('stream'),
   // test hook, not a real OBS request: announce any output state, e.g. {kind:'stream', state:'RECONNECTING', active:true}

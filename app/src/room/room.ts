@@ -174,6 +174,11 @@ export class Room {
         startOutput: (id) => this.outputs(id, true),
         stopOutputs: () => this.stopAllOutputs(),
         setScene: (n) => this.obs.setScene(n),
+        setTracking: async (on, cam) => {
+          const u = this.unit(cam)
+          if (!u) return { ok: false, reason: `no camera called "${cam}"` }
+          return this.obs.setFilterEnabled(u.def.obsSource, u.def.trackingFilter || 'Face Tracker', on)
+        },
         stageScene: (n) => this.obs.stageScene(n),
         takeScene: (n) => this.obs.takeScene(n),
         loadProfile: async (n) => {

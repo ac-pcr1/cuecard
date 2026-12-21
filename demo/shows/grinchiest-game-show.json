@@ -1,0 +1,104 @@
+{
+  "name": "Grinchiest Game Show",
+  "outputs": [],
+  "autoStart": false,
+  "previewFirst": true,
+  "steps": [
+    {
+      "id": "smxx5gvrp0",
+      "title": "Holding countdown",
+      "notes": "Holding slide with the snow loop, party music up. Wide shot of the room settling in. Mittens and gift boxes are set on the two contest tables.",
+      "scene": "Holding",
+      "camera": 1,
+      "durationMin": 5,
+      "message": "Who's the Grinchiest? Starting soon"
+    },
+    {
+      "id": "smxx5gvrp1",
+      "title": "Host opens",
+      "notes": "Host on preset 2 in the Santa hat. Welcome the room and the remote offices, introduce the game.",
+      "scene": "Presenter",
+      "camera": 2,
+      "durationMin": 3,
+      "message": "Who's the Grinchiest?",
+      "tracking": true
+    },
+    {
+      "id": "smxx5gvrp2",
+      "title": "Rules and scoring",
+      "notes": "Scoreboard slide with the points grid: one to five points for the wrap, the bow and the speed. Host reads it aloud.",
+      "scene": "Slides",
+      "durationMin": 3
+    },
+    {
+      "id": "smxx5gvrp3",
+      "title": "Meet the contestants",
+      "notes": "Two-shot on the contest tables, preset 6. Four contestants, two per table, introduce themselves.",
+      "scene": "Two-shot",
+      "camera": 6,
+      "durationMin": 3,
+      "message": "Meet our contestants"
+    },
+    {
+      "id": "smxx5gvrp4",
+      "title": "Round 1: gift wrap in oven mitts",
+      "notes": "Contest table, preset 6. Wide scene so the room reactions are in frame. Timer runs on the wall monitors. Watch the contestants' lav levels as they get loud.",
+      "scene": "Wide",
+      "camera": 6,
+      "durationMin": 6,
+      "message": "Round 1 - gift wrapping in oven mitts"
+    },
+    {
+      "id": "smxx5gvrp5",
+      "title": "Round 1 scores",
+      "notes": "Scoreboard slide with the round 1 points. Host announces who leads.",
+      "scene": "Slides",
+      "durationMin": 2
+    },
+    {
+      "id": "smxx5gvrp6",
+      "title": "Round 2: sweater dress-up",
+      "notes": "Two-shot on the contest tables, preset 6. Same contestants, new challenge. Keep the host's handheld ready for play-by-play.",
+      "scene": "Two-shot",
+      "camera": 6,
+      "durationMin": 6,
+      "message": "Round 2 - ugly sweater dress-up"
+    },
+    {
+      "id": "smxx5gvrp7",
+      "title": "Final scores",
+      "notes": "Scoreboard slide with the final points.",
+      "scene": "Slides",
+      "durationMin": 2,
+      "message": "Final scores"
+    },
+    {
+      "id": "smxx5gvrp8",
+      "title": "Winner and prize",
+      "notes": "Host on preset 2 announces the Grinchiest and hands over the prize.",
+      "scene": "Presenter",
+      "camera": 2,
+      "durationMin": 3,
+      "message": "And the Grinchiest is...",
+      "tracking": true
+    },
+    {
+      "id": "smxx5gvrp9",
+      "title": "Crowd reaction",
+      "notes": "Audience shot, preset 5, for the cheering and the group photo moment.",
+      "scene": "Wide",
+      "camera": 5,
+      "durationMin": 2,
+      "message": "Congratulations!"
+    },
+    {
+      "id": "smxx5gvrp10",
+      "title": "Holding",
+      "notes": "Holding slide, music up. Stop the stream last.",
+      "scene": "Holding",
+      "camera": 1,
+      "durationMin": 5,
+      "message": "Happy holidays from Harbour City 7"
+    }
+  ]
+}

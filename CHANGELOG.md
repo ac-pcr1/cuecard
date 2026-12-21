@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **Setup > Devices tidied**: devices are grouped under Sound, Video and Control; each row shows one coloured status word instead of badges; "Dry run" is one line at the top (a bold LIVE marks any device that is not in dry run); the 127.0.0.1 warning is a short hint under the address box; devices that are not set up shrink to one line with a Set up button.
 - Operator page: the **Setup** button in the top bar is now a bold button with a gear and an accent outline (still red-dotted when the mixer or OBS is unreachable), so it no longer looks like another status pill.
 - **Wireless templates** for Sennheiser (SSCv1, EM G4) and Audio-Technica (IP control), listed in Setup > Wireless as "template, not working yet": they connect and listen but send nothing and refuse to mute, until their commands are filled in from the vendor specs. A generic text-protocol receiver (`wireless/template.ts`) does the connection work. See `docs/adding-a-driver.md`.
 - **Run-of-show header uses icon buttons** (Rehearse, Record, Note, Edit) with tooltips, so they no longer jump around the title on narrow screens. Record shows a red dot when on and pulses while a show is being recorded; Rehearse turns into a stop icon while rehearsing.

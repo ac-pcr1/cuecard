@@ -91,6 +91,7 @@ import { brandName, brandScript } from '../brand.js'
 import type { SettingsBackup } from '../room/backup.js'
 import { loadCopy, say } from '../copy.js'
 import { triggerPad } from '../room/cues.js'
+import { withSource, requestSource } from '../writesource.js'
 
 const SNAP_CONFIRM = { ok: false, needsConfirm: true, reason: 'Loading a snapshot changes the whole mixer. Send it again with confirm (?confirm=1 on /api/snapshot/:name, "confirm": true on /api/cmd) once a person has said yes.' }
 const PAGES: Record<string, string> = { '/help': 'help.html', '/help.html': 'help.html', '/': 'index.html', '/index.html': 'index.html', '/mix': 'mix.html', '/mix.html': 'mix.html', '/console': 'console.html', '/console.html': 'console.html', '/devices': 'devices.html', '/devices.html': 'devices.html', '/camera': 'camera.html', '/camera.html': 'camera.html', '/wireless': 'wireless.html', '/wireless.html': 'wireless.html', '/countdown': 'countdown.html', '/countdown.html': 'countdown.html', '/countdown-look': 'countdown-look.html', '/presenter': 'presenter.html', '/presenter.html': 'presenter.html' }
@@ -168,7 +169,8 @@ export function startHttp(app: App, room: Room, access: Access, port: number, ho
     })
   const body = async (req: IncomingMessage, max = 200_000) => JSON.parse((await readBody(req, max)) || '{}')
 
-  const server = createServer(async (req, res) => {
+  // every mixer write made while serving a request is tagged with who asked (page or api, address, route): see writesource.ts
+  const server = createServer((req, res) => withSource(requestSource(req, (req.url ?? '/').split('?')[0]), async () => {
     const url = new URL(req.url ?? '/', 'http://x')
     const path = url.pathname
     try {
@@ -637,7 +639,7 @@ export function startHttp(app: App, room: Room, access: Access, port: number, ho
     } catch (e) {
       return json(res, 400, { error: String((e as Error).message ?? e) })
     }
-  })
+  }))
   server.on('close', () => { clearInterval(previewTimer); clearInterval(checkTimer) })
   server.on('error', (e: NodeJS.ErrnoException) => {
     if (e.code === 'EADDRINUSE') {

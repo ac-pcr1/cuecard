@@ -15,7 +15,20 @@ if (Test-Path $secretFile) {
   $sec = Get-Content $secretFile | ConvertTo-SecureString
   $env:CAMERA_PASSWORD = [Runtime.InteropServices.Marshal]::PtrToStringAuto([Runtime.InteropServices.Marshal]::SecureStringToBSTR($sec))
 }
-$log = Join-Path $env:TEMP 'cuecard-app.log'
-$p = Start-Process node -ArgumentList 'dist/src/main.js' -WorkingDirectory (Join-Path $repo 'app') -RedirectStandardOutput $log -RedirectStandardError "$log.err" -WindowStyle Hidden -PassThru
+# Logs: dated files in <config folder>\logs (cuecard-YYYY-MM-DD.log), appended, so a restart never erases earlier output.
+# At each start the folder is trimmed to the newest 14 days and 50 MB in total (today's file is never removed).
+# The camera password is only in the child's environment; the app never prints it.
+$logDir = Join-Path $dir 'logs'; New-Item -ItemType Directory -Force $logDir | Out-Null
+$keepDays = 14; $capMB = 50
+$log = Join-Path $logDir ('cuecard-{0:yyyy-MM-dd}.log' -f (Get-Date))
+Get-ChildItem $logDir -Filter 'cuecard-*.log' | Where-Object { $_.FullName -ne $log -and $_.LastWriteTime -lt (Get-Date).AddDays(-$keepDays) } | Remove-Item -Force
+$old = @(Get-ChildItem $logDir -Filter 'cuecard-*.log' | Where-Object { $_.FullName -ne $log } | Sort-Object LastWriteTime)
+$total = ($old | Measure-Object Length -Sum).Sum
+foreach ($f in $old) { if ($total -le $capMB * 1MB) { break }; $total -= $f.Length; Remove-Item $f.FullName -Force }
+"=== start $(Get-Date -Format o) ===" | Add-Content -Path $log
+# cmd appends both output streams to the day's file (Start-Process's own redirect would truncate it)
+$p = Start-Process cmd -ArgumentList "/c node dist/src/main.js >> `"$log`" 2>&1" -WorkingDirectory (Join-Path $repo 'app') -WindowStyle Hidden -PassThru
 Remove-Item Env:CAMERA_PASSWORD -ErrorAction SilentlyContinue
-"started pid $($p.Id), log $log"
+Start-Sleep -Milliseconds 800
+$node = Get-CimInstance Win32_Process -Filter "ParentProcessId=$($p.Id) AND Name='node.exe'" | Select-Object -First 1
+"started node pid $($node.ProcessId), log $log"

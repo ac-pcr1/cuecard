@@ -12,7 +12,8 @@ import { ShowRunner } from '../show/show.js'
 import { Companion } from './companion.js'
 import type { RoomConfig } from './config.js'
 import { Presenters } from './presenters.js'
-import { runCue } from './cues.js'
+import { runCue, describeCue } from './cues.js'
+import { withSource, cleanLabel } from '../writesource.js'
 import { deviceLine } from '../dlz/console.js'
 import { MicCheck } from '../engine/miccheck.js'
 import { LoudnessMeter } from '../engine/loudness.js'
@@ -173,7 +174,7 @@ export class Room {
             return c.action === 'home' ? u.control.home() : u.control.recall(c.n)
           }
           if (app.mixer.status !== 'ready') return { ok: false, reason: 'mixer not connected' }
-          const r = await runCue(c, target)
+          const r = await withSource(`cue:${cleanLabel(describeCue(c), 80)}`, () => runCue(c, target))
           return app.mixer.dryRun && r.ok ? { ok: true, reason: 'dry run: logged, not sent' } : r
         },
         startOutput: (id) => this.outputs(id, true),

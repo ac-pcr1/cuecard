@@ -145,6 +145,11 @@
   details.fine[open] > summary { background:#1e3a8a; border-color:var(--accent); }
   details.fine > .fgrid { position:fixed; left:176px; bottom:16px; top:auto; width:min(460px, calc(100vw - 200px)); max-height:calc(100vh - 110px); overflow:auto; display:grid; grid-template-columns:1fr; gap:8px; margin:0; padding:10px; background:var(--panel2); border:1px solid var(--line); border-radius:10px; box-shadow:0 8px 24px #000a; z-index:20; }
   body.lay-one #editor { flex:0 0 auto; height:max(250px, 38vh); min-height:0; max-height:none; overflow:hidden; } #edBody { overflow:hidden; } body.lay-one .edtabs { gap:4px; } body.lay-one .edtabs button, body.lay-one details.fine > summary { min-height:32px; line-height:30px; } body.lay-one details.fine { bottom:6px; }
+  /* Fine adjust window: bright outline and a title bar so it stands out from the grey and can be dragged */
+  details.fine > .fgrid { border:2px solid #60a5fa; box-shadow:0 0 0 1px #000, 0 14px 44px #000d, 0 0 22px #3b82f655; background:#161b26; }
+  .fhandle { display:none; }
+  body.lay-one details.fine > .fgrid > .fhandle, body.lay-tune details.fine > .fgrid > .fhandle { display:flex; position:sticky; top:-10px; z-index:2; align-items:center; justify-content:space-between; margin:-10px -10px 4px; padding:8px 10px; background:#1e3a8a; color:#fff; font-weight:600; font-size:13px; cursor:grab; touch-action:none; user-select:none; border-radius:8px 8px 0 0; }
+  .fhandle:active { cursor:grabbing; } .fhandle button { min-height:0; padding:2px 9px; background:#0003; border:1px solid #fff5; color:#fff; border-radius:6px; }
   /* no scrollbars anywhere on this page; scrolling still works with the wheel, touch and keys */
   html, body, * { scrollbar-width:none; } *::-webkit-scrollbar { display:none; }
   body.lay-tune #grid { display:none; }
@@ -864,9 +869,34 @@ function buildEditor() {
       }
       host.append(g)
     }
-    if (gfx) body.append(el('details', { cls: 'fine' }, [el('summary', { text: 'Fine adjust', title: 'Sliders and per-band switches' }), host]))
+    if (gfx) {
+      const det = el('details', { cls: 'fine' }, [el('summary', { text: 'Fine adjust', title: 'Sliders and per-band switches' }), host])
+      host.prepend(fineHandle(host, det)); applyFinePos(host); body.append(det)
+    }
   }
   edBuilt = [edId, edTab].join('|')
+}
+// Fine adjust floats over the page; drag its title bar to move it off the graph. The spot is remembered.
+let finePos = null
+try { finePos = JSON.parse(localStorage.getItem('finePos') || 'null') } catch {}
+function applyFinePos(host) {
+  if (!finePos) return
+  host.style.left = Math.max(0, Math.min(finePos.x, innerWidth - 120)) + 'px'
+  host.style.top = Math.max(0, Math.min(finePos.y, innerHeight - 60)) + 'px'
+  host.style.bottom = 'auto'
+}
+function fineHandle(host, det) {
+  const x = el('button', { text: '\u2715', title: 'Close' }); x.addEventListener('click', () => { det.open = false })
+  const h = el('div', { cls: 'fhandle', title: 'Drag to move' }, [el('span', { text: '\u283F Fine adjust \u00B7 drag to move' }), x])
+  h.addEventListener('pointerdown', (e) => {
+    if (e.target === x) return
+    const r = host.getBoundingClientRect(), dx = e.clientX - r.left, dy = e.clientY - r.top
+    h.setPointerCapture(e.pointerId); e.preventDefault()
+    const mv = (ev) => { finePos = { x: ev.clientX - dx, y: ev.clientY - dy }; applyFinePos(host) }
+    const up = () => { h.removeEventListener('pointermove', mv); h.removeEventListener('pointerup', up); try { localStorage.setItem('finePos', JSON.stringify(finePos)) } catch {} }
+    h.addEventListener('pointermove', mv); h.addEventListener('pointerup', up)
+  })
+  return h
 }
 function renderEditor() {
   const list = C.strips.filter(edAble)

@@ -1,4 +1,4 @@
-<!doctype html>
+﻿<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -31,7 +31,9 @@
   .pill { display:inline-flex; align-items:center; gap:6px; padding:4px 10px; border-radius:999px; background:var(--panel2); border:1px solid var(--line); font-size:13px; }
   .dot { width:9px; height:9px; border-radius:50%; background:var(--muted); } .ok .dot { background:var(--ok); } .warn .dot { background:var(--warn); } .bad .dot { background:var(--bad); }
   .tag { font-size:12px; font-weight:700; padding:3px 8px; border-radius:6px; background:#3a3f46; color:#cfd6de; } .tag.dry { background:#5a4500; color:#ffd666; }
-  main { display:grid; grid-template-columns:auto 1fr; gap:12px; padding:0 10px 14px; max-width:900px; }
+  main { display:grid; grid-template-columns:minmax(300px,560px) minmax(0,1fr); gap:12px; padding:0 10px 14px; max-width:1250px; align-items:start; }
+  /* the picture and the controls stay in view while presets and settings scroll beside them */
+  main > .panel:first-of-type { position:sticky; top:8px; grid-row:1 / span 2; max-height:calc(100vh - 16px); overflow-y:auto; }
   .panel { background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:12px; }
   h2 { font-size:13px; margin:0 0 8px; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); font-weight:600; }
   .live { position:relative; background:#000; border-radius:8px; overflow:hidden; aspect-ratio:16/9; margin-bottom:10px; border:1px solid var(--line); } .live img { width:100%; height:100%; object-fit:contain; display:block; } .live img:not([src]) { display:none; } #liveMsg { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; text-align:center; padding:8px; font-size:12px; } #liveMsg[hidden] { display:none; }
@@ -44,7 +46,7 @@
   .presets.saving button { border-color:var(--warn); }
   #msg { min-height:20px; color:#ffb4ae; font-size:13px; margin-top:8px; } #msg.ok { color:#7ee2a8; }
   .presets button small { display:block; font-size:11px; color:#e8edf3; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-  #adv { grid-column:1 / -1; } #adv[hidden] { display:none; }
+  #adv { grid-column:2; } #adv[hidden] { display:none; }
   .tabs { display:flex; gap:6px; flex-wrap:wrap; margin-bottom:10px; align-items:center; }
   .tabs .sec { color:var(--muted); font-size:12px; text-transform:uppercase; letter-spacing:.06em; margin:0 2px 0 8px; }
   .tabs button.on { background:#1e3a8a; border-color:var(--accent); }
@@ -56,7 +58,7 @@
   #adv input[type=text], #adv input[type=number], #adv input[type=password], #adv select { background:var(--panel2); color:inherit; border:1px solid var(--line); border-radius:6px; padding:6px 8px; font:inherit; }
   .posbar { display:flex; gap:10px; flex-wrap:wrap; align-items:center; margin-bottom:10px; font-variant-numeric:tabular-nums; }
   .posbar input { width:80px; }
-  @media (max-width:700px) { main { grid-template-columns:1fr; } }
+  @media (max-width:900px) { main { grid-template-columns:1fr; } main > .panel:first-of-type { position:static; grid-row:auto; max-height:none; } #adv { grid-column:1; } }
   body.joyOn #homeBtn { width:52px; height:48px; padding:0; font-size:14px; font-weight:700; } body.joyOn #pad { text-align:center; margin:6px 0; }
   .cmrow { display:block; } body.joyOn .cmrow { display:flex; gap:10px; align-items:flex-start; justify-content:center; }
   body.joyOn .jcol { flex:none; } body.joyOn .kcol { display:grid; grid-template-columns:52px 52px; gap:6px 8px; align-content:start; margin-top:18px; }
@@ -254,7 +256,7 @@ function formHtml(fields, vals, prefix) {
 async function openGroup(id, keepMsg) {
   advCur = id
   document.querySelectorAll('#advTabs button').forEach((b) => b.classList.toggle('on', b.dataset.g === id))
-  $('advBody').innerHTML = '<p class="muted">Reading from the camera…</p>'; if (!keepMsg) amsg('')
+  $('advBody').innerHTML = '<p class="muted">Reading from the cameraâ€¦</p>'; if (!keepMsg) amsg('')
   const r = await fetch('/api/camera/group/' + id).then((x) => x.json()).catch(() => ({ ok: false, reason: 'no answer' }))
   if (advCur !== id) return
   if (!r.fields) { $('advBody').innerHTML = ''; return amsg(r.reason || 'Could not read this group') }

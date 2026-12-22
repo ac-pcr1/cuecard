@@ -162,7 +162,7 @@
     </div>
     <div class="card" id="quietCard" hidden>
       <div class="chead"><h2>Quiet mode (this PC)</h2><span id="qmRes" class="res"></span></div>
-      <div class="sub">Mutes Windows sounds and pop-up notifications on this computer so an error beep or a message cannot reach the room. Turning it off puts your old settings back. Windows program only.</div>
+      <div class="sub">Mutes Windows sounds and pop-up notifications on this computer (for the Windows user the program runs as) so an error beep or a message cannot reach the room. It does not change OBS, the mixer or the camera. Turning it off puts your old settings back. Windows program only.</div>
       <div id="qmState" class="list"><span class="muted">Checking&hellip;</span></div>
       <div class="foot"><button id="qmOn" type="button" class="ctl primary">Turn on</button><button id="qmOff" type="button" class="ctl">Turn off and restore</button></div>
     </div>
@@ -285,7 +285,7 @@ const $ = (id) => document.getElementById(id)
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;' }[c]))
 let control = false, mode = 'simple', built = false
 // in watch mode every control in the tab cards is switched off (the mode bar at the top says why)
-const gate = () => document.querySelectorAll('.card .ctl, .card input[type=text], .card input[type=password], .card input[type=file], .card select').forEach((e) => (e.disabled = !control))
+const gate = () => document.querySelectorAll('.card .ctl, .card input[type=text], .card input[type=password], .card input[type=file], .card select').forEach((e) => (e.disabled = !control)); try { closedState() } catch {}
 const STATUS = { connected: 'Connected', connecting: 'Connecting', down: 'Not reachable', 'not-configured': 'Not set up yet', manual: 'Manual' }
 
 async function post(path, body) {
@@ -350,7 +350,7 @@ function render(devs) {
   const can = devs.filter((d) => CAN_DRY.has(d.kind) && d.status !== 'not-configured')
   const dry = can.filter((d) => d.dryRun), live = can.filter((d) => !d.dryRun)
   $('dryLine').innerHTML = can.length ? (dry.length ? `Dry run (logged, not sent) for: <b>${dry.map((d) => esc(d.label.replace(/ \(.*\)$/, ''))).join(', ')}</b>.` : '') + (live.length ? ` <b class="live">LIVE:</b> ${live.map((d) => esc(d.label.replace(/ \(.*\)$/, ''))).join(', ')}.` : '') : ''
-  document.querySelectorAll('.edit input, .edit button, #save').forEach((e) => (e.disabled = !control))
+  document.querySelectorAll('.edit input, .edit button, #save').forEach((e) => (e.disabled = !control)); try { closedState() } catch {}
   gate()
   $('ctl').textContent = 'WATCH ONLY'; $('ctl').classList.toggle('hideok', !!control)
 }
@@ -551,11 +551,20 @@ $('rxSave').onclick = () => uiBusy($('rxSave'), 'Saving', async () => {
 })
 rxLoad()
 let lyImage
+let lastMons = []; const justClosed = new Set() // screens the operator marked closed (so the buttons can say so)
+const isOpen = (i) => { const m = lastMons.find((x) => x.index === i); return !!m && !!(m.open.program || m.open.identify || m.open.timer) }
+// Mark closed buttons show their state: pressable only while Cue Card thinks a window is open; otherwise a greyed 'Marked closed' that cannot be pressed twice
+function closedState() {
+  const set = (el, open, onTxt, offTxt) => { el.textContent = open ? onTxt : offTxt; el.classList.toggle('primary', open); if (control) el.disabled = !open; el.title = open ? 'Press after you closed the window with Esc in OBS' : 'Cue Card has no open window here, so there is nothing to mark.' }
+  const pm = $('prMon').value
+  set($('prClosed'), pm !== '' && isOpen(Number(pm)), 'Mark closed', '\u2713 Marked closed')
+  set($('osClosedAll'), lastMons.some((m) => isOpen(m.index)), 'Mark all closed', '\u2713 All marked closed')
+}
 async function osMons() {
   const r = await fetch('/api/screens').then((x) => x.json()).catch(() => ({ monitors: [], layouts: [] }))
   let saved = []; try { saved = JSON.parse(localStorage.getItem('roomScreens') || '[]') } catch {}
   if (document.querySelector('[data-mon]')) saved = [...document.querySelectorAll('[data-mon]:checked')].map((c) => Number(c.dataset.mon)) // keep ticks made since the last save
-  $('osMon').innerHTML = r.monitors.length ? r.monitors.map((m) => `<div class="ck"><label style="display:inline-flex;gap:8px;align-items:center;cursor:pointer"><input type="checkbox" data-mon="${m.index}" ${saved.includes(m.index) ? 'checked' : ''}><span class="num">${m.index + 1}</span> ${esc(m.label)}</label>${m.open.program || m.open.identify || m.open.timer ? ` <span class="res ok" title="Cue Card opened a projector here. Click that screen and press Esc in OBS to close it, then press Mark closed.">&#9679; ${m.open.program ? 'showing' : ''}${m.open.program && (m.open.identify || m.open.timer) ? ' + ' : ''}${m.open.identify ? 'number' : ''}${m.open.timer ? 'timer' : ''}</span> <button type="button" class="ctl" data-closed="${m.index}" style="padding:2px 8px;font-size:12px">Mark closed</button>` : ''}</div>`).join('') : '<span class="muted">(OBS not connected)</span>'
+  $('osMon').innerHTML = r.monitors.length ? r.monitors.map((m) => `<div class="ck"><label style="display:inline-flex;gap:8px;align-items:center;cursor:pointer"><input type="checkbox" data-mon="${m.index}" ${saved.includes(m.index) ? 'checked' : ''}><span class="num">${m.index + 1}</span> ${esc(m.label)}</label>${m.open.program || m.open.identify || m.open.timer ? ` <span class="res ok" title="Cue Card opened a projector here. Click that screen and press Esc in OBS to close it, then press Mark closed.">&#9679; ${m.open.program ? 'showing' : ''}${m.open.program && (m.open.identify || m.open.timer) ? ' + ' : ''}${m.open.identify ? 'number' : ''}${m.open.timer ? 'timer' : ''}</span> <button type="button" class="ctl" data-closed="${m.index}" style="padding:2px 8px;font-size:12px">Mark closed</button>` : (justClosed.has(m.index) ? ` <span class="res">&#10003; marked closed</span>` : '')}</div>`).join('') : '<span class="muted">(OBS not connected)</span>'
   $('lyList').innerHTML = (r.layouts || []).map((l) => `<div>
       ${l.image ? `<img src="/screen-image/${esc(l.id)}?v=${l.rev}" alt="" style="height:36px;border-radius:4px">` : '<span style="width:64px"></span>'}
       <span class="grow"><b>${esc(l.name)}</b><br><span class="muted">${l.found}/${l.screens} screens found${l.missing.length ? ' (missing: ' + esc(l.missing.join('; ')) + ')' : ''}</span></span>
@@ -564,13 +573,15 @@ async function osMons() {
     sel.innerHTML = r.monitors.length ? r.monitors.map((m) => `<option value="${m.index}">Screen ${m.index + 1}</option>`).join('') : '<option value="">No screens found</option>'
     if (keep && [...sel.options].some((o) => o.value === keep)) sel.value = keep }
   $('osCloseBox').hidden = !r.canClose; $('osAutoClose').checked = !!r.autoClose
-  gate()
+  lastMons = r.monitors; for (const m of r.monitors) if (isOpen(m.index)) justClosed.delete(m.index)
+  gate(); closedState()
 }
 const ticked = () => [...document.querySelectorAll('[data-mon]:checked')].map((c) => Number(c.dataset.mon))
 const say = (ok, t) => { const o = $('osProjRes'); o.className = 'res ' + (ok ? 'ok' : 'no'); o.textContent = t }
 $('osMonRe').onclick = osMons
-const released = async (mons) => { await fetch('/api/screens/released', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(mons ? { monitors: mons } : {}) }); osMons() }
+const released = async (mons) => { for (const m of (mons ?? lastMons.map((x) => x.index))) if (isOpen(m)) justClosed.add(m); await fetch('/api/screens/released', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(mons ? { monitors: mons } : {}) }); osMons() }
 $('osClosedAll').onclick = () => released()
+$('prMon').onchange = closedState
 $('osCloseAll').onclick = async () => { const r = await post('/api/screens/close-all'); say(r.ok, r.ok ? 'Closed ' + r.closed + ' screen window' + (r.closed === 1 ? '' : 's') : (r.reason || 'Could not close')); osMons() }
 $('osAutoClose').onchange = async () => { const r = await post('/api/screens/auto-close', { on: $('osAutoClose').checked }); if (!r.ok) { $('osAutoClose').checked = !$('osAutoClose').checked; say(false, r.reason || 'Not saved') } }
 $('osMon').onclick = (e) => { const b = e.target.closest('[data-closed]'); if (b) { e.preventDefault(); released([Number(b.dataset.closed)]) } }
@@ -595,7 +606,7 @@ const presenterScreen = (what) => uiBusy($(what === 'video' ? 'prVideo' : 'prTim
   say(r.ok, r.ok ? (r.already ? 'Cue Card thinks it is already open there. If you closed it, press Mark closed and try again.' : (what === 'video' ? 'Smooth video' : 'Timer page') + ' opened on screen ' + (Number(m) + 1) + '. Esc in OBS closes it.') : (r.reason || 'Refused'))
   osMons()
 })
-$('prClosed').onclick = () => { const m = $('prMon').value; if (m !== '') released([Number(m)]) }
+$('prClosed').onclick = () => { const m = $('prMon').value; if (m !== '') { released([Number(m)]); say(true, 'Screen ' + (Number(m) + 1) + ' marked closed. Open it again when you need it.') } }
 $('prVideo').onclick = () => presenterScreen('video'); $('prTimer').onclick = () => presenterScreen('timer')
 // shrink a chosen picture to at most 1920 wide, as a jpeg or png data URL
 function readImage(file) {

@@ -91,7 +91,7 @@
   .grp .gh { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:4px; font-weight:600; }
   .grp .gh button { padding:3px 10px; font-size:12px; }
   .grp .gh button.live { background:#14532d; border-color:var(--ok); }
-  .prm { display:grid; grid-template-columns:96px minmax(0,300px) 76px; justify-content:start; align-items:center; gap:8px; padding:5px 0; }
+  .prm { display:grid; grid-template-columns:88px minmax(0,190px) 66px; justify-content:start; align-items:center; gap:8px; padding:5px 0; }
   .prm label { font-size:13px; color:var(--muted); } .prm output { text-align:right; font-size:13px; font-variant-numeric:tabular-nums; }
   .prm input[type=range] { width:100%; margin:0; accent-color:var(--accent); height:28px; }
   .prm.na { opacity:.45; }
@@ -116,7 +116,7 @@
   body.lay-one #strips, body.lay-live #strips, body.lay-tune #strips { overflow:hidden; gap:4px; padding:6px; }
   body.lay-one .strip, body.lay-live .strip, body.lay-tune .strip { flex:1 1 0; width:auto; min-width:0; padding:4px; gap:4px; }
   body.lay-one .strip .lbl, body.lay-one .strip input.h, body.lay-one .strip .agc, body.lay-live .strip .lbl, body.lay-live .strip input.h, body.lay-live .strip .agc, body.lay-live .strip .chips { display:none; }
-  body.lay-one #strips { flex:1 1 0; min-height:max(150px, 34vh); } body.lay-one .fwrap { flex:1; height:auto; min-height:50px; } .chips { align-content:start; } body.lay-one .strip .name { font-size:12px; } body.lay-one .strip .db { font-size:12px; } body.lay-one input.fader { width:24px; }
+  body.lay-one #strips { flex:1 1 0; min-height:max(150px, 30vh); } body.lay-one .fwrap { flex:1; height:auto; min-height:50px; } .chips { align-content:start; } body.lay-one .strip .name { font-size:12px; } body.lay-one .strip .db { font-size:12px; } body.lay-one input.fader { width:24px; }
   body.lay-one .chips, body.lay-tune .chips { display:flex; flex-wrap:wrap; justify-content:center; gap:2px; } body.lay-one .chips button { font-size:9px; padding:2px 3px; white-space:nowrap; line-height:1.2; }
   body.lay-one .row > *, body.lay-tune .row > * { padding:2px 0; }
   body.lay-one #editor, body.lay-tune #editor { flex:1; min-height:0; overflow:auto; padding:6px 10px; } body.lay-one #editor { flex:0 1 auto; min-height:0; max-height:40vh; }
@@ -130,22 +130,21 @@
   body.lay-one .pad { height:clamp(28px,5vh,44px); } body.lay-live .pad { height:clamp(44px,8vh,80px); } body.lay-one .pad small { display:none; }
   body.lay-live #editor { display:none; }
   body.lay-live #strips { flex:1; min-height:0; } body.lay-live .fwrap { flex:1; height:auto; min-height:0; } body.lay-live input.fader { width:44px; } body.lay-live .row > * { padding:10px 0; }
-  /* Fine adjust is an on-demand layer here: a button at the top right of the editor that opens a panel over it, so nothing looks missing when it is closed */
-  body.lay-one #editor, body.lay-tune #editor { position:relative; }
-  body.lay-one details.fine, body.lay-tune details.fine { position:absolute; top:8px; right:12px; z-index:6; grid-column:auto; }
-  body.lay-one details.fine > summary, body.lay-tune details.fine > summary { list-style:none; cursor:pointer; padding:6px 12px; border:1px solid var(--line); border-radius:8px; background:var(--panel2); color:var(--text); white-space:nowrap; }
-  body.lay-one details.fine > summary::-webkit-details-marker, body.lay-tune details.fine > summary::-webkit-details-marker { display:none; }
-  body.lay-one details.fine[open] > summary, body.lay-tune details.fine[open] > summary { background:#1e3a8a; border-color:var(--accent); }
-  body.lay-one details.fine > .fgrid, body.lay-tune details.fine > .fgrid { position:absolute; right:0; top:38px; width:min(460px, 80vw); max-height:calc(100vh - 150px); overflow:auto; grid-template-columns:1fr; padding:10px; background:var(--panel2); border:1px solid var(--line); border-radius:10px; box-shadow:0 8px 24px #000a; }
   #amBtn.on { background:#14532d; color:#a7f3c6; border-color:var(--ok); } .amlog { font-size:12px; color:var(--muted); margin-top:6px; } #amHold { margin-top:6px; }
-  /* Tune: the editor's tabs (Sends, EQ, Compressor...) are a side menu on the left */
-  body.lay-tune #editor { display:grid; grid-template-columns:150px minmax(0,1fr); gap:10px; align-items:start; }
-  body.lay-tune .edtabs { grid-column:1; flex-direction:column; overflow:visible; gap:6px; padding:0; }
-  body.lay-tune .edtabs button { text-align:left; padding:0 14px; min-height:46px; }
-  body.lay-tune #edBody { grid-column:2; margin-top:0; }
-  body.lay-tune details.fine { top:auto; right:auto; bottom:10px; left:10px; width:150px; }
-  body.lay-tune details.fine > summary { display:block; text-align:left; padding:0 14px; min-height:46px; line-height:44px; }
-  body.lay-tune details.fine > .fgrid { right:auto; left:160px; top:auto; bottom:0; width:min(460px, calc(100vw - 210px)); max-height:calc(100vh - 150px); }
+  /* Editor: the tabs (Sends, EQ, Compressor, Gate, De-esser) are a side menu on the left in every layout; Fine adjust is the last item and opens a panel */
+  #editor { position:relative; display:grid; grid-template-columns:150px minmax(0,1fr); gap:10px; align-items:start; align-content:start; } #editor[hidden] { display:none; }
+  #editor > h2, .edpills, #editor > .note { grid-column:1 / -1; }
+  .edtabs { grid-column:1; flex-direction:column; overflow:visible; gap:6px; padding:0; position:static; }
+  .edtabs button { text-align:left; padding:0 14px; min-height:44px; }
+  #edBody { grid-column:2; margin-top:0; min-width:0; }
+  details.fine { position:absolute; bottom:10px; left:10px; width:150px; z-index:6; grid-column:auto; }
+  details.fine > summary { display:block; list-style:none; cursor:pointer; text-align:left; padding:0 14px; min-height:44px; line-height:42px; border:1px solid var(--line); border-radius:8px; background:var(--panel2); color:var(--text); white-space:nowrap; }
+  details.fine > summary::-webkit-details-marker { display:none; }
+  details.fine[open] > summary { background:#1e3a8a; border-color:var(--accent); }
+  details.fine > .fgrid { position:fixed; left:176px; bottom:16px; top:auto; width:min(460px, calc(100vw - 200px)); max-height:calc(100vh - 110px); overflow:auto; display:grid; grid-template-columns:1fr; gap:8px; margin:0; padding:10px; background:var(--panel2); border:1px solid var(--line); border-radius:10px; box-shadow:0 8px 24px #000a; z-index:20; }
+  body.lay-one #editor { min-height:236px; } body.lay-one .edtabs { gap:4px; } body.lay-one .edtabs button, body.lay-one details.fine > summary { min-height:32px; line-height:30px; } body.lay-one details.fine { bottom:6px; }
+  /* no scrollbars anywhere on this page; scrolling still works with the wheel, touch and keys */
+  html, body, * { scrollbar-width:none; } *::-webkit-scrollbar { display:none; }
   body.lay-tune #grid { display:none; }
   body.lay-tune #strips { flex:none; } body.lay-tune .strip { cursor:pointer; padding:6px 2px; } body.lay-tune .strip > :not(.name) { display:none; }
 </style>

@@ -141,6 +141,19 @@ test('console state from a synced snapshot', () => {
   assert.deepEqual(c.player, { state: 'playing', name: 'Walk-in music.mp3', pos: 10, length: 184 })
   assert.equal(c.recorder.state, 'recording')
   assert.equal(c.strips.find((s) => s.id === 'i.1')!.aux[0].mute, true, 'a send at -200 reads as muted'); assert.equal(mic.aux[2].mute, false)
-  assert.deepEqual(c.fx.returns, [{ id: 'f.1', type: 'Reverb', bypass: false }])
+  assert.deepEqual(c.fx.returns, [{ id: 'f.1', type: 'Reverb', bypass: false, params: { predelay: null, time: null, lpf: null } }])
   assert.deepEqual(c.controls, { recorderDucking: true })
+})
+
+test('FX return knobs: delay and reverb keys are clamped; the wrong return\'s key is refused; state carries them', () => {
+  assert.deepEqual(checkWrite('f.0.feedback', 200), { ok: true, value: 95 })
+  assert.deepEqual(checkWrite('f.0.time', 1), { ok: true, value: 10 })
+  assert.deepEqual(checkWrite('f.1.predelay', -5), { ok: true, value: 0 })
+  assert.deepEqual(checkWrite('f.1.lpf', 99999), { ok: true, value: 20000 })
+  for (const k of ['f.1.feedback', 'f.0.predelay', 'f.2.time', 'f.0.fxtype']) assert.equal(checkWrite(k, 1).ok, false, k)
+  const d = new DlzConnection({ host: '127.0.0.1' })
+  d.receive({ cmd: 'INIT', id: 1, data: { 'f.0.mix': -6, 'f.0.time': 500, 'f.0.feedback': 50, 'f.1.mix': -6, 'f.1.predelay': 10 } })
+  const r = consoleState(d).fx.returns
+  assert.deepEqual(r[0].params, { time: 500, feedback: 50, lpf: null })
+  assert.deepEqual(r[1].params, { predelay: 10, time: null, lpf: null })
 })

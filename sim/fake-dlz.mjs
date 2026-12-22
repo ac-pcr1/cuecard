@@ -57,8 +57,8 @@ for (let i = 0; i < 3; i++) { strip(`p.${i}`, { [`p.${i}.mix`]: -10, [`p.${i}.so
 strip('s', { 's.solo': 0 }); sends('s', false)
 for (let n = 0; n < 4; n++) strip(`a.${n}`)
 // FX returns: f.0 delay, f.1 reverb (fxtype 0 reverb, 1 delay, 2 telephone, 3 voice)
-strip('f.0', { 'f.0.mix': -6, 'f.0.fxtype': 1, 'f.0.bypass': 0 })
-strip('f.1', { 'f.1.mix': -6, 'f.1.fxtype': 0, 'f.1.bypass': 0 })
+strip('f.0', { 'f.0.mix': -6, 'f.0.fxtype': 1, 'f.0.bypass': 0, 'f.0.time': 500, 'f.0.feedback': 50, 'f.0.lpf': 8000 })
+strip('f.1', { 'f.1.mix': -6, 'f.1.fxtype': 0, 'f.1.bypass': 0, 'f.1.predelay': 0, 'f.1.time': 200, 'f.1.lpf': 20000 })
 strip('m')
 // EQ / compressor / gate on players, samples and Main (same key names as the mics, values like a real snapshot)
 for (const id of ['p.0', 'p.1', 'p.2', 's', 'm']) {

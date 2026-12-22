@@ -85,6 +85,12 @@ export const KEY_RULES: KeyRule[] = [
   { re: k(`${CH}\\.fx\\.[0-1]\\.value`), what: 'FX send, dB (-96 to +6, or exactly -200 for off). fx.0 is the delay return, fx.1 the reverb', source: 'web-ui', clamp: sendLevel },
   // FX returns: f.0 is the delay and f.1 the reverb on this firmware (f.N.fxtype says which). 1 = bypassed (effect off).
   { re: /^f\.[0-1]\.bypass$/, what: 'FX return bypass (1 = effect off)', source: 'web-ui', clamp: bool },
+  // FX knobs: key names from the console's web UI; the ranges are not published, so each is a conservative band (clamped, never refused)
+  { re: /^f\.0\.time$/, what: 'delay time, 10 to 2000 ms', source: 'guess', clamp: range(10, 2000) },
+  { re: /^f\.0\.feedback$/, what: 'delay feedback, 0 to 95 %', source: 'guess', clamp: range(0, 95) },
+  { re: /^f\.1\.predelay$/, what: 'reverb pre-delay, 0 to 250 ms', source: 'guess', clamp: range(0, 250) },
+  { re: /^f\.1\.time$/, what: 'reverb decay, 100 to 10000 ms', source: 'guess', clamp: range(100, 10000) },
+  { re: /^f\.[0-1]\.lpf$/, what: 'FX low-pass, 200 to 20000 Hz', source: 'guess', clamp: range(200, 20000) },
   // There is no console-wide ducking, fade, censor-bleep or voice/phone FX key on this firmware. The only "auto ducking" key
   // is the recorder's option (settings.rec.autoDucking); settings.* stays read-only here (see READ_KEYS).
   // the preset name label the console shows on a strip's EQ / compressor / gate / de-esser page (the web UI sets it when it loads a preset)

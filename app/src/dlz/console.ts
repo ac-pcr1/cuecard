@@ -153,6 +153,8 @@ export function consoleState(dlz: Mixer) {
         id: `f.${n}`,
         type: num(`f.${n}.fxtype`) === null ? null : FX_TYPES[num(`f.${n}.fxtype`)!] ?? null,
         bypass: opt(`f.${n}.bypass`),
+        // f.0 is the delay (time, feedback, low-pass), f.1 the reverb (pre-delay, decay as `time`, low-pass); null = not reported
+        params: Object.fromEntries((n === 0 ? ['time', 'feedback', 'lpf'] : ['predelay', 'time', 'lpf']).map((p) => [p, num(`f.${n}.${p}`)])),
       })),
     },
     // read-only: the console's only ducking option is the recorder's, and it is not writable from here

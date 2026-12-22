@@ -91,6 +91,7 @@
   .prm label { font-size:13px; color:var(--muted); } .prm output { text-align:right; font-size:13px; font-variant-numeric:tabular-nums; }
   .prm input[type=range] { width:100%; margin:0; accent-color:var(--accent); height:28px; }
   .prm.na { opacity:.45; }
+  .fxp { display:flex; flex-wrap:wrap; gap:6px 28px; margin-top:8px; } .fxp .grp { flex:0 1 340px; min-width:240px; } .fxp .prm input[type=range] { max-width:180px; }
   .gsw { display:inline-flex; align-items:center; gap:8px; background:none; border:0; padding:2px 4px; font-weight:600; color:var(--text); }
   .gsw i { width:46px; height:24px; border-radius:12px; background:#333; position:relative; display:inline-block; transition:background .15s; }
   .gsw i::after { content:''; position:absolute; top:3px; left:3px; width:18px; height:18px; border-radius:50%; background:#fff; transition:left .15s; }
@@ -139,6 +140,7 @@
     <section class="panel" data-feat="fx">
       <h2>FX</h2>
       <div class="togs" id="fxReturns"></div>
+      <div class="fxp" id="fxParams"></div>
     </section>
     <section class="panel" data-feat="player">
       <h2>Player</h2>
@@ -330,6 +332,36 @@ for (let i = 0; i < 6; i++) {
   $('pads').append(p)
 }
 $('stopPads').onclick = () => cmd('STOP_ACTIVE_PADS')
+// ---- FX return knobs: delay (time, feedback, low-pass) and reverb (pre-delay, decay, low-pass). Ranges mirror the write guard.
+const FXP = {
+  'f.0': [['time', 'Time', 10, 2000, 'ms', 0, true], ['feedback', 'Feedback', 0, 95, '%', 0, false], ['lpf', 'Low-pass', 200, 20000, 'Hz', 0, true]],
+  'f.1': [['predelay', 'Pre-delay', 0, 250, 'ms', 0, false], ['time', 'Decay', 100, 10000, 'ms', 0, true], ['lpf', 'Low-pass', 200, 20000, 'Hz', 0, true]],
+}
+const fxEdit = new Set()
+function renderFxParams(returns) {
+  const box = $('fxParams'), sig = returns.map((r) => r.id).join()
+  if (box.dataset.k !== sig) {
+    box.dataset.k = sig; box.textContent = ''
+    for (const r of returns) {
+      const g = el('div', { cls: 'grp', 'data-fx': r.id }, [el('div', { cls: 'gh' }, [el('span', { text: r.id === 'f.0' ? 'FX 1 knobs' : 'FX 2 knobs' })])])
+      for (const [k, label, min, max, unit, dp, log] of FXP[r.id] || []) {
+        const key = `${r.id}.${k}`
+        const toPos = (v) => Math.round(1000 * (log ? Math.log(Math.max(v, min) / min) / Math.log(max / min) : (v - min) / (max - min)))
+        const fromPos = (p) => { const t = p / 1000; return Number((log ? min * Math.pow(max / min, t) : min + t * (max - min)).toFixed(dp)) }
+        const out = el('output', { text: '–' }), inp = el('input', { type: 'range', min: 0, max: 1000, step: 1 })
+        const show = (v) => v == null ? '–' : (unit === 'Hz' && v >= 1000 ? (v / 1000).toFixed(2) + ' kHz' : v.toFixed(dp) + ' ' + unit)
+        inp.addEventListener('pointerdown', () => fxEdit.add(key)); inp.addEventListener('pointerup', () => setTimeout(() => fxEdit.delete(key), 600))
+        inp.addEventListener('input', () => { const v = fromPos(Number(inp.value)); out.textContent = show(v); const t = Date.now(); if (t - (sentAt.get('fx:' + key) ?? 0) > 70) { sentAt.set('fx:' + key, t); set(key, v) } })
+        inp.addEventListener('change', () => set(key, fromPos(Number(inp.value))))
+        const row = el('div', { cls: 'prm' }, [el('label', { text: label }), inp, out])
+        row._set = (v) => { row.classList.toggle('na', v == null); inp.disabled = v == null; out.textContent = show(v); if (v != null && !fxEdit.has(key) && document.activeElement !== inp) inp.value = toPos(v) }
+        row._k = k; g.append(row)
+      }
+      box.append(g)
+    }
+  }
+  for (const r of returns) for (const row of box.querySelectorAll(`[data-fx="${r.id}"] .prm`)) row._set(r.params?.[row._k] ?? null)
+}
 $('fxReturns').onclick = (e) => {
   const b = e.target.closest('[data-ret]'); if (!b) return
   const r = C.fx.returns.find((x) => x.id === b.dataset.ret); set(`${r.id}.bypass`, r.bypass ? 0 : 1)
@@ -755,6 +787,7 @@ function render(c) {
   }
   $('fxReturns').textContent = ''
   for (const r of c.fx.returns) $('fxReturns').append(el('button', { cls:'ctl tog' + (r.bypass === false ? ' on' : ''), 'data-ret': r.id, text: `${r.id === 'f.0' ? 'FX 1' : 'FX 2'}${r.type ? ' ' + r.type : ''}: ${r.bypass ? 'bypassed' : 'on'}` }))
+  renderFxParams(c.fx.returns)
   const pl = c.player
   $('plName').textContent = pl.name || 'No track'
   $('plState').textContent = `${pl.state ?? '–'}  ${mmss(pl.pos)} / ${mmss(pl.length)}`

@@ -11,7 +11,9 @@
  * `{cmd:'VU', args:{...}}`, `{cmd:'VU', data:{...}}` or the bare map.
  */
 
-export type Tap = 'pre' | 'gain' | 'post'
+/** pre/gain/post are signal levels. dynin/dynout are the level into and out of the compressor+gate block; comp, gate and ds are those
+ *  processors' gain (254 = no change, lower = gain reduction), same byte scale, so the dB is zero or negative. */
+export type Tap = 'pre' | 'gain' | 'post' | 'dynin' | 'dynout' | 'comp' | 'gate' | 'ds'
 
 /** Channel count and stereo-ness per strip type (full-size DLZ Creator). */
 export const STRIP_LAYOUT: Record<string, { count: number; stereo: boolean }> = {
@@ -59,7 +61,7 @@ export function decodeVu(msg: any, at = Date.now(), layout = STRIP_LAYOUT): Mete
   const levels: MeterFrame['levels'] = {}
   let found = false
   for (const [key, raw] of Object.entries(body)) {
-    const m = /^([a-z]+)\.(pre|gain|post)$/.exec(key)
+    const m = /^([a-z]+)\.(pre|gain|post|dynin|dynout|comp|gate|ds)$/.exec(key)
     if (!m || typeof raw !== 'string') continue
     const [, name, tap] = m
     const type = STRIP_ALIAS[name] ?? name

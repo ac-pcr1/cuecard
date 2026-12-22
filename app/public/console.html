@@ -177,6 +177,7 @@
 </main>
 <div id="toast"></div>
 <script src="/ui.js"></script>
+<script src="/dspcurve.js"></script>
 <script>
 const $ = (id) => document.getElementById(id)
 let C = null, control = false, pinAvailable = false
@@ -409,8 +410,166 @@ function bypassBtn(key, label) {
   b.onclick = () => { const s = edStrip(); const cur = s?.dsp?.[key]; if (cur != null) set(`${s.id}.${key}`, cur ? 0 : 1) }
   return b
 }
+// ---- graphs: the EQ response and the compressor / gate transfer curves, drawn from the console's own values (dspcurve.js).
+// Drag a point to write its keys (at most every 50 ms, and the final value when you let go); the sliders below stay in step. ----
+const NS = 'http://www.w3.org/2000/svg'
+const sv = (tag, attrs, kids) => { const n = document.createElementNS(NS, tag); for (const [k, v] of Object.entries(attrs || {})) n.setAttribute(k, v); for (const c of kids || []) n.append(c); return n }
+const clampTo = (v, lo, hi) => Math.min(hi, Math.max(lo, v))
+function gwrite(key, v, final) { const t = Date.now(), k = 'gx:' + key; if (final || t - (sentAt.get(k) ?? 0) > 50) { sentAt.set(k, t); set(key, v) } }
+// make `node` draggable inside `svg`: onMove(x, y) in viewBox units, with the keys it writes held out of the sliders' updates meanwhile
+function dragPoint(svg, node, keys, onMove, onEnd, W, H) {
+  node.style.cursor = 'grab'; node.style.touchAction = 'none'
+  node.addEventListener('pointerdown', (e) => {
+    e.preventDefault(); node.setPointerCapture(e.pointerId); keys.forEach((k) => edActive.add(k)); if (onMove.start) onMove.start()
+    const mv = (ev) => { const r = svg.getBoundingClientRect(); onMove((ev.clientX - r.left) * W / r.width, (ev.clientY - r.top) * H / r.height, false) }
+    const up = (ev) => {
+      node.removeEventListener('pointermove', mv); node.removeEventListener('pointerup', up); node.removeEventListener('pointercancel', up)
+      const r = svg.getBoundingClientRect(); onMove((ev.clientX - r.left) * W / r.width, (ev.clientY - r.top) * H / r.height, true)
+      setTimeout(() => keys.forEach((k) => edActive.delete(k)), 600); if (onEnd) onEnd()
+    }
+    node.addEventListener('pointermove', mv); node.addEventListener('pointerup', up); node.addEventListener('pointercancel', up)
+  })
+}
+function eqGraph(s) {
+  const W = 640, H = 300, L = 36, R = 10, T = 10, B = 22, pw = W - L - R, ph = H - T - B
+  const fx = (f) => L + pw * Math.log(f / 20) / Math.log(1000), xf = (x) => 20 * Math.pow(1000, (x - L) / pw)
+  const yg = (g) => T + ph * (15 - g) / 30, gy = (y) => 15 - 30 * (y - T) / ph
+  const svg = sv('svg', { viewBox: `0 0 ${W} ${H}`, style: 'width:100%;height:auto;background:#0b0d10;border-radius:8px;touch-action:none;user-select:none' })
+  for (const f of [20, 50, 100, 200, 500, 1000, 2000, 5000, 10000, 20000]) {
+    svg.append(sv('line', { x1: fx(f), x2: fx(f), y1: T, y2: T + ph, stroke: '#ffffff18' }))
+    const t = sv('text', { x: fx(f), y: H - 6, fill: '#8a93a0', 'font-size': 10, 'text-anchor': 'middle' }); t.textContent = f >= 1000 ? f / 1000 + 'k' : f; svg.append(t)
+  }
+  for (let g = -15; g <= 15; g += 5) {
+    svg.append(sv('line', { x1: L, x2: W - R, y1: yg(g), y2: yg(g), stroke: g === 0 ? '#ffffff55' : '#ffffff18' }))
+    const t = sv('text', { x: L - 4, y: yg(g) + 3, fill: '#8a93a0', 'font-size': 10, 'text-anchor': 'end' }); t.textContent = (g > 0 ? '+' : '') + g; svg.append(t)
+  }
+  const area = sv('path', { fill: '#4f8cff33', stroke: 'none' }), line = sv('path', { fill: 'none', stroke: '#fff', 'stroke-width': 2 })
+  svg.append(area, line)
+  const COL = ['#6fa8ff', '#2f5fd0', '#b07cff']
+  const pts = [{ id: 'hp', label: 'HP', col: '#e8e8e8' }, ...[1, 2, 3].map((n) => ({ id: 'b' + n, label: String(n), col: COL[n - 1], n }))]
+  for (const p of pts) {
+    p.c = sv('circle', { r: 11, 'stroke-width': 2, stroke: p.col, fill: '#0b0d10' }); p.t = sv('text', { 'font-size': 11, 'text-anchor': 'middle', fill: '#fff', style: 'pointer-events:none' }); p.t.textContent = p.label
+    svg.append(p.c, p.t)
+  }
+  const info = el('div', { cls: 'note tab', text: '' })
+  let sel = 'b1', last = {}; const over = {}   // over: values held while a point is being dragged
+  const val = (k) => (k in over ? over[k] : last[k])
+  const model = () => ({ hp: { freq: val('eq.hp.freq') ?? 80, on: val('eq.hp.bypass') === 0 }, bands: [1, 2, 3].map((n) => ({ freq: val(`eq.b${n}.freq`) ?? 1000, gain: val(`eq.b${n}.gain`) ?? 0, q: val(`eq.b${n}.q`) ?? 1, on: val(`eq.b${n}.bypass`) === 0 })) })
+  function draw() {
+    const m = model(), off = last['eq.bypass'] === 1
+    const xs = []; for (let i = 0; i <= 200; i++) xs.push(20 * Math.pow(1000, i / 200))
+    const ys = xs.map((f) => yg(clampTo(DspCurve.eqDb(m, f), -15, 15)))
+    const d = xs.map((f, i) => (i ? 'L' : 'M') + fx(f).toFixed(1) + ' ' + ys[i].toFixed(1)).join('')
+    line.setAttribute('d', d); area.setAttribute('d', d + `L${fx(20000)} ${yg(0)}L${fx(20)} ${yg(0)}Z`)
+    line.setAttribute('opacity', off ? .35 : 1); area.setAttribute('opacity', off ? .35 : 1)
+    for (const p of pts) {
+      const hp = p.id === 'hp', b = hp ? m.hp : m.bands[p.n - 1]
+      p.c.setAttribute('cx', fx(clampTo(b.freq, 20, 20000))); p.c.setAttribute('cy', yg(hp ? 0 : clampTo(b.gain, -15, 15)))
+      p.t.setAttribute('x', p.c.getAttribute('cx')); p.t.setAttribute('y', Number(p.c.getAttribute('cy')) + 4)
+      p.c.setAttribute('fill', b.on ? p.col + (p.id === sel ? '' : '66') : '#0b0d10'); p.c.setAttribute('stroke-width', p.id === sel ? 3 : 2)
+    }
+    const b = sel === 'hp' ? null : m.bands[Number(sel[1]) - 1]
+    info.textContent = sel === 'hp' ? `High-pass · ${Math.round(m.hp.freq)} Hz${m.hp.on ? '' : ' (bypassed)'}`
+      : `Band ${sel[1]} · ${Math.round(b.freq)} Hz · ${b.gain > 0 ? '+' : ''}${b.gain.toFixed(1)} dB · Q ${b.q.toFixed(2)}${b.on ? '' : ' (bypassed)'}`
+    qbar.hidden = sel === 'hp'
+  }
+  for (const p of pts) {
+    const hp = p.id === 'hp', keys = hp ? [`${s.id}.eq.hp.freq`] : [`${s.id}.eq.${p.id}.freq`, `${s.id}.eq.${p.id}.gain`]
+    const mv = (x, y, fin) => {
+      sel = p.id
+      const f = Math.round(clampTo(xf(x), hp ? 20 : 20, hp ? 400 : 20000)); over[`eq.${hp ? 'hp' : p.id}.freq`] = f; gwrite(keys[0], f, fin)
+      if (!hp) { const g = Number(clampTo(gy(y), -15, 15).toFixed(1)); over[`eq.${p.id}.gain`] = g; gwrite(keys[1], g, fin) }
+      draw()
+    }
+    mv.start = () => { sel = p.id }
+    dragPoint(svg, p.c, keys, mv, () => { for (const k of Object.keys(over)) delete over[k]; draw() }, W, H)
+    p.c.addEventListener('click', () => { sel = p.id; draw() })
+    if (!hp) p.c.addEventListener('wheel', (e) => { e.preventDefault(); sel = p.id; qstep(e.deltaY < 0 ? 1 : -1) }, { passive: false })
+  }
+  function qstep(dir) {
+    if (sel === 'hp') return; const k = `eq.${sel}.q`, q = clampTo(Number(((last[k] ?? 1) * (dir > 0 ? 1.15 : 1 / 1.15)).toFixed(2)), 0.1, 16)
+    last[k] = q; set(`${s.id}.${k}`, q); draw()
+  }
+  const qbar = el('span', {}, [el('button', { cls: 'ctl', text: 'Q \u2212', title: 'Wider band' }), el('button', { cls: 'ctl', text: 'Q +', title: 'Narrower band' })])
+  qbar.children[0].onclick = () => qstep(-1); qbar.children[1].onclick = () => qstep(1)
+  const box = el('div', { cls: 'grp', style: 'grid-column:1 / -1' }, [svg, el('div', { style: 'display:flex;gap:10px;align-items:center;justify-content:space-between;margin-top:6px;flex-wrap:wrap' }, [info, qbar]),
+    el('div', { cls: 'note', text: 'Drag a point: across for frequency, up and down for gain. Mouse wheel on a point, or the Q buttons, change its width. Hollow = bypassed.' })])
+  box._draw = (dsp) => { last = dsp; draw() }
+  return box
+}
+function xferGraph(s, kind) {
+  const comp = kind === 'comp', W = 640, H = 300, L = 36, R = 90, T = 10, B = 22, pw = W - L - R, ph = H - T - B
+  const X0 = -60, X1 = 0, Y0 = comp ? -60 : -90, Y1 = comp ? 12 : 0
+  const px = (x) => L + pw * (x - X0) / (X1 - X0), xp = (x) => X0 + (x - L) * (X1 - X0) / pw
+  const py = (y) => T + ph * (Y1 - y) / (Y1 - Y0), yp = (y) => Y1 - (y - T) * (Y1 - Y0) / ph
+  const svg = sv('svg', { viewBox: `0 0 ${W} ${H}`, style: 'width:100%;height:auto;background:#0b0d10;border-radius:8px;touch-action:none;user-select:none' })
+  for (let v = -60; v <= 0; v += 10) {
+    svg.append(sv('line', { x1: px(v), x2: px(v), y1: T, y2: T + ph, stroke: '#ffffff18' }))
+    const t = sv('text', { x: px(v), y: H - 6, fill: '#8a93a0', 'font-size': 10, 'text-anchor': 'middle' }); t.textContent = v; svg.append(t)
+  }
+  for (let v = Y0; v <= Y1; v += comp ? 12 : 10) {
+    svg.append(sv('line', { x1: L, x2: L + pw, y1: py(v), y2: py(v), stroke: '#ffffff18' }))
+    const t = sv('text', { x: L - 4, y: py(v) + 3, fill: '#8a93a0', 'font-size': 10, 'text-anchor': 'end' }); t.textContent = v; svg.append(t)
+  }
+  svg.append(sv('line', { x1: px(X0), y1: py(X0), x2: px(0), y2: py(0), stroke: '#ffffff44', 'stroke-dasharray': '4 4' })) // 1:1
+  const line = sv('path', { fill: 'none', stroke: '#fff', 'stroke-width': 2 }), live = sv('circle', { r: 4, fill: '#4ade80', cx: -9, cy: -9 })
+  svg.append(line, live)
+  const pts = comp ? [{ id: 'T', label: 'T' }, { id: 'R', label: 'R' }, { id: 'G', label: 'G' }] : [{ id: 'T', label: 'T' }, { id: 'D', label: 'D' }]
+  for (const p of pts) { p.c = sv('circle', { r: 11, stroke: '#6fa8ff', 'stroke-width': 2, fill: '#1e3a8a' }); p.t = sv('text', { 'font-size': 11, 'text-anchor': 'middle', fill: '#fff', style: 'pointer-events:none' }); p.t.textContent = p.label; svg.append(p.c, p.t) }
+  // meters on the right: in, gain change, out
+  const mx0 = L + pw + 22, bars = {}
+  for (const [i, [id, lab]] of [['in', 'IN'], ['gr', comp ? 'GR' : 'GATE'], ['out', 'OUT']].entries()) {
+    const x = mx0 + i * 22
+    svg.append(sv('rect', { x, y: T, width: 12, height: ph, fill: '#000', stroke: '#ffffff30' }))
+    bars[id] = sv('rect', { x, y: T + ph, width: 12, height: 0, fill: id === 'gr' ? '#f59e0b' : '#22c55e' }); svg.append(bars[id])
+    const t = sv('text', { x: x + 6, y: H - 6, fill: '#8a93a0', 'font-size': 9, 'text-anchor': 'middle' }); t.textContent = lab; svg.append(t)
+  }
+  let last = {}; const over = {}
+  const val = (k, d) => (k in over ? over[k] : last[k] ?? d)
+  const P = () => comp ? { t: val('comp.thresh', -20), r: val('comp.ratio', 2), k: val('comp.knee', 0), g: val('comp.gain', 0) } : { t: val('gate.thresh', -40), d: val('gate.depth', -40), k: val('gate.knee', 0) }
+  const out = (x, p) => comp ? DspCurve.compOut(x, p.t, p.r, p.k, p.g) : DspCurve.gateOut(x, p.t, p.d, p.k)
+  const lastMeter = {}
+  function draw() {
+    const p = P(), xs = []; for (let x = X0; x <= X1; x += 1) xs.push(x)
+    line.setAttribute('d', xs.map((x, i) => (i ? 'L' : 'M') + px(x).toFixed(1) + ' ' + py(clampTo(out(x, p), Y0, Y1)).toFixed(1)).join(''))
+    line.setAttribute('opacity', last[kind + '.bypass'] === 1 ? .35 : 1)
+    const set1 = (n, x, y) => { n.c.setAttribute('cx', px(x)); n.c.setAttribute('cy', py(clampTo(y, Y0, Y1))); n.t.setAttribute('x', px(x)); n.t.setAttribute('y', py(clampTo(y, Y0, Y1)) + 4) }
+    const by = Object.fromEntries(pts.map((n) => [n.id, n]))
+    set1(by.T, p.t, out(p.t, p))
+    if (comp) { set1(by.R, 0, out(0, p)); set1(by.G, X0, out(X0, p)) } else set1(by.D, p.xd = Math.max(X0, p.t - 12), out(p.xd, p))
+    knee.querySelectorAll('button').forEach((b) => b.classList.toggle('live', (Number(b.dataset.k) === 0) === (p.k < 0.05)))
+    info.textContent = comp ? `Threshold ${p.t.toFixed(1)} dB · Ratio ${p.r.toFixed(1)}:1 · Make-up +${p.g.toFixed(1)} dB · Knee ${p.k.toFixed(2)}` : `Threshold ${p.t.toFixed(1)} dB · Depth ${p.d.toFixed(1)} dB · Knee ${p.k.toFixed(2)}`
+  }
+  const info = el('div', { cls: 'note tab', text: '' })
+  const knee = el('span', {}, [el('button', { cls: 'ctl', text: 'Hard knee', 'data-k': '0' }), el('button', { cls: 'ctl', text: 'Soft knee', 'data-k': '0.5' })])
+  knee.querySelectorAll('button').forEach((b) => { b.onclick = () => { const v = Number(b.dataset.k); last[kind + '.knee'] = v; set(`${s.id}.${kind}.knee`, v); draw() } })
+  const wk = (name) => `${s.id}.${kind}.${name}`
+  for (const p of pts) {
+    const keys = p.id === 'T' ? [wk('thresh')] : p.id === 'R' ? [wk('ratio')] : p.id === 'G' ? [wk('gain')] : [wk('depth')]
+    const mv = (x, y, fin) => {
+      const q = P()
+      if (p.id === 'T') { const v = Number((Math.round(clampTo(xp(x), -60, 0) * 2) / 2).toFixed(1)); over[kind + '.thresh'] = v; gwrite(keys[0], v, fin) }
+      else if (p.id === 'R') { const v = Number(DspCurve.ratioFor(yp(y), q.t, q.g).toFixed(1)); over['comp.ratio'] = v; gwrite(keys[0], v, fin) }
+      else if (p.id === 'G') { const v = Number(clampTo(yp(y) - X0, 0, 24).toFixed(1)); over['comp.gain'] = v; gwrite(keys[0], v, fin) }
+      else { const v = Number(clampTo(yp(y) - (q.xd ?? X0), -80, 0).toFixed(1)); over['gate.depth'] = v; gwrite(keys[0], v, fin) }
+      draw()
+    }
+    dragPoint(svg, p.c, keys, mv, () => { for (const k of Object.keys(over)) delete over[k]; draw() }, W, H)
+  }
+  const box = el('div', { cls: 'grp', style: 'grid-column:1 / -1' }, [svg, el('div', { style: 'display:flex;gap:10px;align-items:center;justify-content:space-between;margin-top:6px;flex-wrap:wrap' }, [info, knee]),
+    el('div', { cls: 'note', text: comp ? 'Drag T (threshold) across, R (ratio) up or down at the right edge, G (make-up gain) up or down at the left. The green dot is the live signal.'
+      : 'Drag T (threshold) across and D (depth: how far it closes) up or down. The green dot is the live signal.' })])
+  box._draw = (dsp) => { last = dsp; draw() }
+  box._meter = (l) => {
+    const i = l.dynin, o = l.dynout, g = l[kind]
+    const bar = (n, db, lo, hi, fromTop) => { const f = clampTo((db - lo) / (hi - lo), 0, 1) * ph; n.setAttribute('height', f); n.setAttribute('y', fromTop ? T : T + ph - f) }
+    if (i != null) bar(bars.in, i, -60, 0); if (o != null) bar(bars.out, o, -60, 0); if (g != null) bar(bars.gr, -g, 0, comp ? 24 : 60, true)
+    if (i != null && o != null) { live.setAttribute('cx', px(clampTo(i, X0, X1))); live.setAttribute('cy', py(clampTo(o + (comp ? 0 : 0), Y0, Y1))) }
+  }
+  return box
+}
 function buildEditor() {
-  const s = edStrip(); const body = $('edBody'); body.textContent = ''
+  const s = edStrip(); const body = $('edBody'); body.textContent = ''; body._gfx = null
   if (!s) return
   if (edTab === 'sends') {
     const g = el('div', { cls: 'grp' }, [el('div', { cls: 'gh' }, [el('span', { text: `${s.label} sends` })])])
@@ -426,6 +585,8 @@ function buildEditor() {
     g.append(el('div', { cls: 'note', text: 'Slide to the bottom for off. Up to +6 dB.' })); body.append(g)
   } else {
     const d = DSP_TABS[edTab]
+    const gfx = edTab === 'eq' ? eqGraph(s) : edTab === 'comp' || edTab === 'gate' ? xferGraph(s, edTab) : null
+    if (gfx) { body._gfx = gfx; body.append(gfx) }
     if (d.groups.some((g) => g.bypass)) body.append(el('div', { cls: 'grp' }, [el('div', { cls: 'gh' }, [el('span', { text: `${d.label}, whole strip` }), bypassBtn(d.master, 'In circuit')])]))
     for (const grp of d.groups) {
       const head = el('div', { cls: 'gh' }, [el('span', { text: grp.title })])
@@ -462,6 +623,7 @@ function renderEditor() {
   $('edTabs').querySelectorAll('[data-tab]').forEach((b) => b.classList.toggle('sel', b.dataset.tab === edTab))
   if (edBuilt !== edId + '|' + edTab) buildEditor()
   for (const row of $('edBody').querySelectorAll('.prm')) row._set(row._read(s))
+  if ($('edBody')._gfx) $('edBody')._gfx._draw(s.dsp || {})
   for (const b of $('edBody').querySelectorAll('[data-bypass]')) {
     const v = s.dsp?.[b.dataset.bypass]; b.disabled = v == null
     b.classList.toggle('live', v === 0); b.textContent = v == null ? 'n/a' : v ? 'Bypassed' : 'In circuit'
@@ -504,6 +666,7 @@ function render(c) {
   if (sl !== snapKey) { snapKey = sl; const s = $('snapSel'); s.length = 1; for (const n of c.snapshots.list) s.append(new Option(n, n)) ; s.options[0].textContent = c.snapshots.list.length ? 'Choose a snapshot\u2026' : 'Tap Refresh list to ask the mixer' }
 }
 function meters(lv) {
+  const g = $('edBody')._gfx; if (g && g._meter && lv[edId]) g._meter(lv[edId])
   for (const card of document.querySelectorAll('.strip')) {
     const l = lv[card.dataset.id]; if (!l) continue
     const db = l.post ?? l.gain ?? l.pre

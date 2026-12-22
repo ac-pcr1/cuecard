@@ -112,9 +112,9 @@
     </div>
     <div class="posbar" id="limbar">
       <b>Your limits</b>
-      <span>Pan <button data-lim="panMin">Left = here</button> <button data-lim="panMax">Right = here</button></span>
-      <span>Tilt <button data-lim="tiltMin">Down = here</button> <button data-lim="tiltMax">Up = here</button></span>
-      <button id="limClear">Clear all</button><span id="limShow" class="muted"></span>
+      <span class="limedit">Pan <button data-lim="panMin">Left = here</button> <button data-lim="panMax">Right = here</button></span>
+      <span class="limedit">Tilt <button data-lim="tiltMin">Down = here</button> <button data-lim="tiltMax">Up = here</button></span>
+      <button id="limClear" class="limedit">Clear all</button> <button id="limLock">Lock limits</button><button id="limUnlock" hidden>Unlock…</button> <span id="limState"></span><span id="limShow" class="muted"></span>
     </div>
     <div class="tabs" id="advTabs"></div>
     <div id="advBody"></div>
@@ -200,12 +200,21 @@ for (const ev of ['blur', 'visibilitychange']) addEventListener(ev, () => { if (
   const setCt = (m) => { document.body.classList.toggle('joyOn', m === 'joy'); $('joyBtn').classList.toggle('on', m === 'joy'); $('btnBtn').classList.toggle('on', m === 'btn'); $('joyBtn').setAttribute('aria-pressed', m === 'joy'); $('btnBtn').setAttribute('aria-pressed', m === 'btn'); localStorage.setItem('camCtl', m) }
   $('joyBtn').onclick = () => setCt('joy'); $('btnBtn').onclick = () => setCt('btn'); setCt(localStorage.getItem('camCtl') || 'joy') }
 // limits you set: point the camera at the edge you want, press "= here"; the app then stops the camera there
-const limShow = (l) => { const f = (v) => (v === undefined ? '-' : v); $('limShow').textContent = `pan ${f(l.panMin)} to ${f(l.panMax)}, tilt ${f(l.tiltMin)} to ${f(l.tiltMax)}` }
+const limShow = (l) => {
+  document.querySelectorAll('.limedit').forEach((e) => { e.hidden = !!l.locked })
+  $('limLock').hidden = !!l.locked; $('limUnlock').hidden = !l.locked
+  $('limState').textContent = l.locked ? 'Locked (all shows in this room)' : ''
+  const f = (v) => (v === undefined ? '-' : v); $('limShow').textContent = `pan ${f(l.panMin)} to ${f(l.panMax)}, tilt ${f(l.tiltMin)} to ${f(l.tiltMax)}` }
 async function loadLimits() { const l = await fetch('/api/camera/limits').then((x) => x.json()).catch(() => null); if (l && !l.reason) limShow(l) }
 document.querySelectorAll('[data-lim]').forEach((b) => b.addEventListener('click', async () => {
   const r = await post('/api/camera/limits', { key: b.dataset.lim, value: 'here' })
   if (r.ok) { limShow(r.limits); $('advMsg').textContent = 'Limit set here' } else $('advMsg').textContent = r.reason || 'Could not set the limit'
 }))
+$('limLock').onclick = async () => { const r = await post('/api/camera/limits', { lock: true }); if (r.ok) { limShow(r.limits); $('advMsg').textContent = 'Limits locked' } else $('advMsg').textContent = r.reason || 'Could not lock' }
+$('limUnlock').onclick = async () => {
+  if (!confirm('Unlock the camera limits? The buttons will then be able to change or clear them.')) return
+  const r = await post('/api/camera/limits', { lock: false }); if (r.ok) { limShow(r.limits); $('advMsg').textContent = 'Limits unlocked' } else $('advMsg').textContent = r.reason || 'Could not unlock'
+}
 $('limClear').onclick = async () => { const r = await post('/api/camera/limits', { clear: true }); if (r.ok) { limShow(r.limits); $('advMsg').textContent = 'Limits cleared' } else $('advMsg').textContent = r.reason || 'Could not clear' }
 loadLimits()
 $('homeBtn').onclick = async () => say(await post('/api/camera/home'), 'Home')

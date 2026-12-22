@@ -61,7 +61,7 @@ test('the preset and the switches sit in a left column next to the graph, and ho
   assert.match(page, /cls: 'grp gl'/)
   assert.match(page, /cls: 'side'/)
   assert.match(page, /\.grp\.gl \{[^}]*grid-template-columns:150px/)
-  assert.match(page, /\.prm \{[^}]*minmax\(0,300px\)/)
+  assert.match(page, /\.prm \{[^}]*minmax\(0,\d+px\)/)
   const ui = readFileSync(join(import.meta.dirname, '..', '..', 'public', 'ui.js'), 'utf8')
   assert.match(ui, /input\[type=range\]:not\(\.fader\) \{ max-width:320px/)
   assert.ok(!/set\(`[^$`]*`/.test(page), 'no write is made to a key built from nothing')

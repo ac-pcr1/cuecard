@@ -17,6 +17,23 @@ test('decodes VU envelope, stereo strips take the louder side', () => {
   assert.equal(f.levels['m'].post, 0)
 })
 
+test('decodes a real DLZ Creator frame: empty args, levels in data, in/pl/smp strip names', () => {
+  // Captured from a DLZ Creator (4 mic, build 1240): args is an empty object and the levels are in data.
+  const frame = {
+    cmd: 'VU', id: 0, args: {},
+    data: {
+      'in.pre': 'AAAAAA==', 'in.gain': 'AAAAAA==', 'in.post': 'AAAAAA==', 'in.gate': 'wsLCwg==', 'in.comp': '/v7+/g==',
+      'pl.pre': 'AAAAAAAA', 'pl.post': 'AAAAAAAA', 'smp.pre': 'AAA=', 'smp.post': 'AAA=', 'm.pre': 'AAA=', 'm.post': 'AAA=',
+    },
+  }
+  const f = decodeVu(frame, 1)!
+  assert.ok(f)
+  assert.deepEqual(Object.keys(f.levels).sort(), ['i.0', 'i.1', 'i.2', 'i.3', 'm', 'p.0', 'p.1', 'p.2', 's'])
+  assert.equal(f.levels['i.3'].post, -80)
+  const loud = decodeVu({ cmd: 'VU', args: {}, data: { 'in.post': Buffer.from([254, 0, 0, 0]).toString('base64') } }, 1)!
+  assert.equal(loud.levels['i.0'].post, 0)
+})
+
 test('ignores junk', () => {
   assert.equal(decodeVu({ cmd: 'VU', args: { foo: 'bar' } }), null)
   assert.equal(decodeVu(null), null)

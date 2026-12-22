@@ -7,6 +7,17 @@ import type { Value } from './dlz/guard.js'
 import { AutoMixEngine, type Action } from './engine/automix.js'
 import { DEFAULT_PROFILE, mergeProfile, type Profile } from './engine/profile.js'
 
+/**
+ * The mix profile to write when the app starts, or null for none. A profile write turns AutoMix on and moves
+ * faders on the real console, so it only happens when an operator asked for it by setting DLZ_PROFILE (the
+ * profile can still be loaded on demand from the page). It never runs on a reconnect, such as after the
+ * console reboots for a firmware update.
+ */
+export function startupProfile(env: Record<string, string | undefined>): string | null {
+  const n = env.DLZ_PROFILE?.trim()
+  return n ? n : null
+}
+
 export type AppOptions = {
   host: string
   port: number

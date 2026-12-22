@@ -18,7 +18,7 @@
  *   GET  /api/room              everything the operator page shows
  *   GET  /api/camera            camera status, last preset, presets, control
  *   POST /api/camera/analog {x,y,speed}   proportional pan/tilt, x and y -1..1, eased by the server
- *   GET  /api/camera/limits   POST /api/camera/limits {key: panMin|panMax|tiltMin|tiltMax, value: 'here'|degrees|null} or {clear:true}   limits you set; the app stops the camera there
+ *   GET  /api/camera/limits   POST /api/camera/limits {key: panMin|panMax|tiltMin|tiltMax, value: 'here'|degrees|null} or {clear:true} or {lock:true|false}   limits you set; the app stops the camera there
  *   POST /api/camera/nudge {pan,tilt}   exact small move in degrees (max 10 each; pan right+, tilt up+)
  *   POST /api/camera/move {pan,tilt,speed} | zoom {dir,speed} | focus {dir} | autofocus/(on|off) | home
  *   POST /api/camera/preset/:n/recall | /save {confirm:true, name?}
@@ -237,7 +237,7 @@ export function startHttp(app: App, room: Room, access: Access, port: number, ho
         if (!u) return json(res, 404, { ok: false, reason: 'no such camera' })
         if (path === '/api/camera/live') return json(res, 200, await room.cameraLive(u))
         if (path === '/api/camera/groups') return json(res, 200, { groups: u.control.groups() })
-        if (path === '/api/camera/limits') return json(res, 200, u.limits.get())
+        if (path === '/api/camera/limits') return json(res, 200, u.limits.state())
         if (path === '/api/camera/position') return json(res, 200, await u.control.position())
         if (path === '/api/camera/presets') { const c = await u.control.presetNames(); return json(res, 200, u.book.list(u.def.presets, Array.isArray(c) ? c : [])) }
         if ((gm = /^\/api\/camera\/preset\/(\d{1,3})\.jpg$/.exec(path))) {
@@ -394,7 +394,9 @@ export function startHttp(app: App, room: Room, access: Access, port: number, ho
         if (path === '/api/camera/nudge') { const b = await body(req); return json(res, 200, await cam.nudge(Number(b.pan ?? 0), Number(b.tilt ?? 0))) }
         if (path === '/api/camera/limits') {
           const b = await body(req)
-          if (b.clear === true) { u.limits.clearAll(); return json(res, 200, { ok: true, limits: u.limits.get() }) }
+          if (typeof b.lock === 'boolean') { const r = u.limits.setLocked(b.lock); return json(res, 200, r.ok ? { ok: true, limits: u.limits.state() } : r) }
+          if (b.clear === true) { const r = u.limits.clearAll(); return json(res, 200, r.ok ? { ok: true, limits: u.limits.state() } : r) }
+          if (u.limits.isLocked) return json(res, 200, { ok: false, reason: 'the limits are locked: unlock them on the camera page to change them' })
           let v: number | null = b.value === null ? null : Number(b.value)
           if (b.value === 'here') {
             const p = await cam.position()
@@ -402,7 +404,7 @@ export function startHttp(app: App, room: Room, access: Access, port: number, ho
             v = /^pan/.test(String(b.key)) ? p.pan : p.tilt
           }
           const r = u.limits.set(b.key, v)
-          return json(res, 200, r.ok ? { ok: true, limits: u.limits.get() } : r)
+          return json(res, 200, r.ok ? { ok: true, limits: u.limits.state() } : r)
         }
         if (path === '/api/camera/zoom') { const b = await body(req); const d = dir(b.dir); return json(res, 200, d === null ? bad : cam.zoom(d, b.speed)) }
         if (path === '/api/camera/focus') { const d = dir((await body(req)).dir); return json(res, 200, d === null ? bad : cam.focus(d)) }

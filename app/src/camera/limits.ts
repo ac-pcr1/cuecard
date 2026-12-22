@@ -10,21 +10,39 @@ export type LimitKey = 'panMin' | 'panMax' | 'tiltMin' | 'tiltMax'
 export type Limits = Partial<Record<LimitKey, number>>
 export const LIMIT_KEYS: LimitKey[] = ['panMin', 'panMax', 'tiltMin', 'tiltMax']
 
+const LOCKED = 'the limits are locked: unlock them on the camera page to change them'
+
 /** How far before a limit the camera starts to slow down, in degrees. */
 export const SLOW_ZONE = 4
 
 export class CameraLimits {
   private v: Limits = {}
+  private locked = false
 
   constructor(private file: string | null = null) {
-    if (file) try { this.v = clean(JSON.parse(readFileSync(file, 'utf8'))) } catch { /* none yet */ }
+    if (file) try { const raw = JSON.parse(readFileSync(file, 'utf8')); this.v = clean(raw); this.locked = raw?.locked === true } catch { /* none yet */ }
   }
 
   get(): Limits { return { ...this.v } }
   get any(): boolean { return Object.keys(this.v).length > 0 }
+  get isLocked(): boolean { return this.locked }
+  /** The limits plus whether they are locked: what the camera page shows. */
+  state(): Limits & { locked: boolean } { return { ...this.v, locked: this.locked } }
+
+  /**
+   * Lock the limits so the buttons cannot change or clear them by accident (kept with the limits, so it survives a restart).
+   * They cover every show in this room. Unlocking is a deliberate step on the camera page.
+   */
+  setLocked(on: boolean): { ok: true } | { ok: false; reason: string } {
+    if (on && !this.any) return { ok: false, reason: 'set at least one limit before locking' }
+    this.locked = on
+    this.save()
+    return { ok: true }
+  }
 
   /** value null clears that limit. Refuses a pan or tilt range that would be empty. */
   set(key: LimitKey, value: number | null): { ok: true } | { ok: false; reason: string } {
+    if (this.locked) return { ok: false, reason: LOCKED }
     if (!LIMIT_KEYS.includes(key)) return { ok: false, reason: 'unknown limit' }
     const next = { ...this.v }
     if (value === null) delete next[key]
@@ -37,7 +55,12 @@ export class CameraLimits {
     return { ok: true }
   }
 
-  clearAll() { this.v = {}; this.save() }
+  clearAll(): { ok: true } | { ok: false; reason: string } {
+    if (this.locked) return { ok: false, reason: LOCKED }
+    this.v = {}
+    this.save()
+    return { ok: true }
+  }
 
   /** Is a target position inside the limits? */
   contains(p: { pan?: number; tilt?: number }): string | null {
@@ -53,7 +76,7 @@ export class CameraLimits {
     if (!this.file) return
     try {
       mkdirSync(dirname(this.file), { recursive: true })
-      writeFileSync(this.file + '.tmp', JSON.stringify(this.v))
+      writeFileSync(this.file + '.tmp', JSON.stringify(this.locked ? { ...this.v, locked: true } : this.v))
       renameSync(this.file + '.tmp', this.file)
     } catch { /* still in memory until restart */ }
   }

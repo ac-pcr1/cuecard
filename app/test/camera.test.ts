@@ -1,4 +1,4 @@
-﻿import { test } from 'node:test'
+import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { startFakeBolin } from './fake-bolin.js'
 import { moveFrame, zoomFrame, focusFrame, autoFocusFrame, homeFrame, presetFrame, ViscaIpCamera } from '../src/camera/visca.js'
@@ -389,4 +389,12 @@ test('limits lock: refuses changes and clearing, survives a restart, unlocks on 
   assert.equal(again.set('panMax', 10).ok, true)
   assert.equal(new CameraLimits(file).isLocked, false)
   assert.equal(again.clearAll().ok, true)
+})
+test('camera presets: the grids show 6 and a More button reveals the rest', () => {
+  for (const [file, grid, more] of [['camera.html', '.presets', 'presetMore'], ['index.html', '#cPresets', 'cMore']]) {
+    const html = readFileSync(join(import.meta.dirname, '..', '..', 'public', file), 'utf8')
+    assert.ok(html.includes(grid + ':not(.all) > button:nth-child(n+7) { display:none; }'), file + ' hides presets 7 and up until More is pressed')
+    assert.ok(html.includes('id="' + more + '"'), file + ' has the More button')
+    assert.ok(html.includes("classList.toggle('all')"), file + ' toggles the full grid')
+  }
 })

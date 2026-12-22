@@ -44,6 +44,9 @@
   .presets { display:grid; grid-template-columns:repeat(auto-fill, minmax(64px, 1fr)); gap:6px; }
   .presets button { height:72px; font-size:18px; background-size:cover; background-position:center; text-shadow:0 1px 3px #000; position:relative; touch-action:manipulation; } .presets button.on { background:#1e3a8a; border-color:var(--accent); }
   .presets.saving button { border-color:var(--warn); }
+  /* the first 6 presets show; "More presets" reveals the rest */
+  .presets:not(.all) > button:nth-child(n+7) { display:none; }
+  #presetMore { margin-top:6px; }
   #msg { min-height:20px; color:#ffb4ae; font-size:13px; margin-top:8px; } #msg.ok { color:#7ee2a8; }
   .presets button small { display:block; font-size:11px; color:#e8edf3; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   #adv { grid-column:2; } #adv[hidden] { display:none; }
@@ -100,6 +103,7 @@
   <section class="panel">
     <h2 style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px 12px">Presets <span class="pmode" id="pmPreset" role="group" aria-label="Preset action"><button data-pm="recall" class="on" aria-pressed="true">Recall</button><button data-pm="edit">Rename</button><button data-pm="save">Save</button><button data-pm="delete">Delete</button></span><input type="checkbox" id="editMode" hidden><input type="checkbox" id="delMode" hidden><input type="checkbox" id="saveMode" hidden></h2>
     <div class="presets" id="presets"></div>
+    <button type="button" id="presetMore" aria-expanded="false">More presets (7-16)</button>
     <p class="muted" id="hint" style="font-size:13px"><span data-say="cam.hint">Tap a preset to recall it. Turn on Save mode to store the current view into a preset (it asks first).</span></p>
   </section>
   <section class="panel" id="adv" hidden>
@@ -145,6 +149,7 @@ function render(c) {
   const box = $('presets')
   if (box.childElementCount !== c.presets) box.innerHTML = Array.from({ length: c.presets }, (_, i) => `<button data-p="${i + 1}">${i + 1}</button>`).join('')
   for (const b of box.children) b.classList.toggle('on', Number(b.dataset.p) === c.lastPreset)
+$('presetMore').hidden = c.presets <= 6
   document.querySelectorAll('button, #saveMode, #speed').forEach((e) => (e.disabled = !c.control))
   document.querySelectorAll('#camPick button').forEach((e) => (e.disabled = false))
 }
@@ -217,6 +222,7 @@ $('limUnlock').onclick = async () => {
 }
 $('limClear').onclick = async () => { const r = await post('/api/camera/limits', { clear: true }); if (r.ok) { limShow(r.limits); $('advMsg').textContent = 'Limits cleared' } else $('advMsg').textContent = r.reason || 'Could not clear' }
 loadLimits()
+$('presetMore').onclick = () => { const on = $('presets').classList.toggle('all'); $('presetMore').textContent = on ? 'Fewer presets' : 'More presets (7-16)'; $('presetMore').setAttribute('aria-expanded', on) }
 $('homeBtn').onclick = async () => say(await post('/api/camera/home'), 'Home')
 $('af').onclick = async () => say(await post('/api/camera/autofocus/on'), 'Auto focus on')
 function setPM(m) {

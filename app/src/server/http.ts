@@ -126,6 +126,8 @@ export function startHttp(app: App, room: Room, access: Access, port: number, ho
     roomQueued = true
     setTimeout(() => { roomQueued = false; sse('room', room.state()) }, 50)
   }
+  // a mic fader or mute moved (on the desk or from a page): refresh the operator page's markers and buttons
+  app.mixer.on('change', (k) => { if (/^i\.\d\.(mix|mute)$/.test(k)) pushRoom() })
   room.show.on('changed', pushRoom)
   room.obs.on('changed', pushRoom)
   room.obs.on('status', pushRoom)

@@ -2,7 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { checkWrite, checkCommand, ALLOWED_COMMANDS, KEY_RULES, COMMAND_RULES } from '../src/dlz/guard.js'
 import { DlzConnection, parseSnapList } from '../src/dlz/connection.js'
-import { consoleState } from '../src/dlz/console.js'
+import { consoleState, deviceStatus, deviceLine } from '../src/dlz/console.js'
 
 test('advanced keys: allowed and clamped', () => {
   assert.deepEqual(checkWrite('i.0.solo', 5), { ok: true, value: 1 })
@@ -62,6 +62,29 @@ test('console state: a mic strip carries its DSP values, other strips none', () 
   const c = consoleState(d)
   assert.deepEqual(c.strips.find((s) => s.id === 'i.0')!.dsp, { 'eq.b1.gain': 4.875, 'eq.b1.type': 'bell', 'comp.thresh': -29.75, 'ds.range': -11.4 })
   assert.equal(c.strips.find((s) => s.id === 'p.0')!.dsp, null)
+})
+
+test('device status: firmware, IP, USB and SD read from the console, read-only', () => {
+  const d = new DlzConnection({ host: '127.0.0.1' })
+  d.receive({
+    cmd: 'INIT', id: 1,
+    data: {
+      version: '01.04.2023 (build 1240)', ip: '172.24.51.114', usb: 0, usbCapacity: '-', usbAvailable: '-', usbTimeLeft: 0,
+      sd: 1, sdCapacity: '29.7 GB', sdAvailable: '14.9 GB', sdTimeLeft: 540, hw_rec: 0, streaming: 0, lock: '',
+    },
+  })
+  assert.deepEqual(deviceStatus(d), {
+    version: '01.04.2023 (build 1240)', ip: '172.24.51.114',
+    usb: { present: false, capacity: null, available: null, minutesLeft: null },
+    sd: { present: true, capacity: '29.7 GB', available: '14.9 GB', minutesLeft: 540 },
+    recording: false, streaming: false, locked: false,
+  })
+  assert.equal(deviceLine(d), 'Firmware 01.04.2023 (build 1240) · USB none · SD 14.9 GB free')
+  const empty = new DlzConnection({ host: '127.0.0.1' })
+  empty.receive({ cmd: 'INIT', id: 1, data: { 'i.0.mix': 0 } })
+  assert.deepEqual(deviceStatus(empty), { version: null, ip: null, usb: null, sd: null, recording: null, streaming: null, locked: null })
+  assert.equal(deviceLine(empty), 'Firmware not reported')
+  for (const k of ['version', 'ip', 'usb', 'sd', 'sdAvailable', 'hw_rec', 'streaming', 'lock']) assert.equal(checkWrite(k, 1).ok, false, `${k} is read-only`)
 })
 
 test('commands: dry run logs and sends nothing; refused before sync', () => {

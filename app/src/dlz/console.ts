@@ -37,6 +37,50 @@ export const PLAYER_STATES = ['closed', 'error', 'stopped', 'playing', 'looping'
 export const REC_STATES = ['ready', 'recording', 'paused', 'saving', 'saved', 'full']
 export const PAD_TYPES = ['stop', 'pause', 'retrigger', 'loop', 'bleep']
 
+/** One storage slot (USB or SD) as the console reports it. Capacity and free space are text such as "14.9 GB"; "-" means nothing is inserted. */
+export interface Storage { present: boolean; capacity: string | null; available: string | null; minutesLeft: number | null }
+
+/**
+ * Read-only facts about the console itself: firmware, IP, USB and SD storage, recorder hardware. All read from the synced state
+ * (version, ip, usb*, sd*, hw_rec, streaming, lock); nothing here is ever written. A key the console does not report is null.
+ */
+export function deviceStatus(dlz: Mixer) {
+  const st = dlz.state
+  const text = (k: string): string | null => {
+    const v = st.get(k)
+    if (v === undefined || v === null) return null
+    const s = String(v).trim().slice(0, 80)
+    return s === '' ? null : s
+  }
+  const flag = (k: string): boolean | null => (st.has(k) ? !!Number(st.get(k)) : null)
+  const storage = (p: 'usb' | 'sd'): Storage | null => {
+    if (!st.has(p)) return null
+    const cap = text(`${p}Capacity`), avail = text(`${p}Available`), left = Number(st.get(`${p}TimeLeft`))
+    return {
+      present: !!Number(st.get(p)),
+      capacity: cap === '-' ? null : cap,
+      available: avail === '-' ? null : avail,
+      minutesLeft: Number.isFinite(left) && st.has(`${p}TimeLeft`) && cap !== '-' ? left : null,
+    }
+  }
+  return {
+    version: text('version'),
+    ip: text('ip'),
+    usb: storage('usb'),
+    sd: storage('sd'),
+    recording: flag('hw_rec'),
+    streaming: flag('streaming'),
+    locked: text('lock') ? true : st.has('lock') ? false : null,
+  }
+}
+
+/** One short line for the Devices page: "Firmware 01.04.2023 (build 1240) · USB none · SD 14.9 GB free". */
+export function deviceLine(dlz: Mixer): string {
+  const d = deviceStatus(dlz)
+  const s = (name: string, x: Storage | null) => (x === null ? '' : ` · ${name} ${x.present ? (x.available ? `${x.available} free` : 'inserted') : 'none'}`)
+  return (d.version ? `Firmware ${d.version}` : 'Firmware not reported') + s('USB', d.usb) + s('SD', d.sd)
+}
+
 export function consoleState(dlz: Mixer) {
   const st = dlz.state
   const has = (k: string) => st.has(k)

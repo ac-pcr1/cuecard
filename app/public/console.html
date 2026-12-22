@@ -116,10 +116,10 @@
   body.lay-one #strips, body.lay-live #strips, body.lay-tune #strips { overflow:hidden; gap:4px; padding:6px; }
   body.lay-one .strip, body.lay-live .strip, body.lay-tune .strip { flex:1 1 0; width:auto; min-width:0; padding:4px; gap:4px; }
   body.lay-one .strip .lbl, body.lay-one .strip input.h, body.lay-one .strip .agc, body.lay-live .strip .lbl, body.lay-live .strip input.h, body.lay-live .strip .agc, body.lay-live .strip .chips { display:none; }
-  body.lay-one #strips { flex:none; } body.lay-one .fwrap { height:clamp(50px,9vh,84px); } .chips { align-content:start; } body.lay-one .strip .name { font-size:12px; } body.lay-one .strip .db { font-size:12px; } body.lay-one input.fader { width:24px; }
+  body.lay-one #strips { flex:1 1 0; min-height:max(150px, 34vh); } body.lay-one .fwrap { flex:1; height:auto; min-height:50px; } .chips { align-content:start; } body.lay-one .strip .name { font-size:12px; } body.lay-one .strip .db { font-size:12px; } body.lay-one input.fader { width:24px; }
   body.lay-one .chips, body.lay-tune .chips { display:flex; flex-wrap:wrap; justify-content:center; gap:2px; } body.lay-one .chips button { font-size:9px; padding:2px 3px; white-space:nowrap; line-height:1.2; }
   body.lay-one .row > *, body.lay-tune .row > * { padding:2px 0; }
-  body.lay-one #editor, body.lay-tune #editor { flex:1; min-height:0; overflow:auto; padding:6px 10px; }
+  body.lay-one #editor, body.lay-tune #editor { flex:1; min-height:0; overflow:auto; padding:6px 10px; } body.lay-one #editor { flex:0 1 auto; min-height:0; max-height:40vh; }
   body.lay-one .edpills, body.lay-tune .edpills, body.lay-one #editor > h2, body.lay-tune #editor > h2, body.lay-one #editor .note, body.lay-tune #editor .note { display:none; }
   body.lay-one .edtabs, body.lay-tune .edtabs { position:static; }
   body.lay-one { --gvh:26vh; --touch:32px; } body.lay-one .strip button { min-height:0; } body.lay-tune { --gvh:46vh; }
@@ -137,6 +137,7 @@
   body.lay-one details.fine > summary::-webkit-details-marker, body.lay-tune details.fine > summary::-webkit-details-marker { display:none; }
   body.lay-one details.fine[open] > summary, body.lay-tune details.fine[open] > summary { background:#1e3a8a; border-color:var(--accent); }
   body.lay-one details.fine > .fgrid, body.lay-tune details.fine > .fgrid { position:absolute; right:0; top:38px; width:min(460px, 80vw); max-height:calc(100vh - 150px); overflow:auto; grid-template-columns:1fr; padding:10px; background:var(--panel2); border:1px solid var(--line); border-radius:10px; box-shadow:0 8px 24px #000a; }
+  #amBtn.on { background:#14532d; color:#a7f3c6; border-color:var(--ok); } .amlog { font-size:12px; color:var(--muted); margin-top:6px; } #amHold { margin-top:6px; }
   body.lay-tune #grid { display:none; }
   body.lay-tune #strips { flex:none; } body.lay-tune .strip { cursor:pointer; padding:6px 2px; } body.lay-tune .strip > :not(.name) { display:none; }
 </style>
@@ -233,9 +234,15 @@
       <div class="pickrow" style="margin-top:10px"><label class="muted">Load a saved presenter onto the mic above <select id="presSel" aria-label="Saved presenter"><option value="">Choose a presenter&hellip;</option></select></label></div>
       <div class="note">Saves the mic's gain, pan, EQ/comp/gate/de-ess on/off, comp threshold, ratio and makeup, and gate threshold under that name. Pick a name to load it onto the mic picked above. A run-of-show step can load it too.</div>
     </section>
+    <section class="panel" id="autoMixPanel">
+      <h2 title="The app's own loop that watches levels and moves faders. Separate from the mixer's AutoMix switches in Strip names and AutoMix. A fader you move by hand is left alone for a while; tap hands off to give it back.">Auto-mix <span class="muted" style="text-transform:none; letter-spacing:0; font-weight:400">app fader loop</span></h2>
+      <div class="pickrow"><button class="ctl" id="amBtn">Auto-mix: off</button><select id="amProfile" class="ctl" aria-label="Mix profile"><option value="default">default</option><option value="two-person">two-person</option></select><button class="ctl" id="amLoad">Load profile</button></div>
+      <div id="amHold" class="snaps"></div>
+      <div id="amLog" class="amlog"></div>
+      <div class="note">The app's own loop that watches levels and moves faders for you. It is separate from the mixer's AutoMix switches under Strip names and AutoMix. If someone moves a fader by hand, auto-mix leaves that channel alone for a while; tap hands off to give it back.</div>
+    </section>
   </div>
-</main>
-<div id="toast"></div>
+</main><div id="toast"></div>
 <script src="/ui.js"></script>
 <script src="/dspcurve.js"></script>
 <script src="/stripsetup.js"></script>
@@ -981,6 +988,22 @@ function applyLayout() {
 $('layoutSel').onchange = () => { try { localStorage.setItem('consoleLayout', $('layoutSel').value) } catch {} applyLayout(); if (typeof renderEditor === 'function' && C) renderEditor() }
 $('modeSw').onclick = (e) => { const x = e.target.closest('[data-mode]'); if (!x) return; try { localStorage.setItem('consoleMode', x.dataset.mode) } catch {} applyLayout(); if (C) renderEditor() }
 applyLayout()
+// ---- Cue Card auto-mix: the app's own fader loop (this was the separate /mix page)
+async function amRefresh() {
+  if (document.hidden) return
+  const s = await fetch('/api/status').then((r) => r.json()).catch(() => null); if (!s || !s.engine) return
+  const on = !!s.engine.enabled; $('amBtn').textContent = 'Auto-mix: ' + (on ? 'ON' : 'off'); $('amBtn').classList.toggle('on', on)
+  const name = (ch) => (C && C.strips.find((x) => x.id === ch)?.label) || ch
+  const hold = $('amHold'); hold.textContent = ''
+  for (const ch of s.engine.handsOff || []) { const b = el('button', { cls: 'ctl', text: name(ch) + ': hands off \u2715', title: 'Give this channel back to auto-mix' }); b.onclick = () => post('/api/release/' + ch).then(amRefresh); hold.append(b) }
+  const log = $('amLog'); log.textContent = ''
+  const acts = (s.recentActions || []).slice(-6).reverse()
+  if (!acts.length) log.textContent = 'No changes yet.'
+  for (const a of acts) log.append(el('div', { text: new Date(a.at).toLocaleTimeString() + ' ' + a.key + ' \u2192 ' + a.value + (a.reason ? ' (' + a.reason + ')' : '') }))
+}
+$('amBtn').onclick = () => post('/api/auto/' + ($('amBtn').classList.contains('on') ? 'off' : 'on')).then(amRefresh)
+$('amLoad').onclick = () => post('/api/profile/' + $('amProfile').value).then((r) => { if (r && r.ok !== false) toast('Profile loaded: ' + $('amProfile').value, 1500); amRefresh() })
+amRefresh(); setInterval(amRefresh, 2000)
 </script>0
 </body>
 </html>

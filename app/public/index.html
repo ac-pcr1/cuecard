@@ -566,11 +566,12 @@ $('cPresets').addEventListener('click', async (e) => {
   } else csay(await post(`/api/camera/preset/${n}/recall`), `Preset ${n}`)
 })
 async function camLiveTick() {
-  if (document.hidden || $('tabCamera').hidden) return
+  if (document.hidden || $('tabCamera').hidden) return false
   const r = await fetch('/api/camera/live').then((x) => (x.status === 403 ? { error: uiT('err.watch.live') } : x.json())).catch(() => ({ error: 'no answer' }))
-  if (r.image) { $('cLive').src = r.image; $('cLiveMsg').hidden = true } else { $('cLiveMsg').hidden = false; $('cLiveMsg').textContent = r.error || 'no picture' }
+  if (r.image) { $('cLive').src = r.image; $('cLiveMsg').hidden = true; return true } else { $('cLiveMsg').hidden = false; $('cLiveMsg').textContent = r.error || 'no picture'; return false }
 }
-setInterval(camLiveTick, 1000)
+// ~8 pictures a second while the camera tab is open: the next is asked for when the last has arrived; slow down when hidden or no picture
+;(async function camLiveLoop() { for (;;) { const t = Date.now(); let ok = false; try { ok = await camLiveTick() } catch {} await new Promise((r) => setTimeout(r, ok ? Math.max(20, 120 - (Date.now() - t)) : 1000)) } })()
 { const dv = () => { const bad = ['pMixer', 'pObs'].map($).some((e) => e.classList.contains('bad')), d = $('devBtn')
     d.classList.toggle('bad', bad); d.classList.toggle('ok', !bad); d.title = bad ? 'Setup: mixer or OBS not reachable' : 'Setup: addresses and what is connected' }
   setInterval(dv, 1000) }

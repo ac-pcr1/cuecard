@@ -161,11 +161,12 @@ async function refresh() { const c = await (await fetch('/api/camera')).json(); 
 
 // live picture of the camera's OBS source, about once a second
 async function liveTick() {
-  if (document.hidden) return
+  if (document.hidden) return false
   const r = await fetch('/api/camera/live').then((x) => (x.status === 403 ? { error: uiT('err.watch.live') } : x.json())).catch(() => ({ error: 'no answer' }))
-  if (r.image) { $('live').src = r.image; $('liveMsg').hidden = true } else { $('liveMsg').hidden = false; $('liveMsg').textContent = r.error || 'no picture' }
+  if (r.image) { $('live').src = r.image; $('liveMsg').hidden = true; return true } else { $('liveMsg').hidden = false; $('liveMsg').textContent = r.error || 'no picture'; return false }
 }
-liveTick(); setInterval(liveTick, 1000)
+// ~8 pictures a second: the next one is asked for when the last has arrived (a 1 s still made moves look jerky); slow down when there is none
+;(async function liveLoop() { for (;;) { const t = Date.now(); let ok = false; try { ok = await liveTick() } catch {} await new Promise((r) => setTimeout(r, document.hidden || !ok ? 1000 : Math.max(20, 120 - (Date.now() - t)))) } })()
 // hold-to-move: send now, repeat every 500 ms (the server stops by itself if we go quiet), stop on release
 let holder = null
 function hold(btn, send, stop) {

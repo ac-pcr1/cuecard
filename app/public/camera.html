@@ -180,14 +180,14 @@ function hold(btn, send, stop) {
 }
 const speed = () => Number($('speed').value)
 document.querySelectorAll('[data-m]').forEach((b) => { const [pan, tilt] = b.dataset.m.split(',').map(Number)
-  hold(b, () => post('/api/camera/move', { pan, tilt, speed: speed() }), () => post('/api/camera/move', { pan: 0, tilt: 0, speed: 1 })) })
+  hold(b, () => post('/api/camera/analog', { x: pan, y: tilt, speed: speed() }), () => post('/api/camera/analog', { x: 0, y: 0, speed: speed() })) })
 document.querySelectorAll('[data-z]').forEach((b) => { const dir = Number(b.dataset.z)
   hold(b, () => post('/api/camera/zoom', { dir, speed: Math.min(7, speed()) }), () => post('/api/camera/zoom', { dir: 0, speed: 1 })) })
 document.querySelectorAll('[data-f]').forEach((b) => { const dir = Number(b.dataset.f)
   hold(b, () => post('/api/camera/focus', { dir }), () => post('/api/camera/focus', { dir: 0 })) })
 for (const ev of ['blur', 'visibilitychange']) addEventListener(ev, () => { if (holder) holder.btn.dispatchEvent(new Event('pointercancel')) })
 // joystick (shared code in ui.js)
-{ uiJoystick($('joy'), { maxSpeed: speed, enabled: () => !!C?.control, move: (pan, tilt, sp) => post('/api/camera/move', { pan, tilt, speed: sp }).then((r) => say(r)) })
+{ uiJoystick($('joy'), { maxSpeed: speed, enabled: () => !!C?.control, move: (pan, tilt, sp) => post('/api/camera/move', { pan, tilt, speed: sp }).then((r) => say(r)), analog: (x, y, sp) => post('/api/camera/analog', { x, y, speed: sp }).then((r) => say(r)) })
   const setCt = (m) => { document.body.classList.toggle('joyOn', m === 'joy'); $('joyBtn').classList.toggle('on', m === 'joy'); $('btnBtn').classList.toggle('on', m === 'btn'); $('joyBtn').setAttribute('aria-pressed', m === 'joy'); $('btnBtn').setAttribute('aria-pressed', m === 'btn'); localStorage.setItem('camCtl', m) }
   $('joyBtn').onclick = () => setCt('joy'); $('btnBtn').onclick = () => setCt('btn'); setCt(localStorage.getItem('camCtl') || 'joy') }
 $('homeBtn').onclick = async () => say(await post('/api/camera/home'), 'Home')

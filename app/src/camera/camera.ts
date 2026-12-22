@@ -16,6 +16,8 @@ export interface CameraDriver extends EventEmitter<{ status: [CameraStatus] }> {
   close(): void
   /** Direction -1 / 0 / 1 on each axis, speed in the driver's own units (clamped by the driver). */
   move(pan: -1 | 0 | 1, tilt: -1 | 0 | 1, speed: number): Result
+  /** Optional: proportional pan/tilt, x and y in -1..1 (right and up positive), speed = top speed in the driver's units. */
+  moveAnalog?(x: number, y: number, speed: number): Result
   zoom(dir: -1 | 0 | 1, speed: number): Result
   focus(dir: -1 | 0 | 1): Result
   autoFocus(on: boolean): Result
@@ -51,7 +53,17 @@ export interface CameraAdvanced {
   presets(): Promise<{ number: number; name: string }[]>
 }
 
-export type CameraOptions = { presets: number; dryRun: boolean; log: (m: string) => void; deadmanMs?: number }
+export type CameraOptions = { presets: number; dryRun: boolean; log: (m: string) => void; deadmanMs?: number; rampMs?: number }
+
+/** One easing step of a stick axis towards its target: a little quicker slowing down than speeding up, and never overshooting. */
+export function slew(cur: number, target: number, tickMs = 50): number {
+  const up = 0.2 * (tickMs / 50), down = 0.3 * (tickMs / 50)
+  const d = target - cur
+  const grows = Math.abs(target) > Math.abs(cur) && Math.sign(target) === Math.sign(cur || target)
+  const step = grows ? up : down
+  const next = Math.abs(d) <= step ? target : cur + Math.sign(d) * step
+  return Math.round(next * 1000) / 1000
+}
 export type CamResult = Result & { dryRun?: boolean }
 
 /** The camera makes this build can talk to. Add a make here (and a driver file) to support another. */
@@ -109,15 +121,58 @@ export class CameraControl {
     if (!active || this.opts.dryRun || !this.driver) return
     this.timer = setTimeout(() => {
       this.timer = null
+      this.haltRamp()
       this.driver?.move(0, 0, 1)
       this.driver?.zoom(0, 1)
       this.opts.log('camera: no movement command for a while, stopped')
     }, this.opts.deadmanMs ?? 1500)
   }
 
+  // ---- proportional movement: the joystick sends where the knob is; we ease towards it so starts and stops are not jerks ----
+  private target = { x: 0, y: 0, speed: 1 }
+  private cur = { x: 0, y: 0 }
+  private ramp: NodeJS.Timeout | null = null
+
+  private haltRamp() {
+    if (this.ramp) clearInterval(this.ramp)
+    this.ramp = null
+    this.target = { x: 0, y: 0, speed: this.target.speed }
+    this.cur = { x: 0, y: 0 }
+  }
+
+  private rampTick() {
+    const rampMs = this.opts.rampMs ?? 50
+    const x = slew(this.cur.x, this.target.x, rampMs), y = slew(this.cur.y, this.target.y, rampMs)
+    const changed = x !== this.cur.x || y !== this.cur.y
+    this.cur = { x, y }
+    if (changed && this.driver) {
+      if (this.driver.moveAnalog) this.driver.moveAnalog(x, y, this.target.speed)
+      else this.driver.move(Math.sign(x) as -1 | 0 | 1, Math.sign(y) as -1 | 0 | 1, Math.max(Math.abs(x), Math.abs(y)) * this.target.speed)
+    }
+    if (x === 0 && y === 0 && this.target.x === 0 && this.target.y === 0) {
+      if (this.ramp) clearInterval(this.ramp)
+      this.ramp = null
+    }
+  }
+
+  /** x right+, y up+, both -1..1. Zero on both means ease to a stop. */
+  moveAnalog(x: number, y: number, speed: number): CamResult {
+    const bad = this.speedOk(speed)
+    if (bad) return bad
+    if (!Number.isFinite(x) || !Number.isFinite(y)) return { ok: false, reason: 'x and y must be numbers from -1 to 1' }
+    const cx = Math.max(-1, Math.min(1, x)), cy = Math.max(-1, Math.min(1, y))
+    const r = this.run(`move analog ${cx.toFixed(2)},${cy.toFixed(2)} at ${speed}`, () => ({ ok: true }))
+    if (!r.ok || r.dryRun) return r
+    this.target = { x: cx, y: cy, speed }
+    if (!this.ramp) { this.ramp = setInterval(() => this.rampTick(), this.opts.rampMs ?? 50); this.rampTick() }
+    this.arm(cx !== 0 || cy !== 0 || this.cur.x !== 0 || this.cur.y !== 0)
+    return r
+  }
+
   move(pan: -1 | 0 | 1, tilt: -1 | 0 | 1, speed: number): CamResult {
     const bad = this.speedOk(speed)
     if (bad) return bad
+    this.haltRamp()
     const r = this.run(`move ${pan},${tilt} at ${speed}`, (d) => d.move(pan, tilt, speed))
     if (r.ok) this.arm(pan !== 0 || tilt !== 0)
     return r
@@ -186,5 +241,7 @@ export class CameraControl {
   stop() {
     if (this.timer) clearTimeout(this.timer)
     this.timer = null
+    if (this.ramp) clearInterval(this.ramp)
+    this.ramp = null
   }
 }

@@ -1,4 +1,4 @@
-import { test } from 'node:test'
+﻿import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { startFakeBolin } from './fake-bolin.js'
 import { moveFrame, zoomFrame, focusFrame, autoFocusFrame, homeFrame, presetFrame, ViscaIpCamera } from '../src/camera/visca.js'
@@ -247,4 +247,49 @@ test('devices/save takes cameraHost and cameraPort; bad port refused', async () 
     assert.equal(j.camera.port, 5678)
     assert.equal((await cpost(18125, '/api/devices/save', { cameraPort: 0 })).json.ok, false)
   } finally { s.close() }
+})
+
+test('proportional move eases up to the target and down to a stop, never overshooting', async () => {
+  const { slew } = await import('../src/camera/camera.js')
+  let v = 0; const up: number[] = []
+  for (let i = 0; i < 8 && v !== 1; i++) { v = slew(v, 1); up.push(v) }
+  assert.deepEqual(up, [0.2, 0.4, 0.6, 0.8, 1])
+  const down: number[] = []
+  for (let i = 0; i < 8 && v !== 0; i++) { v = slew(v, 0); down.push(v) }
+  assert.deepEqual(down, [0.7, 0.4, 0.1, 0])
+  assert.equal(slew(0.05, 0.1), 0.1, 'close enough lands on the target')
+  assert.equal(slew(-0.5, 0.5), -0.2, 'reversing passes through zero at the slower-down rate')
+})
+
+test('moveAnalog: ramps through the driver, refuses bad numbers, stops on zero, dry run sends nothing', async () => {
+  const a: string[] = []
+  const d: any = Object.assign(new EventEmitter(), { status: 'connected', connect() {}, close() {}, move: (p: number, t: number, s: number) => (a.push(`move ${p} ${t} ${s}`), { ok: true }), moveAnalog: (x: number, y: number, s: number) => (a.push(`analog ${x} ${y} ${s}`), { ok: true }), zoom: () => ({ ok: true }) })
+  const c = ctl(d, { rampMs: 10, deadmanMs: 500 })
+  assert.equal(c.moveAnalog(NaN, 0, 6).ok, false)
+  assert.equal(c.moveAnalog(0, 0, 0).ok, false)
+  assert.equal(c.moveAnalog(5, -5, 6).ok, true, 'out of range is clamped')
+  await wait(450)
+  assert.equal(a[0], 'analog 0.04 -0.04 6')
+  assert.ok(a.includes('analog 1 -1 6'), 'reached full')
+  assert.equal(a.filter((x) => x === 'analog 1 -1 6').length, 1, 'not repeated once there')
+  c.moveAnalog(0, 0, 6)
+  await wait(350)
+  assert.equal(a.at(-1), 'analog 0 0 6', 'eased to a full stop')
+  c.stop()
+  const dry = stub(); const cd = ctl(dry.d, { dryRun: true, rampMs: 10 })
+  assert.deepEqual(cd.moveAnalog(1, 1, 6), { ok: true, dryRun: true })
+  await wait(40); assert.deepEqual(dry.calls, [])
+  cd.stop()
+})
+
+test('moveAnalog: the dead-man stops a ramp that is not refreshed', async () => {
+  const a: string[] = []
+  const d: any = Object.assign(new EventEmitter(), { status: 'connected', connect() {}, close() {}, move: (p: number, t: number) => (a.push(`move ${p} ${t}`), { ok: true }), moveAnalog: (x: number) => (a.push(`analog ${x}`), { ok: true }), zoom: () => ({ ok: true }) })
+  const c = ctl(d, { rampMs: 10, deadmanMs: 60 })
+  c.moveAnalog(1, 0, 6)
+  await wait(200)
+  assert.ok(a.includes('move 0 0'), 'told to stop')
+  const n = a.length; await wait(60)
+  assert.equal(a.length, n, 'ramp is no longer running')
+  c.stop()
 })

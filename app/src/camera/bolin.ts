@@ -18,6 +18,14 @@ const DIR8: Record<string, string> = { '-1,1': 'LeftUp', '0,1': 'Up', '1,1': 'Ri
 
 export const moveBody = (pan: -1 | 0 | 1, tilt: -1 | 0 | 1, speed: number) =>
   ({ PTZFMoveInfo: { Mode: 1, SuperfineSpeed: clamp(speed * 21, 1, 255), Direction: DIR8[`${pan},${tilt}`] } })
+/** Proportional move: Mode 2 gives pan and tilt their own speeds (0-255), so a diagonal push is not forced to equal speeds. x right+, y up+. */
+export const analogMoveBody = (x: number, y: number, speed: number) => {
+  const sx = Math.sign(x) as -1 | 0 | 1, sy = Math.sign(y) as -1 | 0 | 1
+  const top = clamp(speed * 21, 1, 255)
+  const px = Math.round(Math.min(1, Math.abs(x)) * top), py = Math.round(Math.min(1, Math.abs(y)) * top)
+  const dir = DIR8[`${px ? sx : 0},${py ? sy : 0}`]
+  return { PTZFMoveInfo: { Mode: 2, PanSpeed: px, TiltSpeed: py, Direction: dir } }
+}
 export const zoomBody = (dir: -1 | 0 | 1, speed: number) =>
   ({ PTZFZoomInfo: { Speed: clamp(speed, 1, 8), Direction: dir === 0 ? 'Stop' : dir > 0 ? 'Tele' : 'Wide' } })
 export const focusBody = (dir: -1 | 0 | 1) =>
@@ -141,8 +149,36 @@ export class BolinHttpCamera extends EventEmitter<{ status: [CameraStatus] }> im
     return { ok: true }
   }
 
-  move(pan: -1 | 0 | 1, tilt: -1 | 0 | 1, speed: number) { return this.send('ReqSetPTZFMove', moveBody(pan, tilt, speed)) }
-  zoom(dir: -1 | 0 | 1, speed: number) { return this.send('ReqSetPTZFZoom', zoomBody(dir, speed)) }
+  /**
+   * Movement commands go out one at a time, in order, and a newer command for the same thing replaces one still waiting.
+   * Sending them all at once let a late "move" overtake a "stop" and made motion stutter.
+   */
+  private motionPending = new Map<string, object>()
+  private motionBusy = false
+  private sendMotion(cmd: string, content: object): Result {
+    if (this.status !== 'connected') return { ok: false, reason: 'camera not connected' }
+    this.motionPending.set(cmd, content)
+    this.pumpMotion()
+    return { ok: true }
+  }
+  private pumpMotion() {
+    if (this.motionBusy) return
+    const next = this.motionPending.entries().next()
+    if (next.done) return
+    const [cmd, content] = next.value
+    this.motionPending.delete(cmd)
+    this.motionBusy = true
+    this.call('ptzctrl', cmd, content)
+      .catch((e) => {
+        this.log(`camera: ${e.message}`)
+        if (!/failed \(status/.test(e.message)) { this.set('down'); this.schedule() }
+      })
+      .finally(() => { this.motionBusy = false; this.pumpMotion() })
+  }
+
+  move(pan: -1 | 0 | 1, tilt: -1 | 0 | 1, speed: number) { return this.sendMotion('ReqSetPTZFMove', moveBody(pan, tilt, speed)) }
+  moveAnalog(x: number, y: number, speed: number) { return this.sendMotion('ReqSetPTZFMove', analogMoveBody(x, y, speed)) }
+  zoom(dir: -1 | 0 | 1, speed: number) { return this.sendMotion('ReqSetPTZFZoom', zoomBody(dir, speed)) }
   focus(dir: -1 | 0 | 1) { return this.send('ReqSetPTZFFocus', focusBody(dir)) }
   autoFocus(on: boolean) { return this.send('ReqSetPTZFFocus', autoFocusBody(on)) }
   home() { return this.send('ReqGoHome', homeBody()) }

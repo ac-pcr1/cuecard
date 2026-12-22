@@ -1,7 +1,7 @@
-import { test } from 'node:test'
+﻿import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { startFakeBolinHttp } from './fake-bolin-http.js'
-import { BolinHttpCamera, loginSign, moveBody, zoomBody, focusBody, autoFocusBody, presetBody, homeBody } from '../src/camera/bolin.js'
+import { BolinHttpCamera, loginSign, moveBody, analogMoveBody, zoomBody, focusBody, autoFocusBody, presetBody, homeBody } from '../src/camera/bolin.js'
 import { createDriver } from '../src/camera/camera.js'
 import { DEFAULT_ROOM } from '../src/room/config.js'
 
@@ -99,3 +99,27 @@ test('bolin-http advanced: groups, capability-driven fields, writes, position, p
   assert.equal(fake.calls.find((c) => c.cmd === 'ReqSetPTZFPreset').content.PresetInfo.Name, 'Host close')
   } finally { cam.close(); fake.close() }
 })
+
+test('bolin analog move uses Mode 2 with separate pan and tilt speeds', () => {
+  assert.deepEqual(analogMoveBody(1, 0, 6), { PTZFMoveInfo: { Mode: 2, PanSpeed: 126, TiltSpeed: 0, Direction: 'Right' } })
+  assert.deepEqual(analogMoveBody(-0.5, 0.25, 6), { PTZFMoveInfo: { Mode: 2, PanSpeed: 63, TiltSpeed: 32, Direction: 'LeftUp' } })
+  assert.deepEqual(analogMoveBody(0, 0, 6), { PTZFMoveInfo: { Mode: 2, PanSpeed: 0, TiltSpeed: 0, Direction: 'Stop' } })
+  assert.equal(analogMoveBody(9, 9, 99).PTZFMoveInfo.PanSpeed, 255)
+})
+
+test('bolin-http: a burst of moves goes out in order, one at a time, and the stop is always last', async () => {
+  const fake = await startFakeBolinHttp()
+  const cam = new BolinHttpCamera('127.0.0.1', fake.port, 'admin', 'secret', () => {}, 100)
+  cam.connect()
+  await until(() => cam.status === 'connected')
+  fake.calls.length = 0
+  for (let i = 1; i <= 20; i++) cam.moveAnalog(i / 20, 0, 6)
+  cam.moveAnalog(0, 0, 6)
+  await until(() => fake.calls.at(-1)?.content?.PTZFMoveInfo?.Direction === 'Stop')
+  const moves = fake.calls.filter((c) => c.cmd === 'ReqSetPTZFMove').map((c) => c.content.PTZFMoveInfo.PanSpeed)
+  assert.equal(moves.at(-1), 0, 'stop is last')
+  assert.deepEqual(moves, [...moves].sort((x, y) => (x === 0 ? 1 : y === 0 ? -1 : x - y)), 'never out of order')
+  assert.ok(moves.length < 21, 'queued moves were merged, not all sent')
+  cam.close(); fake.close()
+})
+

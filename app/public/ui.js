@@ -98,6 +98,12 @@
     const knob = joy.querySelector('i'); let st = null
     const send = () => {
       if (!st) return
+      if (o.analog) { // proportional: small dead zone, then a squared curve so gentle pushes are slow and fine; the server eases changes
+        const m = Math.max(0, (st.raw - 0.12) / 0.88), k = st.raw > 0 ? (m * m) / st.raw : 0
+        const x = Math.round(st.nx * k * 100) / 100, y = Math.round(st.ny * k * 100) / 100, key = x + ',' + y
+        if (key === st.last && Date.now() - st.at < 400) return
+        st.last = key; st.at = Date.now(); o.analog(x, y, o.maxSpeed()); return
+      }
       const held = (Date.now() - st.t0) / 1000, ramp = Math.min(1, 0.35 + held / 1.5)
       const sp = Math.max(1, Math.round(o.maxSpeed() * st.mag * ramp)), key = st.pan + ',' + st.tilt + ',' + sp
       if (key === st.last && Date.now() - st.at < 300) return
@@ -109,14 +115,15 @@
       if (d > R - K) { dx *= (R - K) / d; dy *= (R - K) / d }
       knob.style.transform = `translate(${dx}px,${dy}px)`
       const mag = Math.min(1, d / (R - K))
-      if (mag < 0.2) { st.pan = 0; st.tilt = 0; st.mag = 0; st.t0 = Date.now(); return }
+      st.raw = mag; st.nx = dx / (R - K); st.ny = -dy / (R - K)
+      if (!o.analog && mag < 0.2) { st.pan = 0; st.tilt = 0; st.mag = 0; st.t0 = Date.now(); return }
       const a = Math.atan2(-dy, dx) * 180 / Math.PI
       st.pan = Math.abs(a) < 67.5 ? 1 : Math.abs(a) > 112.5 ? -1 : 0
       st.tilt = a > 22.5 && a < 157.5 ? 1 : a < -22.5 && a > -157.5 ? -1 : 0
       st.mag = mag
     }
-    const end = () => { if (!st) return; clearInterval(st.timer); st = null; joy.classList.remove('held'); knob.style.transform = ''; o.move(0, 0, 1) }
-    joy.addEventListener('pointerdown', (e) => { if (!o.enabled()) return; joy.setPointerCapture(e.pointerId); joy.classList.add('held'); st = { pan: 0, tilt: 0, mag: 0, t0: Date.now(), last: '', at: 0 }; upd(e); send(); st.timer = setInterval(send, 150) })
+    const end = () => { if (!st) return; clearInterval(st.timer); st = null; joy.classList.remove('held'); knob.style.transform = ''; if (o.analog) o.analog(0, 0, o.maxSpeed()); else o.move(0, 0, 1) }
+    joy.addEventListener('pointerdown', (e) => { if (!o.enabled()) return; joy.setPointerCapture(e.pointerId); joy.classList.add('held'); st = { pan: 0, tilt: 0, mag: 0, raw: 0, nx: 0, ny: 0, t0: Date.now(), last: '', at: 0 }; upd(e); send(); st.timer = setInterval(send, 150) })
     joy.addEventListener('pointermove', (e) => { if (st) { upd(e); send() } })
     for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) joy.addEventListener(ev, end)
     addEventListener('blur', end); document.addEventListener('visibilitychange', end)

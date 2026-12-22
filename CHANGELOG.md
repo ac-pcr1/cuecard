@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **Console pad editor (part 1)**: under Sample pads, Edit a pad lets you pick a pad in the current bank, set what it does (stop, pause, restart, loop, or bleep while held) and its fade in and fade out. Keys are `B.<bank>.<pad>.type`, `.fadeIn`, `.fadeOut`; the fade range (0-1500 ms) is a guess and clamped. Loading, recording and trimming samples are not included on purpose. Not yet tried on the real desk.
 - **Console recorder warns when there is nowhere to save**: the DLZ records only to an SD card or USB drive. With neither inserted the Recorder panel now says so, and Rec asks first. (Found on the real desk: it recorded 35 s but kept no file, and the mixer reports no SD or USB.)
 - **Console: Set gain for me**: a button under each mic strip's gain slider. It asks first, then starts the mixer's own auto-gain (`i.N.autogain`); the speaker talks normally and the mixer sets the preamp. The button shows Listening while it runs and stops it with `AUTO_GAIN_STOP`. The write and the stop command were already allowed; only the button is new. Not yet tried on the real desk.
 - **Console player extras**: tap the Player progress bar to jump to that point (`MEDIA_SEEK`, a 0-1 fraction of the track); under the transport, a trim slider (-20 to +40 dB, double-tap for 0) and a Mix-minus switch for Player 1-3. Key names and the seek argument come from the mixer web page, not yet tried on the real desk. Dry run still holds.

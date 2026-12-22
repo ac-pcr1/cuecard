@@ -135,7 +135,7 @@ test('console state from a synced snapshot', () => {
   assert.equal(mic.aux[2].value, -12); assert.equal(mic.fx[1], -20); assert.equal(mic.aux[0].value, null)
   assert.equal(c.strips.find((s) => s.id === 'm')!.solo, null, 'no solo key reported')
   assert.equal(c.pads.bank, 1)
-  assert.deepEqual(c.pads.pads[2], { idx: 2, name: 'Phone voice', active: true, mode: 'bleep', color: '#2ea85f' })
+  assert.deepEqual(c.pads.pads[2], { idx: 2, name: 'Phone voice', active: true, mode: 'bleep', color: '#2ea85f', fadeIn: null, fadeOut: null })
   assert.equal(c.pads.pads[3].active, false, 'state 2 is stopped'); assert.equal(c.pads.pads[3].mode, 'stop')
   assert.equal(c.pads.pads[0].name, 'Pad 1')
   assert.deepEqual(c.player, { state: 'playing', name: 'Walk-in music.mp3', pos: 10, length: 184 })
@@ -197,4 +197,16 @@ test('recorder: canSave is false with no SD or USB inserted, true with one, null
   assert.equal(mk({ sd: 0, usb: 1, usbCapacity: '14.9 GB' }), true)
   assert.equal(mk({ sd: 1, usb: 0 }), true)
   assert.equal(mk({}), null)
+})
+
+test('pad editing: behaviour is one of five names, fades are clamped, bank and pad index are bounded', () => {
+  assert.deepEqual(checkWrite('B.2.3.type', 'loop'), { ok: true, value: 'loop' })
+  assert.deepEqual(checkWrite('B.7.5.fadeIn', 99999), { ok: true, value: 1500 })
+  assert.deepEqual(checkWrite('B.0.0.fadeOut', -4), { ok: true, value: 0 })
+  for (const [k, v] of [['B.0.0.type', 'explode'], ['B.0.0.type', 1], ['B.8.0.type', 'loop'], ['B.0.6.fadeIn', 1], ['B.0.0.file', 'x'], ['B.0.0.name', 'x'], ['B.temp.0.type', 'loop'], ['B.0.0.startTime', 1]] as const)
+    assert.equal(checkWrite(k, v as never).ok, false, `${k} ${v}`)
+  const d = new DlzConnection({ host: '127.0.0.1' })
+  d.receive({ cmd: 'INIT', id: 1, data: { 'm.mix': 0, 'B.0.1.name': 'Gong', 'B.0.1.type': 'loop', 'B.0.1.fadeIn': 3, 'B.0.1.fadeOut': 40 } })
+  const p = consoleState(d).pads.pads[1]
+  assert.equal(p.mode, 'loop'); assert.equal(p.fadeIn, 3); assert.equal(p.fadeOut, 40)
 })

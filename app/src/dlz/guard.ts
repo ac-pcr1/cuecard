@@ -97,6 +97,9 @@ export const KEY_RULES: KeyRule[] = [
   // is the recorder's option (settings.rec.autoDucking); settings.* stays read-only here (see READ_KEYS).
   // the preset name label the console shows on a strip's EQ / compressor / gate / de-esser page (the web UI sets it when it loads a preset)
   { re: /^i\.[0-3]\.(eq|comp|gate|ds)\.prname$/, what: 'name of the preset last loaded on that processor', source: 'web-ui', strRe: /^[A-Za-z0-9 .+#_-]{0,32}$/ },
+  // sample pad behaviour and fades (names from the console's web UI; the fade range is a conservative guess: the console shows milliseconds, default 3)
+  { re: /^B\.[0-7]\.[0-5]\.type$/, what: 'sample pad behaviour: stop, pause, retrigger, loop or bleep', source: 'web-ui', str: ['stop', 'pause', 'retrigger', 'loop', 'bleep'] },
+  { re: /^B\.[0-7]\.[0-5]\.fade(In|Out)$/, what: 'sample pad fade in / out, 0 to 1500 ms', source: 'guess', clamp: range(0, 1500) },
   { re: /^bank$/, what: 'sample pad bank, 0-7', source: 'module', clamp: (v) => Math.round(range(0, 7)(v)) },
 ]
 

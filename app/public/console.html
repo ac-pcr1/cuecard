@@ -168,6 +168,11 @@
       <div class="togs">
         <button class="ctl" id="stopPads">Stop all pads</button>
       </div>
+      <details class="padedit" id="padEdit"><summary>Edit a pad</summary>
+        <div class="pickrow"><select id="peIdx" aria-label="Pad"></select><select id="peMode" aria-label="What the pad does when pressed again"><option value="stop">Press again: stop</option><option value="pause">Press again: pause</option><option value="retrigger">Press again: restart</option><option value="loop">Loop</option><option value="bleep">Bleep (plays while held)</option></select></div>
+        <div id="peFades"></div>
+        <div class="note">Applies to the current bank. Changes the pad on the mixer itself.</div>
+      </details>
     </section>
     <section class="panel" data-feat="fx">
       <h2>FX</h2>
@@ -376,6 +381,24 @@ for (let i = 0; i < 6; i++) {
   $('pads').append(p)
 }
 $('stopPads').onclick = () => cmd('STOP_ACTIVE_PADS')
+// ---- pad editor: behaviour and fades of one pad in the current bank
+{
+  const idx = $('peIdx'), mode = $('peMode'), fades = $('peFades'), edit = new Set(), rows = []
+  for (let i = 0; i < 6; i++) idx.append(new Option('Pad ' + (i + 1), i))
+  const pad = () => C?.pads.pads[Number(idx.value)]
+  const pk = (k) => `B.${C.pads.bank}.${idx.value}.${k}`
+  mode.onchange = () => { if (C) set(pk('type'), mode.value) }
+  for (const [k, label] of [['fadeIn', 'Fade in'], ['fadeOut', 'Fade out']]) {
+    const out = el('output', { text: '–' }), inp = el('input', { type: 'range', min: 0, max: 1500, step: 5 })
+    const show = (v) => v == null ? '–' : Math.round(v) + ' ms'
+    inp.addEventListener('pointerdown', () => edit.add(k)); inp.addEventListener('pointerup', () => setTimeout(() => edit.delete(k), 600))
+    inp.addEventListener('input', () => { out.textContent = show(Number(inp.value)); const t = Date.now(); if (C && t - (sentAt.get('pe' + k) ?? 0) > 70) { sentAt.set('pe' + k, t); set(pk(k), Number(inp.value)) } })
+    inp.addEventListener('change', () => { if (C) set(pk(k), Number(inp.value)) })
+    const row = el('div', { cls: 'prm' }, [el('label', { text: label }), inp, out]); row._set = (p) => { const v = p?.[k] ?? null; row.classList.toggle('na', v == null); inp.disabled = v == null; out.textContent = show(v); if (v != null && !edit.has(k) && document.activeElement !== inp) inp.value = v }
+    rows.push(row); fades.append(row)
+  }
+  window.renderPadEdit = () => { const p = pad(); if (!p) return; if (document.activeElement !== mode) mode.value = p.mode || 'stop'; for (const r of rows) r._set(p) }
+}
 // ---- FX return knobs: delay (time, feedback, low-pass) and reverb (pre-delay, decay, low-pass). Ranges mirror the write guard.
 const FXP = {
   'f.0': [['time', 'Time', 10, 2000, 'ms', 0, true], ['feedback', 'Feedback', 0, 95, '%', 0, false], ['lpf', 'Low-pass', 200, 20000, 'Hz', 0, true]],
@@ -869,6 +892,7 @@ function render(c) {
   $('fxReturns').textContent = ''
   for (const r of c.fx.returns) $('fxReturns').append(el('button', { cls:'ctl tog' + (r.bypass === false ? ' on' : ''), 'data-ret': r.id, text: `${r.id === 'f.0' ? 'FX 1' : 'FX 2'}${r.type ? ' ' + r.type : ''}: ${r.bypass ? 'bypassed' : 'on'}` }))
   renderFxParams(c.fx.returns)
+  renderPadEdit()
   const pl = c.player
   $('plName').textContent = pl.name || 'No track'
   $('plState').textContent = `${pl.state ?? '–'}  ${mmss(pl.pos)} / ${mmss(pl.length)}`

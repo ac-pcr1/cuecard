@@ -935,7 +935,7 @@ function renderMicCheck(mc) {
   $('mcHint').textContent = mc.listening ? `Listening… ${Math.ceil(mc.secondsLeft)} s` : 'Tap Listen, then have them talk'
   $('mcListen').disabled = mc.listening
   $('mcRows').innerHTML = mc.results.map((x, i) => `<tr data-i="${i}" class="${i === mc.index ? 'cur' : ''}">
-    <td>${esc(x.label)}</td><td class="muted tab">avg ${f(x.avgDb)} · peak ${f(x.peakDb)} dB</td>
+    <td>${esc(x.label)}</td><td class="muted tab"><div style="width:120px;height:8px;background:#0003;border-radius:4px;overflow:hidden" title="live level, before the fader"><div style="height:100%;width:${Math.max(0, Math.min(100, ((x.live ?? -80) + 80) * 100 / 80))}%;background:${(x.live ?? -80) > -6 ? 'var(--bad,#d33)' : (x.live ?? -80) > -45 ? 'var(--ok)' : '#888'}"></div></div>live ${f(x.live)} dB<br>avg ${f(x.avgDb)} · peak ${f(x.peakDb)} dB</td>
     <td>${x.verdict ? `<span class="verdict ${x.verdict}">${VERDICT[x.verdict]}</span>` : (i === mc.index && mc.listening ? '<span class="muted">listening</span>' : '')}<div class="muted" style="font-size:12px">${esc(x.note || '')}</div></td>
     <td style="width:110px">${x.suggestGain !== null && x.suggestGain !== undefined ? `<button data-apply="${x.ch}">Set gain ${x.suggestGain}</button>` : ''}</td></tr>`).join('')
 }

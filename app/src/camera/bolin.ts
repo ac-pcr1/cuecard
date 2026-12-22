@@ -181,7 +181,9 @@ export class BolinHttpCamera extends EventEmitter<{ status: [CameraStatus] }> im
     position: async (): Promise<Position> => {
       const c = await this.call('ptzctrl', 'ReqGetPTZFPosition')
       const p = c.PTZFPosition ?? {}
-      return { pan: p.PanPosition, tilt: p.TiltPosition, zoom: p.ZoomPosition }
+      // N2-210XW: ReqGetPTZFPosition reports tilt with the opposite sign to the one ReqSetPTZFPosition takes (measured on a real camera:
+      // set 16.83 -> read -16.82). Flip it here, once, so goto(position()) lands where it was and Up raises the number, as the API's -30..90 range implies.
+      return { pan: p.PanPosition, tilt: typeof p.TiltPosition === 'number' ? 0 - p.TiltPosition : p.TiltPosition, zoom: p.ZoomPosition }
     },
     goto: async (p): Promise<Result> => {
       await this.call('ptzctrl', 'ReqSetPTZFPosition', { PTZFPosition: { PanPosition: p.pan, TiltPosition: p.tilt, ZoomPosition: p.zoom, PanTiltSpeed: 200, ZoomSpeed: 3 } })

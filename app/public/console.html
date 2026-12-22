@@ -175,7 +175,7 @@ const set = (key, value) => post('/api/set', { key, value })
 const cmd = (c, args) => post('/api/cmd', { cmd: c, args })
 const mmss = (s) => s == null ? '–' : `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`
 // the bottom of a slider is "off": -200 for a strip fader (what the console itself reports), -96 for sends
-const sliderDb = (key, raw) => Number(raw) > -60 ? Number(raw) : key.endsWith('.mix') ? -200 : -96
+const sliderDb = (key, raw) => Number(raw) > -60 ? Number(raw) : -200 // the bottom of any fader or send is the console's own off
 const sendWas = new Map() // level a send had before it was muted (-200)
 const fmtDb =(v) => v == null ? '–' : v <= -95 ? '-∞' : (v > 0 ? '+' : '') + v.toFixed(1)
 function pill(id, cls, text) { const e = $(id); e.className = 'pill ' + cls; e.lastElementChild.textContent = text }
@@ -207,7 +207,7 @@ function buildStrips() {
   for (const s of shown) {
     const card = el('div', { cls: 'strip' + (s.kind === 'master' ? ' master' : ''), 'data-id': s.id })
     card.append(el('div', { cls:'name', text: s.label }))
-    const f = el('input', { type:'range', cls:'fader', min: layer === 'main' ? -60 : -60, max: layer === 'main' ? 6 : 10, step: 0.5 })
+    const f = el('input', { type:'range', cls:'fader', min: layer === 'main' ? -60 : -60, max: 6, step: 0.5 })
     f.addEventListener('pointerdown', () => dragging.add(faderKey(s)))
     f.addEventListener('pointerup', () => setTimeout(() => dragging.delete(faderKey(s)), 600))
     f.addEventListener('input', () => {

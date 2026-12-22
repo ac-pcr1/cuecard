@@ -7,7 +7,7 @@ import { consoleState } from '../src/dlz/console.js'
 test('advanced keys: allowed and clamped', () => {
   assert.deepEqual(checkWrite('i.0.solo', 5), { ok: true, value: 1 })
   assert.deepEqual(checkWrite('p.1.pan', 1.4), { ok: true, value: 1 })
-  assert.deepEqual(checkWrite('i.2.aux.3.value', 30), { ok: true, value: 10 })
+  assert.deepEqual(checkWrite('i.2.aux.3.value', 30), { ok: true, value: 6 })
   assert.equal(checkWrite('s.aux.0.mute', 1).ok, false, 'no aux mute key on this console')
   assert.deepEqual(checkWrite('s.aux.0.value', -200), { ok: true, value: -200 }, 'a send is muted by writing -200')
   assert.deepEqual(checkWrite('i.1.fx.1.value', -200), { ok: true, value: -200 })

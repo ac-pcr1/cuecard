@@ -44,6 +44,15 @@ test('cues: a pad cue picks the bank, presses, then releases', async () => {
   assert.deepEqual(sent, ['set bank=2', 'PADPRSD {"idx":1,"val":1}', 'PADPRSD {"idx":1,"val":0}'])
 })
 
+test('send cues: headphone and FX sends by name, level checked', () => {
+  assert.deepEqual(parseCue('send mic1 phones2 -10'), { kind: 'set', key: 'i.0.aux.1.value', value: -10 })
+  assert.deepEqual(parseCue('send player1 reverb off'), { kind: 'set', key: 'p.0.fx.1.value', value: -200 })
+  assert.deepEqual(parseCue('send MIC3 delay -6.5'), { kind: 'set', key: 'i.2.fx.0.value', value: -6.5 })
+  assert.deepEqual(parseCue('send samples phones 4 0'), { kind: 'set', key: 's.aux.3.value', value: 0 })
+  for (const bad of ['send mic1 phones5 -10', 'send mic1 phones1 7', 'send mic1 phones1 -97', 'send main phones1 0', 'send samples reverb 0', 'send mic9 reverb 0', 'send mic1 voice 0', 'send mic1 reverb'])
+    assert.equal(typeof parseCue(bad), 'string', bad)
+})
+
 test('triggerPad: refuses a bad bank or pad and presses nothing', async () => {
   const sent: string[] = []
   const t = { set: (k: string, v: number | string) => (sent.push(`set ${k}=${v}`), { ok: true }), command: (c: string) => (sent.push(c), { ok: true }) }

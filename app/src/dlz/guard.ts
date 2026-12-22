@@ -26,8 +26,8 @@ export type KeyRule = {
 }
 
 const bool = (v: number) => (v ? 1 : 0)
-/** A send level: -96..+10 dB, or exactly -200 for the console's own "off". */
-const sendLevel = (v: number) => (v === -200 ? -200 : Math.min(10, Math.max(-96, v)))
+/** A send level: -96..+6 dB, or exactly -200 for the console's own "off". */
+const sendLevel = (v: number) => (v === -200 ? -200 : Math.min(6, Math.max(-96, v)))
 const range = (lo: number, hi: number) => (v: number) => Math.min(hi, Math.max(lo, v))
 const STRIP = String.raw`(i\.[0-3]|p\.[0-2]|v\.[0-1]|a\.[0-3]|f\.[0-1]|s|m)`
 const SRC = String.raw`(i\.[0-3]|p\.[0-2]|v\.[0-1]|s)` // channels that feed aux/FX sends
@@ -58,9 +58,9 @@ export const KEY_RULES: KeyRule[] = [
   { re: /^i\.[0-3]\.gate\.thresh$/, what: 'gate threshold, -60 to 0 dB', source: 'module', clamp: range(-60, 0) },
   // Names below were checked against the console's own web UI (firmware 01.04.2023, build 1240; docs/dlz-web-ui-notes.md).
   // There is no aux mute key: a send is muted by writing -200 (off) to its value. Sends take -200 as an explicit "off".
-  { re: k(`${SRC}\\.aux\\.[0-3]\\.value`), what: 'aux (headphone) send, dB (-96 to +10, or exactly -200 for off)', source: 'web-ui', clamp: sendLevel },
+  { re: k(`${SRC}\\.aux\\.[0-3]\\.value`), what: 'aux (headphone) send, dB (-96 to +6, or exactly -200 for off)', source: 'web-ui', clamp: sendLevel },
   { re: k(`${SRC}\\.aux\\.[0-3]\\.value2`), what: 'aux send pan, 0 left .. 0.5 centre .. 1 right', source: 'web-ui', clamp: range(0, 1) },
-  { re: k(`${CH}\\.fx\\.[0-1]\\.value`), what: 'FX send, dB (-96 to +10, or exactly -200 for off). fx.0 is the delay return, fx.1 the reverb', source: 'web-ui', clamp: sendLevel },
+  { re: k(`${CH}\\.fx\\.[0-1]\\.value`), what: 'FX send, dB (-96 to +6, or exactly -200 for off). fx.0 is the delay return, fx.1 the reverb', source: 'web-ui', clamp: sendLevel },
   // FX returns: f.0 is the delay and f.1 the reverb on this firmware (f.N.fxtype says which). 1 = bypassed (effect off).
   { re: /^f\.[0-1]\.bypass$/, what: 'FX return bypass (1 = effect off)', source: 'web-ui', clamp: bool },
   // There is no console-wide ducking, fade, censor-bleep or voice/phone FX key on this firmware. The only "auto ducking" key

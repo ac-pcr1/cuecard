@@ -4,7 +4,8 @@
  *   stop pads
  *   snapshot Lunch talk
  *   mute mic2 | unmute mic2        mic1-4, player1-3, samples, main, or a key like i.1
- *   fx reverb on | fx voice off    reverb, delay, phone, voice
+ *   fx reverb on | fx delay off    the two FX returns (this console has no phone or voice effect)
+ *   send mic1 phones2 -10          a channel's headphone (phones 1-4) or reverb / delay send level, dB or "off"
  *   player play | pause | stop | next | prev
  *   rec start | pause | stop
  *   cam preset 3 | cam home        camera preset / home position
@@ -66,6 +67,19 @@ export function parseCue(line: string): Cue | string {
       if (['phone', 'telephone', 'voice'].includes(w1)) return `fx ${w1}: this mixer has no ${w1} effect (only reverb and delay)`
       if (!FX[w1] || !['on', 'off'].includes(w2)) return 'fx needs reverb or delay, then on or off'
       return { kind: 'set', key: `${FX[w1]}.bypass`, value: w2 === 'on' ? 0 : 1 }
+    }
+    case 'send': {
+      // send mic1 phones2 -10 | send player1 reverb off : a channel's headphone (aux) send or FX send level
+      const m = /^send (\S+) (phones? ?[1-4]|aux ?[1-4]|reverb|delay) (-?\d+(?:\.\d+)?|off)$/.exec(t.toLowerCase())
+      if (!m) return 'send needs a channel, a destination and a level, e.g. "send mic1 phones2 -10" or "send player1 reverb off"'
+      const c = ch(m[1])
+      if (!c || c === 'm' || !/^(i|p|v|s)(\.|$)/.test(c)) return `unknown channel "${m[1]}" for a send (mic1-4, player1-3, samples)`
+      const dest = m[2]
+      if (/^(reverb|delay)$/.test(dest) && c === 's') return 'the samples channel has no FX send'
+      const key = dest === 'reverb' ? `${c}.fx.1.value` : dest === 'delay' ? `${c}.fx.0.value` : `${c}.aux.${Number(dest.slice(-1)) - 1}.value`
+      const to = m[3] === 'off' ? -200 : Number(m[3])
+      if (!(to === -200 || (to >= -96 && to <= 6))) return 'send level must be from -96 to 6 dB, or "off"'
+      return { kind: 'set', key, value: to }
     }
     case 'player': return PLAYER[w1] ? { kind: 'cmd', cmd: PLAYER[w1] } : 'player needs play, pause, stop, next or prev'
     case 'cam': {

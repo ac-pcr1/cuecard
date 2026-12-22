@@ -206,9 +206,9 @@ export function startHttp(app: App, room: Room, access: Access, port: number, ho
       }
       const presetRoute = req.method === 'GET' ? /^\/api\/presets\/(eq|comp|gate|ds)$/.exec(path) : null
       if (presetRoute) return json(res, 200, await app.presetList(presetRoute[1])) // a read of the console's stored presets
-      if (req.method === 'GET' && path === '/dspcurve.js') {
+      if (req.method === 'GET' && (path === '/dspcurve.js' || path === '/stripsetup.js')) {
         res.writeHead(200, { 'content-type': 'text/javascript; charset=utf-8', 'cache-control': 'no-store' })
-        return res.end(await readFile(join(publicDir, 'dspcurve.js')))
+        return res.end(await readFile(join(publicDir, path.slice(1))))
       }
       if (req.method === 'GET' && PAGES[path]) {
         res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' })

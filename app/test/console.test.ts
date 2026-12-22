@@ -210,3 +210,16 @@ test('pad editing: behaviour is one of five names, fades are clamped, bank and p
   const p = consoleState(d).pads.pads[1]
   assert.equal(p.mode, 'loop'); assert.equal(p.fadeIn, 3); assert.equal(p.fadeOut, 40)
 })
+
+test('strip names: short plain labels on the right strips; state carries name and AutoMix', () => {
+  assert.deepEqual(checkWrite('i.0.name', 'Dana'), { ok: true, value: 'Dana' })
+  assert.deepEqual(checkWrite('p.1.name', ''), { ok: true, value: '' })
+  assert.deepEqual(checkWrite('s.name', 'Pads (1)'), { ok: true, value: 'Pads (1)' })
+  for (const [k, v] of [['i.0.name', 'x'.repeat(17)], ['i.0.name', '<b>'], ['i.0.name', 5], ['m.name', 'Main'], ['f.0.name', 'x'], ['i.4.name', 'x'], ['i.0.prname', 'a/b'], ['i.0.icon', 'x']] as const)
+    assert.equal(checkWrite(k, v as never).ok, false, `${k} ${v}`)
+  const d = new DlzConnection({ host: '127.0.0.1' })
+  d.receive({ cmd: 'INIT', id: 1, data: { amix: 0, 'i.0.mix': 0, 'i.0.name': 'Dana', 'i.0.amix': 1, 'i.1.mix': 0, 'i.1.amix': 0, 'p.0.mix': 0, 'p.0.name': '' } })
+  const c = consoleState(d), by = (id: string) => c.strips.find((s) => s.id === id)!
+  assert.equal(by('i.0').name, 'Dana'); assert.equal(by('i.0').autoMix, true); assert.equal(by('i.1').autoMix, false); assert.equal(by('i.1').name, null)
+  assert.equal(by('p.0').name, ''); assert.equal(by('p.0').autoMix, null); assert.equal(c.autoMix, false)
+})

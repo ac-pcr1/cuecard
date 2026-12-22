@@ -19,7 +19,8 @@ Channels: `i.0`-`i.3` mics, `p.0`-`p.2` players, `v.0`-`v.1` virtual (XS), `s` s
 | `<ch>.mix` | fader | -96 to +6 dB | module | |
 | `<ch>.mute` | mute | 0/1 | module | |
 | `i.N.gain` | preamp gain | 0-80 dB | module | |
-| `amix`, `i.N.amix` | AutoMix on, mic assigned | 0/1 | module | |
+| `amix`, `i.N.amix` | AutoMix on, mic assigned | 0/1 | module | now also on the console page |
+| `<i,p,v,a,s>.name` | name shown on the strip | up to 16 plain characters | web-ui | the console's own length limit |
 | `i.N.amixweight` | AutoMix weight | not clamped | guess | find the range |
 | `<i,p,v,s>.solo` | solo | 0/1 | module | master solo is refused by the mixer (notes) |
 | `p.N.trim` | player input trim | -20 to +40 dB | web-ui | |

@@ -18,6 +18,10 @@ export type Strip = {
   trim: number | null
   /** mics only: the console is listening and setting the preamp gain (autogain = 1) */
   autoGain: boolean | null
+  /** the name set on the mixer for this strip ('' = none); null when the console does not report one */
+  name: string | null
+  /** mics only: takes part in the mixer's own AutoMix */
+  autoMix: boolean | null
   mixMinus: boolean | null
   phantom: boolean | null
   bypass: Partial<Record<'eq' | 'comp' | 'gate' | 'ds', boolean>>
@@ -124,6 +128,8 @@ export function consoleState(dlz: Mixer) {
       gain: kind === 'mic' ? num(`${id}.gain`) : null,
       trim: kind === 'player' ? num(`${id}.trim`) : null,
       autoGain: kind === 'mic' ? opt(`${id}.autogain`) : null,
+      name: has(`${id}.name`) ? str(`${id}.name`) ?? '' : null,
+      autoMix: kind === 'mic' ? opt(`${id}.amix`) : null,
       mixMinus: kind === 'player' ? opt(`${id}.mixminus`) : null,
       phantom: kind === 'mic' ? opt(`${id}.phantom`) : null,
       bypass,
@@ -158,6 +164,7 @@ export function consoleState(dlz: Mixer) {
     model: dlz.model,
     features: dlz.features ?? ALL_FEATURES,
     strips,
+    autoMix: opt('amix'),
     fx: {
       returns: [0, 1].filter((n) => has(`f.${n}.mix`)).map((n) => ({
         id: `f.${n}`,

@@ -23,6 +23,7 @@
   header h1 { font-size:17px; margin:0 6px 0 2px; }
   .pill { display:inline-flex; align-items:center; gap:6px; padding:4px 10px; border-radius:999px; background:var(--panel2); border:1px solid var(--line); font-size:13px; }
   .dot { width:9px; height:9px; border-radius:50%; background:var(--muted); }
+  .stripsetup .ss-head { display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin-bottom:6px; } .stripsetup .ss-row { display:flex; align-items:center; gap:8px; padding:3px 0; } .stripsetup .ss-row > label:first-child { width:70px; color:var(--muted); font-size:13px; } .stripsetup input[type=text] { width:120px; max-width:40vw; } .stripsetup .ss-am { font-size:13px; display:flex; align-items:center; gap:4px; }
   .note.warn { color:var(--warn); }
   .ok .dot { background:var(--ok); } .warn .dot { background:var(--warn); } .bad .dot { background:var(--bad); }
   .tag { font-size:12px; font-weight:700; letter-spacing:.04em; padding:3px 8px; border-radius:6px; }
@@ -212,6 +213,10 @@
       <div class="note">Loading a snapshot changes the whole mixer. Saving under an existing name replaces it.</div>
     </section>
     <section class="panel">
+      <h2>Strip names and AutoMix</h2>
+      <div class="stripsetup" id="stripSetup"></div>
+    </section>
+    <section class="panel">
       <h2>Presenters</h2>
       <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center">
         <select id="presMic" style="width:auto"><option value="i.0">Mic 1</option><option value="i.1">Mic 2</option><option value="i.2">Mic 3</option><option value="i.3">Mic 4</option></select>
@@ -226,6 +231,7 @@
 <div id="toast"></div>
 <script src="/ui.js"></script>
 <script src="/dspcurve.js"></script>
+<script src="/stripsetup.js"></script>
 <script>
 const $ = (id) => document.getElementById(id)
 let C = null, control = false, pinAvailable = false
@@ -893,6 +899,7 @@ function render(c) {
   for (const r of c.fx.returns) $('fxReturns').append(el('button', { cls:'ctl tog' + (r.bypass === false ? ' on' : ''), 'data-ret': r.id, text: `${r.id === 'f.0' ? 'FX 1' : 'FX 2'}${r.type ? ' ' + r.type : ''}: ${r.bypass ? 'bypassed' : 'on'}` }))
   renderFxParams(c.fx.returns)
   renderPadEdit()
+  StripSetup.render($('stripSetup'), c, { set, el, confirm: uiConfirm, toast })
   const pl = c.player
   $('plName').textContent = pl.name || 'No track'
   $('plState').textContent = `${pl.state ?? '–'}  ${mmss(pl.pos)} / ${mmss(pl.length)}`

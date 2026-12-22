@@ -42,13 +42,13 @@ const DEAD = Number(arg('dead', 0)) - 1 // -1 = none
 const HOT = Number(arg('hot', 0)) - 1
 
 const state = { version: '1.2.0 (home sim)', amix: 0, 'settings.ndi.devicename': 'DLZ Creator (sim)' }
-const strip = (id, extra = {}) => Object.assign(state, { [`${id}.mix`]: 0, [`${id}.mute`]: 0, ...extra })
+const strip = (id, extra = {}) => Object.assign(state, { [`${id}.mix`]: 0, [`${id}.mute`]: 0, [`${id}.name`]: '', ...extra })
 const sends = (id, fx = true) => {
   for (let n = 0; n < 4; n++) Object.assign(state, { [`${id}.aux.${n}.value`]: -10, [`${id}.aux.${n}.mute`]: 0 })
   if (fx) for (let n = 0; n < 2; n++) state[`${id}.fx.${n}.value`] = -96
 }
 for (let i = 0; i < 4; i++) {
-  strip(`i.${i}`, { [`i.${i}.gain`]: 40, [`i.${i}.autogain`]: 0, [`i.${i}.amix`]: 0, [`i.${i}.amixweight`]: 1, [`i.${i}.solo`]: 0, [`i.${i}.pan`]: 0.5,
+  strip(`i.${i}`, { [`i.${i}.gain`]: 40, [`i.${i}.autogain`]: 0, [`i.${i}.amix`]: 1, [`i.${i}.amixweight`]: 0, [`i.${i}.solo`]: 0, [`i.${i}.pan`]: 0.5,
     [`i.${i}.phantom`]: 0, [`i.${i}.eq.bypass`]: 0, [`i.${i}.comp.bypass`]: 0, [`i.${i}.gate.bypass`]: 1, [`i.${i}.ds.bypass`]: 1,
     [`i.${i}.comp.thresh`]: -18, [`i.${i}.comp.ratio`]: 3, [`i.${i}.comp.gain`]: 2, [`i.${i}.gate.thresh`]: -50 })
   sends(`i.${i}`)

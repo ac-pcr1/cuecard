@@ -100,6 +100,8 @@ export const KEY_RULES: KeyRule[] = [
   // sample pad behaviour and fades (names from the console's web UI; the fade range is a conservative guess: the console shows milliseconds, default 3)
   { re: /^B\.[0-7]\.[0-5]\.type$/, what: 'sample pad behaviour: stop, pause, retrigger, loop or bleep', source: 'web-ui', str: ['stop', 'pause', 'retrigger', 'loop', 'bleep'] },
   { re: /^B\.[0-7]\.[0-5]\.fade(In|Out)$/, what: 'sample pad fade in / out, 0 to 1500 ms', source: 'guess', clamp: range(0, 1500) },
+  // the name the console shows on a strip (a short plain label; the console's own limit is not published, so 16 characters)
+  { re: /^(i\.[0-3]|p\.[0-2]|v\.[0-1]|a\.[0-3]|s)\.name$/, what: 'strip name shown on the mixer, up to 16 plain characters', source: 'web-ui', strRe: /^[A-Za-z0-9 .+#_()&-]{0,16}$/ },
   { re: /^bank$/, what: 'sample pad bank, 0-7', source: 'module', clamp: (v) => Math.round(range(0, 7)(v)) },
 ]
 

@@ -406,3 +406,10 @@ test('camera page: settings tabs come first, position and limits sit last in a c
   assert.ok(html.includes('<details class="rare" id="rare">') && !/<details[^>]*\bopen\b/.test(html), 'the rare section starts collapsed')
   assert.ok(html.includes('#advTabs { position:sticky; top:0;'), 'the tab bar stays in view')
 })
+test('camera page: compact presets toggle, no preset helper text, plain Position and limits heading', () => {
+  const html = readFileSync(join(import.meta.dirname, '..', '..', 'public', 'camera.html'), 'utf8')
+  assert.ok(/id="presetMore"[^>]*aria-label="More presets \(7-16\)"[^>]*>&#8943;<\/button>/.test(html), 'More is an icon with an accessible label')
+  assert.ok(!html.includes('More presets (7-16)</button>'), 'no long text on the More button')
+  assert.ok(!html.includes('id="hint"') && !html.includes('cam.hint'), 'the Tap-to-recall helper text is gone')
+  assert.ok(html.includes('<summary>Position and limits</summary>') && !html.includes('rarely needed'), 'the drop-down has a plain heading')
+})

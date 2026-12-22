@@ -43,6 +43,27 @@ test('every rule says where it came from', () => {
   for (const [c, r] of Object.entries(COMMAND_RULES)) assert.ok(['module', 'notes', 'guess', 'web-ui'].includes(r.source), c)
 })
 
+test('strip DSP: bands and dynamics are allowed on mics with safe ranges; nothing else', () => {
+  assert.deepEqual(checkWrite('i.0.eq.b2.gain', 40), { ok: true, value: 18 })
+  assert.deepEqual(checkWrite('i.1.eq.b1.freq', 5), { ok: true, value: 20 })
+  assert.deepEqual(checkWrite('i.1.eq.hp.freq', 9000), { ok: true, value: 400 })
+  assert.deepEqual(checkWrite('i.2.comp.attack', 0), { ok: true, value: 0.1 })
+  assert.deepEqual(checkWrite('i.3.gate.depth', 5), { ok: true, value: 0 })
+  assert.deepEqual(checkWrite('i.0.ds.range', -60), { ok: true, value: -24 })
+  assert.deepEqual(checkWrite('i.0.gate.knee', 3), { ok: true, value: 1 })
+  assert.deepEqual(checkWrite('i.0.eq.b3.bypass', 5), { ok: true, value: 1 })
+  for (const k of ['p.0.eq.b1.gain', 'm.comp.attack', 'i.4.eq.b1.gain', 'i.0.eq.b4.gain', 'i.0.eq.b1.type', 'i.0.eq.b1.slope', 'i.0.eq.prname', 'i.0.comp.prmod', 'i.0.comp.hold'])
+    assert.equal(checkWrite(k, 1).ok, false, k)
+})
+
+test('console state: a mic strip carries its DSP values, other strips none', () => {
+  const d = new DlzConnection({ host: '127.0.0.1' })
+  d.receive({ cmd: 'INIT', id: 1, data: { 'i.0.mix': 0, 'i.0.eq.b1.gain': 4.875, 'i.0.eq.b1.type': 'bell', 'i.0.comp.thresh': -29.75, 'i.0.ds.range': -11.4, 'i.0.gain': 40, 'p.0.mix': 0, 'p.0.eq.b1.gain': 3 } })
+  const c = consoleState(d)
+  assert.deepEqual(c.strips.find((s) => s.id === 'i.0')!.dsp, { 'eq.b1.gain': 4.875, 'eq.b1.type': 'bell', 'comp.thresh': -29.75, 'ds.range': -11.4 })
+  assert.equal(c.strips.find((s) => s.id === 'p.0')!.dsp, null)
+})
+
 test('commands: dry run logs and sends nothing; refused before sync', () => {
   const d = new DlzConnection({ host: '127.0.0.1', dryRun: true })
   assert.equal(d.command('MEDIA_PLAY').ok, false, 'not synced')

@@ -18,6 +18,8 @@ export type Strip = {
   bypass: Partial<Record<'eq' | 'comp' | 'gate' | 'ds', boolean>>
   aux: Array<{ value: number | null; mute: boolean }>
   fx: Array<number | null>
+  /** mic strips only: every EQ / compressor / gate / de-esser parameter the console reports, by its key suffix (e.g. 'comp.thresh') */
+  dsp: Record<string, number | string> | null
 }
 
 const STRIPS: Array<[string, string, Strip['kind']]> = [
@@ -29,6 +31,7 @@ const STRIPS: Array<[string, string, Strip['kind']]> = [
   ['f.0', 'FX 1', 'fx'], ['f.1', 'FX 2', 'fx'],
   ['m', 'Main', 'master'],
 ]
+const DSP_KEY = /^(eq\.(bypass|prname|b[1-3]\.(bypass|type|freq|gain|q)|hp\.(bypass|freq))|comp\.(bypass|prname|thresh|ratio|gain|attack|release|knee)|gate\.(bypass|prname|thresh|depth|attack|hold|release|knee)|ds\.(bypass|prname|thresh|freq|q|range))$/
 export const FX_TYPES = ['Reverb', 'Delay'] // this firmware has no telephone or voice effect
 export const PLAYER_STATES = ['closed', 'error', 'stopped', 'playing', 'looping', 'paused']
 export const REC_STATES = ['ready', 'recording', 'paused', 'saving', 'saved', 'full']
@@ -49,6 +52,17 @@ export function consoleState(dlz: Mixer) {
     return v === undefined ? null : String(v).slice(0, 120)
   }
 
+  const dspOf = (id: string) => {
+    const out: Record<string, number | string> = {}
+    for (const k of st.keys()) {
+      const m = k.startsWith(id + '.') ? DSP_KEY.exec(k.slice(id.length + 1)) : null
+      if (!m) continue
+      const v = st.get(k)
+      if (typeof v === 'number' || typeof v === 'string') out[k.slice(id.length + 1)] = v
+    }
+    return Object.keys(out).length ? out : null
+  }
+
   const strips: Strip[] = STRIPS.filter(([id]) => has(`${id}.mix`)).map(([id, label, kind]) => {
     const bypass: Strip['bypass'] = {}
     for (const p of ['eq', 'comp', 'gate', 'ds'] as const) if (has(`${id}.${p}.bypass`)) bypass[p] = on(`${id}.${p}.bypass`)
@@ -64,6 +78,7 @@ export function consoleState(dlz: Mixer) {
       // no aux mute key exists: a send at -200 (the console's "off") is a muted send
       aux: [0, 1, 2, 3].map((n) => { const v = num(`${id}.aux.${n}.value`); return { value: v, mute: v !== null && v <= -150 } }),
       fx: [0, 1].map((n) => num(`${id}.fx.${n}.value`)),
+      dsp: kind === 'mic' ? dspOf(id) : null,
     }
   })
 

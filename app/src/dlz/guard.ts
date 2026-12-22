@@ -56,6 +56,26 @@ export const KEY_RULES: KeyRule[] = [
   { re: /^i\.[0-3]\.comp\.ratio$/, what: 'compressor ratio, 1 to 20', source: 'module', clamp: range(1, 20) },
   { re: /^i\.[0-3]\.comp\.gain$/, what: 'compressor make-up gain, 0 to 24 dB', source: 'module', clamp: range(0, 24) },
   { re: /^i\.[0-3]\.gate\.thresh$/, what: 'gate threshold, -60 to 0 dB', source: 'module', clamp: range(-60, 0) },
+  // Strip EQ, compressor, gate and de-esser, microphones only. The key names are from the console's web UI and a real
+  // snapshot; the RANGES below are not published anywhere, so each is a deliberately conservative band around what the
+  // console itself reports (an out-of-band value is clamped, never refused) and is marked 'guess'.
+  { re: /^i\.[0-3]\.eq\.b[1-3]\.bypass$/, what: 'EQ band bypass', source: 'web-ui', clamp: bool },
+  { re: /^i\.[0-3]\.eq\.hp\.bypass$/, what: 'high-pass filter bypass', source: 'web-ui', clamp: bool },
+  { re: /^i\.[0-3]\.eq\.b[1-3]\.freq$/, what: 'EQ band frequency, 20 to 20000 Hz', source: 'guess', clamp: range(20, 20000) },
+  { re: /^i\.[0-3]\.eq\.b[1-3]\.gain$/, what: 'EQ band gain, -18 to +18 dB', source: 'guess', clamp: range(-18, 18) },
+  { re: /^i\.[0-3]\.eq\.b[1-3]\.q$/, what: 'EQ band Q, 0.1 to 16', source: 'guess', clamp: range(0.1, 16) },
+  { re: /^i\.[0-3]\.eq\.hp\.freq$/, what: 'high-pass frequency, 20 to 400 Hz', source: 'guess', clamp: range(20, 400) },
+  { re: /^i\.[0-3]\.comp\.attack$/, what: 'compressor attack, 0.1 to 300 ms', source: 'guess', clamp: range(0.1, 300) },
+  { re: /^i\.[0-3]\.comp\.release$/, what: 'compressor release, 10 to 2000 ms', source: 'guess', clamp: range(10, 2000) },
+  { re: /^i\.[0-3]\.(comp|gate)\.knee$/, what: 'knee, 0 (hard) to 1 (soft)', source: 'guess', clamp: range(0, 1) },
+  { re: /^i\.[0-3]\.gate\.depth$/, what: 'gate depth (attenuation), -80 to 0 dB', source: 'guess', clamp: range(-80, 0) },
+  { re: /^i\.[0-3]\.gate\.attack$/, what: 'gate attack, 0.1 to 300 ms', source: 'guess', clamp: range(0.1, 300) },
+  { re: /^i\.[0-3]\.gate\.hold$/, what: 'gate hold, 0 to 2000 ms', source: 'guess', clamp: range(0, 2000) },
+  { re: /^i\.[0-3]\.gate\.release$/, what: 'gate release, 5 to 4000 ms', source: 'guess', clamp: range(5, 4000) },
+  { re: /^i\.[0-3]\.ds\.thresh$/, what: 'de-esser threshold, -60 to 0 dB', source: 'guess', clamp: range(-60, 0) },
+  { re: /^i\.[0-3]\.ds\.freq$/, what: 'de-esser frequency, 1000 to 16000 Hz', source: 'guess', clamp: range(1000, 16000) },
+  { re: /^i\.[0-3]\.ds\.q$/, what: 'de-esser Q, 0.3 to 10', source: 'guess', clamp: range(0.3, 10) },
+  { re: /^i\.[0-3]\.ds\.range$/, what: 'de-esser reduction range, -24 to 0 dB', source: 'guess', clamp: range(-24, 0) },
   // Names below were checked against the console's own web UI (firmware 01.04.2023, build 1240; docs/dlz-web-ui-notes.md).
   // There is no aux mute key: a send is muted by writing -200 (off) to its value. Sends take -200 as an explicit "off".
   { re: k(`${SRC}\\.aux\\.[0-3]\\.value`), what: 'aux (headphone) send, dB (-96 to +6, or exactly -200 for off)', source: 'web-ui', clamp: sendLevel },

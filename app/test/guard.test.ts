@@ -13,7 +13,7 @@ test('allow-list: faders, mutes, gain, AutoMix only', () => {
   assert.deepEqual(checkWrite('i.0.pan', -200), { ok: true, value: 0 }, 'no other key gets the off value')
   assert.deepEqual(checkWrite('i.1.gain', 90.4), { ok: true, value: 80 })
   assert.equal(checkWrite('settings.ndi.mode', 3).ok, false)
-  assert.equal(checkWrite('i.0.eq.b1.gain', 3).ok, false)
+  assert.equal(checkWrite('i.0.eq.b1.type', 'bell').ok, false, 'band type stays read-only')
   assert.equal(checkWrite('i.9.mix', 0).ok, false)
   assert.equal(checkWrite('lock', 1).ok, false)
 })

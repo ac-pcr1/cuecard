@@ -11,6 +11,8 @@
   /* every control is at least a finger wide and tall; checkboxes get a bigger box and a bigger label area */
   button, select { min-height:var(--touch); }
   input:not([type=checkbox]):not([type=range]):not([type=color]):not([type=hidden]) { min-height:var(--touch); }
+  /* design rule: a horizontal slider never stretches across the window (long drags are hard to aim); vertical faders keep their height */
+  input[type=range]:not(.fader) { max-width:320px; }
   input[type=checkbox] { width:22px !important; height:22px !important; min-height:0 !important; flex:none; }
   label:has(> input[type=checkbox]) { display:inline-flex; align-items:center; gap:8px; min-height:var(--touch); padding-right:6px; }
   /* press and busy feedback within 100 ms */

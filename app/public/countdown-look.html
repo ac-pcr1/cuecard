@@ -22,7 +22,7 @@
   #pv { width:100%; aspect-ratio:16/9; border:1px solid var(--line); border-radius:8px; background:#000; }
   input[type=file] { font-size:13px; padding:6px; } input[type=file]::file-selector-button { margin-right:8px; }
   h2 { margin:6px 0 0; font-size:13px; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); font-weight:600; } h2 .muted { text-transform:none; letter-spacing:0; font-weight:400; font-size:12px; }
-  .sz { display:grid; grid-template-columns:70px minmax(0,1fr) 92px; gap:8px; align-items:center; min-width:0; } .sz input[type=range] { min-width:0; width:100%; }
+  .sz { display:grid; grid-template-columns:70px minmax(0,300px) 92px; justify-content:start; gap:8px; align-items:center; min-width:0; } .sz input[type=range] { min-width:0; width:100%; }
   .pxw { display:flex; align-items:center; gap:4px; font-size:13px; color:var(--muted); } input.px { color:var(--text); width:64px; padding:6px 6px; text-align:right; min-height:36px; }
   .muted { color:var(--muted); font-size:13px; }
   @media (max-width:760px) { main { grid-template-columns:minmax(0,1fr); } }

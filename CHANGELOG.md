@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **Camera standby is a plain grey light, not an amber warning**: a camera that is connected but not in the scene OBS is showing is normal, so it no longer turns the health light amber or shows under "needs attention". A camera that cannot be reached is still red.
 - **Strip names and AutoMix opens in a pop-up**: in the small One screen panel it was cramped, so the panel is now just the AutoMix switch and a Names... button; the names and per-mic AutoMix ticks open in a pop-up.
 - **Console: strip names and AutoMix** (own panel, `public/stripsetup.js`): type the name shown on each strip of the mixer (up to 16 plain characters), tick which mics take part in the mixer's AutoMix, and turn the mixer's AutoMix on or off (asks first). Strip colours and AutoMix weights are left out until their scales are known from the probe. New file route `/stripsetup.js`, so this one needs the rebuild and restart.
 - **Console pad editor (part 1)**: under Sample pads, Edit a pad lets you pick a pad in the current bank, set what it does (stop, pause, restart, loop, or bleep while held) and its fade in and fade out. Keys are `B.<bank>.<pad>.type`, `.fadeIn`, `.fadeOut`; the fade range (0-1500 ms) is a guess and clamped. Loading, recording and trimming samples are not included on purpose. Not yet tried on the real desk.

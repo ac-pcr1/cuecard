@@ -16,6 +16,8 @@ export type Strip = {
   gain: number | null
   /** players only: input trim in dB and the mix-minus switch (null when the console does not report them) */
   trim: number | null
+  /** mics only: the console is listening and setting the preamp gain (autogain = 1) */
+  autoGain: boolean | null
   mixMinus: boolean | null
   phantom: boolean | null
   bypass: Partial<Record<'eq' | 'comp' | 'gate' | 'ds', boolean>>
@@ -121,6 +123,7 @@ export function consoleState(dlz: Mixer) {
       pan: num(`${id}.pan`),
       gain: kind === 'mic' ? num(`${id}.gain`) : null,
       trim: kind === 'player' ? num(`${id}.trim`) : null,
+      autoGain: kind === 'mic' ? opt(`${id}.autogain`) : null,
       mixMinus: kind === 'player' ? opt(`${id}.mixminus`) : null,
       phantom: kind === 'mic' ? opt(`${id}.phantom`) : null,
       bypass,

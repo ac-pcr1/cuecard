@@ -48,7 +48,7 @@ const sends = (id, fx = true) => {
   if (fx) for (let n = 0; n < 2; n++) state[`${id}.fx.${n}.value`] = -96
 }
 for (let i = 0; i < 4; i++) {
-  strip(`i.${i}`, { [`i.${i}.gain`]: 40, [`i.${i}.amix`]: 0, [`i.${i}.amixweight`]: 1, [`i.${i}.solo`]: 0, [`i.${i}.pan`]: 0.5,
+  strip(`i.${i}`, { [`i.${i}.gain`]: 40, [`i.${i}.autogain`]: 0, [`i.${i}.amix`]: 0, [`i.${i}.amixweight`]: 1, [`i.${i}.solo`]: 0, [`i.${i}.pan`]: 0.5,
     [`i.${i}.phantom`]: 0, [`i.${i}.eq.bypass`]: 0, [`i.${i}.comp.bypass`]: 0, [`i.${i}.gate.bypass`]: 1, [`i.${i}.ds.bypass`]: 1,
     [`i.${i}.comp.thresh`]: -18, [`i.${i}.comp.ratio`]: 3, [`i.${i}.comp.gain`]: 2, [`i.${i}.gate.thresh`]: -50 })
   sends(`i.${i}`)
@@ -139,6 +139,8 @@ io.on('connection', (sock) => {
     }
     const changed = {}
     for (const [k, v] of Object.entries(msg)) if (typeof v === 'number' || typeof v === 'string') { state[k] = v; changed[k] = v }
+    // auto gain: the fake listens for 3 s, then sets the gain and clears the flag
+    for (const k of Object.keys(changed)) { const m = /^(i\.[0-3])\.autogain$/.exec(k); if (m && changed[k] === 1) setTimeout(() => { if (state[k] === 1) put({ [k]: 0, [`${m[1]}.gain`]: 32 }) }, 3000) }
     if (!QUIET) console.log('write', JSON.stringify(changed))
     io.emit('message', changed)
   })
@@ -182,6 +184,7 @@ function command(cmd, args) {
       put({ recState: 3 }); setTimeout(() => put({ recState: 4 }), 1200)
       return true
     case 'SNAP_LIST': return snapshots // reply shape is a guess: the real mixer may differ
+    case 'AUTO_GAIN_STOP': { const ch = {}; for (let i = 0; i < 4; i++) ch[`i.${i}.autogain`] = 0; return put(ch), true }
     case 'MEDIA_SEEK': return put({ 'player.pos': Math.round((args.pos ?? 0) * (state['player.length'] || 0)) }), true
     case 'SNAP_SAVE':
       if (!snapshots.includes(args.name)) snapshots.push(args.name)

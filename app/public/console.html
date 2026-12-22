@@ -275,6 +275,7 @@ function buildStrips() {
       const g = el('input', { type:'range', cls:'h gain', min:0, max:80, step:1 })
       g.addEventListener('change', () => set(`${s.id}.gain`, Number(g.value)))
       card.append(el('div', { cls:'lbl gl', text:'gain' }), g)
+      if (s.autoGain !== null) card.append(el('button', { cls:'ctl agc', 'data-act':'agc', text:'Set gain for me', title:'The mixer listens to the speaker and sets the preamp gain' }))
     }
     if (layer === 'main' && (s.phantom !== null || Object.keys(s.bypass).length)) {
       const chips = el('div', { cls:'chips' })
@@ -302,6 +303,7 @@ function updateStrips() {
     const pan = card.querySelector('.pan'); if (pan && s.pan !== null && document.activeElement !== pan) pan.value = s.pan
     const gain = card.querySelector('.gain'); if (gain && s.gain !== null) { if (document.activeElement !== gain) gain.value = s.gain; card.querySelector('.gl').textContent = `gain ${Number(s.gain).toFixed(1).replace(/\.0$/, '')} dB` }
     card.querySelector('[data-act=phantom]')?.classList.toggle('on', !!s.phantom)
+    { const a = card.querySelector('[data-act=agc]'); if (a) { a.classList.toggle('on', !!s.autoGain); a.textContent = s.autoGain ? 'Listening\u2026 (tap to stop)' : 'Set gain for me' } }
     for (const p of ['eq', 'comp', 'gate', 'ds']) card.querySelector(`[data-act=bp-${p}]`)?.classList.toggle('on', s.bypass[p] === false)
   }
 }
@@ -317,6 +319,11 @@ $('strips').addEventListener('click', async (e) => {
       else { sendWas.set(k, s.aux[n].value); set(k, -200) }
     }
 
+  }
+  if (act === 'agc') {
+    if (s.autoGain) { cmd('AUTO_GAIN_STOP'); return }
+    if (!(await uiConfirm(`Set ${s.label} gain automatically? Have the speaker talk at their normal level for a few seconds. The preamp gain will change.`, { ok: 'Start listening' }))) return
+    set(`${s.id}.autogain`, 1); toast('Listening to ' + s.label + '\u2026')
   }
   if (act === 'solo') set(`${s.id}.solo`, s.solo ? 0 : 1)
   if (act === 'phantom') {

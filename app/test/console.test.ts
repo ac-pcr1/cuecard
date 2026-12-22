@@ -180,3 +180,13 @@ test('player extras: seek is a 0-1 fraction, trim is clamped, mix-minus is on or
   assert.equal(st.find((s) => s.id === 'p.0')!.trim, 12.2); assert.equal(st.find((s) => s.id === 'p.0')!.mixMinus, true)
   assert.equal(st.find((s) => s.id === 'i.0')!.trim, null); assert.equal(st.find((s) => s.id === 'i.0')!.mixMinus, null)
 })
+
+test('auto gain: mics report it, other strips do not; start is a write, stop is a command', () => {
+  assert.deepEqual(checkWrite('i.1.autogain', 0), { ok: true, value: 1 }, 'the guard only ever starts it')
+  assert.equal(checkCommand('AUTO_GAIN_STOP').ok, true)
+  assert.equal(checkWrite('p.0.autogain', 1).ok, false)
+  const d = new DlzConnection({ host: '127.0.0.1' })
+  d.receive({ cmd: 'INIT', id: 1, data: { 'i.0.mix': 0, 'i.0.autogain': 1, 'i.1.mix': 0, 'i.1.autogain': 0, 'p.0.mix': 0 } })
+  const st = consoleState(d).strips
+  assert.equal(st.find((s) => s.id === 'i.0')!.autoGain, true); assert.equal(st.find((s) => s.id === 'i.1')!.autoGain, false); assert.equal(st.find((s) => s.id === 'p.0')!.autoGain, null)
+})

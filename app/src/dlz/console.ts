@@ -144,6 +144,8 @@ export function consoleState(dlz: Mixer) {
       name: str(`${b}name`) ?? `Pad ${i + 1}`,
       active: state === 3 || state === 4,
       mode: type && PAD_TYPES.includes(type) ? type : null,
+      fadeIn: num(`${b}fadeIn`),
+      fadeOut: num(`${b}fadeOut`),
       color: /^#?[0-9a-f]{6}$/i.test(str(`${b}colorhex`) ?? '') ? '#' + str(`${b}colorhex`)!.replace('#', '') : null,
     }
   })

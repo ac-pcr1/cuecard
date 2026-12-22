@@ -81,7 +81,7 @@ for (let b = 0; b < 8; b++) for (let p = 0; p < 6; p++) {
   Object.assign(state, {
     [k + 'name']: b === 0 ? STOCK[p] : b === 1 ? FXHITS[p] : `Pad ${p + 1}`,
     [k + 'mode']: b === 1 ? 2 : 0,
-    [k + 'colorhex']: COLORS[p],
+    [k + 'colorhex']: COLORS[p], [k + 'type']: b === 1 ? 'bleep' : 'stop', [k + 'fadeIn']: 3, [k + 'fadeOut']: 3,
     [k + 'active']: 0,
   })
 }

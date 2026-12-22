@@ -40,6 +40,8 @@ Channels: `i.0`-`i.3` mics, `p.0`-`p.2` players, `v.0`-`v.1` virtual (XS), `s` s
 | `fx.voice.mode` | voice FX | pitch, disguise, robot | module | |
 | `censorBleep`, `autoDucking`, `ctrl.fade.enable` | control toggles | 0/1 | module | |
 | `bank` | sample pad bank | 0-7 | module | |
+| `B.<bank>.<pad>.type` | pad behaviour | stop, pause, retrigger, loop, bleep | web-ui | does the pad change on the desk? |
+| `B.<bank>.<pad>.fadeIn` / `.fadeOut` | pad fades | 0-1500 ms (guess) | guess | units and real range |
 
 ## Keys the app only reads
 

@@ -500,7 +500,7 @@ function eqGraph(s) {
   }
   const qbar = el('span', {}, [el('button', { cls: 'ctl', text: 'Q \u2212', title: 'Wider band' }), el('button', { cls: 'ctl', text: 'Q +', title: 'Narrower band' })])
   qbar.children[0].onclick = () => qstep(-1); qbar.children[1].onclick = () => qstep(1)
-  const box = el('div', { cls: 'grp', style: 'grid-column:1 / -1' }, [el('div', { style: 'display:flex;gap:22px;align-items:center;margin-bottom:6px' }, [swBtn('eq.bypass', 'EQ', '#20a8d8'), swBtn('eq.hp.bypass', 'HPF', '#e5244f')]), svg, el('div', { style: 'display:flex;gap:10px;align-items:center;justify-content:space-between;margin-top:6px;flex-wrap:wrap' }, [info, qbar]),
+  const box = el('div', { cls: 'grp', style: 'grid-column:1 / -1' }, [el('div', { style: 'display:flex;gap:22px;align-items:center;margin-bottom:6px;flex-wrap:wrap' }, [swBtn('eq.bypass', 'EQ', '#20a8d8'), swBtn('eq.hp.bypass', 'HPF', '#e5244f'), presetBar(s, 'eq', 'EQ')]), svg, el('div', { style: 'display:flex;gap:10px;align-items:center;justify-content:space-between;margin-top:6px;flex-wrap:wrap' }, [info, qbar]),
     el('div', { cls: 'note', text: 'Drag a point: across for frequency, up and down for gain. Mouse wheel on a point, or the Q buttons, change its width. Hollow = bypassed.' })])
   box._draw = (dsp) => { last = dsp; draw() }
   return box
@@ -574,7 +574,7 @@ function xferGraph(s, kind) {
     }
     dragPoint(svg, p.c, keys, mv, () => { for (const k of Object.keys(over)) delete over[k]; draw() }, W, H)
   }
-  const box = el('div', { cls: 'grp', style: 'grid-column:1 / -1' }, [el('div', { style: 'margin-bottom:6px' }, [swBtn(kind + '.bypass', comp ? 'Comp' : 'Gate', comp ? '#a678b8' : '#3aa857')]), svg, ...(env ? [env] : []), el('div', { style: 'display:flex;gap:10px;align-items:center;justify-content:space-between;margin-top:4px;flex-wrap:wrap' }, [info, knee]),
+  const box = el('div', { cls: 'grp', style: 'grid-column:1 / -1' }, [el('div', { style: 'display:flex;gap:22px;align-items:center;margin-bottom:6px;flex-wrap:wrap' }, [swBtn(kind + '.bypass', comp ? 'Comp' : 'Gate', comp ? '#a678b8' : '#3aa857'), presetBar(s, kind, comp ? 'compressor' : 'gate')]), svg, ...(env ? [env] : []), el('div', { style: 'display:flex;gap:10px;align-items:center;justify-content:space-between;margin-top:4px;flex-wrap:wrap' }, [info, knee]),
     el('div', { cls: 'note', text: comp ? 'Drag T (threshold) across, R (ratio) up or down at the right edge, G (make-up gain) up or down at the left. The green dot is the live signal.'
       : 'Drag T (threshold) across and D (depth: how far it closes) up or down. The green dot is the live signal.' })])
   box._draw = (dsp) => { last = dsp; draw() }
@@ -634,7 +634,7 @@ function dsGraph(s) {
   dragPoint(svg, th, [wk('thresh')], (x, y, fin) => {
     const v = Number(clampTo((T + ph - y) / ph * 60 - 60, -60, 0).toFixed(1)); over['ds.thresh'] = v; gwrite(wk('thresh'), v, fin); draw()
   }, () => { for (const k of Object.keys(over)) delete over[k]; draw() }, W, H)
-  const box = el('div', { cls: 'grp', style: 'grid-column:1 / -1' }, [el('div', { style: 'margin-bottom:6px' }, [swBtn('ds.bypass', 'De-esser', '#f0592a')]), svg, el('div', { style: 'margin-top:4px' }, [info]),
+  const box = el('div', { cls: 'grp', style: 'grid-column:1 / -1' }, [el('div', { style: 'display:flex;gap:22px;align-items:center;margin-bottom:6px;flex-wrap:wrap' }, [swBtn('ds.bypass', 'De-esser', '#f0592a'), presetBar(s, 'ds', 'de-esser')]), svg, el('div', { style: 'margin-top:4px' }, [info]),
     el('div', { cls: 'note', text: 'Drag F across for the sibilance frequency and up or down for how much it is turned down; drag T on the IN bar for the threshold. The sliders below set the width.' })])
   box._draw = (dsp) => { last = dsp; draw() }
   box._meter = (l) => {
@@ -651,6 +651,22 @@ function swBtn(key, label, color) {
   const b = el('button', { cls: 'gsw', 'data-bypass': key, title: 'In circuit or bypassed' }, [el('i'), el('span', { text: label })]); if (color) b.style.setProperty('--acc', color)
   b.onclick = () => { const s = edStrip(); const cur = s?.dsp?.[key]; if (cur != null) set(`.`, cur ? 0 : 1) }
   return b
+}
+// a picker for the presets stored on the console (read from it), with a confirmed Load that writes the preset's values through the guard.
+// Save, rename and delete stay on the console itself.
+function presetBar(s, type, what) {
+  const sel = el('select', { cls: 'ctl', title: 'Presets stored on the console' }), btn = el('button', { cls: 'ctl', text: 'Load preset', disabled: '' })
+  sel.append(new Option('Presets\u2026', ''))
+  fetch('/api/presets/' + type).then((r) => r.json()).then((j) => { if (j.ok) for (const n of j.names || []) sel.append(new Option(n, n)); else sel.options[0].textContent = 'Presets unavailable' }).catch(() => { sel.options[0].textContent = 'Presets unavailable' })
+  sel.onchange = () => { btn.disabled = !sel.value || !control }
+  btn.onclick = async () => {
+    const name = sel.value; if (!name) return
+    if (!await uiConfirm('Load the ' + what + ' preset "' + name + '" onto ' + s.label + '? It replaces that strip\'s current ' + what + ' settings.', { ok: 'Load preset', danger: true })) return
+    const j = await post('/api/preset/load', { strip: s.id, type, name, confirm: true })
+    if (j && j.ok) toast(j.dryRun ? 'Dry run: the preset was logged, not sent to the mixer' : 'Loaded ' + name + (j.skipped && j.skipped.length ? ' (' + j.skipped.length + ' values the app does not set were left as they are)' : ''), 4000)
+    else toast((j && j.reason) || 'The preset was not loaded', 4000)
+  }
+  return el('span', { style: 'display:inline-flex;gap:8px;align-items:center;margin-left:auto' }, [el('span', { cls: 'muted', text: 'Preset' }), sel, btn])
 }
 function buildEditor() {
   const s = edStrip(); const body = $('edBody'); body.textContent = ''; body._gfx = null

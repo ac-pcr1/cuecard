@@ -204,6 +204,8 @@ export function startHttp(app: App, room: Room, access: Access, port: number, ho
         res.writeHead(200, { 'content-type': 'text/javascript; charset=utf-8', 'cache-control': 'no-store' })
         return res.end(await readFile(join(publicDir, 'ui.js')))
       }
+      const presetRoute = req.method === 'GET' ? /^\/api\/presets\/(eq|comp|gate|ds)$/.exec(path) : null
+      if (presetRoute) return json(res, 200, await app.presetList(presetRoute[1])) // a read of the console's stored presets
       if (req.method === 'GET' && path === '/dspcurve.js') {
         res.writeHead(200, { 'content-type': 'text/javascript; charset=utf-8', 'cache-control': 'no-store' })
         return res.end(await readFile(join(publicDir, 'dspcurve.js')))
@@ -477,6 +479,13 @@ export function startHttp(app: App, room: Room, access: Access, port: number, ho
         const args = b.args && typeof b.args === 'object' && !Array.isArray(b.args) ? b.args : undefined
         if (b.cmd === 'SNAP_LOAD' && b.confirm !== true) return json(res, 409, SNAP_CONFIRM)
         return json(res, 200, app.mixer.command(String(b.cmd), args))
+      }
+      if (path === '/api/preset/load') {
+        // overwrites a strip's EQ / compressor / gate / de-esser settings, so it needs a person's yes (confirm), like a snapshot
+        const b = await body(req)
+        if (b.confirm !== true) return json(res, 409, { ok: false, needsConfirm: true, reason: 'Loading a preset replaces that strip\'s settings. Send it again with "confirm": true once a person has said yes.' })
+        const r = await app.presetLoad(String(b.strip), String(b.type), String(b.name))
+        return json(res, 200, { ...r, dryRun: app.mixer.dryRun })
       }
       if ((m = /^\/api\/pad\/([0-7])\/([0-5])$/.exec(path))) {
         // bank 0-7, pad 0-5 (the pad cue and Companion use 1-based numbers; this API is 0-based like /console)

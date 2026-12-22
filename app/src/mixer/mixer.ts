@@ -53,6 +53,8 @@ export interface Mixer extends EventEmitter<MixerEvents> {
   set(key: string, value: Value): { ok: boolean; reason?: string }
   /** A guarded console command (snapshot recall, pads...). A make that lacks it refuses. */
   command(cmd: string, args?: Record<string, unknown>): { ok: boolean; reason?: string; dryRun?: boolean }
+  /** Optional: send a read command and wait for its reply (the DLZ driver has it). */
+  request?(cmd: string, args?: Record<string, unknown>, timeoutMs?: number): Promise<{ ok: boolean; data?: unknown; reason?: string }>
   num(key: string, fallback?: number): number
 }
 

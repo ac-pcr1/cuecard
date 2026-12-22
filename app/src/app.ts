@@ -129,6 +129,35 @@ export class App extends EventEmitter<{ actions: [Action[]]; desk: [key: string,
     return r
   }
 
+  /** Names of the presets stored on the console for one kind (eq, comp, gate, ds): a read. */
+  async presetList(type: string): Promise<{ ok: boolean; names?: string[]; reason?: string }> {
+    if (!this.mixer.request) return { ok: false, reason: 'this mixer has no presets' }
+    const r = await this.mixer.request('PRESET_LIST', { type })
+    if (!r.ok) return { ok: false, reason: r.reason }
+    return { ok: true, names: Array.isArray(r.data) ? r.data.filter((x): x is string => typeof x === 'string').slice(0, 200) : [] }
+  }
+
+  /** Load a console preset onto a mic strip: read its values from the console, then write each through the key guard (same as the web UI does). */
+  async presetLoad(strip: string, type: string, name: string) {
+    if (!/^i\.[0-3]$/.test(strip)) return { ok: false, reason: 'presets load onto a mic strip (i.0 to i.3)' }
+    if (!this.mixer.request) return { ok: false, reason: 'this mixer has no presets' }
+    const r = await this.mixer.request('PRESET_READ', { type, name })
+    if (!r.ok) return { ok: false, reason: r.reason }
+    const data = r.data && typeof r.data === 'object' && !Array.isArray(r.data) ? (r.data as Record<string, unknown>) : null
+    if (!data) return { ok: false, reason: 'the console sent no values for that preset' }
+    return withSource(`preset:${type}:${name}`, () => {
+      const applied: string[] = [], skipped: string[] = []
+      for (const [rel, v] of Object.entries(data)) {
+        if (typeof v !== 'number' || /^(bypass|prmod|prname)$/.test(rel)) continue // the web UI leaves the section's own switch and name alone
+        const key = `${strip}.${type}.${rel}`
+        const w = this.manualSet(key, v)
+        ;(w.ok ? applied : skipped).push(rel)
+      }
+      this.manualSet(`${strip}.${type}.prname`, name)
+      return { ok: true, applied, skipped }
+    })
+  }
+
   private write(key: string, value: Value) {
     const r = this.mixer.set(key, value)
     if (r.ok) this.writeSrc.set(key, currentSource() ?? 'internal')

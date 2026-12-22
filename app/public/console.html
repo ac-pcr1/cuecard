@@ -23,6 +23,7 @@
   header h1 { font-size:17px; margin:0 6px 0 2px; }
   .pill { display:inline-flex; align-items:center; gap:6px; padding:4px 10px; border-radius:999px; background:var(--panel2); border:1px solid var(--line); font-size:13px; }
   .dot { width:9px; height:9px; border-radius:50%; background:var(--muted); }
+  .note.warn { color:var(--warn); }
   .ok .dot { background:var(--ok); } .warn .dot { background:var(--warn); } .bad .dot { background:var(--bad); }
   .tag { font-size:12px; font-weight:700; letter-spacing:.04em; padding:3px 8px; border-radius:6px; }
   .tag.dry { background:#5a4500; color:#ffd666; } .tag.watch { background:#3a3f46; color:#cfd6de; } .tag.ctl { background:#14532d; color:#a7f3c6; }
@@ -167,6 +168,7 @@
       <h2>Recorder</h2>
       <div class="big tab" id="recTime">0:00</div>
       <div class="muted" id="recState">&ndash;</div>
+      <div class="note warn" id="recWarn" hidden>No SD card or USB drive in the mixer. It can only record to one of those, so a recording now would not be saved.</div>
       <div class="transport">
         <button class="ctl rec" id="recStart">&#9679; Rec</button>
         <button class="ctl" id="recPause">Pause</button>
@@ -383,7 +385,7 @@ $('fxReturns').onclick = (e) => {
   const r = C.fx.returns.find((x) => x.id === b.dataset.ret); set(`${r.id}.bypass`, r.bypass ? 0 : 1)
 }
 document.querySelectorAll('[data-cmd]').forEach((b) => b.onclick = () => cmd(b.dataset.cmd))
-$('recStart').onclick = () => cmd(C?.recorder.state === 'paused' ? 'REC_CONT' : 'REC_START')
+$('recStart').onclick = async () => { if (C?.recorder.canSave === false && C.recorder.state !== 'paused' && !(await uiConfirm('There is no SD card or USB drive in the mixer, so this recording will not be saved. Record anyway?', { ok: 'Record anyway', danger: true }))) return; cmd(C?.recorder.state === 'paused' ? 'REC_CONT' : 'REC_START') }
 $('recPause').onclick = () => cmd('REC_PAUSE')
 $('recStop').onclick = async () => { if (await uiConfirm('Stop and save the recording?', { ok: 'Stop recording' })) cmd('REC_STOP') }
 // per player input: trim (-20..+40 dB) and the mix-minus switch
@@ -850,6 +852,7 @@ function render(c) {
   $('recTime').textContent = mmss(rc.time ?? 0)
   $('recTime').classList.toggle('recon', rc.state === 'recording')
   $('recState').textContent = (rc.state ?? '–') + (rc.file ? ` · ${rc.file}` : '')
+  $('recWarn').hidden = rc.canSave !== false
   $('snapCur').textContent = c.snapshots.current || '–'
   const sl = JSON.stringify(c.snapshots.list)
   if (sl !== snapKey) { snapKey = sl; const s = $('snapSel'); s.length = 1; for (const n of c.snapshots.list) s.append(new Option(n, n)) ; s.options[0].textContent = c.snapshots.list.length ? 'Choose a snapshot\u2026' : 'Tap Refresh list to ask the mixer' }

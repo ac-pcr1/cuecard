@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **Console recorder warns when there is nowhere to save**: the DLZ records only to an SD card or USB drive. With neither inserted the Recorder panel now says so, and Rec asks first. (Found on the real desk: it recorded 35 s but kept no file, and the mixer reports no SD or USB.)
 - **Console: Set gain for me**: a button under each mic strip's gain slider. It asks first, then starts the mixer's own auto-gain (`i.N.autogain`); the speaker talks normally and the mixer sets the preamp. The button shows Listening while it runs and stops it with `AUTO_GAIN_STOP`. The write and the stop command were already allowed; only the button is new. Not yet tried on the real desk.
 - **Console player extras**: tap the Player progress bar to jump to that point (`MEDIA_SEEK`, a 0-1 fraction of the track); under the transport, a trim slider (-20 to +40 dB, double-tap for 0) and a Mix-minus switch for Player 1-3. Key names and the seek argument come from the mixer web page, not yet tried on the real desk. Dry run still holds.
 - **Console snapshots: save and rename**: Save current mix... and Rename selected... under Snapshots. Names are plain (1-40 letters, digits, spaces, . _ - ( )). Saving or renaming onto an existing name asks first and the server refuses it without a yes. Delete stays blocked. The reply shape and argument names (`SNAP_SAVE {name}`, `SNAP_RENAME {name, newName}`) come from the mixer web page, not yet tried on the real desk.

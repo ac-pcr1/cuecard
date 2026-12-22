@@ -190,3 +190,11 @@ test('auto gain: mics report it, other strips do not; start is a write, stop is 
   const st = consoleState(d).strips
   assert.equal(st.find((s) => s.id === 'i.0')!.autoGain, true); assert.equal(st.find((s) => s.id === 'i.1')!.autoGain, false); assert.equal(st.find((s) => s.id === 'p.0')!.autoGain, null)
 })
+
+test('recorder: canSave is false with no SD or USB inserted, true with one, null when the console reports neither', () => {
+  const mk = (data: Record<string, unknown>) => { const d = new DlzConnection({ host: '127.0.0.1' }); d.receive({ cmd: 'INIT', id: 1, data: { 'm.mix': 0, recState: 0, ...data } as never }); return consoleState(d).recorder.canSave }
+  assert.equal(mk({ sd: 0, usb: 0, sdCapacity: '-', usbCapacity: '-' }), false)
+  assert.equal(mk({ sd: 0, usb: 1, usbCapacity: '14.9 GB' }), true)
+  assert.equal(mk({ sd: 1, usb: 0 }), true)
+  assert.equal(mk({}), null)
+})

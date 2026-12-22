@@ -174,8 +174,14 @@ export function consoleState(dlz: Mixer) {
       pos: num('player.pos'),
       length: num('player.length'),
     },
-    recorder: { state: rs === null ? null : REC_STATES[rs] ?? String(rs), time: num('recTime'), file: str('recFile') },
+    // canSave: the console records to an SD card or USB drive only. false = neither is inserted, so a recording has nowhere to go; null = not reported
+    recorder: { state: rs === null ? null : REC_STATES[rs] ?? String(rs), time: num('recTime'), file: str('recFile'), canSave: recorderCanSave(dlz) },
     snapshots: { current: str('snapshot'), list: dlz.snapshots },
   }
+}
+function recorderCanSave(dlz: Mixer): boolean | null {
+  const d = deviceStatus(dlz)
+  if (!d.sd && !d.usb) return null
+  return !!(d.sd?.present || d.usb?.present)
 }
 export type ConsoleState = ReturnType<typeof consoleState>

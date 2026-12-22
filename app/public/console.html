@@ -87,7 +87,7 @@
   .grp .gh { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:4px; font-weight:600; }
   .grp .gh button { padding:3px 10px; font-size:12px; }
   .grp .gh button.live { background:#14532d; border-color:var(--ok); }
-  .prm { display:grid; grid-template-columns:96px 1fr 76px; align-items:center; gap:8px; padding:5px 0; }
+  .prm { display:grid; grid-template-columns:96px minmax(0,300px) 76px; justify-content:start; align-items:center; gap:8px; padding:5px 0; }
   .prm label { font-size:13px; color:var(--muted); } .prm output { text-align:right; font-size:13px; font-variant-numeric:tabular-nums; }
   .prm input[type=range] { width:100%; margin:0; accent-color:var(--accent); height:28px; }
   .prm.na { opacity:.45; }
@@ -95,6 +95,11 @@
   .gsw i { width:46px; height:24px; border-radius:12px; background:#333; position:relative; display:inline-block; transition:background .15s; }
   .gsw i::after { content:''; position:absolute; top:3px; left:3px; width:18px; height:18px; border-radius:50%; background:#fff; transition:left .15s; }
   .gsw.live i { background:var(--acc, #20a8d8); } .gsw.live i::after { left:25px; } .gsw:disabled { opacity:.4; }
+  /* like the DLZ page: the preset and the on/off switches in a column on the left, the graph on the right */
+  .grp.gl { display:grid; grid-template-columns:150px minmax(0,1fr); gap:14px; align-items:start; }
+  .gl .side { display:flex; flex-direction:column; gap:12px; } .gl .gmain { min-width:0; }
+  .presetcol { display:flex; flex-direction:column; gap:6px; border-top:1px solid var(--line); padding-top:10px; } .presetcol select, .presetcol button { width:100%; min-height:36px; }
+  @media (max-width:640px) { .grp.gl { grid-template-columns:1fr; } .gl .side { flex-direction:row; flex-wrap:wrap; align-items:center; } .presetcol { border-top:0; padding-top:0; flex-direction:row; align-items:center; } .presetcol select, .presetcol button { width:auto; } }
   details.fine { grid-column:1 / -1; } details.fine > summary { cursor:pointer; color:var(--muted); padding:4px 2px; }
   details.fine > .fgrid { display:grid; grid-template-columns:repeat(auto-fit, minmax(260px, 1fr)); gap:8px; margin-top:6px; }
   .audio { font-size:11px; font-weight:700; letter-spacing:.04em; padding:2px 7px; border-radius:6px; background:#5a2d00; color:#ffc58a; margin-left:6px; text-transform:none; }
@@ -500,8 +505,8 @@ function eqGraph(s) {
   }
   const qbar = el('span', {}, [el('button', { cls: 'ctl', text: 'Q \u2212', title: 'Wider band' }), el('button', { cls: 'ctl', text: 'Q +', title: 'Narrower band' })])
   qbar.children[0].onclick = () => qstep(-1); qbar.children[1].onclick = () => qstep(1)
-  const box = el('div', { cls: 'grp', style: 'grid-column:1 / -1' }, [el('div', { style: 'display:flex;gap:22px;align-items:center;margin-bottom:6px;flex-wrap:wrap' }, [swBtn('eq.bypass', 'EQ', '#20a8d8'), swBtn('eq.hp.bypass', 'HPF', '#e5244f'), presetBar(s, 'eq', 'EQ')]), svg, el('div', { style: 'display:flex;gap:10px;align-items:center;justify-content:space-between;margin-top:6px;flex-wrap:wrap' }, [info, qbar]),
-    el('div', { cls: 'note', text: 'Drag a point: across for frequency, up and down for gain. Mouse wheel on a point, or the Q buttons, change its width. Hollow = bypassed.' })])
+  const box = el('div', { cls: 'grp gl', style: 'grid-column:1 / -1' }, [el('div', { cls: 'side' }, [swBtn('eq.bypass', 'EQ', '#20a8d8'), swBtn('eq.hp.bypass', 'HPF', '#e5244f'), presetBar(s, 'eq', 'EQ')]), el('div', { cls: 'gmain' }, [svg, el('div', { style: 'display:flex;gap:10px;align-items:center;justify-content:space-between;margin-top:6px;flex-wrap:wrap' }, [info, qbar]),
+    el('div', { cls: 'note', text: 'Drag a point: across for frequency, up and down for gain. Mouse wheel on a point, or the Q buttons, change its width. Hollow = bypassed.' })])])
   box._draw = (dsp) => { last = dsp; draw() }
   return box
 }
@@ -574,9 +579,9 @@ function xferGraph(s, kind) {
     }
     dragPoint(svg, p.c, keys, mv, () => { for (const k of Object.keys(over)) delete over[k]; draw() }, W, H)
   }
-  const box = el('div', { cls: 'grp', style: 'grid-column:1 / -1' }, [el('div', { style: 'display:flex;gap:22px;align-items:center;margin-bottom:6px;flex-wrap:wrap' }, [swBtn(kind + '.bypass', comp ? 'Comp' : 'Gate', comp ? '#a678b8' : '#3aa857'), presetBar(s, kind, comp ? 'compressor' : 'gate')]), svg, ...(env ? [env] : []), el('div', { style: 'display:flex;gap:10px;align-items:center;justify-content:space-between;margin-top:4px;flex-wrap:wrap' }, [info, knee]),
+  const box = el('div', { cls: 'grp gl', style: 'grid-column:1 / -1' }, [el('div', { cls: 'side' }, [swBtn(kind + '.bypass', comp ? 'Comp' : 'Gate', comp ? '#a678b8' : '#3aa857'), presetBar(s, kind, comp ? 'compressor' : 'gate')]), el('div', { cls: 'gmain' }, [svg, ...(env ? [env] : []), el('div', { style: 'display:flex;gap:10px;align-items:center;justify-content:space-between;margin-top:4px;flex-wrap:wrap' }, [info, knee]),
     el('div', { cls: 'note', text: comp ? 'Drag T (threshold) across, R (ratio) up or down at the right edge, G (make-up gain) up or down at the left. The green dot is the live signal.'
-      : 'Drag T (threshold) across and D (depth: how far it closes) up or down. The green dot is the live signal.' })])
+      : 'Drag T (threshold) across and D (depth: how far it closes) up or down. The green dot is the live signal.' })])])
   box._draw = (dsp) => { last = dsp; draw() }
   box._meter = (l) => {
     const i = l.dynin, o = l.dynout, g = l[kind]
@@ -634,8 +639,8 @@ function dsGraph(s) {
   dragPoint(svg, th, [wk('thresh')], (x, y, fin) => {
     const v = Number(clampTo((T + ph - y) / ph * 60 - 60, -60, 0).toFixed(1)); over['ds.thresh'] = v; gwrite(wk('thresh'), v, fin); draw()
   }, () => { for (const k of Object.keys(over)) delete over[k]; draw() }, W, H)
-  const box = el('div', { cls: 'grp', style: 'grid-column:1 / -1' }, [el('div', { style: 'display:flex;gap:22px;align-items:center;margin-bottom:6px;flex-wrap:wrap' }, [swBtn('ds.bypass', 'De-esser', '#f0592a'), presetBar(s, 'ds', 'de-esser')]), svg, el('div', { style: 'margin-top:4px' }, [info]),
-    el('div', { cls: 'note', text: 'Drag F across for the sibilance frequency and up or down for how much it is turned down; drag T on the IN bar for the threshold. The sliders below set the width.' })])
+  const box = el('div', { cls: 'grp gl', style: 'grid-column:1 / -1' }, [el('div', { cls: 'side' }, [swBtn('ds.bypass', 'De-esser', '#f0592a'), presetBar(s, 'ds', 'de-esser')]), el('div', { cls: 'gmain' }, [svg,el('div', { style: 'margin-top:4px' }, [info]),
+    el('div', { cls: 'note', text: 'Drag F across for the sibilance frequency and up or down for how much it is turned down; drag T on the IN bar for the threshold. The sliders below set the width.' })])])
   box._draw = (dsp) => { last = dsp; draw() }
   box._meter = (l) => {
     const bar = (n, y0, h) => { n.setAttribute('y', y0); n.setAttribute('height', Math.max(0, h)) }
@@ -649,7 +654,7 @@ function dsGraph(s) {
 // an on/off switch for a section (lit = in circuit), coloured like the DLZ's own: data-bypass lets renderEditor keep it in step
 function swBtn(key, label, color) {
   const b = el('button', { cls: 'gsw', 'data-bypass': key, title: 'In circuit or bypassed' }, [el('i'), el('span', { text: label })]); if (color) b.style.setProperty('--acc', color)
-  b.onclick = () => { const s = edStrip(); const cur = s?.dsp?.[key]; if (cur != null) set(`.`, cur ? 0 : 1) }
+  b.onclick = () => { const s = edStrip(); const cur = s?.dsp?.[key]; if (cur != null) set(`${s.id}.${key}`, cur ? 0 : 1) }
   return b
 }
 // a picker for the presets stored on the console (read from it), with a confirmed Load that writes the preset's values through the guard.
@@ -666,7 +671,7 @@ function presetBar(s, type, what) {
     if (j && j.ok) toast(j.dryRun ? 'Dry run: the preset was logged, not sent to the mixer' : 'Loaded ' + name + (j.skipped && j.skipped.length ? ' (' + j.skipped.length + ' values the app does not set were left as they are)' : ''), 4000)
     else toast((j && j.reason) || 'The preset was not loaded', 4000)
   }
-  return el('span', { style: 'display:inline-flex;gap:8px;align-items:center;margin-left:auto' }, [el('span', { cls: 'muted', text: 'Preset' }), sel, btn])
+  return el('div', { cls: 'presetcol' }, [el('span', { cls: 'muted', text: 'Preset' }), sel, btn])
 }
 function buildEditor() {
   const s = edStrip(); const body = $('edBody'); body.textContent = ''; body._gfx = null

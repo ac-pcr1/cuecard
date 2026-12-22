@@ -59,7 +59,7 @@
   .pill.navpill.bad { border-color:var(--bad,#c0392b); }
   .pill { display:inline-flex; align-items:center; gap:6px; padding:3px 8px; border-radius:999px; background:var(--panel2); border:1px solid var(--line); font-size:12px; white-space:nowrap; }
   .dot { width:9px; height:9px; border-radius:50%; background:var(--muted); flex:none; }
-  .ok .dot { background:var(--ok); } .warn .dot { background:var(--warn); } .bad .dot { background:var(--bad); } .live .dot { background:var(--live); box-shadow:0 0 6px var(--live); }
+  .ok .dot { background:var(--ok); } .warn .dot { background:var(--warn); } .idle .dot { background:#8a93a0; } .bad .dot { background:var(--bad); } .live .dot { background:var(--live); box-shadow:0 0 6px var(--live); }
   .tag { font-size:11px; font-weight:700; letter-spacing:.03em; padding:3px 6px; border-radius:6px; }
   .tag.dry { background:#5a4500; color:#ffd666; } .tag.reh { background:#1e3a8a; color:#bfd4ff; } .tag.watch { background:#3a3f46; color:#cfd6de; } .tag.ctl { background:#14532d; color:#a7f3c6; }
   #talker { font-weight:600; }
@@ -591,7 +591,7 @@ $('wlList').addEventListener('click', async (e) => {
 })
 document.querySelectorAll('#modeSeg button').forEach((b) => b.onclick = async () => { await post('/api/mode/' + b.dataset.mode); await window.uiRefreshWording?.() })
 { let hp = null, ht = null
-  const FIX = { pOut: 'OBS cannot keep this output connected. Check the internet connection and the stream key or server in OBS (Settings, Stream); look at the OBS window for the exact error.', pMixer: 'Check the mixer address on Setup, and that the mixer is on the same network.', pObs: 'Start OBS and turn on its WebSocket server (Tools menu), then check the address on Setup.', pWl: 'Open Wireless to see which receiver or battery needs attention.', pCam: 'Amber means the camera is reachable but not in the scene OBS is showing, so it is not on air. A red light means check the camera address on Setup.', pZoom: 'The Zoom/Teams output is not running. Start it from its card if the show needs it.' }
+  const FIX = { pOut: 'OBS cannot keep this output connected. Check the internet connection and the stream key or server in OBS (Settings, Stream); look at the OBS window for the exact error.', pMixer: 'Check the mixer address on Setup, and that the mixer is on the same network.', pObs: 'Start OBS and turn on its WebSocket server (Tools menu), then check the address on Setup.', pWl: 'Open Wireless to see which receiver or battery needs attention.', pCam: 'Check the camera address on Setup. A red or grey light can also just mean it is on standby.', pZoom: 'The Zoom/Teams output is not running. Start it from its card if the show needs it.' }
   const items = () => ['pMixer', 'pObs', 'pWl', 'pCam', 'pZoom', 'pOut'].map($).filter((e) => !e.hidden).map((e) => ({ id: e.id, level: e.classList.contains('bad') ? 'bad' : e.classList.contains('warn') ? 'warn' : 'ok', text: e.textContent.trim() }))
   const hhtml = () => { const it = items(), order = { bad: 0, warn: 1, ok: 2 }, col = { bad: 'var(--bad)', warn: 'var(--warn)', ok: 'var(--ok)' }
     it.sort((a, b) => order[a.level] - order[b.level])
@@ -637,8 +637,8 @@ function render(r) {
   $('pObs').title = r.obs.error || (r.obs.simulated ? 'Connected to the OBS simulator, not real OBS: nothing really goes out' : r.obs.version ? 'OBS ' + r.obs.version : '')
   if ((r.cameras || []).length > 1) {
     const on = r.cameras.filter((c) => c.active === true), unk = r.cameras.every((c) => c.active === null)
-    pill('pCam', on.length ? 'ok' : unk ? 'bad' : 'warn', on.length ? on.map((c) => c.label).join(' + ') + ' on air' : unk ? 'Cameras ?' : 'Cameras not on air')
-  } else pill('pCam', r.camera.active === true ? 'ok' : r.camera.active === false ? 'warn' : 'bad', r.camera.label + (r.camera.active === true ? ' on air' : r.camera.active === false ? ' not on air' : ' ?'))
+    pill('pCam', on.length ? 'ok' : unk ? 'bad' : 'idle', on.length ? on.map((c) => c.label).join(' + ') + ' on air' : unk ? 'Cameras ?' : 'Cameras standby')
+  } else pill('pCam', r.camera.active === true ? 'ok' : r.camera.active === false ? 'idle' : 'bad', r.camera.label + (r.camera.active === true ? ' on air' : r.camera.active === false ? ' standby' : ' ?'))
   const zoom = r.outputs.find((o) => o.id === 'zoom')
   if (zoom) pill('pZoom', zoom.state === 'live' ? 'live' : zoom.state === 'off' ? '' : 'bad', 'Zoom/Teams ' + (zoom.state === 'live' ? 'LIVE' : zoom.state))
   $('pZoom').hidden = !zoom

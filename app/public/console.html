@@ -107,10 +107,33 @@
   details.fine { grid-column:1 / -1; } details.fine > summary { cursor:pointer; color:var(--muted); padding:4px 2px; }
   details.fine > .fgrid { display:grid; grid-template-columns:repeat(auto-fit, minmax(260px, 1fr)); gap:8px; margin-top:6px; }
   .audio { font-size:11px; font-weight:700; letter-spacing:.04em; padding:2px 7px; border-radius:6px; background:#5a2d00; color:#ffc58a; margin-left:6px; text-transform:none; }
+  /* layouts (saved per browser): classic = the long page; one = everything on one screen; live/tune = two modes */
+  body.lay-one, body.lay-live, body.lay-tune { height:100vh; overflow:hidden; display:flex; flex-direction:column; }
+  body.lay-one main, body.lay-live main, body.lay-tune main { flex:1; min-height:0; }
+  .strip.sel { border-color:var(--accent); box-shadow:0 0 0 1px var(--accent); }
+  #modeSw { display:inline-flex; border:1px solid var(--line); border-radius:999px; overflow:hidden; } #modeSw[hidden] { display:none; } #modeSw button { border:0; border-radius:0; padding:5px 16px; } #modeSw button.sel { background:#1e3a8a; }
+  body.lay-one #strips, body.lay-live #strips, body.lay-tune #strips { overflow:hidden; gap:4px; padding:6px; }
+  body.lay-one .strip, body.lay-live .strip, body.lay-tune .strip { flex:1 1 0; width:auto; min-width:0; padding:4px; gap:4px; }
+  body.lay-one .strip .lbl, body.lay-one .strip input.h, body.lay-one .strip .agc, body.lay-live .strip .lbl, body.lay-live .strip input.h, body.lay-live .strip .agc, body.lay-live .strip .chips { display:none; }
+  body.lay-one #strips { flex:none; } body.lay-one .fwrap { height:clamp(50px,9vh,84px); } .chips { align-content:start; } body.lay-one .strip .name { font-size:12px; } body.lay-one .strip .db { font-size:12px; } body.lay-one input.fader { width:24px; }
+  body.lay-one .chips, body.lay-tune .chips { display:flex; flex-wrap:wrap; justify-content:center; gap:2px; } body.lay-one .chips button { font-size:9px; padding:2px 3px; white-space:nowrap; line-height:1.2; }
+  body.lay-one .row > *, body.lay-tune .row > * { padding:2px 0; }
+  body.lay-one #editor, body.lay-tune #editor { flex:1; min-height:0; overflow:auto; padding:6px 10px; }
+  body.lay-one .edpills, body.lay-tune .edpills, body.lay-one #editor > h2, body.lay-tune #editor > h2, body.lay-one #editor .note, body.lay-tune #editor .note { display:none; }
+  body.lay-one .edtabs, body.lay-tune .edtabs { position:static; }
+  body.lay-one { --gvh:26vh; --touch:32px; } body.lay-one .strip button { min-height:0; } body.lay-tune { --gvh:46vh; }
+  body.lay-one #grid, body.lay-live #grid { flex:none; grid-template-columns:repeat(auto-fit, minmax(150px, 1fr)); gap:6px; }
+  body.lay-one #grid { max-height:25vh; } body.lay-one #grid h2, body.lay-live #grid h2 { margin:0 0 4px; font-size:11px; } body.lay-one #grid button { padding:4px 6px; } body.lay-live #grid { max-height:36vh; }
+  body.lay-one #grid > section, body.lay-live #grid > section { padding:6px 8px; overflow-y:auto; overflow-x:hidden; }
+  body.lay-one #grid .note, body.lay-one #plIn, body.lay-live #grid .note { display:none; }
+  body.lay-one .pad { height:clamp(28px,5vh,44px); } body.lay-live .pad { height:clamp(44px,8vh,80px); } body.lay-one .pad small { display:none; }
+  body.lay-live #editor { display:none; }
+  body.lay-live #strips { flex:1; min-height:0; } body.lay-live .fwrap { flex:1; height:auto; min-height:0; } body.lay-live input.fader { width:44px; } body.lay-live .row > * { padding:10px 0; }
+  body.lay-tune #grid { display:none; }
+  body.lay-tune #strips { flex:none; } body.lay-tune .strip { cursor:pointer; padding:6px 2px; } body.lay-tune .strip > :not(.name) { display:none; }
 </style>
 </head>
-<body class="watch">
-<header data-help="/help#mics">
+<body class="watch"><header data-help="/help#mics">
   <img data-logo width="26" height="26" alt="" style="flex:none">
   <a class="pill" href="/?operator=1">&#9664; Run show</a>
   <h1>Console</h1>
@@ -126,8 +149,9 @@
       <option value="fx.0">FX 1 sends</option><option value="fx.1">FX 2 sends</option>
     </select>
   </label>
-</header>
-<main>
+  <span id="modeSw" hidden><button type="button" data-mode="live">Live</button><button type="button" data-mode="tune">Tune</button></span>
+  <label class="muted" title="Layout of this page on this browser">Layout <select id="layoutSel"><option value="one">One screen</option><option value="modes">Live + Tune</option><option value="classic">Classic</option></select></label>
+</header><main>
   <section class="panel" id="strips"></section>
   <section class="panel" id="editor">
     <h2>Strip editor <span class="muted" style="text-transform:none; letter-spacing:0; font-weight:400">pick a strip, then what to edit</span></h2>
@@ -250,6 +274,7 @@ function buildStrips() {
   if (!shown.length) box.append(el('div', { cls:'muted', text: layer === 'main' ? 'No channels yet (mixer not synced).' : 'The mixer reported no send levels for this layer.' }))
   for (const s of shown) {
     const card = el('div', { cls: 'strip' + (s.kind === 'master' ? ' master' : ''), 'data-id': s.id })
+    card.addEventListener('click', (e) => { if (!/lay-(one|tune)/.test(document.body.className) || e.target.closest('button,input') || !edAble(s)) return; edId = s.id; renderEditor() })
     card.append(el('div', { cls:'name', text: s.label }))
     const f = el('input', { type:'range', cls:'fader', min: layer === 'main' ? -60 : -60, max: 6, step: 0.5 })
     f.addEventListener('pointerdown', () => dragging.add(faderKey(s)))
@@ -288,6 +313,7 @@ function buildStrips() {
     box.append(card)
   }
   builtFor = layer + '|' + shown.map((s) => s.id).join(',')
+  markSel()
 }
 function updateStrips() {
   const want = layer + '|' + C.strips.filter(visible).map((s) => s.id).join(',')
@@ -506,7 +532,7 @@ function bypassBtn(key, label) {
 // Drag a point to write its keys (at most every 50 ms, and the final value when you let go); the sliders below stay in step. ----
 const NS = 'http://www.w3.org/2000/svg'
 // the graph never gets taller than about a third of the window, so the graph and the sliders under it fit one screen (aspect 640:200)
-const GSTYLE = 'display:block;margin:0 auto;width:100%;max-width:calc(34vh * 3.2);height:auto;background:#0b0d10;border-radius:8px;touch-action:none;user-select:none'
+const GSTYLE = 'display:block;margin:0 auto;width:100%;max-width:calc(var(--gvh, 34vh) * 3.2);height:auto;background:#0b0d10;border-radius:8px;touch-action:none;user-select:none'
 const sv = (tag, attrs, kids) => { const n = document.createElementNS(NS, tag); for (const [k, v] of Object.entries(attrs || {})) n.setAttribute(k, v); for (const c of kids || []) n.append(c); return n }
 const clampTo = (v, lo, hi) => Math.min(hi, Math.max(lo, v))
 function gwrite(key, v, final) { const t = Date.now(), k = 'gx:' + key; if (final || t - (sentAt.get(k) ?? 0) > 50) { sentAt.set(k, t); set(key, v) } }
@@ -643,7 +669,7 @@ function xferGraph(s, kind) {
   let env = null, envPoly = null, envA = null, envR = null
   if (comp) { // attack and release as the DLZ draws them: rise over the attack time, fall over the release time
     envPoly = sv('polygon', { fill: '#a678b8', points: '' }); envA = el('span', { text: '' }); envR = el('span', { text: '' })
-    env = el('div', {}, [sv('svg', { viewBox: '0 0 600 32', preserveAspectRatio: 'none', style: 'display:block;width:100%;max-width:calc(34vh * 3.2);height:22px;margin:4px auto 0' }, [envPoly]), el('div', { cls: 'note', style: 'display:flex;justify-content:space-between;max-width:calc(34vh * 3.2);margin:0 auto' }, [envA, envR])])
+    env = el('div', {}, [sv('svg', { viewBox: '0 0 600 32', preserveAspectRatio: 'none', style: 'display:block;width:100%;max-width:calc(var(--gvh, 34vh) * 3.2);height:22px;margin:4px auto 0' }, [envPoly]), el('div', { cls: 'note', style: 'display:flex;justify-content:space-between;max-width:calc(34vh * 3.2);margin:0 auto' }, [envA, envR])])
   }
   const knee = el('span', {}, [el('button', { cls: 'ctl', text: 'Hard knee', 'data-k': '0' }), el('button', { cls: 'ctl', text: 'Soft knee', 'data-k': '0.5' })])
   knee.querySelectorAll('button').forEach((b) => { b.onclick = () => { const v = Number(b.dataset.k); last[kind + '.knee'] = v; set(`${s.id}.${kind}.knee`, v); draw() } })
@@ -796,6 +822,7 @@ function renderEditor() {
   $('editor').hidden = false
   if (!edId || !list.some((s) => s.id === edId)) edId = (list.find((s) => s.kind === 'mic') || list[0]).id
   const s = edStrip()
+  markSel()
   const pk = list.map((x) => x.id).join()
   if ($('edStrips').dataset.k !== pk) {
     $('edStrips').dataset.k = pk; $('edStrips').textContent = ''
@@ -903,6 +930,19 @@ es.onerror = () => pill('pMixer', 'bad', 'App not reachable')
 es.onopen = () => refresh() // every (re)connect re-reads who we are
 setInterval(async () => { if (document.hidden) return; try { const w = await fetch('/api/whoami').then((r) => r.json()); if (w.control !== control) refresh() } catch {} }, 5000)
 refresh()
-</script>
+function markSel() { document.querySelectorAll('.strip').forEach((c) => c.classList.toggle('sel', c.dataset.id === edId && /lay-(one|tune)/.test(document.body.className))) }
+// page layout preference, kept in this browser (default: everything on one screen)
+function applyLayout() {
+  let l = 'one', m = 'live'; try { l = localStorage.getItem('consoleLayout') || 'one'; m = localStorage.getItem('consoleMode') || 'live' } catch {}
+  const b = document.body; b.classList.remove('lay-one', 'lay-live', 'lay-tune')
+  if (l === 'one') b.classList.add('lay-one'); else if (l === 'modes') b.classList.add(m === 'tune' ? 'lay-tune' : 'lay-live')
+  $('layoutSel').value = l; $('modeSw').hidden = l !== 'modes'
+  $('modeSw').querySelectorAll('button').forEach((x) => x.classList.toggle('sel', x.dataset.mode === m))
+  markSel()
+}
+$('layoutSel').onchange = () => { try { localStorage.setItem('consoleLayout', $('layoutSel').value) } catch {} applyLayout(); if (typeof renderEditor === 'function' && C) renderEditor() }
+$('modeSw').onclick = (e) => { const x = e.target.closest('[data-mode]'); if (!x) return; try { localStorage.setItem('consoleMode', x.dataset.mode) } catch {} applyLayout(); if (C) renderEditor() }
+applyLayout()
+</script>0
 </body>
 </html>

@@ -91,6 +91,12 @@
   .prm label { font-size:13px; color:var(--muted); } .prm output { text-align:right; font-size:13px; font-variant-numeric:tabular-nums; }
   .prm input[type=range] { width:100%; margin:0; accent-color:var(--accent); height:28px; }
   .prm.na { opacity:.45; }
+  .gsw { display:inline-flex; align-items:center; gap:8px; background:none; border:0; padding:2px 4px; font-weight:600; color:var(--text); }
+  .gsw i { width:46px; height:24px; border-radius:12px; background:#333; position:relative; display:inline-block; transition:background .15s; }
+  .gsw i::after { content:''; position:absolute; top:3px; left:3px; width:18px; height:18px; border-radius:50%; background:#fff; transition:left .15s; }
+  .gsw.live i { background:var(--acc, #20a8d8); } .gsw.live i::after { left:25px; } .gsw:disabled { opacity:.4; }
+  details.fine { grid-column:1 / -1; } details.fine > summary { cursor:pointer; color:var(--muted); padding:4px 2px; }
+  details.fine > .fgrid { display:grid; grid-template-columns:repeat(auto-fit, minmax(260px, 1fr)); gap:8px; margin-top:6px; }
   .audio { font-size:11px; font-weight:700; letter-spacing:.04em; padding:2px 7px; border-radius:6px; background:#5a2d00; color:#ffc58a; margin-left:6px; text-transform:none; }
 </style>
 </head>
@@ -413,6 +419,8 @@ function bypassBtn(key, label) {
 // ---- graphs: the EQ response and the compressor / gate transfer curves, drawn from the console's own values (dspcurve.js).
 // Drag a point to write its keys (at most every 50 ms, and the final value when you let go); the sliders below stay in step. ----
 const NS = 'http://www.w3.org/2000/svg'
+// the graph never gets taller than about a third of the window, so the graph and the sliders under it fit one screen (aspect 640:200)
+const GSTYLE = 'display:block;margin:0 auto;width:100%;max-width:calc(34vh * 3.2);height:auto;background:#0b0d10;border-radius:8px;touch-action:none;user-select:none'
 const sv = (tag, attrs, kids) => { const n = document.createElementNS(NS, tag); for (const [k, v] of Object.entries(attrs || {})) n.setAttribute(k, v); for (const c of kids || []) n.append(c); return n }
 const clampTo = (v, lo, hi) => Math.min(hi, Math.max(lo, v))
 function gwrite(key, v, final) { const t = Date.now(), k = 'gx:' + key; if (final || t - (sentAt.get(k) ?? 0) > 50) { sentAt.set(k, t); set(key, v) } }
@@ -431,10 +439,10 @@ function dragPoint(svg, node, keys, onMove, onEnd, W, H) {
   })
 }
 function eqGraph(s) {
-  const W = 640, H = 300, L = 36, R = 10, T = 10, B = 22, pw = W - L - R, ph = H - T - B
+  const W = 640, H = 200, L = 34, R = 8, T = 8, B = 18, pw = W - L - R, ph = H - T - B
   const fx = (f) => L + pw * Math.log(f / 20) / Math.log(1000), xf = (x) => 20 * Math.pow(1000, (x - L) / pw)
   const yg = (g) => T + ph * (15 - g) / 30, gy = (y) => 15 - 30 * (y - T) / ph
-  const svg = sv('svg', { viewBox: `0 0 ${W} ${H}`, style: 'width:100%;height:auto;background:#0b0d10;border-radius:8px;touch-action:none;user-select:none' })
+  const svg = sv('svg', { viewBox: `0 0 ${W} ${H}`, style: GSTYLE })
   for (const f of [20, 50, 100, 200, 500, 1000, 2000, 5000, 10000, 20000]) {
     svg.append(sv('line', { x1: fx(f), x2: fx(f), y1: T, y2: T + ph, stroke: '#ffffff18' }))
     const t = sv('text', { x: fx(f), y: H - 6, fill: '#8a93a0', 'font-size': 10, 'text-anchor': 'middle' }); t.textContent = f >= 1000 ? f / 1000 + 'k' : f; svg.append(t)
@@ -443,10 +451,10 @@ function eqGraph(s) {
     svg.append(sv('line', { x1: L, x2: W - R, y1: yg(g), y2: yg(g), stroke: g === 0 ? '#ffffff55' : '#ffffff18' }))
     const t = sv('text', { x: L - 4, y: yg(g) + 3, fill: '#8a93a0', 'font-size': 10, 'text-anchor': 'end' }); t.textContent = (g > 0 ? '+' : '') + g; svg.append(t)
   }
-  const area = sv('path', { fill: '#4f8cff33', stroke: 'none' }), line = sv('path', { fill: 'none', stroke: '#fff', 'stroke-width': 2 })
+  const area = sv('path', { fill: '#1f8a9a44', stroke: 'none' }), line = sv('path', { fill: 'none', stroke: '#fff', 'stroke-width': 2 })
   svg.append(area, line)
-  const COL = ['#6fa8ff', '#2f5fd0', '#b07cff']
-  const pts = [{ id: 'hp', label: 'HP', col: '#e8e8e8' }, ...[1, 2, 3].map((n) => ({ id: 'b' + n, label: String(n), col: COL[n - 1], n }))]
+  const COL = ['#3bb8e0', '#2f6fd0', '#a678b8']
+  const pts = [{ id: 'hp', label: 'HP', col: '#e5244f' }, ...[1, 2, 3].map((n) => ({ id: 'b' + n, label: String(n), col: COL[n - 1], n }))]
   for (const p of pts) {
     p.c = sv('circle', { r: 11, 'stroke-width': 2, stroke: p.col, fill: '#0b0d10' }); p.t = sv('text', { 'font-size': 11, 'text-anchor': 'middle', fill: '#fff', style: 'pointer-events:none' }); p.t.textContent = p.label
     svg.append(p.c, p.t)
@@ -461,16 +469,16 @@ function eqGraph(s) {
     const ys = xs.map((f) => yg(clampTo(DspCurve.eqDb(m, f), -15, 15)))
     const d = xs.map((f, i) => (i ? 'L' : 'M') + fx(f).toFixed(1) + ' ' + ys[i].toFixed(1)).join('')
     line.setAttribute('d', d); area.setAttribute('d', d + `L${fx(20000)} ${yg(0)}L${fx(20)} ${yg(0)}Z`)
-    line.setAttribute('opacity', off ? .35 : 1); area.setAttribute('opacity', off ? .35 : 1)
+    line.setAttribute('stroke', off ? '#6b7078' : '#fff'); area.setAttribute('fill', off ? '#ffffff0d' : '#1f8a9a44')   // live: bright line, teal fill, coloured rings; off: dim grey
     for (const p of pts) {
       const hp = p.id === 'hp', b = hp ? m.hp : m.bands[p.n - 1]
-      p.c.setAttribute('cx', fx(clampTo(b.freq, 20, 20000))); p.c.setAttribute('cy', yg(hp ? 0 : clampTo(b.gain, -15, 15)))
+      p.c.setAttribute('cx', fx(clampTo(b.freq, 20, 20000))); p.c.setAttribute('cy', yg(clampTo(hp ? DspCurve.eqDb(m, b.freq) : b.gain, -15, 15)))
       p.t.setAttribute('x', p.c.getAttribute('cx')); p.t.setAttribute('y', Number(p.c.getAttribute('cy')) + 4)
-      p.c.setAttribute('fill', b.on ? p.col + (p.id === sel ? '' : '66') : '#0b0d10'); p.c.setAttribute('stroke-width', p.id === sel ? 3 : 2)
+      p.c.setAttribute('stroke', off ? '#8a8f96' : b.on ? p.col : '#555'); p.c.setAttribute('fill', p.id === sel ? (off ? '#8a8f9633' : p.col + '55') : '#0b0d10'); p.c.setAttribute('stroke-width', p.id === sel ? 3 : 2)
     }
     const b = sel === 'hp' ? null : m.bands[Number(sel[1]) - 1]
     info.textContent = sel === 'hp' ? `High-pass · ${Math.round(m.hp.freq)} Hz${m.hp.on ? '' : ' (bypassed)'}`
-      : `Band ${sel[1]} · ${Math.round(b.freq)} Hz · ${b.gain > 0 ? '+' : ''}${b.gain.toFixed(1)} dB · Q ${b.q.toFixed(2)}${b.on ? '' : ' (bypassed)'}`
+      : `Band ${sel[1]} · ${Math.round(b.freq)} Hz · ${b.gain > 0 ? '+' : ''}${b.gain.toFixed(1)} dB · Q ${b.q.toFixed(2)}${b.on ? '' : ' (bypassed)'}` + (last['eq.prname'] ? ' · Preset: ' + last['eq.prname'] : '')
     qbar.hidden = sel === 'hp'
   }
   for (const p of pts) {
@@ -492,17 +500,17 @@ function eqGraph(s) {
   }
   const qbar = el('span', {}, [el('button', { cls: 'ctl', text: 'Q \u2212', title: 'Wider band' }), el('button', { cls: 'ctl', text: 'Q +', title: 'Narrower band' })])
   qbar.children[0].onclick = () => qstep(-1); qbar.children[1].onclick = () => qstep(1)
-  const box = el('div', { cls: 'grp', style: 'grid-column:1 / -1' }, [svg, el('div', { style: 'display:flex;gap:10px;align-items:center;justify-content:space-between;margin-top:6px;flex-wrap:wrap' }, [info, qbar]),
+  const box = el('div', { cls: 'grp', style: 'grid-column:1 / -1' }, [el('div', { style: 'display:flex;gap:22px;align-items:center;margin-bottom:6px' }, [swBtn('eq.bypass', 'EQ', '#20a8d8'), swBtn('eq.hp.bypass', 'HPF', '#e5244f')]), svg, el('div', { style: 'display:flex;gap:10px;align-items:center;justify-content:space-between;margin-top:6px;flex-wrap:wrap' }, [info, qbar]),
     el('div', { cls: 'note', text: 'Drag a point: across for frequency, up and down for gain. Mouse wheel on a point, or the Q buttons, change its width. Hollow = bypassed.' })])
   box._draw = (dsp) => { last = dsp; draw() }
   return box
 }
 function xferGraph(s, kind) {
-  const comp = kind === 'comp', W = 640, H = 300, L = 36, R = 90, T = 10, B = 22, pw = W - L - R, ph = H - T - B
+  const comp = kind === 'comp', W = 640, H = 200, L = 34, R = 90, T = 8, B = 18, pw = W - L - R, ph = H - T - B
   const X0 = -60, X1 = 0, Y0 = comp ? -60 : -90, Y1 = comp ? 12 : 0
   const px = (x) => L + pw * (x - X0) / (X1 - X0), xp = (x) => X0 + (x - L) * (X1 - X0) / pw
   const py = (y) => T + ph * (Y1 - y) / (Y1 - Y0), yp = (y) => Y1 - (y - T) * (Y1 - Y0) / ph
-  const svg = sv('svg', { viewBox: `0 0 ${W} ${H}`, style: 'width:100%;height:auto;background:#0b0d10;border-radius:8px;touch-action:none;user-select:none' })
+  const svg = sv('svg', { viewBox: `0 0 ${W} ${H}`, style: GSTYLE })
   for (let v = -60; v <= 0; v += 10) {
     svg.append(sv('line', { x1: px(v), x2: px(v), y1: T, y2: T + ph, stroke: '#ffffff18' }))
     const t = sv('text', { x: px(v), y: H - 6, fill: '#8a93a0', 'font-size': 10, 'text-anchor': 'middle' }); t.textContent = v; svg.append(t)
@@ -515,7 +523,7 @@ function xferGraph(s, kind) {
   const line = sv('path', { fill: 'none', stroke: '#fff', 'stroke-width': 2 }), live = sv('circle', { r: 4, fill: '#4ade80', cx: -9, cy: -9 })
   svg.append(line, live)
   const pts = comp ? [{ id: 'T', label: 'T' }, { id: 'R', label: 'R' }, { id: 'G', label: 'G' }] : [{ id: 'T', label: 'T' }, { id: 'D', label: 'D' }]
-  for (const p of pts) { p.c = sv('circle', { r: 11, stroke: '#6fa8ff', 'stroke-width': 2, fill: '#1e3a8a' }); p.t = sv('text', { 'font-size': 11, 'text-anchor': 'middle', fill: '#fff', style: 'pointer-events:none' }); p.t.textContent = p.label; svg.append(p.c, p.t) }
+  for (const p of pts) { p.c = sv('circle', { r: 11, stroke: '#a678b8', 'stroke-width': 2, fill: '#2a2d31' }); p.t = sv('text', { 'font-size': 11, 'text-anchor': 'middle', fill: '#fff', style: 'pointer-events:none' }); p.t.textContent = p.label; svg.append(p.c, p.t) }
   // meters on the right: in, gain change, out
   const mx0 = L + pw + 22, bars = {}
   for (const [i, [id, lab]] of [['in', 'IN'], ['gr', comp ? 'GR' : 'GATE'], ['out', 'OUT']].entries()) {
@@ -532,15 +540,25 @@ function xferGraph(s, kind) {
   function draw() {
     const p = P(), xs = []; for (let x = X0; x <= X1; x += 1) xs.push(x)
     line.setAttribute('d', xs.map((x, i) => (i ? 'L' : 'M') + px(x).toFixed(1) + ' ' + py(clampTo(out(x, p), Y0, Y1)).toFixed(1)).join(''))
-    line.setAttribute('opacity', last[kind + '.bypass'] === 1 ? .35 : 1)
+    const off = last[kind + '.bypass'] === 1, acc = comp ? '#a678b8' : '#3aa857'
+    line.setAttribute('stroke', off ? '#6b7078' : '#fff')
+    for (const n of pts) { n.c.setAttribute('stroke', off ? '#8a8f96' : acc); n.c.setAttribute('fill', off ? '#2a2d31' : acc + '55') }
+    if (env) envPoly.setAttribute('fill', off ? '#5a5e64' : acc)
     const set1 = (n, x, y) => { n.c.setAttribute('cx', px(x)); n.c.setAttribute('cy', py(clampTo(y, Y0, Y1))); n.t.setAttribute('x', px(x)); n.t.setAttribute('y', py(clampTo(y, Y0, Y1)) + 4) }
     const by = Object.fromEntries(pts.map((n) => [n.id, n]))
     set1(by.T, p.t, out(p.t, p))
     if (comp) { set1(by.R, 0, out(0, p)); set1(by.G, X0, out(X0, p)) } else set1(by.D, p.xd = Math.max(X0, p.t - 12), out(p.xd, p))
     knee.querySelectorAll('button').forEach((b) => b.classList.toggle('live', (Number(b.dataset.k) === 0) === (p.k < 0.05)))
-    info.textContent = comp ? `Threshold ${p.t.toFixed(1)} dB · Ratio ${p.r.toFixed(1)}:1 · Make-up +${p.g.toFixed(1)} dB · Knee ${p.k.toFixed(2)}` : `Threshold ${p.t.toFixed(1)} dB · Depth ${p.d.toFixed(1)} dB · Knee ${p.k.toFixed(2)}`
+    if (env) { const a = val('comp.attack', 10), r = val('comp.release', 200), x = 600 * a / (a + r); envPoly.setAttribute('points', `0,30 ${x.toFixed(1)},2 600,30`); envA.textContent = `Attack ${a.toFixed(a < 10 ? 1 : 0)} ms`; envR.textContent = `Release ${Math.round(r)} ms` }
+    info.textContent = comp ? `Threshold ${p.t.toFixed(1)} dB · Ratio ${p.r.toFixed(1)}:1 · Make-up +${p.g.toFixed(1)} dB · Knee ${p.k.toFixed(2)}` + pn() : `Threshold ${p.t.toFixed(1)} dB · Depth ${p.d.toFixed(1)} dB · Knee ${p.k.toFixed(2)}` + pn()
   }
   const info = el('div', { cls: 'note tab', text: '' })
+  const pn = () => (last[kind + '.prname'] ? ' · Preset: ' + last[kind + '.prname'] : '')
+  let env = null, envPoly = null, envA = null, envR = null
+  if (comp) { // attack and release as the DLZ draws them: rise over the attack time, fall over the release time
+    envPoly = sv('polygon', { fill: '#a678b8', points: '' }); envA = el('span', { text: '' }); envR = el('span', { text: '' })
+    env = el('div', {}, [sv('svg', { viewBox: '0 0 600 32', preserveAspectRatio: 'none', style: 'display:block;width:100%;max-width:calc(34vh * 3.2);height:22px;margin:4px auto 0' }, [envPoly]), el('div', { cls: 'note', style: 'display:flex;justify-content:space-between;max-width:calc(34vh * 3.2);margin:0 auto' }, [envA, envR])])
+  }
   const knee = el('span', {}, [el('button', { cls: 'ctl', text: 'Hard knee', 'data-k': '0' }), el('button', { cls: 'ctl', text: 'Soft knee', 'data-k': '0.5' })])
   knee.querySelectorAll('button').forEach((b) => { b.onclick = () => { const v = Number(b.dataset.k); last[kind + '.knee'] = v; set(`${s.id}.${kind}.knee`, v); draw() } })
   const wk = (name) => `${s.id}.${kind}.${name}`
@@ -556,7 +574,7 @@ function xferGraph(s, kind) {
     }
     dragPoint(svg, p.c, keys, mv, () => { for (const k of Object.keys(over)) delete over[k]; draw() }, W, H)
   }
-  const box = el('div', { cls: 'grp', style: 'grid-column:1 / -1' }, [svg, el('div', { style: 'display:flex;gap:10px;align-items:center;justify-content:space-between;margin-top:6px;flex-wrap:wrap' }, [info, knee]),
+  const box = el('div', { cls: 'grp', style: 'grid-column:1 / -1' }, [el('div', { style: 'margin-bottom:6px' }, [swBtn(kind + '.bypass', comp ? 'Comp' : 'Gate', comp ? '#a678b8' : '#3aa857')]), svg, ...(env ? [env] : []), el('div', { style: 'display:flex;gap:10px;align-items:center;justify-content:space-between;margin-top:4px;flex-wrap:wrap' }, [info, knee]),
     el('div', { cls: 'note', text: comp ? 'Drag T (threshold) across, R (ratio) up or down at the right edge, G (make-up gain) up or down at the left. The green dot is the live signal.'
       : 'Drag T (threshold) across and D (depth: how far it closes) up or down. The green dot is the live signal.' })])
   box._draw = (dsp) => { last = dsp; draw() }
@@ -567,6 +585,72 @@ function xferGraph(s, kind) {
     if (i != null && o != null) { live.setAttribute('cx', px(clampTo(i, X0, X1))); live.setAttribute('cy', py(clampTo(o + (comp ? 0 : 0), Y0, Y1))) }
   }
   return box
+}
+// De-esser: a notch at the sibilance frequency. Drag the point across for the frequency, up/down for the amount (range); the T marker on the
+// IN bar is the threshold. IN is the level after the preamp gain, ATT the de-esser's gain reduction, OUT = IN + ATT.
+function dsGraph(s) {
+  const W = 640, H = 200, L = 34, R = 90, T = 8, B = 18, pw = W - L - R, ph = H - T - B
+  const fx = (f) => L + pw * Math.log(f / 20) / Math.log(1000), xf = (x) => 20 * Math.pow(1000, (x - L) / pw)
+  const Y0 = -30, yd = (d) => T + ph * (0 - d) / (0 - Y0), dy = (y) => -(y - T) * (0 - Y0) / ph
+  const svg = sv('svg', { viewBox: `0 0 ${W} ${H}`, style: GSTYLE })
+  for (const f of [20, 50, 100, 200, 500, 1000, 2000, 5000, 10000, 20000]) {
+    svg.append(sv('line', { x1: fx(f), x2: fx(f), y1: T, y2: T + ph, stroke: '#ffffff18' }))
+    const t = sv('text', { x: fx(f), y: H - 5, fill: '#8a93a0', 'font-size': 10, 'text-anchor': 'middle' }); t.textContent = f >= 1000 ? f / 1000 + 'k' : f; svg.append(t)
+  }
+  for (let d = 0; d >= Y0; d -= 6) {
+    svg.append(sv('line', { x1: L, x2: L + pw, y1: yd(d), y2: yd(d), stroke: d === 0 ? '#ffffff55' : '#ffffff18' }))
+    const t = sv('text', { x: L - 4, y: yd(d) + 3, fill: '#8a93a0', 'font-size': 10, 'text-anchor': 'end' }); t.textContent = d; svg.append(t)
+  }
+  const area = sv('path', { fill: '#4f8cff33' }), line = sv('path', { fill: 'none', stroke: '#fff', 'stroke-width': 2 }); svg.append(area, line)
+  const pt = sv('circle', { r: 11, stroke: '#f0592a', 'stroke-width': 2, fill: '#f0592a55' }), pl = sv('text', { 'font-size': 11, 'text-anchor': 'middle', fill: '#fff', style: 'pointer-events:none' }); pl.textContent = 'F'
+  svg.append(pt, pl)
+  const mx0 = L + pw + 22, bars = {}, bt = (db) => T + ph - clampTo((db + 60) / 60, 0, 1) * ph
+  for (const [i, [id, lab]] of [['in', 'IN'], ['att', 'ATT'], ['out', 'OUT']].entries()) {
+    const x = mx0 + i * 22
+    svg.append(sv('rect', { x, y: T, width: 12, height: ph, fill: '#000', stroke: '#ffffff30' }))
+    bars[id] = sv('rect', { x, y: T + ph, width: 12, height: 0, fill: id === 'att' ? '#f59e0b' : '#22c55e' }); svg.append(bars[id])
+    const t = sv('text', { x: x + 6, y: H - 5, fill: '#8a93a0', 'font-size': 9, 'text-anchor': 'middle' }); t.textContent = lab; svg.append(t)
+  }
+  const th = sv('circle', { r: 8, cx: mx0 + 6, stroke: '#f0592a', 'stroke-width': 2, fill: '#f0592a55' }), tl = sv('text', { 'font-size': 10, 'text-anchor': 'middle', fill: '#fff', style: 'pointer-events:none' }); tl.textContent = 'T'
+  svg.append(th, tl)
+  let last = {}; const over = {}
+  const val = (k, d) => (k in over ? over[k] : last[k] ?? d)
+  const info = el('div', { cls: 'note tab', text: '' })
+  function draw() {
+    const f = val('ds.freq', 6400), q = val('ds.q', 4), r = val('ds.range', -12), thr = val('ds.thresh', -40)
+    const xs = []; for (let i = 0; i <= 200; i++) xs.push(20 * Math.pow(1000, i / 200))
+    const d = xs.map((x, i) => (i ? 'L' : 'M') + fx(x).toFixed(1) + ' ' + yd(clampTo(DspCurve.bandDb({ freq: f, gain: Math.min(0, r), q }, x), Y0, 0)).toFixed(1)).join('')
+    line.setAttribute('d', d); area.setAttribute('d', d + `L${fx(20000)} ${yd(0)}L${fx(20)} ${yd(0)}Z`)
+    const off = last['ds.bypass'] === 1; line.setAttribute('stroke', off ? '#6b7078' : '#fff'); area.setAttribute('fill', off ? '#ffffff0d' : '#f0592a44')
+    for (const n of [pt, th]) { n.setAttribute('stroke', off ? '#8a8f96' : '#f0592a'); n.setAttribute('fill', off ? '#2a2d31' : '#f0592a55') }
+    pt.setAttribute('cx', fx(clampTo(f, 20, 20000))); pt.setAttribute('cy', yd(clampTo(r, Y0, 0))); pl.setAttribute('x', pt.getAttribute('cx')); pl.setAttribute('y', Number(pt.getAttribute('cy')) + 4)
+    th.setAttribute('cy', bt(thr)); tl.setAttribute('x', mx0 + 6); tl.setAttribute('y', bt(thr) + 3.5)
+    info.textContent = `Frequency ${f >= 1000 ? (f / 1000).toFixed(2) + ' kHz' : Math.round(f) + ' Hz'} · Amount ${r.toFixed(1)} dB · Threshold ${thr.toFixed(1)} dB · Width Q ${q.toFixed(1)}` + (last['ds.prname'] ? ' · Preset: ' + last['ds.prname'] : '') + (off ? ' (bypassed)' : '')
+  }
+  const wk = (n) => `${s.id}.ds.${n}`
+  dragPoint(svg, pt, [wk('freq'), wk('range')], (x, y, fin) => {
+    const f = Math.round(clampTo(xf(x), 1000, 16000)), r = Number(clampTo(dy(y), -24, 0).toFixed(1)); over['ds.freq'] = f; over['ds.range'] = r; gwrite(wk('freq'), f, fin); gwrite(wk('range'), r, fin); draw()
+  }, () => { for (const k of Object.keys(over)) delete over[k]; draw() }, W, H)
+  dragPoint(svg, th, [wk('thresh')], (x, y, fin) => {
+    const v = Number(clampTo((T + ph - y) / ph * 60 - 60, -60, 0).toFixed(1)); over['ds.thresh'] = v; gwrite(wk('thresh'), v, fin); draw()
+  }, () => { for (const k of Object.keys(over)) delete over[k]; draw() }, W, H)
+  const box = el('div', { cls: 'grp', style: 'grid-column:1 / -1' }, [el('div', { style: 'margin-bottom:6px' }, [swBtn('ds.bypass', 'De-esser', '#f0592a')]), svg, el('div', { style: 'margin-top:4px' }, [info]),
+    el('div', { cls: 'note', text: 'Drag F across for the sibilance frequency and up or down for how much it is turned down; drag T on the IN bar for the threshold. The sliders below set the width.' })])
+  box._draw = (dsp) => { last = dsp; draw() }
+  box._meter = (l) => {
+    const bar = (n, y0, h) => { n.setAttribute('y', y0); n.setAttribute('height', Math.max(0, h)) }
+    const i = l.gain ?? l.pre, a = l.ds
+    if (i != null) bar(bars.in, bt(i), T + ph - bt(i))
+    if (a != null) bar(bars.att, T, clampTo(-a / 24, 0, 1) * ph)
+    if (i != null && a != null) bar(bars.out, bt(i + a), T + ph - bt(i + a))
+  }
+  return box
+}
+// an on/off switch for a section (lit = in circuit), coloured like the DLZ's own: data-bypass lets renderEditor keep it in step
+function swBtn(key, label, color) {
+  const b = el('button', { cls: 'gsw', 'data-bypass': key, title: 'In circuit or bypassed' }, [el('i'), el('span', { text: label })]); if (color) b.style.setProperty('--acc', color)
+  b.onclick = () => { const s = edStrip(); const cur = s?.dsp?.[key]; if (cur != null) set(`.`, cur ? 0 : 1) }
+  return b
 }
 function buildEditor() {
   const s = edStrip(); const body = $('edBody'); body.textContent = ''; body._gfx = null
@@ -585,9 +669,10 @@ function buildEditor() {
     g.append(el('div', { cls: 'note', text: 'Slide to the bottom for off. Up to +6 dB.' })); body.append(g)
   } else {
     const d = DSP_TABS[edTab]
-    const gfx = edTab === 'eq' ? eqGraph(s) : edTab === 'comp' || edTab === 'gate' ? xferGraph(s, edTab) : null
+    const gfx = edTab === 'eq' ? eqGraph(s) : edTab === 'comp' || edTab === 'gate' ? xferGraph(s, edTab) : edTab === 'ds' ? dsGraph(s) : null
     if (gfx) { body._gfx = gfx; body.append(gfx) }
-    if (d.groups.some((g) => g.bypass)) body.append(el('div', { cls: 'grp' }, [el('div', { cls: 'gh' }, [el('span', { text: `${d.label}, whole strip` }), bypassBtn(d.master, 'In circuit')])]))
+    const host = gfx ? el('div', { cls: 'fgrid' }) : body
+    if (!gfx && d.groups.some((g) => g.bypass)) body.append(el('div', { cls: 'grp' }, [el('div', { cls: 'gh' }, [el('span', { text: `${d.label}, whole strip` }), bypassBtn(d.master, 'In circuit')])]))
     for (const grp of d.groups) {
       const head = el('div', { cls: 'gh' }, [el('span', { text: grp.title })])
       const bk = grp.bypass || d.master
@@ -597,8 +682,9 @@ function buildEditor() {
         const row = slider(p.l, `${s.id}.${p.k}`, { value: (pos) => fromPos(p, pos), pos: (v) => toPos(p, Math.min(p.max, Math.max(p.min, v))), show: (v) => fmtP(p, v) })
         row._read = (st) => st.dsp?.[p.k] ?? null; g.append(row)
       }
-      body.append(g)
+      host.append(g)
     }
+    if (gfx) body.append(el('details', { cls: 'fine' }, [el('summary', { text: 'Fine adjust: sliders and per-band switches' }), host]))
   }
   edBuilt = [edId, edTab].join('|')
 }
@@ -626,7 +712,7 @@ function renderEditor() {
   if ($('edBody')._gfx) $('edBody')._gfx._draw(s.dsp || {})
   for (const b of $('edBody').querySelectorAll('[data-bypass]')) {
     const v = s.dsp?.[b.dataset.bypass]; b.disabled = v == null
-    b.classList.toggle('live', v === 0); b.textContent = v == null ? 'n/a' : v ? 'Bypassed' : 'In circuit'
+    b.classList.toggle('live', v === 0); if (!b.classList.contains('gsw')) b.textContent = v == null ? 'n/a' : v ? 'Bypassed' : 'In circuit'
   }
 }
 

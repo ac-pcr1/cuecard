@@ -294,16 +294,78 @@ test('moveAnalog: the dead-man stops a ramp that is not refreshed', async () => 
   c.stop()
 })
 
-test('nudge: small exact moves only, refuses big, zero and non-numbers, dry run sends nothing', () => {
+test('nudge: small exact moves only, refuses big, zero and non-numbers, dry run sends nothing', async () => {
   const calls: string[] = []
   const d: any = Object.assign(new EventEmitter(), { status: 'connected', connect() {}, close() {}, nudge: (p: number, t: number) => (calls.push(`nudge ${p} ${t}`), { ok: true }) })
   const c = ctl(d)
-  assert.equal(c.nudge(2, -1).ok, true)
+  assert.equal((await c.nudge(2, -1)).ok, true)
   assert.deepEqual(calls, ['nudge 2 -1'])
-  for (const [p, t] of [[11, 0], [0, -10.5], [0, 0], [NaN, 1]]) assert.equal(c.nudge(p, t).ok, false, `${p},${t}`)
+  for (const [p, t] of [[11, 0], [0, -10.5], [0, 0], [NaN, 1]]) assert.equal((await c.nudge(p, t)).ok, false, `${p},${t}`)
   assert.equal(calls.length, 1)
-  assert.deepEqual(ctl(d, { dryRun: true }).nudge(1, 1), { ok: true, dryRun: true })
+  assert.deepEqual(await ctl(d, { dryRun: true }).nudge(1, 1), { ok: true, dryRun: true })
   assert.equal(calls.length, 1)
   const noNudge: any = Object.assign(new EventEmitter(), { status: 'connected', connect() {}, close() {}, move: () => ({ ok: true }) })
-  assert.match(ctl(noNudge).nudge(1, 0).reason ?? '', /cannot nudge/)
+  assert.match((await ctl(noNudge).nudge(1, 0)).reason ?? '', /cannot nudge/)
+})
+
+test('limits: set, refuse an empty range, persist, contain', async () => {
+  const { CameraLimits, limitMotion } = await import('../src/camera/limits.js')
+  const { mkdtempSync } = await import('node:fs'); const { tmpdir } = await import('node:os'); const { join } = await import('node:path')
+  const file = join(mkdtempSync(join(tmpdir(), 'lim-')), 'camera-limits.json')
+  const l = new CameraLimits(file)
+  assert.equal(l.any, false)
+  assert.equal(l.set('panMin', -30).ok, true)
+  assert.equal(l.set('panMax', 40).ok, true)
+  assert.equal(l.set('panMax', -40).ok, false, 'right limit left of the left limit')
+  assert.equal(l.set('tiltMax', NaN).ok, false)
+  assert.equal(new CameraLimits(file).get().panMax, 40, 'survives a restart')
+  assert.match(l.contains({ pan: 41 }) ?? '', /right of the right limit/)
+  assert.equal(l.contains({ pan: 0, tilt: 99 }), null, 'tilt has no limit yet')
+  l.set('panMin', null); assert.equal(l.get().panMin, undefined)
+  // motion: stopped at the limit, slowed near it, free the other way and with no limit
+  const lim = { panMax: 40, tiltMin: -10 }
+  assert.deepEqual(limitMotion(lim, { pan: 40, tilt: 0 }, 1, 0), { x: 0, y: 0 })
+  assert.deepEqual(limitMotion(lim, { pan: 41, tilt: 0 }, 1, 0), { x: 0, y: 0 }, 'already past it')
+  assert.deepEqual(limitMotion(lim, { pan: 41, tilt: 0 }, -1, 0), { x: -1, y: 0 }, 'moving back in is allowed')
+  assert.equal(limitMotion(lim, { pan: 38, tilt: 0 }, 1, 0).x, 0.5, '2 degrees of 4 left: half speed')
+  assert.equal(limitMotion(lim, { pan: 39.9, tilt: 0 }, 1, 0).x, 0.15, 'never below a crawl until the limit')
+  assert.deepEqual(limitMotion(lim, { pan: 0, tilt: -10 }, 0, -1), { x: 0, y: 0 })
+  assert.deepEqual(limitMotion({}, { pan: 500, tilt: 500 }, 1, 1), { x: 1, y: 1 })
+})
+
+test('limits stop the camera: joystick moves, nudges and go-to are held inside them', async () => {
+  const { CameraLimits } = await import('../src/camera/limits.js')
+  const sent: string[] = []
+  let pos = { pan: 39, tilt: 0, zoom: 0 }
+  const d: any = Object.assign(new EventEmitter(), {
+    status: 'connected', connect() {}, close() {},
+    move: () => ({ ok: true }), nudge: (p: number, t: number) => (sent.push(`nudge ${p} ${t}`), { ok: true }),
+    moveAnalog: (x: number, y: number) => (sent.push(`analog ${x} ${y}`), { ok: true }),
+    advanced: { groups: () => [], position: async () => pos, goto: async (p: any) => (sent.push(`goto ${p.pan}`), { ok: true }) },
+  })
+  const l = new CameraLimits(null); l.set('panMax', 40)
+  const c = ctl(d, { limits: l, rampMs: 10, posMs: 10, deadmanMs: 500 })
+  c.moveAnalog(1, 0, 6)
+  await wait(150)
+  const xs = sent.filter((s) => s.startsWith('analog')).map((s) => Number(s.split(' ')[1]))
+  assert.ok(xs.length > 0 && Math.max(...xs) <= 0.3, `slowed near the limit: ${xs}`)
+  pos = { pan: 40.2, tilt: 0, zoom: 0 }
+  await wait(250)
+  assert.equal(sent.at(-1), 'analog 0 0', 'stopped at the limit')
+  c.stop()
+  sent.length = 0
+  pos = { pan: 39, tilt: 0, zoom: 0 }
+  assert.equal((await c.nudge(2, 0)).ok, false, 'nudge past the limit refused')
+  assert.equal((await c.nudge(0.5, 0)).ok, true, 'nudge inside is fine')
+  assert.equal((await c.goto({ pan: 41, tilt: 0, zoom: 0 })).ok, false, 'go-to past the limit refused')
+  assert.equal((await c.goto({ pan: 10, tilt: 0, zoom: 0 })).ok, true)
+  assert.deepEqual(sent, ['nudge 0.5 0', 'goto 10'])
+  // no fresh position with limits set: not driven at all
+  const blind: any = Object.assign(new EventEmitter(), { status: 'connected', connect() {}, close() {}, move: () => ({ ok: true }), moveAnalog: (x: number) => (sent.push(`blind ${x}`), { ok: true }), advanced: { groups: () => [], position: async () => { throw new Error('no answer') } } })
+  const cb = ctl(blind, { limits: l, rampMs: 10, posMs: 10, deadmanMs: 500 })
+  sent.length = 0
+  cb.moveAnalog(1, 0, 6)
+  await wait(120)
+  assert.deepEqual(sent.filter((s) => s.startsWith('blind')), [], 'nothing sent while the position is unknown')
+  cb.stop()
 })

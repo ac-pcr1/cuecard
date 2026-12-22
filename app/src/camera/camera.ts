@@ -6,6 +6,7 @@ import type { EventEmitter } from 'node:events'
 import type { RoomConfig } from '../room/config.js'
 import { ViscaIpCamera } from './visca.js'
 import { BolinHttpCamera } from './bolin.js'
+import { limitMotion, type CameraLimits } from './limits.js'
 
 export type Result = { ok: boolean; reason?: string }
 export type CameraStatus = 'connected' | 'connecting' | 'down'
@@ -55,7 +56,7 @@ export interface CameraAdvanced {
   presets(): Promise<{ number: number; name: string }[]>
 }
 
-export type CameraOptions = { presets: number; dryRun: boolean; log: (m: string) => void; deadmanMs?: number; rampMs?: number }
+export type CameraOptions = { presets: number; dryRun: boolean; log: (m: string) => void; deadmanMs?: number; rampMs?: number; limits?: CameraLimits; posMs?: number }
 
 /** One easing step of a stick axis towards its target: a little quicker slowing down than speeding up, and never overshooting. */
 export function slew(cur: number, target: number, tickMs = 50): number {
@@ -137,14 +138,37 @@ export class CameraControl {
 
   private haltRamp() {
     if (this.ramp) clearInterval(this.ramp)
+    if (this.posTimer) clearInterval(this.posTimer)
     this.ramp = null
+    this.posTimer = null
     this.target = { x: 0, y: 0, speed: this.target.speed }
     this.cur = { x: 0, y: 0 }
   }
 
+  /** Where the camera is, refreshed while it moves, so the limits can stop it. */
+  private lastPos: { pan: number; tilt: number; at: number } | null = null
+  private posTimer: NodeJS.Timeout | null = null
+  private posBusy = false
+  private pollPos() {
+    const a = this.advanced
+    if (this.posBusy || !a) return
+    this.posBusy = true
+    a.position().then((p) => { if (Number.isFinite(p.pan) && Number.isFinite(p.tilt)) this.lastPos = { pan: p.pan, tilt: p.tilt, at: Date.now() } }).catch(() => {}).finally(() => { this.posBusy = false })
+  }
+
+  /** The target after the limits. With limits set and no fresh position the camera is not driven at all. */
+  private limited(): { x: number; y: number } {
+    const lim = this.opts.limits
+    if (!lim?.any) return { x: this.target.x, y: this.target.y }
+    const p = this.lastPos
+    if (!p || Date.now() - p.at > 600) return { x: 0, y: 0 }
+    return limitMotion(lim.get(), p, this.target.x, this.target.y)
+  }
+
   private rampTick() {
     const rampMs = this.opts.rampMs ?? 50
-    const x = slew(this.cur.x, this.target.x, rampMs), y = slew(this.cur.y, this.target.y, rampMs)
+    const goal = this.limited()
+    const x = slew(this.cur.x, goal.x, rampMs), y = slew(this.cur.y, goal.y, rampMs)
     const changed = x !== this.cur.x || y !== this.cur.y
     this.cur = { x, y }
     if (changed && this.driver) {
@@ -153,7 +177,9 @@ export class CameraControl {
     }
     if (x === 0 && y === 0 && this.target.x === 0 && this.target.y === 0) {
       if (this.ramp) clearInterval(this.ramp)
+      if (this.posTimer) clearInterval(this.posTimer)
       this.ramp = null
+      this.posTimer = null
     }
   }
 
@@ -166,11 +192,11 @@ export class CameraControl {
     const r = this.run(`move analog ${cx.toFixed(2)},${cy.toFixed(2)} at ${speed}`, () => ({ ok: true }))
     if (!r.ok || r.dryRun) return r
     this.target = { x: cx, y: cy, speed }
+    if (this.opts.limits?.any && !this.posTimer && this.advanced) { this.pollPos(); this.posTimer = setInterval(() => this.pollPos(), this.opts.posMs ?? 100) }
     if (!this.ramp) { this.ramp = setInterval(() => this.rampTick(), this.opts.rampMs ?? 50); this.rampTick() }
     this.arm(cx !== 0 || cy !== 0 || this.cur.x !== 0 || this.cur.y !== 0)
     return r
   }
-
   move(pan: -1 | 0 | 1, tilt: -1 | 0 | 1, speed: number): CamResult {
     const bad = this.speedOk(speed)
     if (bad) return bad
@@ -180,15 +206,20 @@ export class CameraControl {
     return r
   }
 
-  /** A small exact move in degrees, at most 10 on either axis. */
-  nudge(pan: number, tilt: number): CamResult {
+  /** A small exact move in degrees, at most 10 on either axis, and not past a limit. */
+  async nudge(pan: number, tilt: number): Promise<CamResult> {
     if (!Number.isFinite(pan) || !Number.isFinite(tilt)) return { ok: false, reason: 'pan and tilt must be numbers (degrees)' }
     if (Math.abs(pan) > 10 || Math.abs(tilt) > 10) return { ok: false, reason: 'a nudge is at most 10 degrees: use a preset or the joystick for bigger moves' }
     if (pan === 0 && tilt === 0) return { ok: false, reason: 'nudge needs a pan or tilt amount' }
     if (!this.driver?.nudge && this.driver) return { ok: false, reason: 'this camera cannot nudge by an exact angle' }
+    if (this.opts.limits?.any && !this.opts.dryRun && this.driver) {
+      const p = await this.position()
+      if (!('pan' in p)) return { ok: false, reason: 'limits are set and the camera position is unknown, so it was not moved' }
+      const why = this.opts.limits.contains({ pan: p.pan + pan, tilt: p.tilt + tilt })
+      if (why) return { ok: false, reason: `that nudge would pass a limit: ${why}` }
+    }
     return this.run(`nudge pan ${pan} tilt ${tilt}`, (d) => d.nudge!(pan, tilt))
   }
-
   zoom(dir: -1 | 0 | 1, speed: number): CamResult {
     const bad = this.speedOk(speed)
     if (bad) return bad
@@ -245,6 +276,8 @@ export class CameraControl {
 
   async goto(p: Position): Promise<CamResult> {
     if (![p.pan, p.tilt, p.zoom].every((v) => Number.isFinite(v))) return { ok: false, reason: 'pan, tilt and zoom must be numbers' }
+    const outside = this.opts.limits?.contains(p)
+    if (outside) return { ok: false, reason: `that position is outside your limits: ${outside}` }
     if (this.opts.dryRun) { this.opts.log(`[dry-run] camera would go to ${JSON.stringify(p)}`); return { ok: true, dryRun: true } }
     return (await this.adv((a) => a.goto(p))) as CamResult
   }
@@ -253,6 +286,8 @@ export class CameraControl {
     if (this.timer) clearTimeout(this.timer)
     this.timer = null
     if (this.ramp) clearInterval(this.ramp)
+    if (this.posTimer) clearInterval(this.posTimer)
     this.ramp = null
+    this.posTimer = null
   }
 }

@@ -1,4 +1,4 @@
-<!doctype html>
+﻿<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -31,7 +31,9 @@
   .pill { display:inline-flex; align-items:center; gap:6px; padding:4px 10px; border-radius:999px; background:var(--panel2); border:1px solid var(--line); font-size:13px; }
   .dot { width:9px; height:9px; border-radius:50%; background:var(--muted); } .ok .dot { background:var(--ok); } .warn .dot { background:var(--warn); } .bad .dot { background:var(--bad); }
   .tag { font-size:12px; font-weight:700; padding:3px 8px; border-radius:6px; background:#3a3f46; color:#cfd6de; } .tag.dry { background:#5a4500; color:#ffd666; }
-  main { display:grid; grid-template-columns:auto 1fr; gap:12px; padding:0 10px 14px; max-width:900px; }
+  main { display:grid; grid-template-columns:minmax(300px,560px) minmax(0,1fr); gap:12px; padding:0 10px 14px; max-width:1250px; align-items:start; }
+  /* the picture and the controls stay in view while presets and settings scroll beside them */
+  main > .panel:first-of-type { position:sticky; top:8px; grid-row:1 / span 2; max-height:calc(100vh - 16px); overflow-y:auto; }
   .panel { background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:12px; }
   h2 { font-size:13px; margin:0 0 8px; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); font-weight:600; }
   .live { position:relative; background:#000; border-radius:8px; overflow:hidden; aspect-ratio:16/9; margin-bottom:10px; border:1px solid var(--line); } .live img { width:100%; height:100%; object-fit:contain; display:block; } .live img:not([src]) { display:none; } #liveMsg { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; text-align:center; padding:8px; font-size:12px; } #liveMsg[hidden] { display:none; }
@@ -44,7 +46,7 @@
   .presets.saving button { border-color:var(--warn); }
   #msg { min-height:20px; color:#ffb4ae; font-size:13px; margin-top:8px; } #msg.ok { color:#7ee2a8; }
   .presets button small { display:block; font-size:11px; color:#e8edf3; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-  #adv { grid-column:1 / -1; } #adv[hidden] { display:none; }
+  #adv { grid-column:2; } #adv[hidden] { display:none; }
   .tabs { display:flex; gap:6px; flex-wrap:wrap; margin-bottom:10px; align-items:center; }
   .tabs .sec { color:var(--muted); font-size:12px; text-transform:uppercase; letter-spacing:.06em; margin:0 2px 0 8px; }
   .tabs button.on { background:#1e3a8a; border-color:var(--accent); }
@@ -56,7 +58,7 @@
   #adv input[type=text], #adv input[type=number], #adv input[type=password], #adv select { background:var(--panel2); color:inherit; border:1px solid var(--line); border-radius:6px; padding:6px 8px; font:inherit; }
   .posbar { display:flex; gap:10px; flex-wrap:wrap; align-items:center; margin-bottom:10px; font-variant-numeric:tabular-nums; }
   .posbar input { width:80px; }
-  @media (max-width:700px) { main { grid-template-columns:1fr; } }
+  @media (max-width:900px) { main { grid-template-columns:1fr; } main > .panel:first-of-type { position:static; grid-row:auto; max-height:none; } #adv { grid-column:1; } }
   body.joyOn #homeBtn { width:52px; height:48px; padding:0; font-size:14px; font-weight:700; } body.joyOn #pad { text-align:center; margin:6px 0; }
   .cmrow { display:block; } body.joyOn .cmrow { display:flex; gap:10px; align-items:flex-start; justify-content:center; }
   body.joyOn .jcol { flex:none; } body.joyOn .kcol { display:grid; grid-template-columns:52px 52px; gap:6px 8px; align-content:start; margin-top:18px; }
@@ -107,6 +109,12 @@
       <span class="muted">Go to</span>
       <input id="gp" type="number" placeholder="pan" step="any"><input id="gt" type="number" placeholder="tilt" step="any"><input id="gz" type="number" placeholder="zoom" step="any">
       <button id="gcopy">Use current</button><button id="ggo">Go</button>
+    </div>
+    <div class="posbar" id="limbar">
+      <b>Your limits</b>
+      <span class="limedit">Pan <button data-lim="panMin">Left = here</button> <button data-lim="panMax">Right = here</button></span>
+      <span class="limedit">Tilt <button data-lim="tiltMin">Down = here</button> <button data-lim="tiltMax">Up = here</button></span>
+      <button id="limClear" class="limedit">Clear all</button> <button id="limLock">Lock limits</button><button id="limUnlock" hidden>Unlock…</button> <span id="limState"></span><span id="limShow" class="muted"></span>
     </div>
     <div class="tabs" id="advTabs"></div>
     <div id="advBody"></div>
@@ -161,11 +169,12 @@ async function refresh() { const c = await (await fetch('/api/camera')).json(); 
 
 // live picture of the camera's OBS source, about once a second
 async function liveTick() {
-  if (document.hidden) return
+  if (document.hidden) return false
   const r = await fetch('/api/camera/live').then((x) => (x.status === 403 ? { error: uiT('err.watch.live') } : x.json())).catch(() => ({ error: 'no answer' }))
-  if (r.image) { $('live').src = r.image; $('liveMsg').hidden = true } else { $('liveMsg').hidden = false; $('liveMsg').textContent = r.error || 'no picture' }
+  if (r.image) { $('live').src = r.image; $('liveMsg').hidden = true; return true } else { $('liveMsg').hidden = false; $('liveMsg').textContent = r.error || 'no picture'; return false }
 }
-liveTick(); setInterval(liveTick, 1000)
+// ~8 pictures a second: the next one is asked for when the last has arrived (a 1 s still made moves look jerky); slow down when there is none
+;(async function liveLoop() { for (;;) { const t = Date.now(); let ok = false; try { ok = await liveTick() } catch {} await new Promise((r) => setTimeout(r, document.hidden || !ok ? 1000 : Math.max(20, 120 - (Date.now() - t)))) } })()
 // hold-to-move: send now, repeat every 500 ms (the server stops by itself if we go quiet), stop on release
 let holder = null
 function hold(btn, send, stop) {
@@ -180,16 +189,34 @@ function hold(btn, send, stop) {
 }
 const speed = () => Number($('speed').value)
 document.querySelectorAll('[data-m]').forEach((b) => { const [pan, tilt] = b.dataset.m.split(',').map(Number)
-  hold(b, () => post('/api/camera/move', { pan, tilt, speed: speed() }), () => post('/api/camera/move', { pan: 0, tilt: 0, speed: 1 })) })
+  hold(b, () => post('/api/camera/analog', { x: pan, y: tilt, speed: speed() }), () => post('/api/camera/analog', { x: 0, y: 0, speed: speed() })) })
 document.querySelectorAll('[data-z]').forEach((b) => { const dir = Number(b.dataset.z)
   hold(b, () => post('/api/camera/zoom', { dir, speed: Math.min(7, speed()) }), () => post('/api/camera/zoom', { dir: 0, speed: 1 })) })
 document.querySelectorAll('[data-f]').forEach((b) => { const dir = Number(b.dataset.f)
   hold(b, () => post('/api/camera/focus', { dir }), () => post('/api/camera/focus', { dir: 0 })) })
 for (const ev of ['blur', 'visibilitychange']) addEventListener(ev, () => { if (holder) holder.btn.dispatchEvent(new Event('pointercancel')) })
 // joystick (shared code in ui.js)
-{ uiJoystick($('joy'), { maxSpeed: speed, enabled: () => !!C?.control, move: (pan, tilt, sp) => post('/api/camera/move', { pan, tilt, speed: sp }).then((r) => say(r)) })
+{ uiJoystick($('joy'), { maxSpeed: speed, enabled: () => !!C?.control, move: (pan, tilt, sp) => post('/api/camera/move', { pan, tilt, speed: sp }).then((r) => say(r)), analog: (x, y, sp) => post('/api/camera/analog', { x, y, speed: sp }).then((r) => say(r)) })
   const setCt = (m) => { document.body.classList.toggle('joyOn', m === 'joy'); $('joyBtn').classList.toggle('on', m === 'joy'); $('btnBtn').classList.toggle('on', m === 'btn'); $('joyBtn').setAttribute('aria-pressed', m === 'joy'); $('btnBtn').setAttribute('aria-pressed', m === 'btn'); localStorage.setItem('camCtl', m) }
   $('joyBtn').onclick = () => setCt('joy'); $('btnBtn').onclick = () => setCt('btn'); setCt(localStorage.getItem('camCtl') || 'joy') }
+// limits you set: point the camera at the edge you want, press "= here"; the app then stops the camera there
+const limShow = (l) => {
+  document.querySelectorAll('.limedit').forEach((e) => { e.hidden = !!l.locked })
+  $('limLock').hidden = !!l.locked; $('limUnlock').hidden = !l.locked
+  $('limState').textContent = l.locked ? 'Locked (all shows in this room)' : ''
+  const f = (v) => (v === undefined ? '-' : v); $('limShow').textContent = `pan ${f(l.panMin)} to ${f(l.panMax)}, tilt ${f(l.tiltMin)} to ${f(l.tiltMax)}` }
+async function loadLimits() { const l = await fetch('/api/camera/limits').then((x) => x.json()).catch(() => null); if (l && !l.reason) limShow(l) }
+document.querySelectorAll('[data-lim]').forEach((b) => b.addEventListener('click', async () => {
+  const r = await post('/api/camera/limits', { key: b.dataset.lim, value: 'here' })
+  if (r.ok) { limShow(r.limits); $('advMsg').textContent = 'Limit set here' } else $('advMsg').textContent = r.reason || 'Could not set the limit'
+}))
+$('limLock').onclick = async () => { const r = await post('/api/camera/limits', { lock: true }); if (r.ok) { limShow(r.limits); $('advMsg').textContent = 'Limits locked' } else $('advMsg').textContent = r.reason || 'Could not lock' }
+$('limUnlock').onclick = async () => {
+  if (!confirm('Unlock the camera limits? The buttons will then be able to change or clear them.')) return
+  const r = await post('/api/camera/limits', { lock: false }); if (r.ok) { limShow(r.limits); $('advMsg').textContent = 'Limits unlocked' } else $('advMsg').textContent = r.reason || 'Could not unlock'
+}
+$('limClear').onclick = async () => { const r = await post('/api/camera/limits', { clear: true }); if (r.ok) { limShow(r.limits); $('advMsg').textContent = 'Limits cleared' } else $('advMsg').textContent = r.reason || 'Could not clear' }
+loadLimits()
 $('homeBtn').onclick = async () => say(await post('/api/camera/home'), 'Home')
 $('af').onclick = async () => say(await post('/api/camera/autofocus/on'), 'Auto focus on')
 function setPM(m) {
@@ -253,7 +280,7 @@ function formHtml(fields, vals, prefix) {
 async function openGroup(id, keepMsg) {
   advCur = id
   document.querySelectorAll('#advTabs button').forEach((b) => b.classList.toggle('on', b.dataset.g === id))
-  $('advBody').innerHTML = '<p class="muted">Reading from the camera…</p>'; if (!keepMsg) amsg('')
+  $('advBody').innerHTML = '<p class="muted">Reading from the cameraâ€¦</p>'; if (!keepMsg) amsg('')
   const r = await fetch('/api/camera/group/' + id).then((x) => x.json()).catch(() => ({ ok: false, reason: 'no answer' }))
   if (advCur !== id) return
   if (!r.fields) { $('advBody').innerHTML = ''; return amsg(r.reason || 'Could not read this group') }

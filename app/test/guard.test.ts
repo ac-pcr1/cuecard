@@ -5,6 +5,10 @@ import { checkWrite, WriteQueue, ALLOWED_COMMANDS } from '../src/dlz/guard.js'
 test('allow-list: faders, mutes, gain, AutoMix only', () => {
   assert.deepEqual(checkWrite('i.0.mix', -3), { ok: true, value: -3 })
   assert.deepEqual(checkWrite('m.mix', 20), { ok: true, value: 6 }, 'clamped to +6')
+  assert.deepEqual(checkWrite('i.0.mix', -200), { ok: true, value: -200 }, 'exactly -200 is the console\'s off')
+  assert.deepEqual(checkWrite('i.0.mix', -150), { ok: true, value: -96 }, 'other very low values stay clamped to -96')
+  assert.deepEqual(checkWrite('i.0.mix', -201), { ok: true, value: -96 })
+  assert.deepEqual(checkWrite('i.0.aux.0.value', -200), { ok: true, value: -96 }, 'only faders get the off value')
   assert.deepEqual(checkWrite('i.1.gain', 90.4), { ok: true, value: 80 })
   assert.equal(checkWrite('settings.ndi.mode', 3).ok, false)
   assert.equal(checkWrite('i.0.eq.b1.gain', 3).ok, false)

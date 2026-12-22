@@ -1,4 +1,4 @@
-/**
+﻿/**
  * Bolin HTTP/JSON API v2 (POST http://host:port/apiv2/<area>, salted login, token in a Cookie).
  * The only file that knows this protocol. Written from the published N2-220X docs, see
  * ../../../docs/bolin-n2-api-notes.md. NOT yet confirmed on a real camera.
@@ -18,13 +18,16 @@ const DIR8: Record<string, string> = { '-1,1': 'LeftUp', '0,1': 'Up', '1,1': 'Ri
 
 export const moveBody = (pan: -1 | 0 | 1, tilt: -1 | 0 | 1, speed: number) =>
   ({ PTZFMoveInfo: { Mode: 1, SuperfineSpeed: clamp(speed * 21, 1, 255), Direction: DIR8[`${pan},${tilt}`] } })
-/** Proportional move: Mode 2 gives pan and tilt their own speeds (0-255), so a diagonal push is not forced to equal speeds. x right+, y up+. */
+/**
+ * Proportional move. The camera (firmware 1.04.017) refuses Mode 2 (separate pan and tilt speeds, status -1), so this uses Mode 1:
+ * the direction is the nearest of the 8, and the speed follows how far the stick is pushed. x right+, y up+.
+ */
 export const analogMoveBody = (x: number, y: number, speed: number) => {
-  const sx = Math.sign(x) as -1 | 0 | 1, sy = Math.sign(y) as -1 | 0 | 1
-  const top = clamp(speed * 21, 1, 255)
-  const px = Math.round(Math.min(1, Math.abs(x)) * top), py = Math.round(Math.min(1, Math.abs(y)) * top)
-  const dir = DIR8[`${px ? sx : 0},${py ? sy : 0}`]
-  return { PTZFMoveInfo: { Mode: 2, PanSpeed: px, TiltSpeed: py, Direction: dir } }
+  const ax = Math.abs(x), ay = Math.abs(y), mag = Math.min(1, Math.hypot(x, y))
+  const k = Math.tan(Math.PI / 8) // inside 22.5 degrees of an axis counts as straight along it
+  const sx = (ay > ax * (1 / k) ? 0 : Math.sign(x)) as -1 | 0 | 1, sy = (ax > ay * (1 / k) ? 0 : Math.sign(y)) as -1 | 0 | 1
+  const sp = Math.round(mag * clamp(speed * 21, 1, 255))
+  return { PTZFMoveInfo: { Mode: 1, SuperfineSpeed: Math.max(1, sp), Direction: sp === 0 ? 'Stop' : DIR8[`${sx},${sy}`] } }
 }
 export const zoomBody = (dir: -1 | 0 | 1, speed: number) =>
   ({ PTZFZoomInfo: { Speed: clamp(speed, 1, 8), Direction: dir === 0 ? 'Stop' : dir > 0 ? 'Tele' : 'Wide' } })

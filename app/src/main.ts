@@ -24,7 +24,7 @@ import { TestStream } from './teststream.js'
 import { spawn } from 'node:child_process'
 import { dirname, join, resolve } from 'node:path'
 import { networkInterfaces } from 'node:os'
-import { App } from './app.js'
+import { App, startupProfile } from './app.js'
 import { startHttp } from './server/http.js'
 import { Access } from './server/access.js'
 import { loadRoom } from './room/config.js'
@@ -52,9 +52,12 @@ const access = new Access(config.control, join(root, 'state', 'unlock.json'))
 
 app.start()
 room.start()
-app.mixer.once('ready', () => {
-  app.loadProfile(process.env.DLZ_PROFILE ?? 'default').catch((e) => console.error('profile:', e.message))
+// no profile is written on start unless DLZ_PROFILE names one: it would move faders and turn AutoMix on
+const bootProfile = startupProfile(process.env)
+if (bootProfile) app.mixer.once('ready', () => {
+  app.loadProfile(bootProfile).catch((e) => console.error('profile:', e.message))
 })
+else log('no mix profile written at start (set DLZ_PROFILE to apply one; load one from the page when wanted)')
 const httpPort = Number(process.env.HTTP_PORT ?? 8080)
 const httpHost = process.env.HTTP_HOST ?? '0.0.0.0'
 startHttp(app, room, access, httpPort, httpHost, join(root, 'public'), roomPath, new SettingsBackup({ roomPath, profilesDir, presentersDir: join(root, 'presenters'), stateDir: join(root, 'state') }))

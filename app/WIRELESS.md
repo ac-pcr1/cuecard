@@ -1,6 +1,6 @@
 # Wireless receivers
 
-The app talks to wireless-mic receivers through the `WirelessDriver` interface (`src/wireless/wireless.ts`), one driver instance per receiver. The only driver today is `shure-cmd` (`src/wireless/shure.ts`): Shure's ASCII command strings over TCP port 2202, written for the SLX-D family (exact part numbers still to confirm; the plan is Dante-capable SLX-D receivers, two channels each). **Every string below is unconfirmed on real hardware.** Writes (mute) start in dry run: `wireless.dryRun` / `WIRELESS_DRY_RUN=0` to send. Reading is always live.
+The app talks to wireless-mic receivers through the `WirelessDriver` interface (`src/wireless/wireless.ts`), one driver instance per receiver. The only driver today is `shure-cmd` (`src/wireless/shure.ts`): Shure's ASCII command strings over TCP port 2202, written for the SLX-D family (exact part numbers still to confirm; the plan is Dante-capable SLX-D receivers, two channels each). **Reads (GET) are confirmed on a real Shure ULXD4D (2026-12-22); the meter and all SET strings are still unconfirmed.** Writes (mute) start in dry run: `wireless.dryRun` / `WIRELESS_DRY_RUN=0` to send. Reading is always live.
 
 | What | String | Status |
 |---|---|---|
@@ -12,6 +12,8 @@ The app talks to wireless-mic receivers through the `WirelessDriver` interface (
 | Meter sample: antenna (AX / XB / AB / XX), RF level, audio level | `< SAMPLE n ALL AX 100 090 >` | unconfirmed |
 
 Conversions: RF dBm = level - 128, audio dB = level - 120. A channel with no sample for 3 s shows "no signal" rather than the last number.
+
+ULXD4D notes: names come back space padded (trimmed). Also read: `FREQUENCY` (kHz, shown as MHz), `AUDIO_GAIN` (0-60 = -18..+42 dB; shown read only), `TX_TYPE` (UNKN = no transmitter). `< GET 0 MODEL >` and similar return `< REP ERR >`. The receiver uses DHCP and can change address: give it a reservation or a fixed IP.
 
 ## Settings (room.json `wireless`)
 `driver` (`shure-cmd`), `dryRun` (true) and `receivers`: a list of `{ id, label, host, port (2202), channels (2) }`. Ids use letters, digits, `-` and `_`. Hosts can be edited on the Devices page (restart to apply); adding a receiver means adding an entry to room.json.

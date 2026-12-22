@@ -318,3 +318,49 @@ window.uiUnlockButton = () => {
     h.appendChild(a)
   })
 })()
+
+// Page menu: the control pages (Console, Camera, Wireless, Setup, ...) share one list. On a wide window it is a rail on the left;
+// on a narrow one the same list opens from a Menu button in the header. The operator page has its own header menu and no rail.
+(() => {
+  const here = location.pathname.replace(/\.html$/, '').replace(/\/$/, '') || '/'
+  if (here === '/' || here === '/index' || here === '/presenter' || here === '/countdown' || here === '/mix' || here === '/help') return
+  const I = (d) => `<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`
+  const ITEMS = [
+    { href: '/?operator=1', label: 'Run show', icon: I('<path d="M7 4v16l13-8z"/>') },
+    { href: '/console', label: 'Console', icon: I('<path d="M5 4v16M12 4v16M19 4v16"/><circle cx="5" cy="9" r="2" fill="currentColor"/><circle cx="12" cy="15" r="2" fill="currentColor"/><circle cx="19" cy="8" r="2" fill="currentColor"/>') },
+    { href: '/camera', label: 'Camera', icon: I('<path d="M4 8h3l1.5-2h7L17 8h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>') },
+    { href: '/wireless', label: 'Wireless', icon: I('<path d="M12 20v-9"/><circle cx="12" cy="9" r="2"/><path d="M7.5 13.5a6 6 0 0 1 0-9M16.5 13.5a6 6 0 0 0 0-9"/>') },
+    { href: '/countdown-look', label: 'Countdown look', icon: I('<circle cx="12" cy="13" r="7.5"/><path d="M12 9v4l3 2M9.5 3h5"/>') },
+    { href: '/devices', label: 'Setup', icon: I('<circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3"/>') },
+    { href: '/help', label: 'Help', icon: I('<circle cx="12" cy="12" r="9.5"/><path d="M9.3 9.2a2.8 2.8 0 1 1 4.1 2.5c-.9.5-1.4 1.1-1.4 2.1"/>') },
+  ]
+  const isHere = (it) => it.href.split('?')[0] === here
+  const list = () => ITEMS.map((it) => `<a href="${it.href}"${isHere(it) ? ' aria-current="page"' : ''}>${it.icon}<span>${it.label}</span></a>`).join('')
+  const css = document.createElement('style')
+  css.textContent = `
+  #pageRail { position:fixed; left:0; top:0; bottom:0; width:176px; z-index:20; background:var(--panel,#1a1d21); border-right:1px solid var(--line,#33383f); padding:12px 8px; display:none; flex-direction:column; gap:2px; overflow:auto; }
+  #pageRail .rt { padding:6px 10px 12px; font-size:11px; font-weight:700; letter-spacing:.09em; color:var(--muted,#8b939c); }
+  #pageRail a, #pageMenu a { display:flex; align-items:center; gap:10px; padding:10px; min-height:var(--touch,44px); border-radius:8px; color:inherit; text-decoration:none; font-size:14px; }
+  #pageRail a:hover, #pageMenu a:hover { background:var(--panel2,#23272c); }
+  #pageRail a[aria-current], #pageMenu a[aria-current] { background:var(--panel2,#23272c); font-weight:700; box-shadow:inset 3px 0 0 var(--accent,#3b82f6); }
+  #pageRail svg, #pageMenu svg { width:20px; height:20px; flex:none; fill:none; stroke:var(--accent,#3b82f6); stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
+  #pageMenuWrap { position:relative; display:inline-block; } #pageMenu { position:absolute; left:0; top:110%; z-index:30; width:220px; background:var(--panel,#1a1d21); border:1px solid var(--accent,#3b82f6); border-radius:12px; padding:6px; box-shadow:0 12px 32px #000c; } #pageMenu[hidden] { display:none; }
+  @media (min-width:1100px) { #pageRail { display:flex; } body.hasRail { padding-left:176px; } #pageMenuWrap { display:none; } }`
+  document.head.appendChild(css)
+  const rail = document.createElement('nav'); rail.id = 'pageRail'; rail.setAttribute('aria-label', 'Pages'); rail.innerHTML = '<div class="rt">CUE CARD</div>' + list()
+  const mount = () => {
+    document.body.classList.add('hasRail'); document.body.appendChild(rail)
+    const h = document.querySelector('header')
+    if (h) {
+      const w = document.createElement('span'); w.id = 'pageMenuWrap'
+      w.innerHTML = '<button id="pageMenuBtn" type="button" aria-haspopup="true" aria-expanded="false">Menu &#9662;</button><div id="pageMenu" hidden>' + list() + '</div>'
+      h.insertBefore(w, h.firstChild)
+      const btn = w.querySelector('#pageMenuBtn'), menu = w.querySelector('#pageMenu')
+      const set = (open) => { menu.hidden = !open; btn.setAttribute('aria-expanded', String(open)) }
+      btn.onclick = (e) => { e.stopPropagation(); set(menu.hidden) }
+      document.addEventListener('click', () => set(false))
+      document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !menu.hidden) { set(false); btn.focus() } })
+    }
+  }
+  if (document.body) mount(); else document.addEventListener('DOMContentLoaded', mount)
+})()

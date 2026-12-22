@@ -382,9 +382,9 @@ const toPos = (p, v) => Math.round(1000 * (p.log ? Math.log(v / p.min) / Math.lo
 const fromPos = (p, pos) => { const t = pos / 1000; const v = p.log ? p.min * Math.pow(p.max / p.min, t) : p.min + t * (p.max - p.min); return Number(v.toFixed(p.dp)) }
 const fmtP = (p, v) => v == null ? '–' : p.unit === 'Hz' && v >= 1000 ? (v / 1000).toFixed(2) + ' kHz' : v.toFixed(p.dp) + (p.unit ? ' ' + p.unit : '')
 const edStrip = () => C.strips.find((s) => s.id === edId)
-const edAble = (s) => ['mic', 'player', 'virtual', 'samples'].includes(s.kind)
+const edAble = (s) => ['mic', 'player', 'virtual', 'samples', 'master'].includes(s.kind)
 function edTabsFor(s) {
-  const t = [['sends', 'Sends']]
+  const t = s.kind === 'master' ? [] : [['sends', 'Sends']]
   for (const [id, d] of Object.entries(DSP_TABS)) if (s.dsp && Object.keys(s.dsp).some((k) => k.startsWith(id + '.'))) t.push([id, d.label])
   return t
 }
@@ -614,7 +614,7 @@ function renderEditor() {
     for (const x of list) { const b = el('button', { cls: 'ctl', 'data-ed': x.id, text: x.label }); b.onclick = () => { edId = x.id; renderEditor() }; $('edStrips').append(b) }
   }
   $('edStrips').querySelectorAll('[data-ed]').forEach((b) => b.classList.toggle('sel', b.dataset.ed === edId))
-  const tabs = edTabsFor(s); if (!tabs.some(([id]) => id === edTab)) edTab = 'sends'
+  const tabs = edTabsFor(s); if (!tabs.some(([id]) => id === edTab)) edTab = tabs[0]?.[0] ?? 'sends'
   const tk = edId + '|' + tabs.map(([id]) => id).join()
   if ($('edTabs').dataset.k !== tk) {
     $('edTabs').dataset.k = tk; $('edTabs').textContent = ''

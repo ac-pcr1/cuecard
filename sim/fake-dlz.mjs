@@ -60,6 +60,12 @@ for (let n = 0; n < 4; n++) strip(`a.${n}`)
 strip('f.0', { 'f.0.mix': -6, 'f.0.fxtype': 1, 'f.0.bypass': 0 })
 strip('f.1', { 'f.1.mix': -6, 'f.1.fxtype': 0, 'f.1.bypass': 0 })
 strip('m')
+// EQ / compressor / gate on players, samples and Main (same key names as the mics, values like a real snapshot)
+for (const id of ['p.0', 'p.1', 'p.2', 's', 'm']) {
+  for (const [b, f] of [['b1', 200], ['b2', 1000], ['b3', 5000]]) Object.assign(state, { [`${id}.eq.${b}.bypass`]: 0, [`${id}.eq.${b}.freq`]: f, [`${id}.eq.${b}.gain`]: 0, [`${id}.eq.${b}.q`]: 1.9 })
+  Object.assign(state, { [`${id}.eq.bypass`]: 0, [`${id}.eq.hp.bypass`]: 1, [`${id}.eq.hp.freq`]: 70, [`${id}.comp.bypass`]: 1, [`${id}.comp.thresh`]: -30, [`${id}.comp.ratio`]: 2, [`${id}.comp.gain`]: 0,
+    [`${id}.comp.attack`]: 42, [`${id}.comp.release`]: 500, [`${id}.comp.knee`]: 1, [`${id}.gate.bypass`]: 1, [`${id}.gate.thresh`]: -45, [`${id}.gate.depth`]: -19, [`${id}.gate.attack`]: 19, [`${id}.gate.hold`]: 50, [`${id}.gate.release`]: 92 })
+}
 Object.assign(state, {
   'fx.rev.enabled': 0, 'fx.del.enabled': 0, 'fx.phone.enabled': 0, 'fx.voice.enabled': 0, 'fx.voice.mode': 'pitch',
   censorBleep: 0, autoDucking: 0, 'ctrl.fade.enable': 0, bank: 0, snapshot: 'Default',

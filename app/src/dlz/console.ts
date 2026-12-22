@@ -18,7 +18,7 @@ export type Strip = {
   bypass: Partial<Record<'eq' | 'comp' | 'gate' | 'ds', boolean>>
   aux: Array<{ value: number | null; mute: boolean }>
   fx: Array<number | null>
-  /** mic strips only: every EQ / compressor / gate / de-esser parameter the console reports, by its key suffix (e.g. 'comp.thresh') */
+  /** mic, player, sample and Main strips: every EQ / compressor / gate parameter (and the de-esser, mics only) the console reports, by its key suffix (e.g. 'comp.thresh') */
   dsp: Record<string, number | string> | null
 }
 
@@ -96,11 +96,11 @@ export function consoleState(dlz: Mixer) {
     return v === undefined ? null : String(v).slice(0, 120)
   }
 
-  const dspOf = (id: string) => {
+  const dspOf = (id: string, mic: boolean) => {
     const out: Record<string, number | string> = {}
     for (const k of st.keys()) {
       const m = k.startsWith(id + '.') ? DSP_KEY.exec(k.slice(id.length + 1)) : null
-      if (!m) continue
+      if (!m || (!mic && m[1].startsWith('ds.'))) continue // the de-esser is a mic-strip tool
       const v = st.get(k)
       if (typeof v === 'number' || typeof v === 'string') out[k.slice(id.length + 1)] = v
     }
@@ -122,7 +122,7 @@ export function consoleState(dlz: Mixer) {
       // no aux mute key exists: a send at -200 (the console's "off") is a muted send
       aux: [0, 1, 2, 3].map((n) => { const v = num(`${id}.aux.${n}.value`); return { value: v, mute: v !== null && v <= -150 } }),
       fx: [0, 1].map((n) => num(`${id}.fx.${n}.value`)),
-      dsp: kind === 'mic' ? dspOf(id) : null,
+      dsp: kind === 'mic' || kind === 'player' || kind === 'virtual' || kind === 'samples' || kind === 'master' ? dspOf(id, kind === 'mic') : null,
     }
   })
 

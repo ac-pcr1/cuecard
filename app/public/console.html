@@ -144,7 +144,7 @@
   details.fine > summary::-webkit-details-marker { display:none; }
   details.fine[open] > summary { background:#1e3a8a; border-color:var(--accent); }
   details.fine > .fgrid { position:fixed; left:176px; bottom:16px; top:auto; width:min(460px, calc(100vw - 200px)); max-height:calc(100vh - 110px); overflow:auto; display:grid; grid-template-columns:1fr; gap:8px; margin:0; padding:10px; background:var(--panel2); border:1px solid var(--line); border-radius:10px; box-shadow:0 8px 24px #000a; z-index:20; }
-  body.lay-one #editor { min-height:236px; } body.lay-one .edtabs { gap:4px; } body.lay-one .edtabs button, body.lay-one details.fine > summary { min-height:32px; line-height:30px; } body.lay-one details.fine { bottom:6px; }
+  body.lay-one #editor { flex:0 0 auto; height:max(250px, 38vh); min-height:0; max-height:none; overflow:hidden; } #edBody { overflow:hidden; } body.lay-one .edtabs { gap:4px; } body.lay-one .edtabs button, body.lay-one details.fine > summary { min-height:32px; line-height:30px; } body.lay-one details.fine { bottom:6px; }
   /* no scrollbars anywhere on this page; scrolling still works with the wheel, touch and keys */
   html, body, * { scrollbar-width:none; } *::-webkit-scrollbar { display:none; }
   body.lay-tune #grid { display:none; }

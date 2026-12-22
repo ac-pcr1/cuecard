@@ -1,7 +1,7 @@
-import { test } from 'node:test'
+﻿import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { startFakeBolinHttp } from './fake-bolin-http.js'
-import { BolinHttpCamera, loginSign, moveBody, zoomBody, focusBody, autoFocusBody, presetBody, homeBody } from '../src/camera/bolin.js'
+import { BolinHttpCamera, loginSign, moveBody, analogMoveBody, zoomBody, focusBody, autoFocusBody, presetBody, homeBody } from '../src/camera/bolin.js'
 import { createDriver } from '../src/camera/camera.js'
 import { DEFAULT_ROOM } from '../src/room/config.js'
 
@@ -102,3 +102,30 @@ test('bolin-http advanced: groups, capability-driven fields, writes, position, p
   assert.equal(fake.calls.find((c) => c.cmd === 'ReqSetPTZFPreset').content.PresetInfo.Name, 'Host close')
   } finally { cam.close(); fake.close() }
 })
+
+test('bolin analog move: nearest of 8 directions, speed follows the push, Mode 1', () => {
+  assert.deepEqual(analogMoveBody(1, 0, 6), { PTZFMoveInfo: { Mode: 1, SuperfineSpeed: 126, Direction: 'Right' } })
+  assert.equal(analogMoveBody(-0.5, 0.05, 6).PTZFMoveInfo.Direction, 'Left')
+  assert.equal(analogMoveBody(-0.5, 0.5, 6).PTZFMoveInfo.Direction, 'LeftUp')
+  assert.equal(analogMoveBody(0.1, -0.6, 6).PTZFMoveInfo.Direction, 'Down')
+  assert.equal(analogMoveBody(0.3, 0, 6).PTZFMoveInfo.SuperfineSpeed, 38)
+  assert.equal(analogMoveBody(0, 0, 6).PTZFMoveInfo.Direction, 'Stop')
+  assert.equal(analogMoveBody(9, 9, 99).PTZFMoveInfo.SuperfineSpeed, 255)
+})
+test('bolin-http: a burst of moves goes out in order, one at a time, and the stop is always last', async () => {
+  const fake = await startFakeBolinHttp()
+  const cam = new BolinHttpCamera('127.0.0.1', fake.port, 'admin', 'secret', () => {}, 100)
+  cam.connect()
+  await until(() => cam.status === 'connected')
+  fake.calls.length = 0
+  for (let i = 1; i <= 20; i++) cam.moveAnalog(i / 20, 0, 6)
+  cam.moveAnalog(0, 0, 6)
+  await until(() => fake.calls.at(-1)?.content?.PTZFMoveInfo?.Direction === 'Stop')
+  const all = fake.calls.filter((c) => c.cmd === 'ReqSetPTZFMove').map((c) => c.content.PTZFMoveInfo)
+  assert.equal(all.at(-1).Direction, 'Stop', 'stop is last')
+  const moves = all.filter((m) => m.Direction !== 'Stop').map((m) => m.SuperfineSpeed)
+  assert.deepEqual(moves, [...moves].sort((x, y) => x - y), 'never out of order')
+  assert.ok(moves.length < 21, 'queued moves were merged, not all sent')
+  cam.close(); fake.close()
+})
+

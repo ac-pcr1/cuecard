@@ -17,6 +17,7 @@
  *   GET  /api/status            mixer, engine and fader summary
  *   GET  /api/room              everything the operator page shows
  *   GET  /api/camera            camera status, last preset, presets, control
+ *   POST /api/camera/analog {x,y,speed}   proportional pan/tilt, x and y -1..1, eased by the server
  *   POST /api/camera/move {pan,tilt,speed} | zoom {dir,speed} | focus {dir} | autofocus/(on|off) | home
  *   POST /api/camera/preset/:n/recall | /save {confirm:true, name?}
  *   GET  /api/camera/preset/:n.jpg   preview picture   POST /api/camera/preset/:n/name {name} | /snapshot | /delete (clears our name and picture; the position stays on the camera)
@@ -386,6 +387,7 @@ export function startHttp(app: App, room: Room, access: Access, port: number, ho
         const bad = { ok: false, reason: 'direction must be -1, 0 or 1' }
         let cm: RegExpExecArray | null
         if (path === '/api/camera/move') { const b = await body(req); const p = dir(b.pan), t = dir(b.tilt); return json(res, 200, p === null || t === null ? bad : cam.move(p, t, b.speed)) }
+        if (path === '/api/camera/analog') { const b = await body(req); return json(res, 200, cam.moveAnalog(Number(b.x), Number(b.y), Number(b.speed))) }
         if (path === '/api/camera/zoom') { const b = await body(req); const d = dir(b.dir); return json(res, 200, d === null ? bad : cam.zoom(d, b.speed)) }
         if (path === '/api/camera/focus') { const d = dir((await body(req)).dir); return json(res, 200, d === null ? bad : cam.focus(d)) }
         if ((cm = /^\/api\/camera\/autofocus\/(on|off)$/.exec(path))) return json(res, 200, cam.autoFocus(cm[1] === 'on'))

@@ -1,4 +1,4 @@
-/**
+﻿/**
  * Bolin HTTP/JSON API v2 (POST http://host:port/apiv2/<area>, salted login, token in a Cookie).
  * The only file that knows this protocol. Written from the published N2-220X docs, see
  * ../../../docs/bolin-n2-api-notes.md. NOT yet confirmed on a real camera.
@@ -18,6 +18,17 @@ const DIR8: Record<string, string> = { '-1,1': 'LeftUp', '0,1': 'Up', '1,1': 'Ri
 
 export const moveBody = (pan: -1 | 0 | 1, tilt: -1 | 0 | 1, speed: number) =>
   ({ PTZFMoveInfo: { Mode: 1, SuperfineSpeed: clamp(speed * 21, 1, 255), Direction: DIR8[`${pan},${tilt}`] } })
+/**
+ * Proportional move. The camera (firmware 1.04.017) refuses Mode 2 (separate pan and tilt speeds, status -1), so this uses Mode 1:
+ * the direction is the nearest of the 8, and the speed follows how far the stick is pushed. x right+, y up+.
+ */
+export const analogMoveBody = (x: number, y: number, speed: number) => {
+  const ax = Math.abs(x), ay = Math.abs(y), mag = Math.min(1, Math.hypot(x, y))
+  const k = Math.tan(Math.PI / 8) // inside 22.5 degrees of an axis counts as straight along it
+  const sx = (ay > ax * (1 / k) ? 0 : Math.sign(x)) as -1 | 0 | 1, sy = (ax > ay * (1 / k) ? 0 : Math.sign(y)) as -1 | 0 | 1
+  const sp = Math.round(mag * clamp(speed * 21, 1, 255))
+  return { PTZFMoveInfo: { Mode: 1, SuperfineSpeed: Math.max(1, sp), Direction: sp === 0 ? 'Stop' : DIR8[`${sx},${sy}`] } }
+}
 export const zoomBody = (dir: -1 | 0 | 1, speed: number) =>
   ({ PTZFZoomInfo: { Speed: clamp(speed, 1, 8), Direction: dir === 0 ? 'Stop' : dir > 0 ? 'Tele' : 'Wide' } })
 export const focusBody = (dir: -1 | 0 | 1) =>
@@ -141,8 +152,36 @@ export class BolinHttpCamera extends EventEmitter<{ status: [CameraStatus] }> im
     return { ok: true }
   }
 
-  move(pan: -1 | 0 | 1, tilt: -1 | 0 | 1, speed: number) { return this.send('ReqSetPTZFMove', moveBody(pan, tilt, speed)) }
-  zoom(dir: -1 | 0 | 1, speed: number) { return this.send('ReqSetPTZFZoom', zoomBody(dir, speed)) }
+  /**
+   * Movement commands go out one at a time, in order, and a newer command for the same thing replaces one still waiting.
+   * Sending them all at once let a late "move" overtake a "stop" and made motion stutter.
+   */
+  private motionPending = new Map<string, object>()
+  private motionBusy = false
+  private sendMotion(cmd: string, content: object): Result {
+    if (this.status !== 'connected') return { ok: false, reason: 'camera not connected' }
+    this.motionPending.set(cmd, content)
+    this.pumpMotion()
+    return { ok: true }
+  }
+  private pumpMotion() {
+    if (this.motionBusy) return
+    const next = this.motionPending.entries().next()
+    if (next.done) return
+    const [cmd, content] = next.value
+    this.motionPending.delete(cmd)
+    this.motionBusy = true
+    this.call('ptzctrl', cmd, content)
+      .catch((e) => {
+        this.log(`camera: ${e.message}`)
+        if (!/failed \(status/.test(e.message)) { this.set('down'); this.schedule() }
+      })
+      .finally(() => { this.motionBusy = false; this.pumpMotion() })
+  }
+
+  move(pan: -1 | 0 | 1, tilt: -1 | 0 | 1, speed: number) { return this.sendMotion('ReqSetPTZFMove', moveBody(pan, tilt, speed)) }
+  moveAnalog(x: number, y: number, speed: number) { return this.sendMotion('ReqSetPTZFMove', analogMoveBody(x, y, speed)) }
+  zoom(dir: -1 | 0 | 1, speed: number) { return this.sendMotion('ReqSetPTZFZoom', zoomBody(dir, speed)) }
   focus(dir: -1 | 0 | 1) { return this.send('ReqSetPTZFFocus', focusBody(dir)) }
   autoFocus(on: boolean) { return this.send('ReqSetPTZFFocus', autoFocusBody(on)) }
   home() { return this.send('ReqGoHome', homeBody()) }

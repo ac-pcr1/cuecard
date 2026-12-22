@@ -10,6 +10,7 @@ export function startFakeBolinHttp(opts: { password?: string; port?: number } = 
     SRTInfo: [{ Channel: 0, Enable: false, Port: 8001, Passphrase: '' }, { Channel: 1, Enable: false, Port: 8002, Passphrase: '' }],
   }
   const caps = { ExposureInfo: { Mode: { Type: 'enum', Data: [{ Value: 0, Description: 'Auto' }, { Value: 1, Description: 'Manual' }] }, Gain: { Type: 'range', Readonly: true, Data: { Min: 1, Max: 255 } }, ExCompLevel: { Type: 'range', Data: { Min: -50, Max: 50 } } } }
+  let pos = { PanPosition: 0, TiltPosition: 0, ZoomPosition: 0 }
   let token = ''
   const st = { logins: 0 }
   const srv = createServer((req, res) => {
@@ -39,7 +40,9 @@ export function startFakeBolinHttp(opts: { password?: string; port?: number } = 
           else Object.assign(store[m[1]], v)
           return reply({ Status: 0 })
         }
-        return reply(b.Cmd === 'ReqGetPTZFPosition' ? { Status: 0, PTZFPosition: { PanPosition: 0, TiltPosition: 0, ZoomPosition: 0 } } : { Status: 0 })
+        // Like the real N2-210XW: a position read reports tilt with the opposite sign to the one a position set takes.
+        if (b.Cmd === 'ReqSetPTZFPosition') { const p = b.Content.PTZFPosition; pos = { PanPosition: p.PanPosition, TiltPosition: 0 - p.TiltPosition, ZoomPosition: p.ZoomPosition } }
+        return reply(b.Cmd === 'ReqGetPTZFPosition' ? { Status: 0, PTZFPosition: pos } : { Status: 0 })
       }
       res.statusCode = 404; res.end('{}')
     })

@@ -137,6 +137,9 @@ export class DlzConnection extends EventEmitter<DlzEvents> implements Mixer {
     this.emit('write', batch, this.dryRun)
     if (this.dryRun) return
     this.socket?.emit('message', batch)
+    // The console does not echo a client's own writes back, so record what we sent (already guarded and
+    // clamped) or our state, and every page driven by it, would keep showing the old value.
+    this.receive(batch)
   }
 
   private setStatus(s: ConnectionStatus): void {

@@ -180,6 +180,8 @@
   .mic { display:flex; flex-direction:column; align-items:center; gap:6px; flex:1; min-width:0; }
   .mic .meter { flex:1; width:22px; min-height:80px; background:#0006; border-radius:4px; position:relative; overflow:hidden; border:1px solid var(--line); }
   .mic .bar { position:absolute; left:0; right:0; bottom:0; background:linear-gradient(to top, var(--ok) 70%, var(--warn) 88%, var(--bad)); transition:height 80ms linear; }
+  .mic .fmark { position:absolute; left:-1px; right:-1px; height:3px; margin-bottom:-1.5px; background:#fff; border-radius:2px; box-shadow:0 0 0 1px #0008; pointer-events:none; } .mic .fmark.off { background:var(--muted, #8b939c); }
+  .mic .fdb { font-size:11px; color:var(--muted, #8b939c); }
   .mic .lab { font-size:12px; text-align:center; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; width:100%; }
   .mic.talk .lab { color:#7ee2a6; font-weight:700; }
   .mic button { width:100%; padding:6px 0; font-size:12px; }
@@ -527,11 +529,11 @@ function camHold(btn, send, stop) {
   for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) btn.addEventListener(ev, end)
 }
 const cSpeed = () => Number($('cSpeed').value)
-uiJoystick($('cJoy'), { maxSpeed: cSpeed, enabled: () => !!control, move: (pan, tilt, sp) => post('/api/camera/move', { pan, tilt, speed: sp }).then((r) => csay(r)) })
+uiJoystick($('cJoy'), { maxSpeed: cSpeed, enabled: () => !!control, move: (pan, tilt, sp) => post('/api/camera/move', { pan, tilt, speed: sp }).then((r) => csay(r)), analog: (x, y, sp) => post('/api/camera/analog', { x, y, speed: sp }).then((r) => csay(r)) })
 { const setC = (m) => { document.body.classList.toggle('cjoy', m === 'joy'); document.querySelectorAll('#cCtl button').forEach((b) => { b.classList.toggle('on', b.dataset.ct === m); b.setAttribute('aria-pressed', b.dataset.ct === m) }); localStorage.setItem('camCtl', m) }
   document.querySelectorAll('#cCtl button').forEach((b) => b.onclick = () => setC(b.dataset.ct)); setC(localStorage.getItem('camCtl') || 'joy') }
 document.querySelectorAll('[data-cm]').forEach((b) => { const [pan, tilt] = b.dataset.cm.split(',').map(Number)
-  camHold(b, () => post('/api/camera/move', { pan, tilt, speed: cSpeed() }), () => post('/api/camera/move', { pan: 0, tilt: 0, speed: 1 })) })
+  camHold(b, () => post('/api/camera/analog', { x: pan, y: tilt, speed: cSpeed() }), () => post('/api/camera/analog', { x: 0, y: 0, speed: cSpeed() })) })
 document.querySelectorAll('[data-cz]').forEach((b) => { const dir = Number(b.dataset.cz)
   camHold(b, () => post('/api/camera/zoom', { dir, speed: Math.min(7, cSpeed()) }), () => post('/api/camera/zoom', { dir: 0, speed: 1 })) })
 document.querySelectorAll('[data-cf]').forEach((b) => { const dir = Number(b.dataset.cf)
@@ -564,11 +566,12 @@ $('cPresets').addEventListener('click', async (e) => {
   } else csay(await post(`/api/camera/preset/${n}/recall`), `Preset ${n}`)
 })
 async function camLiveTick() {
-  if (document.hidden || $('tabCamera').hidden) return
+  if (document.hidden || $('tabCamera').hidden) return false
   const r = await fetch('/api/camera/live').then((x) => (x.status === 403 ? { error: uiT('err.watch.live') } : x.json())).catch(() => ({ error: 'no answer' }))
-  if (r.image) { $('cLive').src = r.image; $('cLiveMsg').hidden = true } else { $('cLiveMsg').hidden = false; $('cLiveMsg').textContent = r.error || 'no picture' }
+  if (r.image) { $('cLive').src = r.image; $('cLiveMsg').hidden = true; return true } else { $('cLiveMsg').hidden = false; $('cLiveMsg').textContent = r.error || 'no picture'; return false }
 }
-setInterval(camLiveTick, 1000)
+// ~8 pictures a second while the camera tab is open: the next is asked for when the last has arrived; slow down when hidden or no picture
+;(async function camLiveLoop() { for (;;) { const t = Date.now(); let ok = false; try { ok = await camLiveTick() } catch {} await new Promise((r) => setTimeout(r, ok ? Math.max(20, 120 - (Date.now() - t)) : 1000)) } })()
 { const dv = () => { const bad = ['pMixer', 'pObs'].map($).some((e) => e.classList.contains('bad')), d = $('devBtn')
     d.classList.toggle('bad', bad); d.classList.toggle('ok', !bad); d.title = bad ? 'Setup: mixer or OBS not reachable' : 'Setup: addresses and what is connected' }
   setInterval(dv, 1000) }
@@ -708,7 +711,15 @@ function render(r) {
   // mics
   if ($('micList').childElementCount !== r.mics.length || $('micList').dataset.k !== r.mics.map((m) => m.ch + m.label).join()) {
     $('micList').dataset.k = r.mics.map((m) => m.ch + m.label).join()
-    $('micList').innerHTML = r.mics.map((m) => `<div class="mic" id="mic-${m.ch.replace('.', '_')}"><div class="meter"><div class="bar"></div></div><div class="lab">${esc(m.label)}</div><button class="ctl" data-mute="${m.ch}">Mute</button></div>`).join('')
+    $('micList').innerHTML = r.mics.map((m) => `<div class="mic" id="mic-${m.ch.replace('.', '_')}"><div class="meter"><div class="bar"></div><div class="fmark" title="Fader position"></div></div><div class="fdb tab">--</div><div class="lab">${esc(m.label)}</div><button class="ctl" data-mute="${m.ch}">Mute</button></div>`).join('')
+  }
+  // fader position: a marker on the bar (-60..+6 dB, the console's "off" sits at the bottom) and the dB under it
+  for (const m of r.mics) {
+    const el = document.querySelector(`#mic-${m.ch.replace('.', '_')}`); if (!el) continue
+    const db = typeof m.mix === 'number' ? m.mix : -200, off = db <= -60
+    el.querySelector('.fmark').style.bottom = Math.max(0, Math.min(100, (db + 60) / 66 * 100)) + '%'
+    el.querySelector('.fmark').classList.toggle('off', off)
+    el.querySelector('.fdb').textContent = off ? 'off' : (db > 0 ? '+' : '') + db.toFixed(1)
   }
   { const key = r.mics.map((m) => m.ch + m.label).join()
     if ($('micStrip').dataset.k !== key) { $('micStrip').dataset.k = key; $('micStrip').innerHTML = r.mics.map((m) => `<div class="ms" id="ms-${m.ch.replace('.', '_')}"><span class="lb" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(m.label)}</span><div class="mt"><div class="bar"></div></div><button class="ctl" data-mute="${m.ch}">Mute</button></div>`).join('') }
@@ -776,12 +787,13 @@ function meters(lv) {
   let best = null, bestDb = -45
   for (const m of R?.mics ?? []) {
     const l = lv[m.ch]; if (!l) continue
-    const db = l.gain ?? l.post ?? l.pre
+    const db = l.gain ?? l.post ?? l.pre // who is talking: before the fader, so a pulled-down mic still counts
+    const shown = l.post ?? db // what the bar draws: after the fader, so it agrees with the marker
     const el = document.querySelector(`#mic-${m.ch.replace('.', '_')}`)
     if (!el || db === undefined) continue
     el.classList.toggle('isMuted', !!m.muted); document.querySelector(`#ms-${m.ch.replace('.', '_')}`)?.classList.toggle('isMuted', !!m.muted)
-    el.querySelector('.bar').style.height = Math.max(0, Math.min(100, (db + 60) / 60 * 100)) + '%'
-    const ms = document.querySelector(`#ms-${m.ch.replace('.', '_')} .bar`); if (ms) ms.style.width = Math.max(0, Math.min(100, (db + 60) / 60 * 100)) + '%'
+    el.querySelector('.bar').style.height = Math.max(0, Math.min(100, (shown + 60) / 60 * 100)) + '%'
+    const ms = document.querySelector(`#ms-${m.ch.replace('.', '_')} .bar`); if (ms) ms.style.width = Math.max(0, Math.min(100, (shown + 60) / 60 * 100)) + '%'
     const live = !m.muted && db > bestDb
     if (live) { bestDb = db; best = m }
   }

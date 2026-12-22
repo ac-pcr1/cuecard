@@ -1,4 +1,4 @@
-/** Ties the mixer app, OBS, Companion and the run of show together for the operator page. */
+﻿/** Ties the mixer app, OBS, Companion and the run of show together for the operator page. */
 import { existsSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import type { App } from '../app.js'
@@ -24,9 +24,10 @@ import { TestStream } from '../teststream.js'
 import { FadeRunner } from '../engine/fade.js'
 import { CameraControl, createDriver } from '../camera/camera.js'
 import { PresetBook } from '../camera/presets.js'
+import { CameraLimits } from '../camera/limits.js'
 import { WirelessControl, createWirelessDrivers } from '../wireless/wireless.js'
 
-export type CameraUnit = { id: string; def: RoomConfig['camera']; control: CameraControl; book: PresetBook; active: boolean | null }
+export type CameraUnit = { id: string; def: RoomConfig['camera']; control: CameraControl; book: PresetBook; limits: CameraLimits; active: boolean | null }
 
 export class Room {
   readonly obs: Obs
@@ -72,12 +73,14 @@ export class Room {
     this.companion = new Companion(config.companion.url, log)
     this.presenters = new Presenters(join(showsDir, '..', 'presenters'))
     this.loudness = new LoudnessMeter(config.loudness)
-    this.units = (config.cameras.length ? config.cameras : [config.camera]).map((def, i) => ({
-      id: def.id, def,
-      control: new CameraControl(createDriver(def, log), { presets: def.presets, dryRun: def.dryRun, log }),
+    this.units = (config.cameras.length ? config.cameras : [config.camera]).map((def, i) => {
+      const limits = new CameraLimits(join(showsDir, '..', 'state', i === 0 ? 'camera-limits.json' : `camera-limits-${def.id}.json`))
+      return {
+      id: def.id, def, limits,
+      control: new CameraControl(createDriver(def, log), { presets: def.presets, dryRun: def.dryRun, log, limits }),
       book: new PresetBook(join(showsDir, '..', 'state', i === 0 ? 'camera-presets' : `camera-presets-${def.id}`)),
       active: null as boolean | null,
-    }))
+    } })
     this.camera = this.units[0].control
     this.presetBook = this.units[0].book
     this.wireless = new WirelessControl(createWirelessDrivers(config.wireless, log), { dryRun: config.wireless.dryRun, log })
@@ -234,7 +237,7 @@ export class Room {
       micCheck: this.micCheck.state(Date.now()),
       presenters: this.presenters.list(),
       profiles: this.profileNames(),
-      mics: mic.map((m) => ({ ch: m.ch, label: m.label, muted: this.app.mixer.num(`${m.ch}.mute`) === 1, handsOff: m.handsOff })),
+      mics: mic.map((m) => ({ ch: m.ch, label: m.label, muted: this.app.mixer.num(`${m.ch}.mute`) === 1, handsOff: m.handsOff, /** fader position, dB; -200 is the console's "off" */ mix: this.app.mixer.num(`${m.ch}.mix`, -200) })),
       obs: { status: this.obs.status, version: this.obs.obsVersion, simulated: this.obs.simulated, program: this.obs.program, preview: this.obs.preview, studio: this.obs.studio, scenes: this.obs.scenes, error: this.obs.status === 'connected' ? '' : this.obs.lastError },
       camera: { label: this.config.camera.label, active: this.cameraActive, status: this.camera.status, lastPreset: this.camera.lastPreset, dryRun: this.camera.dryRun, presets: this.config.camera.presets },
       cameras: this.units.map((u) => ({ id: u.id, label: u.def.label, active: u.active, status: u.control.status, lastPreset: u.control.lastPreset, dryRun: u.control.dryRun, presets: u.def.presets })),

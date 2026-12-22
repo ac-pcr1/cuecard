@@ -34,7 +34,9 @@ const k = (s: string) => new RegExp(`^${s}$`)
 
 export const KEY_RULES: KeyRule[] = [
   // --- basic (auto-mix loop uses these) ---
-  { re: k(`${STRIP}\\.mix`), what: 'fader, dB (clamped to +6)', source: 'module', clamp: range(-96, 6) },
+  // -200 is the console's own "off" (what a pulled-down fader reports), so it is allowed as an explicit value;
+  // anything else is clamped to -96..+6, so a stray huge negative number is never read as off.
+  { re: k(`${STRIP}\\.mix`), what: 'fader, dB (-96 to +6, or exactly -200 for off)', source: 'module', clamp: (v) => (v === -200 ? -200 : range(-96, 6)(v)) },
   { re: k(`${STRIP}\\.mute`), what: 'mute', source: 'module', clamp: bool },
   { re: /^i\.[0-3]\.gain$/, what: 'preamp gain, 0-80 dB', source: 'module', clamp: (v) => Math.round(range(0, 80)(v)) },
   { re: /^amix$/, what: 'AutoMix on/off', source: 'module', clamp: bool },

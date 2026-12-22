@@ -23,6 +23,12 @@ Source: https://bolintechnology.com/api-support-models/n2-220x (Bolin API protoc
 
 Also available: exposure, white balance, image, NDI (`ReqGet/SetNDIInfo`), SRT, RTMP, RTSP, encode, snapshot, cruise, scanning, power-on action, limits.
 
+## Measured on a real N2-210XW (firmware 1.04.017)
+- **Tilt sign differs between read and set.** `ReqGetPTZFPosition` reports tilt with the opposite sign to the one `ReqSetPTZFPosition` takes. Read tilt 16.83, then set tilt 16.83: the camera ended at read tilt -16.82 (it flipped). Setting -16.83 put it back at 16.82. Pan and zoom round-trip (within about 0.02 and 2).
+- The `bolin-http` driver flips the sign once, when it reads the position, so `goto(position())` lands where it was. Moving Up lowers the raw read tilt, so after the flip Up raises the number.
+- Unconfirmed: whether this is the camera's mounting or flip setting, or its API on every N2 model.
+- Login worked first time with `Sign = MD5(UPPERCASE(sha256(password) + Salt))` and a lowercase hex sha256, the way `loginSign` computes it.
+
 ## Fit with room control
 Maps one-to-one onto the `CameraDriver` interface (move/zoom/focus/autoFocus/home/recallPreset/savePreset). Plan: new driver `bolin-http` beside `visca-ip`; no other code changes. Not yet verified on a real camera.
 

@@ -1,4 +1,4 @@
-/**
+﻿/**
  * Local HTTP server: operator page, engineer (mix) page, JSON API for Companion / Stream Deck
  * (Generic HTTP module), and a Server-Sent Events stream for meters, previews and state.
  * Node's built-in http only.
@@ -17,6 +17,9 @@
  *   GET  /api/status            mixer, engine and fader summary
  *   GET  /api/room              everything the operator page shows
  *   GET  /api/camera            camera status, last preset, presets, control
+ *   POST /api/camera/analog {x,y,speed}   proportional pan/tilt, x and y -1..1, eased by the server
+ *   GET  /api/camera/limits   POST /api/camera/limits {key: panMin|panMax|tiltMin|tiltMax, value: 'here'|degrees|null} or {clear:true}   limits you set; the app stops the camera there
+ *   POST /api/camera/nudge {pan,tilt}   exact small move in degrees (max 10 each; pan right+, tilt up+)
  *   POST /api/camera/move {pan,tilt,speed} | zoom {dir,speed} | focus {dir} | autofocus/(on|off) | home
  *   POST /api/camera/preset/:n/recall | /save {confirm:true, name?}
  *   GET  /api/camera/preset/:n.jpg   preview picture   POST /api/camera/preset/:n/name {name} | /snapshot | /delete (clears our name and picture; the position stays on the camera)
@@ -126,6 +129,8 @@ export function startHttp(app: App, room: Room, access: Access, port: number, ho
     roomQueued = true
     setTimeout(() => { roomQueued = false; sse('room', room.state()) }, 50)
   }
+  // a mic fader or mute moved (on the desk or from a page): refresh the operator page's markers and buttons
+  app.mixer.on('change', (k) => { if (/^i\.\d\.(mix|mute)$/.test(k)) pushRoom() })
   room.show.on('changed', pushRoom)
   room.obs.on('changed', pushRoom)
   room.obs.on('status', pushRoom)
@@ -232,6 +237,7 @@ export function startHttp(app: App, room: Room, access: Access, port: number, ho
         if (!u) return json(res, 404, { ok: false, reason: 'no such camera' })
         if (path === '/api/camera/live') return json(res, 200, await room.cameraLive(u))
         if (path === '/api/camera/groups') return json(res, 200, { groups: u.control.groups() })
+        if (path === '/api/camera/limits') return json(res, 200, u.limits.get())
         if (path === '/api/camera/position') return json(res, 200, await u.control.position())
         if (path === '/api/camera/presets') { const c = await u.control.presetNames(); return json(res, 200, u.book.list(u.def.presets, Array.isArray(c) ? c : [])) }
         if ((gm = /^\/api\/camera\/preset\/(\d{1,3})\.jpg$/.exec(path))) {
@@ -384,6 +390,20 @@ export function startHttp(app: App, room: Room, access: Access, port: number, ho
         const bad = { ok: false, reason: 'direction must be -1, 0 or 1' }
         let cm: RegExpExecArray | null
         if (path === '/api/camera/move') { const b = await body(req); const p = dir(b.pan), t = dir(b.tilt); return json(res, 200, p === null || t === null ? bad : cam.move(p, t, b.speed)) }
+        if (path === '/api/camera/analog') { const b = await body(req); return json(res, 200, cam.moveAnalog(Number(b.x), Number(b.y), Number(b.speed))) }
+        if (path === '/api/camera/nudge') { const b = await body(req); return json(res, 200, await cam.nudge(Number(b.pan ?? 0), Number(b.tilt ?? 0))) }
+        if (path === '/api/camera/limits') {
+          const b = await body(req)
+          if (b.clear === true) { u.limits.clearAll(); return json(res, 200, { ok: true, limits: u.limits.get() }) }
+          let v: number | null = b.value === null ? null : Number(b.value)
+          if (b.value === 'here') {
+            const p = await cam.position()
+            if (!('pan' in p)) return json(res, 200, { ok: false, reason: 'camera position unknown: cannot set a limit here' })
+            v = /^pan/.test(String(b.key)) ? p.pan : p.tilt
+          }
+          const r = u.limits.set(b.key, v)
+          return json(res, 200, r.ok ? { ok: true, limits: u.limits.get() } : r)
+        }
         if (path === '/api/camera/zoom') { const b = await body(req); const d = dir(b.dir); return json(res, 200, d === null ? bad : cam.zoom(d, b.speed)) }
         if (path === '/api/camera/focus') { const d = dir((await body(req)).dir); return json(res, 200, d === null ? bad : cam.focus(d)) }
         if ((cm = /^\/api\/camera\/autofocus\/(on|off)$/.exec(path))) return json(res, 200, cam.autoFocus(cm[1] === 'on'))

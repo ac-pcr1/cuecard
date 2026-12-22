@@ -1,53 +1,35 @@
 {
-  "name": "Lunchroom gala",
+  "name": "Test 4 step",
   "outputs": [],
   "autoStart": false,
   "previewFirst": true,
   "steps": [
     {
-      "id": "pre",
-      "title": "Pre-show holding",
-      "notes": "Holding slide up. Walk-in music on Player 1. Check presenter mic.",
-      "scene": "Holding",
-      "companion": []
+      "id": "holding",
+      "title": "Holding",
+      "notes": "Holding slide up. Check mics.",
+      "scene": "Holding"
     },
     {
-      "id": "welcome",
-      "title": "Welcome",
-      "notes": "Host introduces the presenter.",
+      "id": "presenter",
+      "title": "Presenter",
+      "notes": "Host intro.",
       "scene": "Presenter",
-      "companion": [],
       "durationMin": 2
-    },
-    {
-      "id": "talk",
-      "title": "Presentation",
-      "notes": "Cut to Slides when the deck is up.",
-      "scene": "Presenter",
-      "companion": [],
-      "durationMin": 20
     },
     {
       "id": "slides",
       "title": "Slides",
-      "notes": "Back to Presenter for Q&A.",
+      "notes": "Deck on screen.",
       "scene": "Slides",
-      "companion": []
+      "durationMin": 2
     },
     {
-      "id": "qa",
-      "title": "Q&A",
-      "notes": "Repeat audience questions into the mic.",
+      "id": "wide",
+      "title": "Wide",
+      "notes": "Wide shot for Q&A.",
       "scene": "Wide",
-      "companion": [],
-      "durationMin": 10
-    },
-    {
-      "id": "close",
-      "title": "Close and holding",
-      "notes": "Thank-you slide. Bring music back up.",
-      "scene": "Holding",
-      "companion": []
+      "durationMin": 2
     }
   ]
 }

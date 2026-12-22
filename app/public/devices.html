@@ -45,6 +45,9 @@
   #tabs button { min-height:0; background:none; border:0; border-left:3px solid transparent; border-radius:0 6px 6px 0; padding:7px 10px; color:var(--muted); cursor:pointer; font-size:14px; text-align:left; } #tabs button:hover { background:var(--panel2); color:inherit; } #tabs button.on { background:var(--panel2); border-left-color:#3b82f6; color:#fff; font-weight:700; }
   @media (max-width:760px) { main { display:block; } #tabs { position:static; flex-direction:row; flex-wrap:wrap; gap:4px; } #tabs b { display:none; } #tabs button { border:1px solid var(--line); border-radius:999px; } #tabs button.on { border-color:#3b82f6; } }
   .tabp[hidden] { display:none !important; }
+.subtabs { position:sticky; top:0; z-index:5; display:flex; gap:6px; flex-wrap:wrap; padding:8px 0; margin-bottom:8px; background:var(--bg); border-bottom:1px solid var(--line); }
+.subtabs button { min-height:0; border-radius:999px; padding:6px 14px; background:var(--panel2); border:1px solid var(--line); color:var(--muted); cursor:pointer; } .subtabs button.on { color:var(--text); border-color:#3b82f6; }
+#obsSetup .card.subhid { display:none !important; }
   #bar { display:flex; gap:8px; align-items:center; margin:12px 0; }
   /* cards: one pattern for every tab (title, one-line description, controls, footer with the main action left and the status right) */
   .card { background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:14px 16px; margin-bottom:12px; }
@@ -124,7 +127,8 @@
       <li>If the import is refused (Companion versions differ), open <b>Show the buttons</b> below: each line is the button label and the address to call with POST from a Generic: HTTP Requests action.</li></ol></div></details>
   </div></section>
   <section class="tabp" data-p="obs" id="obsSetup" hidden>
-    <div class="card">
+    <div id="obsSubs" class="subtabs" role="tablist" aria-label="OBS setup sections"><button type="button" data-sub="scenes" class="on">Scenes</button><button type="button" data-sub="present">Presentation</button><button type="button" data-sub="screens">Screens</button><button type="button" data-sub="stream">Stream</button></div>
+    <div class="card" data-sub="scenes">
       <div class="chead"><h2>Scenes and sources</h2><span id="osRes" class="res"></span></div>
       <div class="sub">What the show needs inside OBS. <b>Create missing</b> only adds; it never changes or deletes anything you already have.</div>
       <div id="osList" class="muted">Checking OBS&hellip;</div>
@@ -140,7 +144,7 @@
         <a href="/help#needs">Full checklist in Help</a>
       </div></details>
     </div>
-    <div class="card" id="pres">
+    <div class="card" id="pres" data-sub="present">
       <div class="chead"><h2>Presentation</h2><span id="prRes" class="res"></span></div>
       <div class="sub">Get a presenter&rsquo;s slides into OBS as a scene called <b>Presentation</b>. Use that scene in a show step.</div>
       <div class="sect" style="border-top:0;margin-top:0;padding-top:0">
@@ -160,13 +164,13 @@
         <div class="muted" id="prNote" style="font-size:12px;margin-top:8px">For PowerPoint, start the slide show first so it appears in the list. The source follows PowerPoint, so any file works without choosing again.</div>
       </div>
     </div>
-    <div class="card" id="quietCard" hidden>
+    <div class="card" id="quietCard" data-sub="present" hidden>
       <div class="chead"><h2>Quiet mode (this PC)</h2><span id="qmRes" class="res"></span></div>
       <div class="sub">Mutes Windows sounds and pop-up notifications on this computer (for the Windows user the program runs as) so an error beep or a message cannot reach the room. It does not change OBS, the mixer or the camera. Turning it off puts your old settings back. Windows program only.</div>
       <div id="qmState" class="list"><span class="muted">Checking&hellip;</span></div>
       <div class="foot"><button id="qmOn" type="button" class="ctl primary">Turn on</button><button id="qmOff" type="button" class="ctl">Turn off and restore</button></div>
     </div>
-    <div class="card" id="screens">
+    <div class="card" id="screens" data-sub="screens">
       <div class="chead"><h2>Room screens</h2><span id="osProjRes" class="res"></span></div>
       <div class="sub"><span data-say="dev.90">Show what is live, fullscreen, on monitors of the OBS PC. Not the control surface&rsquo;s display</span>.</div>
       <div class="sect" style="border-top:0;margin-top:0;padding-top:0"><h3>1 &middot; Find and choose the screens</h3>
@@ -195,7 +199,7 @@
         <div id="lyList" class="list" style="margin-top:8px"></div>
       </div>
     </div>
-    <div class="card">
+    <div class="card" data-sub="stream">
       <div class="chead"><h2>Stream destination</h2><span id="osStreamRes" class="res"></span></div>
       <div class="sub">Where OBS sends the stream. The key goes straight to OBS and is not stored here.</div>
       <div class="field"><input id="osSrv" type="text" placeholder="rtmp://host/app  (or rtmps://, srt://)"><input id="osKey" type="password" placeholder="Stream key" autocomplete="off"></div>
@@ -652,6 +656,15 @@ function showTab(p) {
 document.querySelectorAll('#tabs button').forEach((b) => { b.onclick = () => showTab(b.dataset.p) })
 showTab(location.hash.slice(1) || 'devices')
 window.onhashchange = () => showTab(location.hash.slice(1) || 'devices')
+// OBS setup sub-tabs: one group of cards at a time (cards keep their ids, so everything else still finds them)
+function obsSub(s) {
+  const subs = [...document.querySelectorAll("#obsSubs button")].map((b) => b.dataset.sub); if (!subs.includes(s)) s = subs[0]
+  document.querySelectorAll("#obsSetup .card[data-sub]").forEach((c) => { c.dataset.subHide = c.dataset.sub === s ? "" : "1"; c.classList.toggle("subhid", c.dataset.sub !== s) })
+  document.querySelectorAll("#obsSubs button").forEach((b) => b.classList.toggle("on", b.dataset.sub === s))
+  try { localStorage.setItem("obsSub", s) } catch {}
+}
+document.querySelectorAll("#obsSubs button").forEach((b) => { b.onclick = () => obsSub(b.dataset.sub) })
+obsSub(localStorage.getItem("obsSub") || "scenes")
 let zfDirty = false, zfSrcDirty = false
 $('zfSrcIn').oninput = () => { zfSrcDirty = true }
 $('zfScene').onchange = () => { zfDirty = true }

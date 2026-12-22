@@ -41,12 +41,13 @@
   .pad button { font-size:24px; padding:0; }
   .row { display:flex; gap:6px; flex-wrap:wrap; margin-top:8px; align-items:center; }
   .row button { flex:1; min-width:70px; }
-  .presets { display:grid; grid-template-columns:repeat(auto-fill, minmax(64px, 1fr)); gap:6px; }
+  /* one swipeable strip: presets 1-6 fill its width, a chevron reaches 7-16 */
+  .presets { display:flex; gap:6px; overflow-x:auto; scroll-snap-type:x mandatory; scrollbar-width:none; overscroll-behavior-x:contain; }
+  .presets::-webkit-scrollbar { display:none; }
+  .presets > button { flex:0 0 calc((100% - 30px) / 6); min-width:0; scroll-snap-align:start; }
+  .pstrip { position:relative; } .pnav { position:absolute; top:0; bottom:0; width:30px; padding:0; font-size:24px; line-height:1; background:#0b0f14d9; border:1px solid var(--line); border-radius:8px; z-index:1; touch-action:manipulation; } .pnav.prev { left:0; } .pnav.next { right:0; }
   .presets button { height:72px; font-size:18px; background-size:cover; background-position:center; text-shadow:0 1px 3px #000; position:relative; touch-action:manipulation; } .presets button.on { background:#1e3a8a; border-color:var(--accent); }
   .presets.saving button { border-color:var(--warn); }
-  /* the first 6 presets show; "More presets" reveals the rest */
-  .presets:not(.all) > button:nth-child(n+7) { display:none; }
-  #presetMore { margin-top:6px; width:100%; height:28px; padding:0; font-size:20px; line-height:1; }
   #msg { min-height:20px; color:#ffb4ae; font-size:13px; margin-top:8px; } #msg.ok { color:#7ee2a8; }
   .presets button small { display:block; font-size:11px; color:#e8edf3; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   #adv { grid-column:2; } #adv[hidden] { display:none; }
@@ -105,8 +106,7 @@
   </section>
   <section class="panel">
     <h2 style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px 12px">Presets <span class="pmode" id="pmPreset" role="group" aria-label="Preset action"><button data-pm="recall" class="on" aria-pressed="true">Recall</button><button data-pm="edit">Rename</button><button data-pm="save">Save</button><button data-pm="delete">Delete</button></span><input type="checkbox" id="editMode" hidden><input type="checkbox" id="delMode" hidden><input type="checkbox" id="saveMode" hidden></h2>
-    <div class="presets" id="presets"></div>
-    <button type="button" id="presetMore" aria-expanded="false" title="More presets (7-16)" aria-label="More presets (7-16)">&#8943;</button>
+    <div class="pstrip"><div class="presets" id="presets"></div><button type="button" class="pnav prev" id="presetPrev" aria-label="Earlier presets" title="Earlier presets" hidden>&#8249;</button><button type="button" class="pnav next" id="presetNext" aria-label="More presets (7-16)" title="More presets (7-16)" hidden>&#8250;</button></div>
   </section>
   <section class="panel" id="adv" hidden>
     <h2>Camera settings</h2>
@@ -154,7 +154,7 @@ function render(c) {
   const box = $('presets')
   if (box.childElementCount !== c.presets) box.innerHTML = Array.from({ length: c.presets }, (_, i) => `<button data-p="${i + 1}">${i + 1}</button>`).join('')
   for (const b of box.children) b.classList.toggle('on', Number(b.dataset.p) === c.lastPreset)
-$('presetMore').hidden = c.presets <= 6
+requestAnimationFrame(presetNav)
   document.querySelectorAll('button, #saveMode, #speed').forEach((e) => (e.disabled = !c.control))
   document.querySelectorAll('#camPick button').forEach((e) => (e.disabled = false))
 }
@@ -227,7 +227,11 @@ $('limUnlock').onclick = async () => {
 }
 $('limClear').onclick = async () => { const r = await post('/api/camera/limits', { clear: true }); if (r.ok) { limShow(r.limits); $('advMsg').textContent = 'Limits cleared' } else $('advMsg').textContent = r.reason || 'Could not clear' }
 loadLimits()
-$('presetMore').onclick = () => { const on = $('presets').classList.toggle('all'); const b = $('presetMore'); b.textContent = on ? '\u25B4' : '\u22EF'; b.title = b.ariaLabel = on ? 'Fewer presets' : 'More presets (7-16)'; b.setAttribute('aria-expanded', on) }
+function presetNav() { const s = $('presets'); $('presetPrev').hidden = s.scrollLeft <= 2; $('presetNext').hidden = s.scrollLeft + s.clientWidth >= s.scrollWidth - 2 }
+$('presetPrev').onclick = () => $('presets').scrollBy({ left: -$('presets').clientWidth, behavior: 'smooth' })
+$('presetNext').onclick = () => $('presets').scrollBy({ left: $('presets').clientWidth, behavior: 'smooth' })
+$('presets').addEventListener('scroll', presetNav, { passive: true })
+window.addEventListener('resize', presetNav)
 $('homeBtn').onclick = async () => say(await post('/api/camera/home'), 'Home')
 $('af').onclick = async () => say(await post('/api/camera/autofocus/on'), 'Auto focus on')
 function setPM(m) {

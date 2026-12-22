@@ -1,4 +1,4 @@
-<!doctype html>
+﻿<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -108,6 +108,12 @@
       <input id="gp" type="number" placeholder="pan" step="any"><input id="gt" type="number" placeholder="tilt" step="any"><input id="gz" type="number" placeholder="zoom" step="any">
       <button id="gcopy">Use current</button><button id="ggo">Go</button>
     </div>
+    <div class="posbar" id="limbar">
+      <b>Your limits</b>
+      <span>Pan <button data-lim="panMin">Left = here</button> <button data-lim="panMax">Right = here</button></span>
+      <span>Tilt <button data-lim="tiltMin">Down = here</button> <button data-lim="tiltMax">Up = here</button></span>
+      <button id="limClear">Clear all</button><span id="limShow" class="muted"></span>
+    </div>
     <div class="tabs" id="advTabs"></div>
     <div id="advBody"></div>
     <div id="advMsg" style="min-height:20px;font-size:13px;margin-top:8px"></div>
@@ -191,6 +197,15 @@ for (const ev of ['blur', 'visibilitychange']) addEventListener(ev, () => { if (
 { uiJoystick($('joy'), { maxSpeed: speed, enabled: () => !!C?.control, move: (pan, tilt, sp) => post('/api/camera/move', { pan, tilt, speed: sp }).then((r) => say(r)), analog: (x, y, sp) => post('/api/camera/analog', { x, y, speed: sp }).then((r) => say(r)) })
   const setCt = (m) => { document.body.classList.toggle('joyOn', m === 'joy'); $('joyBtn').classList.toggle('on', m === 'joy'); $('btnBtn').classList.toggle('on', m === 'btn'); $('joyBtn').setAttribute('aria-pressed', m === 'joy'); $('btnBtn').setAttribute('aria-pressed', m === 'btn'); localStorage.setItem('camCtl', m) }
   $('joyBtn').onclick = () => setCt('joy'); $('btnBtn').onclick = () => setCt('btn'); setCt(localStorage.getItem('camCtl') || 'joy') }
+// limits you set: point the camera at the edge you want, press "= here"; the app then stops the camera there
+const limShow = (l) => { const f = (v) => (v === undefined ? '-' : v); $('limShow').textContent = `pan ${f(l.panMin)} to ${f(l.panMax)}, tilt ${f(l.tiltMin)} to ${f(l.tiltMax)}` }
+async function loadLimits() { const l = await fetch('/api/camera/limits').then((x) => x.json()).catch(() => null); if (l && !l.reason) limShow(l) }
+document.querySelectorAll('[data-lim]').forEach((b) => b.addEventListener('click', async () => {
+  const r = await post('/api/camera/limits', { key: b.dataset.lim, value: 'here' })
+  if (r.ok) { limShow(r.limits); $('advMsg').textContent = 'Limit set here' } else $('advMsg').textContent = r.reason || 'Could not set the limit'
+}))
+$('limClear').onclick = async () => { const r = await post('/api/camera/limits', { clear: true }); if (r.ok) { limShow(r.limits); $('advMsg').textContent = 'Limits cleared' } else $('advMsg').textContent = r.reason || 'Could not clear' }
+loadLimits()
 $('homeBtn').onclick = async () => say(await post('/api/camera/home'), 'Home')
 $('af').onclick = async () => say(await post('/api/camera/autofocus/on'), 'Auto focus on')
 function setPM(m) {
@@ -254,7 +269,7 @@ function formHtml(fields, vals, prefix) {
 async function openGroup(id, keepMsg) {
   advCur = id
   document.querySelectorAll('#advTabs button').forEach((b) => b.classList.toggle('on', b.dataset.g === id))
-  $('advBody').innerHTML = '<p class="muted">Reading from the camera…</p>'; if (!keepMsg) amsg('')
+  $('advBody').innerHTML = '<p class="muted">Reading from the cameraâ€¦</p>'; if (!keepMsg) amsg('')
   const r = await fetch('/api/camera/group/' + id).then((x) => x.json()).catch(() => ({ ok: false, reason: 'no answer' }))
   if (advCur !== id) return
   if (!r.fields) { $('advBody').innerHTML = ''; return amsg(r.reason || 'Could not read this group') }

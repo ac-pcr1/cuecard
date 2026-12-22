@@ -104,22 +104,10 @@
       <div class="pads" id="pads"></div>
       <div class="togs">
         <button class="ctl" id="stopPads">Stop all pads</button>
-        <button class="ctl tog" data-key="censorBleep">Censor</button>
-        <button class="ctl tog" data-key="autoDucking">Ducking</button>
-        <button class="ctl tog" data-key="ctrl.fade.enable">Fade</button>
       </div>
     </section>
     <section class="panel" data-feat="fx">
       <h2>FX</h2>
-      <div class="togs">
-        <button class="ctl tog fx" data-key="fx.rev.enabled">Reverb</button>
-        <button class="ctl tog fx" data-key="fx.del.enabled">Delay</button>
-        <button class="ctl tog fx" data-key="fx.phone.enabled">Telephone</button>
-        <button class="ctl tog fx" data-key="fx.voice.enabled">Voice</button>
-      </div>
-      <div style="margin-top:8px" class="muted">Voice mode
-        <select id="voiceMode" class="ctl"><option value="pitch">Pitch</option><option value="disguise">Disguise</option><option value="robot">Robot</option></select>
-      </div>
       <div class="togs" id="fxReturns"></div>
     </section>
     <section class="panel" data-feat="player">
@@ -188,6 +176,7 @@ const cmd = (c, args) => post('/api/cmd', { cmd: c, args })
 const mmss = (s) => s == null ? '–' : `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`
 // the bottom of a slider is "off": -200 for a strip fader (what the console itself reports), -96 for sends
 const sliderDb = (key, raw) => Number(raw) > -60 ? Number(raw) : key.endsWith('.mix') ? -200 : -96
+const sendWas = new Map() // level a send had before it was muted (-200)
 const fmtDb =(v) => v == null ? '–' : v <= -95 ? '-∞' : (v > 0 ? '+' : '') + v.toFixed(1)
 function pill(id, cls, text) { const e = $(id); e.className = 'pill ' + cls; e.lastElementChild.textContent = text }
 function el(tag, attrs = {}, kids = []) {
@@ -280,7 +269,12 @@ $('strips').addEventListener('click', async (e) => {
   const act = b.dataset.act
   if (act === 'mute') {
     if (layer === 'main') set(`${s.id}.mute`, s.mute ? 0 : 1)
-    else { const n = layer.split('.')[1]; set(`${s.id}.aux.${n}.mute`, s.aux[n].mute ? 0 : 1) }
+    else { // the console has no aux mute key: a muted send is one at -200 (off); remember its level to bring it back
+      const n = layer.split('.')[1], k = `${s.id}.aux.${n}.value`
+      if (s.aux[n].mute) set(k, sendWas.get(k) ?? 0)
+      else { sendWas.set(k, s.aux[n].value); set(k, -200) }
+    }
+
   }
   if (act === 'solo') set(`${s.id}.solo`, s.solo ? 0 : 1)
   if (act === 'phantom') {
@@ -303,8 +297,6 @@ for (let i = 0; i < 6; i++) {
   $('pads').append(p)
 }
 $('stopPads').onclick = () => cmd('STOP_ACTIVE_PADS')
-document.querySelectorAll('.tog[data-key]').forEach((b) => b.onclick = () => set(b.dataset.key, b.classList.contains('on') ? 0 : 1))
-$('voiceMode').onchange = () => set('fx.voice.mode', $('voiceMode').value)
 $('fxReturns').onclick = (e) => {
   const b = e.target.closest('[data-ret]'); if (!b) return
   const r = C.fx.returns.find((x) => x.id === b.dataset.ret); set(`${r.id}.bypass`, r.bypass ? 0 : 1)
@@ -336,14 +328,10 @@ function render(c) {
   for (const p of c.pads.pads) {
     const b = document.querySelector(`.pad[data-idx="${p.idx}"]`)
     b.querySelector('.pn').textContent = p.name
-    b.querySelector('.pm').textContent = p.mode === 'fx' ? 'FX hit (hold)' : p.mode === 'control' ? 'control' : ''
+    b.querySelector('.pm').textContent = p.mode && p.mode !== 'stop' ? p.mode : ''
     b.classList.toggle('active', p.active)
     b.style.setProperty('--pc', p.color || 'var(--accent)'); b.style.borderColor = p.active ? '#fff' : (p.color || '')
   }
-  const togs = { 'censorBleep': c.controls.censor, 'autoDucking': c.controls.ducking, 'ctrl.fade.enable': c.controls.fade,
-    'fx.rev.enabled': c.fx.reverb, 'fx.del.enabled': c.fx.delay, 'fx.phone.enabled': c.fx.phone, 'fx.voice.enabled': c.fx.voice }
-  document.querySelectorAll('.tog[data-key]').forEach((b) => { const v = togs[b.dataset.key]; b.classList.toggle('on', !!v); b.title = v === null ? 'Not reported by the mixer' : '' })
-  if (c.fx.voiceMode && document.activeElement !== $('voiceMode')) $('voiceMode').value = c.fx.voiceMode
   $('fxReturns').textContent = ''
   for (const r of c.fx.returns) $('fxReturns').append(el('button', { cls:'ctl tog' + (r.bypass === false ? ' on' : ''), 'data-ret': r.id, text: `${r.id === 'f.0' ? 'FX 1' : 'FX 2'}${r.type ? ' ' + r.type : ''}: ${r.bypass ? 'bypassed' : 'on'}` }))
   const pl = c.player

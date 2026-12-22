@@ -14,7 +14,7 @@
  */
 
 export type Value = number | string
-export type Source = 'module' | 'notes' | 'guess'
+export type Source = 'module' | 'notes' | 'guess' | 'web-ui'
 
 export type KeyRule = {
   re: RegExp
@@ -26,6 +26,8 @@ export type KeyRule = {
 }
 
 const bool = (v: number) => (v ? 1 : 0)
+/** A send level: -96..+10 dB, or exactly -200 for the console's own "off". */
+const sendLevel = (v: number) => (v === -200 ? -200 : Math.min(10, Math.max(-96, v)))
 const range = (lo: number, hi: number) => (v: number) => Math.min(hi, Math.max(lo, v))
 const STRIP = String.raw`(i\.[0-3]|p\.[0-2]|v\.[0-1]|a\.[0-3]|f\.[0-1]|s|m)`
 const SRC = String.raw`(i\.[0-3]|p\.[0-2]|v\.[0-1]|s)` // channels that feed aux/FX sends
@@ -54,15 +56,15 @@ export const KEY_RULES: KeyRule[] = [
   { re: /^i\.[0-3]\.comp\.ratio$/, what: 'compressor ratio, 1 to 20', source: 'module', clamp: range(1, 20) },
   { re: /^i\.[0-3]\.comp\.gain$/, what: 'compressor make-up gain, 0 to 24 dB', source: 'module', clamp: range(0, 24) },
   { re: /^i\.[0-3]\.gate\.thresh$/, what: 'gate threshold, -60 to 0 dB', source: 'module', clamp: range(-60, 0) },
-  { re: k(`${SRC}\\.aux\\.[0-3]\\.value`), what: 'aux (headphone) send, dB', source: 'module', clamp: range(-96, 10) },
-  { re: k(`${SRC}\\.aux\\.[0-3]\\.mute`), what: 'aux send mute', source: 'module', clamp: bool },
-  { re: k(`${CH}\\.fx\\.[0-1]\\.value`), what: 'FX send, dB', source: 'module', clamp: range(-96, 10) },
-  { re: /^f\.[0-1]\.bypass$/, what: 'FX return bypass', source: 'module', clamp: bool },
-  { re: /^fx\.(rev|del|phone|voice)\.enabled$/, what: 'FX channel: reverb / delay / telephone / voice on', source: 'module', clamp: bool },
-  { re: /^fx\.voice\.mode$/, what: 'voice FX mode', source: 'module', str: ['pitch', 'disguise', 'robot'] },
-  { re: /^censorBleep$/, what: 'censor bleep on/off', source: 'module', clamp: bool },
-  { re: /^autoDucking$/, what: 'auto-ducking on/off', source: 'module', clamp: bool },
-  { re: /^ctrl\.fade\.enable$/, what: 'fade on/off', source: 'module', clamp: bool },
+  // Names below were checked against the console's own web UI (firmware 01.04.2023, build 1240; docs/dlz-web-ui-notes.md).
+  // There is no aux mute key: a send is muted by writing -200 (off) to its value. Sends take -200 as an explicit "off".
+  { re: k(`${SRC}\\.aux\\.[0-3]\\.value`), what: 'aux (headphone) send, dB (-96 to +10, or exactly -200 for off)', source: 'web-ui', clamp: sendLevel },
+  { re: k(`${SRC}\\.aux\\.[0-3]\\.value2`), what: 'aux send pan, 0 left .. 0.5 centre .. 1 right', source: 'web-ui', clamp: range(0, 1) },
+  { re: k(`${CH}\\.fx\\.[0-1]\\.value`), what: 'FX send, dB (-96 to +10, or exactly -200 for off). fx.0 is the delay return, fx.1 the reverb', source: 'web-ui', clamp: sendLevel },
+  // FX returns: f.0 is the delay and f.1 the reverb on this firmware (f.N.fxtype says which). 1 = bypassed (effect off).
+  { re: /^f\.[0-1]\.bypass$/, what: 'FX return bypass (1 = effect off)', source: 'web-ui', clamp: bool },
+  // There is no console-wide ducking, fade, censor-bleep or voice/phone FX key on this firmware. The only "auto ducking" key
+  // is the recorder's option (settings.rec.autoDucking); settings.* stays read-only here (see READ_KEYS).
   { re: /^bank$/, what: 'sample pad bank, 0-7', source: 'module', clamp: (v) => Math.round(range(0, 7)(v)) },
 ]
 
@@ -71,8 +73,8 @@ export const KEY_RULES: KeyRule[] = [
  */
 export const READ_KEYS: Array<{ key: string; what: string; source: Source }> = [
   { key: 'B.<bank>.<pad>.name', what: 'pad name', source: 'module' },
-  { key: 'B.<bank>.<pad>.active', what: 'pad playing / held', source: 'module' },
-  { key: 'B.<bank>.<pad>.mode', what: 'pad mode: 0 sample, 1 control, 2 FX', source: 'module' },
+  { key: 'B.<bank>.<pad>.state', what: 'pad play state, same numbers as player.state: 2 stopped, 3 playing, 4 looping, 5 paused', source: 'web-ui' },
+  { key: 'B.<bank>.<pad>.type', what: 'pad behaviour: stop, pause, retrigger, loop or bleep', source: 'web-ui' },
   { key: 'B.<bank>.<pad>.colorhex', what: 'pad colour', source: 'notes' },
   { key: 'player.state', what: '0 closed, 1 error, 2 stop, 3 play, 4 loop, 5 pause', source: 'module' },
   { key: 'player.name', what: 'current track', source: 'module' },
@@ -80,7 +82,9 @@ export const READ_KEYS: Array<{ key: string; what: string; source: Source }> = [
   { key: 'recState', what: '0 ready, 1 recording, 2 paused, 3 saving, 4 saved, 5 full', source: 'module' },
   { key: 'recTime / recFile', what: 'recording time (seconds assumed) and file name', source: 'guess' },
   { key: 'snapshot', what: 'current snapshot name', source: 'module' },
-  { key: 'f.<n>.fxtype', what: 'FX return type: 0 reverb, 1 delay, 2 telephone, 3 voice', source: 'module' },
+  { key: 'settings.rec.autoDucking', what: 'recorder auto-ducking option (the only ducking key; not writable here)', source: 'web-ui' },
+  { key: 'pad.<n>.pressed', what: 'a hardware pad is held down (set by the console; not a trigger we can write)', source: 'web-ui' },
+  { key: 'f.<n>.fxtype', what: 'FX return type: 0 reverb, 1 delay (this firmware has no telephone or voice effect)', source: 'web-ui' },
 ]
 
 export type CommandRule = {

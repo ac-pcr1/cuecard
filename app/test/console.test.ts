@@ -8,17 +8,19 @@ test('advanced keys: allowed and clamped', () => {
   assert.deepEqual(checkWrite('i.0.solo', 5), { ok: true, value: 1 })
   assert.deepEqual(checkWrite('p.1.pan', 1.4), { ok: true, value: 1 })
   assert.deepEqual(checkWrite('i.2.aux.3.value', 30), { ok: true, value: 10 })
-  assert.deepEqual(checkWrite('s.aux.0.mute', 1), { ok: true, value: 1 })
-  assert.deepEqual(checkWrite('i.1.fx.1.value', -200), { ok: true, value: -96 })
+  assert.equal(checkWrite('s.aux.0.mute', 1).ok, false, 'no aux mute key on this console')
+  assert.deepEqual(checkWrite('s.aux.0.value', -200), { ok: true, value: -200 }, 'a send is muted by writing -200')
+  assert.deepEqual(checkWrite('i.1.fx.1.value', -200), { ok: true, value: -200 })
+  assert.deepEqual(checkWrite('i.1.fx.1.value', -150), { ok: true, value: -96 })
+  assert.deepEqual(checkWrite('f.1.bypass', 1), { ok: true, value: 1 })
   assert.deepEqual(checkWrite('bank', 9), { ok: true, value: 7 })
-  assert.deepEqual(checkWrite('fx.voice.mode', 'robot'), { ok: true, value: 'robot' })
-  assert.equal(checkWrite('fx.voice.mode', 'evil').ok, false)
-  assert.equal(checkWrite('fx.voice.mode', 2).ok, false)
+  for (const k of ['fx.rev.enabled', 'fx.del.enabled', 'fx.phone.enabled', 'fx.voice.enabled', 'fx.voice.mode', 'censorBleep', 'autoDucking', 'ctrl.fade.enable', 'settings.rec.autoDucking'])
+    assert.equal(checkWrite(k, 1).ok, false, `${k}: not a writable key on this console`)
   assert.equal(checkWrite('i.0.ds.bypass', 0).ok, true)
   assert.equal(checkWrite('p.0.ds.bypass', 0).ok, false, 'de-esser is mic only')
   assert.equal(checkWrite('m.solo', 1).ok, false, 'master solo refused')
   assert.equal(checkWrite('s.fx.0.value', 0).ok, false, 'samples bus has no FX send')
-  for (const k of ['lock', 'settings.bt.enabled', 'B.0.1.name', 'B.0.1.mode', 'player.state', 'recState', 'snapshot', 'f.0.fxtype'])
+  for (const k of ['lock', 'settings.bt.enabled', 'B.0.1.name', 'B.0.1.type', 'B.0.1.state', 'player.state', 'recState', 'snapshot', 'f.0.fxtype'])
     assert.equal(checkWrite(k, 1).ok, false, k)
 })
 
@@ -37,8 +39,8 @@ test('advanced commands: allowed with checked args, dangerous ones refused', () 
 })
 
 test('every rule says where it came from', () => {
-  for (const r of KEY_RULES) assert.ok(['module', 'notes', 'guess'].includes(r.source), String(r.re))
-  for (const [c, r] of Object.entries(COMMAND_RULES)) assert.ok(['module', 'notes', 'guess'].includes(r.source), c)
+  for (const r of KEY_RULES) assert.ok(['module', 'notes', 'guess', 'web-ui'].includes(r.source), String(r.re))
+  for (const [c, r] of Object.entries(COMMAND_RULES)) assert.ok(['module', 'notes', 'guess', 'web-ui'].includes(r.source), c)
 })
 
 test('commands: dry run logs and sends nothing; refused before sync', () => {
@@ -71,9 +73,9 @@ test('console state from a synced snapshot', () => {
       'i.0.mix': -3, 'i.0.mute': 0, 'i.0.solo': 1, 'i.0.pan': 0.5, 'i.0.gain': 42, 'i.0.phantom': 0,
       'i.0.eq.bypass': 0, 'i.0.comp.bypass': 1, 'i.0.aux.2.value': -12, 'i.0.fx.1.value': -20, 'i.3.gain': 40,
       'm.mix': 0, 'f.1.mix': -6, 'f.1.fxtype': 0, 'f.1.bypass': 0,
-      bank: 1, 'B.1.2.name': 'Phone voice', 'B.1.2.mode': 2, 'B.1.2.active': 1, 'B.1.2.colorhex': '2ea85f',
+      bank: 1, 'B.1.2.name': 'Phone voice', 'B.1.2.type': 'bleep', 'B.1.2.state': 3, 'B.1.2.colorhex': '2ea85f', 'B.1.3.type': 'stop', 'B.1.3.state': 2,
       'player.state': 3, 'player.name': 'Walk-in music.mp3', 'player.pos': 10, 'player.length': 184,
-      recState: 1, recTime: 65, 'fx.rev.enabled': 1, 'fx.voice.mode': 'robot', censorBleep: 0, snapshot: 'Default',
+      recState: 1, recTime: 65, 'settings.rec.autoDucking': 1, snapshot: 'Default', 'i.1.mix': -5, 'i.1.aux.0.value': -200,
     },
   })
   const c = consoleState(d)
@@ -83,11 +85,12 @@ test('console state from a synced snapshot', () => {
   assert.equal(mic.aux[2].value, -12); assert.equal(mic.fx[1], -20); assert.equal(mic.aux[0].value, null)
   assert.equal(c.strips.find((s) => s.id === 'm')!.solo, null, 'no solo key reported')
   assert.equal(c.pads.bank, 1)
-  assert.deepEqual(c.pads.pads[2], { idx: 2, name: 'Phone voice', active: true, mode: 'fx', color: '#2ea85f' })
+  assert.deepEqual(c.pads.pads[2], { idx: 2, name: 'Phone voice', active: true, mode: 'bleep', color: '#2ea85f' })
+  assert.equal(c.pads.pads[3].active, false, 'state 2 is stopped'); assert.equal(c.pads.pads[3].mode, 'stop')
   assert.equal(c.pads.pads[0].name, 'Pad 1')
   assert.deepEqual(c.player, { state: 'playing', name: 'Walk-in music.mp3', pos: 10, length: 184 })
   assert.equal(c.recorder.state, 'recording')
-  assert.equal(c.fx.reverb, true); assert.equal(c.fx.delay, null); assert.equal(c.fx.voiceMode, 'robot')
+  assert.equal(c.strips.find((s) => s.id === 'i.1')!.aux[0].mute, true, 'a send at -200 reads as muted'); assert.equal(mic.aux[2].mute, false)
   assert.deepEqual(c.fx.returns, [{ id: 'f.1', type: 'Reverb', bypass: false }])
-  assert.equal(c.controls.censor, false); assert.equal(c.controls.ducking, null)
+  assert.deepEqual(c.controls, { recorderDucking: true })
 })

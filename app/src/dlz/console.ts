@@ -29,10 +29,10 @@ const STRIPS: Array<[string, string, Strip['kind']]> = [
   ['f.0', 'FX 1', 'fx'], ['f.1', 'FX 2', 'fx'],
   ['m', 'Main', 'master'],
 ]
-export const FX_TYPES = ['Reverb', 'Delay', 'Telephone', 'Voice']
+export const FX_TYPES = ['Reverb', 'Delay'] // this firmware has no telephone or voice effect
 export const PLAYER_STATES = ['closed', 'error', 'stopped', 'playing', 'looping', 'paused']
 export const REC_STATES = ['ready', 'recording', 'paused', 'saving', 'saved', 'full']
-export const PAD_MODES = ['sample', 'control', 'fx']
+export const PAD_TYPES = ['stop', 'pause', 'retrigger', 'loop', 'bleep']
 
 export function consoleState(dlz: Mixer) {
   const st = dlz.state
@@ -61,7 +61,8 @@ export function consoleState(dlz: Mixer) {
       gain: kind === 'mic' ? num(`${id}.gain`) : null,
       phantom: kind === 'mic' ? opt(`${id}.phantom`) : null,
       bypass,
-      aux: [0, 1, 2, 3].map((n) => ({ value: num(`${id}.aux.${n}.value`), mute: on(`${id}.aux.${n}.mute`) })),
+      // no aux mute key exists: a send at -200 (the console's "off") is a muted send
+      aux: [0, 1, 2, 3].map((n) => { const v = num(`${id}.aux.${n}.value`); return { value: v, mute: v !== null && v <= -150 } }),
       fx: [0, 1].map((n) => num(`${id}.fx.${n}.value`)),
     }
   })
@@ -69,12 +70,13 @@ export function consoleState(dlz: Mixer) {
   const bank = Math.max(0, Math.min(7, Math.round(num('bank') ?? 0)))
   const pads = [0, 1, 2, 3, 4, 5].map((i) => {
     const b = `B.${bank}.${i}.`
-    const mode = num(`${b}mode`)
+    const state = num(`${b}state`) // same numbers as player.state: 2 stopped, 3 playing, 4 looping, 5 paused
+    const type = str(`${b}type`) // stop, pause, retrigger, loop or bleep
     return {
       idx: i,
       name: str(`${b}name`) ?? `Pad ${i + 1}`,
-      active: on(`${b}active`),
-      mode: mode === null ? null : PAD_MODES[mode] ?? String(mode),
+      active: state === 3 || state === 4,
+      mode: type && PAD_TYPES.includes(type) ? type : null,
       color: /^#?[0-9a-f]{6}$/i.test(str(`${b}colorhex`) ?? '') ? '#' + str(`${b}colorhex`)!.replace('#', '') : null,
     }
   })
@@ -88,18 +90,14 @@ export function consoleState(dlz: Mixer) {
     features: dlz.features ?? ALL_FEATURES,
     strips,
     fx: {
-      reverb: opt('fx.rev.enabled'),
-      delay: opt('fx.del.enabled'),
-      phone: opt('fx.phone.enabled'),
-      voice: opt('fx.voice.enabled'),
-      voiceMode: str('fx.voice.mode'),
       returns: [0, 1].filter((n) => has(`f.${n}.mix`)).map((n) => ({
         id: `f.${n}`,
         type: num(`f.${n}.fxtype`) === null ? null : FX_TYPES[num(`f.${n}.fxtype`)!] ?? null,
         bypass: opt(`f.${n}.bypass`),
       })),
     },
-    controls: { censor: opt('censorBleep'), ducking: opt('autoDucking'), fade: opt('ctrl.fade.enable') },
+    // read-only: the console's only ducking option is the recorder's, and it is not writable from here
+    controls: { recorderDucking: opt('settings.rec.autoDucking') },
     pads: { bank, banks: 8, pads },
     player: {
       state: ps === null ? null : PLAYER_STATES[ps] ?? String(ps),

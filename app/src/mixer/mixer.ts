@@ -6,7 +6,7 @@
  * Key vocabulary (the DLZ Creator's names, kept as the common form):
  *   i.0 .. i.3   mic inputs        p.0 .. p.2  player/USB/Bluetooth        s  samples        m  main
  *   <ch>.mix     fader (dB)        <ch>.mute   0 or 1                     <ch>.gain  input gain (dB)
- *   fx.<name>.enabled              plus whatever else the make has (a driver may expose extra keys)
+ *   plus whatever else the make has (a driver may expose extra keys, e.g. the DLZ's f.0.bypass / f.1.bypass FX returns)
  * A driver for another console maps its own channels and parameters to these keys, both ways: it fills
  * `state` and emits `change` when the console moves, and turns `set(key, value)` into its own writes.
  */

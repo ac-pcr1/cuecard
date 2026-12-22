@@ -27,7 +27,8 @@ export type Cue =
 const CH: Record<string, string> = {
   mic1: 'i.0', mic2: 'i.1', mic3: 'i.2', mic4: 'i.3', player1: 'p.0', player2: 'p.1', player3: 'p.2', samples: 's', main: 'm',
 }
-const FX: Record<string, string> = { reverb: 'rev', delay: 'del', phone: 'phone', telephone: 'phone', voice: 'voice' }
+// the DLZ Creator's two FX returns: f.0 is the delay and f.1 the reverb (f.N.bypass: 1 = effect off). It has no telephone or voice effect.
+const FX: Record<string, string> = { reverb: 'f.1', delay: 'f.0' }
 const PLAYER: Record<string, string> = { play: 'MEDIA_PLAY', pause: 'MEDIA_PAUSE', stop: 'MEDIA_STOP', next: 'MEDIA_NEXT', prev: 'MEDIA_PREV' }
 const REC: Record<string, string> = { start: 'REC_START', pause: 'REC_PAUSE', stop: 'REC_STOP' }
 
@@ -62,8 +63,9 @@ export function parseCue(line: string): Cue | string {
       return { kind: 'fade', key: `${c}.mix`, to, ms, curve: m[4]?.trim() === 'ease' ? 'ease' : 'linear' }
     }
     case 'fx': {
-      if (!FX[w1] || !['on', 'off'].includes(w2)) return 'fx needs reverb, delay, phone or voice, then on or off'
-      return { kind: 'set', key: `fx.${FX[w1]}.enabled`, value: w2 === 'on' ? 1 : 0 }
+      if (['phone', 'telephone', 'voice'].includes(w1)) return `fx ${w1}: this mixer has no ${w1} effect (only reverb and delay)`
+      if (!FX[w1] || !['on', 'off'].includes(w2)) return 'fx needs reverb or delay, then on or off'
+      return { kind: 'set', key: `${FX[w1]}.bypass`, value: w2 === 'on' ? 0 : 1 }
     }
     case 'player': return PLAYER[w1] ? { kind: 'cmd', cmd: PLAYER[w1] } : 'player needs play, pause, stop, next or prev'
     case 'cam': {

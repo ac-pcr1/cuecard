@@ -38,7 +38,7 @@ The app talks to a `Mixer` (`app/src/mixer/mixer.ts`), never to one console's pr
 
 A driver does three things:
 1. **Speaks its console's protocol** and keeps `status`, `model`, `dryRun`, `lastMeterAt` and `snapshots` up to date.
-2. **Presents the console in the common key vocabulary** so the auto-mix, profiles, show cues and the mic-check work unchanged: inputs `i.0`..`i.3`, players `p.0`..`p.2`, samples `s`, main `m`; per channel `<ch>.mix` (fader, dB), `<ch>.mute` (0/1), `<ch>.gain` (input gain, dB); effects `fx.<name>.enabled`. It fills `state` and emits `change` when the console moves, and turns `set(key, value)` into the console's own write. A key the console does not have is refused with a reason.
+2. **Presents the console in the common key vocabulary** so the auto-mix, profiles, show cues and the mic-check work unchanged: inputs `i.0`..`i.3`, players `p.0`..`p.2`, samples `s`, main `m`; per channel `<ch>.mix` (fader, dB), `<ch>.mute` (0/1), `<ch>.gain` (input gain, dB); effects as the console has them (the DLZ Creator: `f.0.bypass` delay and `f.1.bypass` reverb; there is no common `fx.<name>.enabled` key). It fills `state` and emits `change` when the console moves, and turns `set(key, value)` into the console's own write. A key the console does not have is refused with a reason.
 3. **Emits `meters` frames** (levels per channel) if the console can stream them, so auto-mix and the talker display work. Without meters the app still mutes, unmutes and recalls, but auto-mix holds still.
 
 Then add one line to `MIXER_MAKES` in `mixer.ts` and set `"dlz": { "driver": "<id>" }` in `room.json`. `app/test/mixer.test.ts` shows a minimal stand-in make.

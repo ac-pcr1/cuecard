@@ -267,7 +267,7 @@ function updateStrips() {
     if (mute) mute.classList.toggle('on', layer === 'main' ? s.mute : s.aux[layer.split('.')[1]].mute)
     card.querySelector('[data-act=solo]')?.classList.toggle('on', !!s.solo)
     const pan = card.querySelector('.pan'); if (pan && s.pan !== null && document.activeElement !== pan) pan.value = s.pan
-    const gain = card.querySelector('.gain'); if (gain && s.gain !== null) { if (document.activeElement !== gain) gain.value = s.gain; card.querySelector('.gl').textContent = `gain ${s.gain} dB` }
+    const gain = card.querySelector('.gain'); if (gain && s.gain !== null) { if (document.activeElement !== gain) gain.value = s.gain; card.querySelector('.gl').textContent = `gain ${Number(s.gain).toFixed(1).replace(/\.0$/, '')} dB` }
     card.querySelector('[data-act=phantom]')?.classList.toggle('on', !!s.phantom)
     for (const p of ['eq', 'comp', 'gate', 'ds']) card.querySelector(`[data-act=bp-${p}]`)?.classList.toggle('on', s.bypass[p] === false)
   }

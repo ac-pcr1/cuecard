@@ -52,7 +52,7 @@
     <tr><th>Need</th><th>For</th><th>How</th></tr>
     <tr><td><b>This app</b></td><td>Everything</td><td><a href="https://www.docker.com/products/docker-desktop/" target="_blank" rel="noopener">Docker Desktop</a> (recommended): <code>docker compose up -d --build</code>. Open <code>http://localhost:8080</code>.</td></tr>
     <tr><td><b>OBS Studio 28 or newer</b></td><td>Pictures, scenes, all outputs</td><td>Download from <a href="https://obsproject.com/download" target="_blank" rel="noopener">obsproject.com/download</a>. Turn on <b>Tools &rarr; WebSocket Server Settings &rarr; Enable</b> (port 4455). See <a href="#obs">Before you start</a>.</td></tr>
-    <tr><td>The mixer (DLZ) on the network</td><td>Mic levels, mute, auto-mix</td><td>Enter its address on <b>Setup</b>.</td></tr>
+    <tr><td>The mixer (DLZ) on the network</td><td>Mic levels, mute, auto-level</td><td>Enter its address on <b>Setup</b>.</td></tr>
     <tr><td>The camera on the network</td><td>Camera control and presets</td><td>Address on <b>Setup</b>; live control needs the camera login. See <a href="#camera">Camera</a>.</td></tr>
     <tr><td>Shure receivers</td><td>Battery and RF on the Wireless page</td><td>Addresses on <b>Setup</b>.</td></tr>
     <tr><td><b>DistroAV</b> plugin and the NDI runtime</td><td>NDI output</td><td>Download <a href="https://github.com/DistroAV/DistroAV/releases" target="_blank" rel="noopener">DistroAV (Releases page)</a> and the NDI runtime from <a href="https://ndi.video/tools/" target="_blank" rel="noopener">NDI Tools</a>. Close OBS, run the DistroAV <b>installer</b> (not just the loose files), accept the NDI runtime if it asks, reopen OBS. Then <b>Tools &rarr; DistroAV NDI Settings &rarr; Main Output</b>, tick it, and give it a name.</td></tr>
@@ -192,7 +192,7 @@
 <section id="safe" data-t="SAFE button">
   <h2>The SAFE button</h2>
   <p>For when something goes wrong. Tap it once to arm it (it blinks), tap again within three seconds to fire it. It mutes the mics and switches to the safe scene. It does not stop the stream.</p>
-  <p>While it is armed the button reads <b>TAP AGAIN</b> with a 3-second countdown, then goes back to SAFE if you do nothing. Once fired it stays red and reads <b>SAFE ON</b> (mics muted, safe scene showing) until you leave it. To <b>stay on the same step</b>, tap SAFE ON and confirm <b>Resume step</b>: it unmutes the mics SAFE muted, turns auto-mix back on if it was on, and returns to the step's scene. Or press Next / jump to a step, which also ends SAFE. Muted mics show greyed-out meters.</p>
+  <p>While it is armed the button reads <b>TAP AGAIN</b> with a 3-second countdown, then goes back to SAFE if you do nothing. Once fired it stays red and reads <b>SAFE ON</b> (mics muted, safe scene showing) until you leave it. To <b>stay on the same step</b>, tap SAFE ON and confirm <b>Resume step</b>: it unmutes the mics SAFE muted, turns auto-level back on if it was on, and returns to the step's scene. Or press Next / jump to a step, which also ends SAFE. Muted mics show greyed-out meters.</p>
   <p>It does nothing in rehearsal.</p>
 </section>
 
@@ -305,7 +305,7 @@
     <li>The <b>Mute</b> button turns red and shows "Muting…" until the mixer confirms.</li>
     <li>If it says <b>"Dry run: the mute was not sent to the mixer"</b>, the mixer is in dry run. Nothing is being sent.</li>
     <li><b>Mic check</b> listens to each mic and suggests a gain. Tap <b>Set gain</b> to apply it.</li>
-    <li><b>Auto-mix</b>, <b>music ducking</b> and <b>Zoom/Teams levelling</b> are buttons in Advanced mode. Each says what a tap does.</li>
+    <li><b>Auto-level</b>, <b>music ducking</b> and <b>Zoom/Teams levelling</b> are buttons in Advanced mode. Each says what a tap does.</li>
   </ul>
 </section>
 

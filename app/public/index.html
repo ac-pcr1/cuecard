@@ -409,7 +409,7 @@
     <div id="tabMics" class="pane">
     <div class="head"><h2>Mics</h2><button id="micChkBtn" class="ctl linkBtn advOnly" title="Guided level check, one mic at a time, before the show">Mic check…</button></div>
     <div id="micList"></div>
-    <div id="autoRow" class="advOnly"><button id="autoBtn" class="ctl" style="flex:1">Turn on auto-mix</button><a href="/console#autoMixPanel" class="muted" style="font-size:12px">detail</a></div>
+    <div id="autoRow" class="advOnly"><button id="autoBtn" class="ctl" style="flex:1">Turn on auto-level</button><a href="/console#autoMixPanel" class="muted" style="font-size:12px">detail</a></div>
     <div class="assistRow advOnly"><button id="duckBtn" class="ctl" title="Walk-in music dips while any mic is open, comes back after">Turn on music ducking</button><button id="zoomLvBtn" class="ctl" title="Keeps the far-end guests at a steady level">Level Zoom/Teams</button></div>
       </div>
     <div id="tabCamera" class="pane" hidden>
@@ -751,7 +751,7 @@ function render(r) {
     $('pLoud').title = `Approximate, from the mixer's master meter (no K-weighting).\nShort-term ${fmt(L.shortTerm)}, integrated ${fmt(L.integrated)}, target ${L.target} ±${L.tolerance}.\nTap to reset the integrated value.`
   }
   renderMicCheck(r.micCheck)
-  $('autoBtn').textContent = r.autoMix ? 'Auto-mix: ON (tap to stop)' : 'Turn on auto-mix'
+  $('autoBtn').textContent = r.autoMix ? 'Auto-level: ON (tap to stop)' : 'Turn on auto-level'
   $('autoBtn').classList.toggle('on', r.autoMix)
   $('ver').textContent = r.version ? 'v' + r.version : ''
   setControl(r.control ?? control)
@@ -873,7 +873,7 @@ function safeShow() {
 }
 $('safeBtn').onclick = async () => {
   if (R?.show?.safeAt) {
-    if (!await uiConfirm('Exit SAFE and stay on this step? It unmutes the mics SAFE muted, puts auto-mix back if it was on, and returns to this step\'s scene.', { ok: 'Resume step' })) return
+    if (!await uiConfirm('Exit SAFE and stay on this step? It unmutes the mics SAFE muted, puts auto-level back if it was on, and returns to this step\'s scene.', { ok: 'Resume step' })) return
     const r = await post('/api/safe/resume')
     if (r.fired) toast('SAFE off: ' + r.fired.map((f) => `${f.what} ${f.ok ? '✓' : '✗'}`).join(', '), 5000)
     return

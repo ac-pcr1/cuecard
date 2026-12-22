@@ -130,6 +130,13 @@
   body.lay-one .pad { height:clamp(28px,5vh,44px); } body.lay-live .pad { height:clamp(44px,8vh,80px); } body.lay-one .pad small { display:none; }
   body.lay-live #editor { display:none; }
   body.lay-live #strips { flex:1; min-height:0; } body.lay-live .fwrap { flex:1; height:auto; min-height:0; } body.lay-live input.fader { width:44px; } body.lay-live .row > * { padding:10px 0; }
+  /* Fine adjust is an on-demand layer here: a button at the top right of the editor that opens a panel over it, so nothing looks missing when it is closed */
+  body.lay-one #editor, body.lay-tune #editor { position:relative; }
+  body.lay-one details.fine, body.lay-tune details.fine { position:absolute; top:8px; right:12px; z-index:6; grid-column:auto; }
+  body.lay-one details.fine > summary, body.lay-tune details.fine > summary { list-style:none; cursor:pointer; padding:6px 12px; border:1px solid var(--line); border-radius:8px; background:var(--panel2); color:var(--text); white-space:nowrap; }
+  body.lay-one details.fine > summary::-webkit-details-marker, body.lay-tune details.fine > summary::-webkit-details-marker { display:none; }
+  body.lay-one details.fine[open] > summary, body.lay-tune details.fine[open] > summary { background:#1e3a8a; border-color:var(--accent); }
+  body.lay-one details.fine > .fgrid, body.lay-tune details.fine > .fgrid { position:absolute; right:0; top:38px; width:min(460px, 80vw); max-height:calc(100vh - 150px); overflow:auto; grid-template-columns:1fr; padding:10px; background:var(--panel2); border:1px solid var(--line); border-radius:10px; box-shadow:0 8px 24px #000a; }
   body.lay-tune #grid { display:none; }
   body.lay-tune #strips { flex:none; } body.lay-tune .strip { cursor:pointer; padding:6px 2px; } body.lay-tune .strip > :not(.name) { display:none; }
 </style>
@@ -841,7 +848,7 @@ function buildEditor() {
       }
       host.append(g)
     }
-    if (gfx) body.append(el('details', { cls: 'fine' }, [el('summary', { text: 'Fine adjust: sliders and per-band switches' }), host]))
+    if (gfx) body.append(el('details', { cls: 'fine' }, [el('summary', { text: 'Fine adjust', title: 'Sliders and per-band switches' }), host]))
   }
   edBuilt = [edId, edTab].join('|')
 }

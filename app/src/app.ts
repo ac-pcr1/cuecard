@@ -7,6 +7,7 @@ import type { Value } from './dlz/guard.js'
 import { AutoMixEngine, type Action } from './engine/automix.js'
 import { DEFAULT_PROFILE, mergeProfile, type Profile } from './engine/profile.js'
 import { deviceStatus } from './dlz/console.js'
+import { currentSource, sourcesFor, withSource } from './writesource.js'
 
 /**
  * The mix profile to write when the app starts, or null for none. A profile write turns AutoMix on and moves
@@ -39,6 +40,8 @@ export class App extends EventEmitter<{ actions: [Action[]]; desk: [key: string,
   private timer: NodeJS.Timeout | null = null
   /** What this app wrote lately, so a change that matches is ours and any other is somebody at the desk. */
   private own = new Map<string, { value: number; at: number }>()
+  /** who last asked to write each key (writesource.ts), for the log line when its batch goes out */
+  private writeSrc = new Map<string, string>()
   /** Who last changed each fader or mute we have seen: this app ("software") or somebody at the desk ("physical"). */
   private sources = new Map<string, { source: 'software' | 'physical'; at: number }>()
   private log = (msg: string) => console.log(new Date().toISOString(), msg)
@@ -62,8 +65,9 @@ export class App extends EventEmitter<{ actions: [Action[]]; desk: [key: string,
     })
     this.mixer.on('status', (s) => this.log(`mixer: ${s}`))
     this.mixer.on('ready', () => this.log(`synced: ${this.mixer.state.size} keys, model ${this.mixer.model}`))
-    this.mixer.on('write', (b, dry) => this.log(`${dry ? '[dry-run] would write' : 'write'} ${JSON.stringify(b)}`))
-    this.mixer.on('command', (c, a, dry) => this.log(`${dry ? '[dry-run] would send' : 'send'} ${c}${a ? ' ' + JSON.stringify(a) : ''}`))
+    // the source tag is what the caller declared (writesource.ts); a command is logged inside the caller's call, a key write when its batch goes out
+    this.mixer.on('write', (b, dry) => this.log(`${dry ? '[dry-run] would write' : 'write'} [source=${sourcesFor(Object.keys(b), this.writeSrc)}] ${JSON.stringify(b)}`))
+    this.mixer.on('command', (c, a, dry) => this.log(`${dry ? '[dry-run] would send' : 'send'} [source=${currentSource() ?? 'internal'}] ${c}${a ? ' ' + JSON.stringify(a) : ''}`))
   }
 
   start(): void {
@@ -73,6 +77,10 @@ export class App extends EventEmitter<{ actions: [Action[]]; desk: [key: string,
   }
 
   tick(now = Date.now()): void {
+    withSource('engine', () => this.tickInner(now))
+  }
+
+  private tickInner(now: number): void {
     if (this.mixer.status !== 'ready') return
     const e = this.engine
     if ((e.enabled || e.duckOn || e.farEndOn) && now - this.mixer.lastMeterAt > (this.opts.meterTimeoutSec ?? 3) * 1000) return // no meters: hold still
@@ -100,7 +108,11 @@ export class App extends EventEmitter<{ actions: [Action[]]; desk: [key: string,
     return { ok: true }
   }
 
-  async loadProfile(name: string) {
+  loadProfile(name: string) {
+    return withSource(`profile:${name}`, () => this.loadProfileInner(name))
+  }
+
+  private async loadProfileInner(name: string) {
     const raw = JSON.parse(await readFile(join(this.opts.profilesDir, `${name}.json`), 'utf8')) as Partial<Profile>
     const p = mergeProfile(DEFAULT_PROFILE, raw)
     this.engine.setProfile(p)
@@ -119,6 +131,7 @@ export class App extends EventEmitter<{ actions: [Action[]]; desk: [key: string,
 
   private write(key: string, value: Value) {
     const r = this.mixer.set(key, value)
+    if (r.ok) this.writeSrc.set(key, currentSource() ?? 'internal')
     if (r.ok && typeof value === 'number') this.own.set(key, { value, at: Date.now() })
     return r
   }

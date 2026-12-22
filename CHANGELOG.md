@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **Console player extras**: tap the Player progress bar to jump to that point (`MEDIA_SEEK`, a 0-1 fraction of the track); under the transport, a trim slider (-20 to +40 dB, double-tap for 0) and a Mix-minus switch for Player 1-3. Key names and the seek argument come from the mixer web page, not yet tried on the real desk. Dry run still holds.
 - **Console snapshots: save and rename**: Save current mix... and Rename selected... under Snapshots. Names are plain (1-40 letters, digits, spaces, . _ - ( )). Saving or renaming onto an existing name asks first and the server refuses it without a yes. Delete stays blocked. The reply shape and argument names (`SNAP_SAVE {name}`, `SNAP_RENAME {name, newName}`) come from the mixer web page, not yet tried on the real desk.
 - **Console FX knobs**: under FX, sliders for the delay (time, feedback, low-pass) and the reverb (pre-delay, decay, low-pass). Ranges are conservative guesses, clamped by the write guard; the sliders show what the console reports. Dry run still holds.
 - **Console strip editor now covers Player 1-3, Samples and Main**: the same EQ graph, compressor and gate curves and sliders as the mics (Main has no Sends tab; the de-esser stays mic-only). The write guard allows the same clamped EQ / compressor / gate keys on `p.0-2`, `s` and `m`. Dry run still holds.

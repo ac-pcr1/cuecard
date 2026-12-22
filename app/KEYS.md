@@ -22,6 +22,8 @@ Channels: `i.0`-`i.3` mics, `p.0`-`p.2` players, `v.0`-`v.1` virtual (XS), `s` s
 | `amix`, `i.N.amix` | AutoMix on, mic assigned | 0/1 | module | |
 | `i.N.amixweight` | AutoMix weight | not clamped | guess | find the range |
 | `<i,p,v,s>.solo` | solo | 0/1 | module | master solo is refused by the mixer (notes) |
+| `p.N.trim` | player input trim | -20 to +40 dB | web-ui | |
+| `p.N.mixminus` | player mix-minus | 0/1 | web-ui | |
 | `<i,p,v>.pan` | pan | 0 left, 0.5 centre, 1 right | module | |
 | `i.N.phantom` | 48 V | 0/1 | module | page asks before turning it on |
 | `<i,p,v>.eq/comp/gate.bypass` | processing bypass | 0/1 | module | do players have these? |
@@ -66,6 +68,7 @@ Channels: `i.0`-`i.3` mics, `p.0`-`p.2` players, `v.0`-`v.1` virtual (XS), `s` s
 | `PADPRSD` | `{idx 0-5, val 1 press / 0 release}` | module | is idx within the current bank? does an FX pad stop on release? |
 | `STOP_ACTIVE_PADS` | | module | |
 | `MEDIA_PLAY/PAUSE/STOP/NEXT/PREV` | | module | |
+| `MEDIA_SEEK` | `{pos 0-1}` | web-ui | is pos a fraction of the track (the web page sends position / length)? |
 | `REC_START/PAUSE/CONT/STOP` | | module | where does it record, SD or USB? |
 
 Read-only commands (`INIT`, `SNAP_LIST`) go out even in dry run. Every other command and every key write is only logged in dry run.

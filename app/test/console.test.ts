@@ -165,3 +165,18 @@ test('snapshot save and rename: plain names only, new name required for rename',
   for (const a of [{ name: 'A', newName: 'A' }, { name: 'A', newName: 'a/b' }, { name: 'A' }]) assert.equal(checkCommand('SNAP_RENAME', a).ok, false, JSON.stringify(a))
   assert.equal(checkCommand('SNAP_DELETE', { name: 'A' }).ok, false, 'delete stays refused')
 })
+
+test('player extras: seek is a 0-1 fraction, trim is clamped, mix-minus is on or off, and players only', () => {
+  assert.deepEqual(checkCommand('MEDIA_SEEK', { pos: 0.4, x: 1 }), { ok: true, args: { pos: 0.4 }, read: false })
+  assert.deepEqual(checkCommand('MEDIA_SEEK', { pos: 7 }), { ok: true, args: { pos: 1 }, read: false })
+  for (const a of [{}, { pos: 'a' }, { pos: NaN }]) assert.equal(checkCommand('MEDIA_SEEK', a).ok, false, JSON.stringify(a))
+  assert.deepEqual(checkWrite('p.1.trim', 90), { ok: true, value: 40 })
+  assert.deepEqual(checkWrite('p.1.trim', -90), { ok: true, value: -20 })
+  assert.deepEqual(checkWrite('p.2.mixminus', 5), { ok: true, value: 1 })
+  for (const k of ['i.0.trim', 'p.3.trim', 'p.0.src', 's.mixminus']) assert.equal(checkWrite(k, 1).ok, false, k)
+  const d = new DlzConnection({ host: '127.0.0.1' })
+  d.receive({ cmd: 'INIT', id: 1, data: { 'p.0.mix': 0, 'p.0.trim': 12.2, 'p.0.mixminus': 1, 'i.0.mix': 0 } })
+  const st = consoleState(d).strips
+  assert.equal(st.find((s) => s.id === 'p.0')!.trim, 12.2); assert.equal(st.find((s) => s.id === 'p.0')!.mixMinus, true)
+  assert.equal(st.find((s) => s.id === 'i.0')!.trim, null); assert.equal(st.find((s) => s.id === 'i.0')!.mixMinus, null)
+})

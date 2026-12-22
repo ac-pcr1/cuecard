@@ -53,7 +53,7 @@ for (let i = 0; i < 4; i++) {
     [`i.${i}.comp.thresh`]: -18, [`i.${i}.comp.ratio`]: 3, [`i.${i}.comp.gain`]: 2, [`i.${i}.gate.thresh`]: -50 })
   sends(`i.${i}`)
 }
-for (let i = 0; i < 3; i++) { strip(`p.${i}`, { [`p.${i}.mix`]: -10, [`p.${i}.solo`]: 0, [`p.${i}.pan`]: 0.5 }); sends(`p.${i}`) }
+for (let i = 0; i < 3; i++) { strip(`p.${i}`, { [`p.${i}.trim`]: 12, [`p.${i}.mixminus`]: 0, [`p.${i}.mix`]: -10, [`p.${i}.solo`]: 0, [`p.${i}.pan`]: 0.5 }); sends(`p.${i}`) }
 strip('s', { 's.solo': 0 }); sends('s', false)
 for (let n = 0; n < 4; n++) strip(`a.${n}`)
 // FX returns: f.0 delay, f.1 reverb (fxtype 0 reverb, 1 delay, 2 telephone, 3 voice)
@@ -182,6 +182,7 @@ function command(cmd, args) {
       put({ recState: 3 }); setTimeout(() => put({ recState: 4 }), 1200)
       return true
     case 'SNAP_LIST': return snapshots // reply shape is a guess: the real mixer may differ
+    case 'MEDIA_SEEK': return put({ 'player.pos': Math.round((args.pos ?? 0) * (state['player.length'] || 0)) }), true
     case 'SNAP_SAVE':
       if (!snapshots.includes(args.name)) snapshots.push(args.name)
       return true

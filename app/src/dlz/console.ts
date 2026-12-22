@@ -14,6 +14,9 @@ export type Strip = {
   solo: boolean | null
   pan: number | null
   gain: number | null
+  /** players only: input trim in dB and the mix-minus switch (null when the console does not report them) */
+  trim: number | null
+  mixMinus: boolean | null
   phantom: boolean | null
   bypass: Partial<Record<'eq' | 'comp' | 'gate' | 'ds', boolean>>
   aux: Array<{ value: number | null; mute: boolean }>
@@ -117,6 +120,8 @@ export function consoleState(dlz: Mixer) {
       solo: opt(`${id}.solo`),
       pan: num(`${id}.pan`),
       gain: kind === 'mic' ? num(`${id}.gain`) : null,
+      trim: kind === 'player' ? num(`${id}.trim`) : null,
+      mixMinus: kind === 'player' ? opt(`${id}.mixminus`) : null,
       phantom: kind === 'mic' ? opt(`${id}.phantom`) : null,
       bypass,
       // no aux mute key exists: a send at -200 (the console's "off") is a muted send

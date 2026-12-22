@@ -84,6 +84,8 @@ export const KEY_RULES: KeyRule[] = [
   { re: k(`${SRC}\\.aux\\.[0-3]\\.value2`), what: 'aux send pan, 0 left .. 0.5 centre .. 1 right', source: 'web-ui', clamp: range(0, 1) },
   { re: k(`${CH}\\.fx\\.[0-1]\\.value`), what: 'FX send, dB (-96 to +6, or exactly -200 for off). fx.0 is the delay return, fx.1 the reverb', source: 'web-ui', clamp: sendLevel },
   // FX returns: f.0 is the delay and f.1 the reverb on this firmware (f.N.fxtype says which). 1 = bypassed (effect off).
+  { re: /^p\.[0-2]\.trim$/, what: 'player input trim, -20 to +40 dB', source: 'web-ui', clamp: range(-20, 40) },
+  { re: /^p\.[0-2]\.mixminus$/, what: 'player mix-minus (keeps the return off the far-end feed)', source: 'web-ui', clamp: bool },
   { re: /^f\.[0-1]\.bypass$/, what: 'FX return bypass (1 = effect off)', source: 'web-ui', clamp: bool },
   // FX knobs: key names from the console's web UI; the ranges are not published, so each is a conservative band (clamped, never refused)
   { re: /^f\.0\.time$/, what: 'delay time, 10 to 2000 ms', source: 'guess', clamp: range(10, 2000) },
@@ -169,6 +171,11 @@ export const COMMAND_RULES: Record<string, CommandRule> = {
   MEDIA_STOP: { what: 'player stop', source: 'module' },
   MEDIA_NEXT: { what: 'player next track', source: 'module' },
   MEDIA_PREV: { what: 'player previous track', source: 'module' },
+  MEDIA_SEEK: {
+    what: 'seek the player: pos is a fraction of the track, 0 to 1 (the console\'s own seek bar sends position / length)',
+    source: 'web-ui',
+    args: (a) => (typeof a.pos === 'number' && Number.isFinite(a.pos) ? { pos: Math.min(1, Math.max(0, a.pos)) } : 'pos 0-1 required'),
+  },
   REC_START: { what: 'start recording to SD/USB', source: 'module' },
   REC_PAUSE: { what: 'pause recording', source: 'module' },
   REC_CONT: { what: 'continue a paused recording', source: 'module' },

@@ -4,22 +4,32 @@
 window.StripSetup = (() => {
   const NAME_OK = /^[A-Za-z0-9 .+#_()&-]{0,16}$/
   const busy = new Set()
-  let built = ''
-  function render(box, c, api) {
+  let built = '', modal = null, host = null
+  function render(panel, c, api) {
+    let box = panel
     const { set, el, confirm, toast } = api
     const strips = c.strips.filter((s) => s.name !== null && s.kind !== 'master' && s.kind !== 'fx')
     const sig = strips.map((s) => s.id).join()
-    if (built !== sig || !box.firstChild) {
+    if (built !== sig || !panel.firstChild) {
       built = sig; box.textContent = ''
+      // the panel itself stays small (it can be a narrow box): the AutoMix switch and a button. The names open in a pop-up.
+      modal?.remove()
+      modal = el('div', { cls: 'ss-modal', hidden: true, role: 'dialog', 'aria-label': 'Strip names and AutoMix' })
+      const card = el('div', { cls: 'ss-card' }), close = el('button', { cls: 'ctl', text: 'Done' })
+      close.onclick = () => { modal.hidden = true }
+      modal.addEventListener('click', (e) => { if (e.target === modal) modal.hidden = true })
+      modal.append(card); document.body.append(modal)
       const head = el('div', { cls: 'ss-head' })
+      const open = el('button', { cls: 'ctl', text: 'Names\u2026', title: 'Rename the strips and choose which mics are in AutoMix' }); open.onclick = () => { modal.hidden = false }
       const am = el('button', { cls: 'ctl tog', id: 'ssAutoMix', text: 'AutoMix', title: "The mixer's own AutoMix: shares the mic gain between the people talking" })
       am.onclick = async () => {
         const on = !!window.StripSetup._c.autoMix
         if (!on && !(await confirm("Turn on the mixer's AutoMix? It starts lowering the mics that are not being used. Only the mics ticked below take part.", { ok: 'Turn on' }))) return
         set('amix', on ? 0 : 1)
       }
-      head.append(am, el('span', { cls: 'note', text: 'Names show on the mixer. Tick a mic to include it in AutoMix.' }))
-      box.append(head)
+      box.append(am, open)
+      card.append(el('div', { cls: 'ss-title' }, [el('b', { text: 'Strip names and AutoMix' }), close]), el('div', { cls: 'note', text: 'Names show on the mixer. Tick a mic to include it in AutoMix.' }))
+      box = card
       for (const s of strips) {
         const inp = el('input', { type: 'text', maxlength: 16, placeholder: s.label, 'data-name': s.id, 'aria-label': s.label + ' name' })
         const save = () => {
@@ -39,9 +49,11 @@ window.StripSetup = (() => {
         }
         box.append(row)
       }
+      host = modal
     }
+    box = host || panel
     window.StripSetup._c = c
-    const am = box.querySelector('#ssAutoMix'); if (am) { am.classList.toggle('on', !!c.autoMix); am.disabled = c.autoMix === null }
+    const am = panel.querySelector('#ssAutoMix'); if (am) { am.classList.toggle('on', !!c.autoMix); am.disabled = c.autoMix === null }
     for (const s of strips) {
       const inp = box.querySelector(`[data-name="${s.id}"]`)
       if (inp && !busy.has(s.id) && document.activeElement !== inp) inp.value = s.name || ''

@@ -23,7 +23,9 @@
   header h1 { font-size:17px; margin:0 6px 0 2px; }
   .pill { display:inline-flex; align-items:center; gap:6px; padding:4px 10px; border-radius:999px; background:var(--panel2); border:1px solid var(--line); font-size:13px; }
   .dot { width:9px; height:9px; border-radius:50%; background:var(--muted); }
-  .stripsetup .ss-head { display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin-bottom:6px; } .stripsetup .ss-row { display:flex; align-items:center; gap:8px; padding:3px 0; } .stripsetup .ss-row > label:first-child { width:70px; color:var(--muted); font-size:13px; } .stripsetup input[type=text] { width:120px; max-width:40vw; } .stripsetup .ss-am { font-size:13px; display:flex; align-items:center; gap:4px; }
+  .stripsetup .ss-head { display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin-bottom:6px; } .stripsetup .ss-row { display:flex; align-items:center; gap:8px; padding:3px 0; } .stripsetup .ss-row > label:first-child, .ss-card .ss-row > label:first-child { flex:0 0 76px; width:76px; color:var(--muted); font-size:13px; } .stripsetup input[type=text], .ss-card input[type=text] { width:140px; max-width:40vw; } .ss-card .ss-row { display:flex; align-items:center; gap:8px; padding:3px 0; } .ss-card .ss-row > label:first-child { color:var(--muted); font-size:13px; } .ss-card .ss-am { font-size:13px; display:flex; align-items:center; gap:4px; } .stripsetup .ss-am { font-size:13px; display:flex; align-items:center; gap:4px; }
+  .ss-modal { position:fixed; inset:0; background:rgba(0,0,0,.55); display:flex; align-items:center; justify-content:center; z-index:50; } .ss-modal[hidden] { display:none; }
+  .ss-card { background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:14px 16px; width:min(420px, 92vw); max-height:84vh; overflow:auto; } .ss-title { display:flex; justify-content:space-between; align-items:center; margin-bottom:6px; }
   .note.warn { color:var(--warn); }
   .ok .dot { background:var(--ok); } .warn .dot { background:var(--warn); } .bad .dot { background:var(--bad); }
   .tag { font-size:12px; font-weight:700; letter-spacing:.04em; padding:3px 8px; border-radius:6px; }

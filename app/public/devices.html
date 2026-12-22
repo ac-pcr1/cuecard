@@ -92,7 +92,7 @@
     </div>
     <div id="mxMap" style="display:none"></div>
     <div class="foot"><button id="mxSave" type="button" class="ctl primary">Save mixer</button></div>
-    <div class="muted" style="font-size:12px;margin-top:6px">Writes to the console stay in dry run (logged, not sent) until the app is started with <code>DLZ_DRY_RUN=0</code>. Auto-mix needs meters, which not every make provides yet.</div>
+    <div class="muted" style="font-size:12px;margin-top:6px">Writes to the console stay in dry run (logged, not sent) until the app is started with <code>DLZ_DRY_RUN=0</code>. Auto-level needs meters, which not every make provides yet.</div>
   </div>
   </div>
   <div class="tabp" data-p="cameras" hidden><div class="card" id="camCard">
@@ -843,14 +843,14 @@ function flowSvg(kind, R, scr) {
     arrow([[550, 134], [610, 134], [610, 70], [690, 70]])
     arrow([[550, 160], [690, 160]]); label(620, 152, 'program mix')
     arrow([[550, 186], [610, 186], [610, 250], [690, 250]]); label(650, 242, 'mix-minus')
-    arrow([[440, 56], [440, 94]], { dash: true }); label(448, 80, 'auto-mix, mutes, snapshots', 'start')
+    arrow([[440, 56], [440, 94]], { dash: true }); label(448, 80, 'auto-level, mutes, snapshots', 'start')
     node(330, 12, 220, 44, 'Cue Card', 'this app', { dot: 'connected' })
     node(20, 40, 190, 60, 'Room mics', (R.mics || []).length + ' mics', {})
     node(20, 130, 190, 60, 'Music and PC audio', 'player, presentation PC', {})
     node(20, 220, 190, 60, 'Zoom / Teams voices', 'the far end', {})
     boxes.push(`<rect x="330" y="94" width="220" height="116" rx="6" fill="var(--panel)"/><rect x="330" y="94" width="220" height="116" rx="6" fill="#16233f" stroke="var(--accent)" stroke-width="1.6"/>` +
       `<text x="344" y="118" font-size="13" font-weight="700" fill="var(--text)">${esc(R.mixer?.model || 'Mixer')}</text>` +
-      `<text x="344" y="136" font-size="11" fill="var(--muted)">auto-mix ${R.autoMix ? 'on' : 'off'}</text>` +
+      `<text x="344" y="136" font-size="11" fill="var(--muted)">auto-level ${R.autoMix ? 'on' : 'off'}</text>` +
       `<circle cx="536" cy="108" r="4.5" fill="${dotColor(st)}"/>`)
     const so = outByLabel(/stream/i)
     node(690, 40, 170, 60, 'Room speakers', '', {})

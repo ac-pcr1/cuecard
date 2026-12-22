@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Auto-mix</title>
+<title>Auto-level</title>
 <link rel="icon" type="image/svg+xml" href="/logo.svg">
 <link rel="manifest" href="/manifest.webmanifest">
 <meta name="theme-color" content="#101214">
@@ -37,14 +37,14 @@
   .hold { color:var(--warn); font-size:12px; cursor:pointer; font-weight:400; }
   h3 { font-size:13px; margin:0 0 6px; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); font-weight:600; }
   ol { margin:0; padding:10px 10px 10px 30px; background:var(--panel); border:1px solid var(--line); border-radius:10px; font-size:13px; font-variant-numeric:tabular-nums; max-height:260px; overflow:auto; }
-  ol:empty::before { content:'Nothing yet. When auto-mix is on, each change it makes appears here.'; color:var(--muted); margin-left:-20px; }
+  ol:empty::before { content:'Nothing yet. When auto-level is on, each change it makes appears here.'; color:var(--muted); margin-left:-20px; }
 </style>
 </head>
 <body>
 <header data-help="/help#mics">
   <img data-logo width="26" height="26" alt="" style="flex:none">
   <a class="pill" href="/?operator=1">&#9664; Run show</a>
-  <strong>Auto-mix</strong>
+  <strong>Auto-level</strong>
   <span id="conn" class="pill">connecting</span>
   <span id="dry" class="pill"></span>
   <span id="meters" class="pill"></span>
@@ -52,7 +52,7 @@
 <div class="bar2">
   <button id="autoBtn">Auto: off</button>
   <label class="prof">Profile <select id="profile"><option>default</option><option>two-person</option></select></label>
-  <span class="help">Auto-mix watches the live levels and moves faders for you. If someone moves a fader by hand, auto-mix leaves that channel alone for a while; tap &ldquo;hands off&rdquo; under it to give it back.</span>
+  <span class="help">Auto-level watches the live levels and moves faders for you. If someone moves a fader by hand, auto-level leaves that channel alone for a while; tap &ldquo;hands off&rdquo; under it to give it back.</span>
 </div>
 <div class="strips" id="strips"></div>
 <h3>What the loop changed</h3>

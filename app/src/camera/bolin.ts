@@ -39,14 +39,16 @@ export const presetBody = (op: 'recall' | 'save', n: number, name?: string) =>
   ({ PresetInfo: { Action: op === 'recall' ? 'Call' : 'Set', Name: name || `preset${clamp(n, 1, 255)}`, Number: clamp(n, 1, 255) } })
 
 type GroupDef = SettingGroup & { area: string; key: string; get: string; set: string }
-const G = (id: string, label: string, section: string, area: string, key: string, list = false): GroupDef =>
-  ({ id, label, section, area, key, list, get: `ReqGet${key.replace(/Info$/, '')}Info`.replace('PTZFPresetSpeedInfo', 'PTZFPresetSpeed'), set: `ReqSet${key.replace(/Info$/, '')}Info`.replace('PTZFPresetSpeedInfo', 'PTZFPresetSpeed') })
+const G = (id: string, label: string, section: string, area: string, key: string, list = false, names?: { get: string; set: string }): GroupDef =>
+  ({ id, label, section, area, key, list, get: `ReqGet${key.replace(/Info$/, '')}Info`.replace('PTZFPresetSpeedInfo', 'PTZFPresetSpeed'), set: `ReqSet${key.replace(/Info$/, '')}Info`.replace('PTZFPresetSpeedInfo', 'PTZFPresetSpeed'), ...(names ?? {}) })
 export const GROUPS: GroupDef[] = [
   G('exposure', 'Exposure', 'Picture', 'image', 'ExposureInfo'),
   G('whitebalance', 'White balance', 'Picture', 'image', 'WhiteBalanceInfo'),
   G('gamma', 'Gamma and WDR', 'Picture', 'image', 'GammaInfo'),
   G('picture', 'Picture', 'Picture', 'image', 'PictureInfo'),
   G('presetspeed', 'Preset speed', 'Motion', 'ptzctrl', 'PTZFPresetSpeed'),
+  // four on/off limits (up, down, left, right); the camera's own names have no "Info" on the end
+  G('limits', 'Position limits', 'Motion', 'ptzctrl', 'PositionLimitations', false, { get: 'ReqGetPositionLimitations', set: 'ReqSetPositionLimitations' }),
   G('ndi', 'NDI', 'Streaming', 'av', 'NDIInfo'),
   G('srt', 'SRT', 'Streaming', 'av', 'SRTInfo', true),
   G('rtmp', 'RTMP', 'Streaming', 'av', 'RTMPInfo', true),

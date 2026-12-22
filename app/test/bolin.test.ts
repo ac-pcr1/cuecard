@@ -126,3 +126,12 @@ test('bolin-http: a burst of moves goes out in order, one at a time, and the sto
   cam.close(); fake.close()
 })
 
+
+test('position limits group uses the camera\'s own command names', async () => {
+  const { GROUPS } = await import('../src/camera/bolin.js')
+  const g = GROUPS.find((x) => x.id === 'limits')!
+  assert.equal(g.get, 'ReqGetPositionLimitations')
+  assert.equal(g.set, 'ReqSetPositionLimitations')
+  assert.equal(g.key, 'PositionLimitations')
+  assert.equal(GROUPS.find((x) => x.id === 'exposure')!.get, 'ReqGetExposureInfo', 'other groups keep the derived names')
+})

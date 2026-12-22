@@ -41,10 +41,10 @@
  *   POST /api/profile/:name     load profiles/<name>.json
  *   POST /api/release/:ch       end a hands-off hold (e.g. i.1)
  *   POST /api/set               {"key":"i.1.mix","value":-3}  (same guard as the loop)
- *   POST /api/cmd               {"cmd":"PADPRSD","args":{"idx":0,"val":1}}  (guarded command list)
+ *   POST /api/cmd               {"cmd":"PADPRSD","args":{"idx":0,"val":1}}  (guarded command list; SNAP_LOAD also needs "confirm":true)
  *   POST /api/pad/:bank/:pad    fire a sample pad (bank 0-7, pad 0-5): selects the bank, presses, releases
  *   POST /api/mute/:ch/on|off   mic mute (i.0 .. i.3)
- *   POST /api/snapshot/:name    recall a mixer snapshot
+ *   POST /api/snapshot/:name?confirm=1   recall a mixer snapshot (refused with 409 unless confirmed: it replaces the whole mixer state)
   *   POST /api/show/next|back    run of show; /api/show/goto/:n (0-based)
  *   GET  /api/companion         flat tally JSON for Stream Deck key lights (Companion polls it)
  *   POST /api/countdown/style {style | reset:true}   how the countdown page looks (page: /countdown-look)
@@ -89,6 +89,7 @@ import type { SettingsBackup } from '../room/backup.js'
 import { loadCopy, say } from '../copy.js'
 import { triggerPad } from '../room/cues.js'
 
+const SNAP_CONFIRM = { ok: false, needsConfirm: true, reason: 'Loading a snapshot changes the whole mixer. Send it again with confirm (?confirm=1 on /api/snapshot/:name, "confirm": true on /api/cmd) once a person has said yes.' }
 const PAGES: Record<string, string> = { '/help': 'help.html', '/help.html': 'help.html', '/': 'index.html', '/index.html': 'index.html', '/mix': 'mix.html', '/mix.html': 'mix.html', '/console': 'console.html', '/console.html': 'console.html', '/devices': 'devices.html', '/devices.html': 'devices.html', '/camera': 'camera.html', '/camera.html': 'camera.html', '/wireless': 'wireless.html', '/wireless.html': 'wireless.html', '/countdown': 'countdown.html', '/countdown.html': 'countdown.html', '/countdown-look': 'countdown-look.html', '/presenter': 'presenter.html', '/presenter.html': 'presenter.html' }
 
 /** Pages only served in Advanced mode. */
@@ -434,8 +435,11 @@ export function startHttp(app: App, room: Room, access: Access, port: number, ho
         app.engine.release(m[1])
         return json(res, 200, { ok: true })
       }
-      if ((m = /^\/api\/snapshot\/(.{1,64})$/.exec(path)))
+      if ((m = /^\/api\/snapshot\/(.{1,64})$/.exec(path))) {
+        // a snapshot load replaces the whole mixer state, so it is never one stray request: it needs ?confirm=1
+        if (new URL(req.url ?? '', 'http://x').searchParams.get('confirm') !== '1') return json(res, 409, SNAP_CONFIRM)
         return json(res, 200, app.mixer.command('SNAP_LOAD', { name: decodeURIComponent(m[1]) }))
+      }
       if (path === '/api/set') {
         const b = await body(req)
         const v = typeof b.value === 'string' && !/^-?\d/.test(b.value) ? b.value : Number(b.value)
@@ -445,6 +449,7 @@ export function startHttp(app: App, room: Room, access: Access, port: number, ho
       if (path === '/api/cmd') {
         const b = await body(req)
         const args = b.args && typeof b.args === 'object' && !Array.isArray(b.args) ? b.args : undefined
+        if (b.cmd === 'SNAP_LOAD' && b.confirm !== true) return json(res, 409, SNAP_CONFIRM)
         return json(res, 200, app.mixer.command(String(b.cmd), args))
       }
       if ((m = /^\/api\/pad\/([0-7])\/([0-5])$/.exec(path))) {

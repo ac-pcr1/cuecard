@@ -172,7 +172,7 @@ async function post(path, body) {
   return j
 }
 const set = (key, value) => post('/api/set', { key, value })
-const cmd = (c, args) => post('/api/cmd', { cmd: c, args })
+const cmd = (c, args, confirm) => post('/api/cmd', { cmd: c, args, ...(confirm ? { confirm: true } : {}) })
 const mmss = (s) => s == null ? '–' : `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`
 // the bottom of a slider is "off": -200 for a strip fader (what the console itself reports), -96 for sends
 const sliderDb = (key, raw) => Number(raw) > -60 ? Number(raw) : -200 // the bottom of any fader or send is the console's own off
@@ -306,7 +306,7 @@ $('recStart').onclick = () => cmd(C?.recorder.state === 'paused' ? 'REC_CONT' : 
 $('recPause').onclick = () => cmd('REC_PAUSE')
 $('recStop').onclick = async () => { if (await uiConfirm('Stop and save the recording?', { ok: 'Stop recording' })) cmd('REC_STOP') }
 $('snapList').onclick = () => cmd('SNAP_LIST')
-uiPick($('snapSel'), { verb: 'Load snapshot', danger: true, reset: true, question: (v, l) => `Load snapshot \u201c${l}\u201d? This changes the whole mixer.`, run: async (v) => { const r = await cmd('SNAP_LOAD', { name: v }); if (r && r.ok === false) return false }, done: (v, l) => '\u2713 ' + l + ' loaded' })
+uiPick($('snapSel'), { verb: 'Load snapshot', danger: true, reset: true, question: (v, l) => `Load snapshot \u201c${l}\u201d? This changes the whole mixer.`, run: async (v) => { const r = await cmd('SNAP_LOAD', { name: v }, true) /* the question above is the confirmation */; if (r && r.ok === false) return false }, done: (v, l) => '\u2713 ' + l + ' loaded' })
 $('unlockBtn').onclick = async () => {
   const pin = await uiPrompt('Control PIN', '', { password: true }); if (!pin) return
   const r = await post('/api/unlock', { pin })

@@ -27,6 +27,7 @@ test('cues: parse the documented forms and refuse the rest', () => {
   assert.deepEqual(parseCue('fx delay off'), { kind: 'set', key: 'f.0.bypass', value: 1 })
   assert.deepEqual(parseCue('player play'), { kind: 'cmd', cmd: 'MEDIA_PLAY' })
   assert.deepEqual(parseCue('rec stop'), { kind: 'cmd', cmd: 'REC_STOP' })
+  assert.deepEqual(parseCue('rec resume'), { kind: 'cmd', cmd: 'REC_CONT' })
   assert.deepEqual(parseCue('set i.0.mix -10'), { kind: 'set', key: 'i.0.mix', value: -10 })
   for (const bad of ['pad 9 1', 'pad 1 7', 'mute mic9', 'fx chorus on', 'fx voice on', 'fx phone off', 'player rewind', 'set settings.bt.enabled 1', 'format sd', ''])
     assert.equal(typeof parseCue(bad), 'string', bad)

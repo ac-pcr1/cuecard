@@ -44,3 +44,27 @@ test('POST /api/pad: a bank or pad out of range is not a route, and nothing is p
     assert.deepEqual(seen, [])
   } finally { s.close() }
 })
+
+test('snapshot load needs an explicit confirm, on both routes; other refused commands stay refused', async () => {
+  const s = boot(18153)
+  try {
+    ;(s.app.mixer as any).receive({ cmd: 'INIT', id: 1, data: { 'i.0.mix': -10 } })
+    const seen: unknown[][] = []
+    s.app.mixer.on('command', (...a: unknown[]) => seen.push(a))
+    const post2 = (path: string, body: unknown) => fetch(`http://127.0.0.1:18153${path}`, { method: 'POST', body: JSON.stringify(body) }).then(async (r) => ({ status: r.status, json: await r.json() as any }))
+    let r = await post2('/api/snapshot/Lunch', {})
+    assert.equal(r.status, 409); assert.equal(r.json.needsConfirm, true)
+    r = await post2('/api/cmd', { cmd: 'SNAP_LOAD', args: { name: 'Lunch' } })
+    assert.equal(r.status, 409)
+    r = await post2('/api/cmd', { cmd: 'SNAP_LOAD', args: { name: 'Lunch' }, confirm: 'yes' })
+    assert.equal(r.status, 409, 'only true counts')
+    assert.deepEqual(seen, [], 'nothing reached the mixer')
+    r = await post2('/api/snapshot/Lunch?confirm=1', {})
+    assert.equal(r.status, 200); assert.equal(r.json.ok, true)
+    r = await post2('/api/cmd', { cmd: 'SNAP_LOAD', args: { name: 'Dinner' }, confirm: true })
+    assert.equal(r.status, 200); assert.equal(r.json.ok, true)
+    assert.deepEqual(seen.map((a) => [a[0], a[1]]), [['SNAP_LOAD', { name: 'Lunch' }], ['SNAP_LOAD', { name: 'Dinner' }]])
+    for (const c of ['FORMAT_SD', 'FORMAT_USB', 'FACTORY_RESET', 'FIRMWARE_UPDATE', 'BT_PAIR', 'SNAP_DELETE'])
+      assert.equal((await post2('/api/cmd', { cmd: c, confirm: true })).json.ok, false, c)
+  } finally { s.close() }
+})

@@ -7,7 +7,7 @@
  *   fx reverb on | fx delay off    the two FX returns (this console has no phone or voice effect)
  *   send mic1 phones2 -10          a channel's headphone (phones 1-4) or reverb / delay send level, dB or "off"
  *   player play | pause | stop | next | prev
- *   rec start | pause | stop
+ *   rec start | pause | resume | stop
  *   cam preset 3 | cam home        camera preset / home position
  *   fade player1 -20 over 3s       move a fader to a level (dB, or "off") over a time; add "ease" for a smooth start and end
  *   set i.0.comp.thresh -18        any key the guard allows
@@ -31,7 +31,7 @@ const CH: Record<string, string> = {
 // the DLZ Creator's two FX returns: f.0 is the delay and f.1 the reverb (f.N.bypass: 1 = effect off). It has no telephone or voice effect.
 const FX: Record<string, string> = { reverb: 'f.1', delay: 'f.0' }
 const PLAYER: Record<string, string> = { play: 'MEDIA_PLAY', pause: 'MEDIA_PAUSE', stop: 'MEDIA_STOP', next: 'MEDIA_NEXT', prev: 'MEDIA_PREV' }
-const REC: Record<string, string> = { start: 'REC_START', pause: 'REC_PAUSE', stop: 'REC_STOP' }
+const REC: Record<string, string> = { start: 'REC_START', pause: 'REC_PAUSE', resume: 'REC_CONT', continue: 'REC_CONT', stop: 'REC_STOP' }
 
 export function parseCue(line: string): Cue | string {
   const t = line.trim().replace(/\s+/g, ' ')
@@ -96,7 +96,7 @@ export function parseCue(line: string): Cue | string {
       }
       return 'cam needs "preset N" or "home" (name the camera first if you have several: cam stage preset 2)'
     }
-    case 'rec': return REC[w1] ? { kind: 'cmd', cmd: REC[w1] } : 'rec needs start, pause or stop'
+    case 'rec': return REC[w1] ? { kind: 'cmd', cmd: REC[w1] } : 'rec needs start, pause, resume or stop'
     case 'set': {
       const key = t.split(' ')[1] ?? ''
       const raw = t.split(' ').slice(2).join(' ')

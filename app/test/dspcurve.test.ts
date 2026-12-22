@@ -58,3 +58,13 @@ test('the console page uses the graph script and writes through the guarded keys
   assert.ok(html.includes('<script src="/dspcurve.js"></script>'))
   for (const k of ['eq.hp.freq', 'comp.thresh', 'comp.ratio', 'comp.gain', 'gate.thresh', 'gate.depth']) assert.ok(html.includes(k), k)
 })
+
+test('de-esser notch: gain at its frequency, nothing far away', () => {
+  assert.ok(C.bandDb({ freq: 6400, gain: -12, q: 4.5 }, 6400) < -11.9)
+  assert.ok(Math.abs(C.bandDb({ freq: 6400, gain: -12, q: 4.5 }, 200)) < 0.2)
+})
+
+test('the page draws a de-esser graph, on/off switches and the attack/release envelope', () => {
+  const html = readFileSync(join(process.cwd(), 'public', 'console.html'), 'utf8')
+  for (const s of ['function dsGraph', "swBtn('ds.bypass'", "swBtn('eq.bypass'", "swBtn('eq.hp.bypass'", 'envPoly', 'ds.thresh', 'ds.range', 'ds.freq']) assert.ok(html.includes(s), s)
+})

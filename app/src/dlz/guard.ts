@@ -23,6 +23,8 @@ export type KeyRule = {
   clamp?: (v: number) => number
   /** String-valued key: only these values. */
   str?: readonly string[]
+  /** String-valued key: any value matching this (a label, not a setting). */
+  strRe?: RegExp
 }
 
 const bool = (v: number) => (v ? 1 : 0)
@@ -85,6 +87,8 @@ export const KEY_RULES: KeyRule[] = [
   { re: /^f\.[0-1]\.bypass$/, what: 'FX return bypass (1 = effect off)', source: 'web-ui', clamp: bool },
   // There is no console-wide ducking, fade, censor-bleep or voice/phone FX key on this firmware. The only "auto ducking" key
   // is the recorder's option (settings.rec.autoDucking); settings.* stays read-only here (see READ_KEYS).
+  // the preset name label the console shows on a strip's EQ / compressor / gate / de-esser page (the web UI sets it when it loads a preset)
+  { re: /^i\.[0-3]\.(eq|comp|gate|ds)\.prname$/, what: 'name of the preset last loaded on that processor', source: 'web-ui', strRe: /^[A-Za-z0-9 .+#_-]{0,32}$/ },
   { re: /^bank$/, what: 'sample pad bank, 0-7', source: 'module', clamp: (v) => Math.round(range(0, 7)(v)) },
 ]
 
@@ -118,7 +122,13 @@ export type CommandRule = {
 
 const int = (v: unknown, lo: number, hi: number) => (typeof v === 'number' && Number.isInteger(v) && v >= lo && v <= hi ? v : null)
 
+export const PRESET_TYPES: readonly string[] = ['eq', 'comp', 'gate', 'ds']
+const PRESET_NAME = /^[A-Za-z0-9 .+#_-]{1,32}$/
+
 export const COMMAND_RULES: Record<string, CommandRule> = {
+  // presets stored on the console: the app lists them and reads one (both reads); loading one is done by writing its values through the key guard
+  PRESET_LIST: { what: "list the console's presets of one kind", source: 'web-ui', read: true, args: (a) => (PRESET_TYPES.includes(a.type as string) ? { type: a.type } : 'preset type must be eq, comp, gate or ds') },
+  PRESET_READ: { what: "read one preset's values", source: 'web-ui', read: true, args: (a) => (PRESET_TYPES.includes(a.type as string) && typeof a.name === 'string' && PRESET_NAME.test(a.name) ? { type: a.type, name: a.name } : 'preset type and a plain name required') },
   INIT: { what: 'read the whole state', source: 'module', read: true },
   SNAP_LIST: { what: 'list snapshots (reply shape not seen: we guess an array of names)', source: 'module', read: true },
   SNAP_LOAD: {
@@ -153,6 +163,7 @@ export const ALLOWED_COMMANDS = new Set(Object.keys(COMMAND_RULES))
 export function checkWrite(key: string, value: Value): { ok: true; value: Value } | { ok: false; reason: string } {
   const rule = KEY_RULES.find((r) => r.re.test(key))
   if (!rule) return { ok: false, reason: `key not allowed: ${key}` }
+  if (rule.strRe) return typeof value === 'string' && rule.strRe.test(value) ? { ok: true, value } : { ok: false, reason: `${key} must be a short plain name` }
   if (rule.str) {
     return typeof value === 'string' && rule.str.includes(value)
       ? { ok: true, value }

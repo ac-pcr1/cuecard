@@ -1,7 +1,7 @@
 ﻿import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { startFakeBolinHttp } from './fake-bolin-http.js'
-import { BolinHttpCamera, loginSign, moveBody, analogMoveBody, zoomBody, focusBody, autoFocusBody, presetBody, homeBody } from '../src/camera/bolin.js'
+import { BolinHttpCamera, loginSign, moveBody, analogMoveBody, nudgeBody, zoomBody, focusBody, autoFocusBody, presetBody, homeBody } from '../src/camera/bolin.js'
 import { createDriver } from '../src/camera/camera.js'
 import { DEFAULT_ROOM } from '../src/room/config.js'
 
@@ -129,3 +129,9 @@ test('bolin-http: a burst of moves goes out in order, one at a time, and the sto
   cam.close(); fake.close()
 })
 
+
+test('bolin nudge body is a relative move in degrees, clamped to what the camera accepts', () => {
+  assert.deepEqual(nudgeBody(2, -1), { PTZFRelPosition: { PanPosition: 2, TiltPosition: -1, PanTiltSpeed: 60 } })
+  assert.equal(nudgeBody(500, -500).PTZFRelPosition.PanPosition, 100)
+  assert.equal(nudgeBody(500, -500).PTZFRelPosition.TiltPosition, -100)
+})

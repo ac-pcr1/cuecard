@@ -29,6 +29,9 @@ export const analogMoveBody = (x: number, y: number, speed: number) => {
   const sp = Math.round(mag * clamp(speed * 21, 1, 255))
   return { PTZFMoveInfo: { Mode: 1, SuperfineSpeed: Math.max(1, sp), Direction: sp === 0 ? 'Stop' : DIR8[`${sx},${sy}`] } }
 }
+/** Relative move in degrees; the camera accepts -100..100 on each axis. */
+export const nudgeBody = (pan: number, tilt: number, speed = 60) =>
+  ({ PTZFRelPosition: { PanPosition: Math.max(-100, Math.min(100, pan)), TiltPosition: Math.max(-100, Math.min(100, tilt)), PanTiltSpeed: clamp(speed, 1, 255) } })
 export const zoomBody = (dir: -1 | 0 | 1, speed: number) =>
   ({ PTZFZoomInfo: { Speed: clamp(speed, 1, 8), Direction: dir === 0 ? 'Stop' : dir > 0 ? 'Tele' : 'Wide' } })
 export const focusBody = (dir: -1 | 0 | 1) =>
@@ -181,6 +184,7 @@ export class BolinHttpCamera extends EventEmitter<{ status: [CameraStatus] }> im
 
   move(pan: -1 | 0 | 1, tilt: -1 | 0 | 1, speed: number) { return this.sendMotion('ReqSetPTZFMove', moveBody(pan, tilt, speed)) }
   moveAnalog(x: number, y: number, speed: number) { return this.sendMotion('ReqSetPTZFMove', analogMoveBody(x, y, speed)) }
+  nudge(pan: number, tilt: number) { return this.send('ReqSetPTZFRelPosition', nudgeBody(pan, tilt)) }
   zoom(dir: -1 | 0 | 1, speed: number) { return this.sendMotion('ReqSetPTZFZoom', zoomBody(dir, speed)) }
   focus(dir: -1 | 0 | 1) { return this.send('ReqSetPTZFFocus', focusBody(dir)) }
   autoFocus(on: boolean) { return this.send('ReqSetPTZFFocus', autoFocusBody(on)) }

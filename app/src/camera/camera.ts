@@ -1,4 +1,4 @@
-/**
+﻿/**
  * Camera role. Anything that can pan, tilt, zoom and recall presets implements CameraDriver;
  * the rest of the app (cues, preflight, API, page) only knows this interface.
  */
@@ -18,6 +18,8 @@ export interface CameraDriver extends EventEmitter<{ status: [CameraStatus] }> {
   move(pan: -1 | 0 | 1, tilt: -1 | 0 | 1, speed: number): Result
   /** Optional: proportional pan/tilt, x and y in -1..1 (right and up positive), speed = top speed in the driver's units. */
   moveAnalog?(x: number, y: number, speed: number): Result
+  /** Optional: move by a small exact angle in degrees (pan right+, tilt up+). */
+  nudge?(pan: number, tilt: number): Result
   zoom(dir: -1 | 0 | 1, speed: number): Result
   focus(dir: -1 | 0 | 1): Result
   autoFocus(on: boolean): Result
@@ -176,6 +178,15 @@ export class CameraControl {
     const r = this.run(`move ${pan},${tilt} at ${speed}`, (d) => d.move(pan, tilt, speed))
     if (r.ok) this.arm(pan !== 0 || tilt !== 0)
     return r
+  }
+
+  /** A small exact move in degrees, at most 10 on either axis. */
+  nudge(pan: number, tilt: number): CamResult {
+    if (!Number.isFinite(pan) || !Number.isFinite(tilt)) return { ok: false, reason: 'pan and tilt must be numbers (degrees)' }
+    if (Math.abs(pan) > 10 || Math.abs(tilt) > 10) return { ok: false, reason: 'a nudge is at most 10 degrees: use a preset or the joystick for bigger moves' }
+    if (pan === 0 && tilt === 0) return { ok: false, reason: 'nudge needs a pan or tilt amount' }
+    if (!this.driver?.nudge && this.driver) return { ok: false, reason: 'this camera cannot nudge by an exact angle' }
+    return this.run(`nudge pan ${pan} tilt ${tilt}`, (d) => d.nudge!(pan, tilt))
   }
 
   zoom(dir: -1 | 0 | 1, speed: number): CamResult {

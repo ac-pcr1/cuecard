@@ -56,7 +56,7 @@ export const DEFAULT_PROFILE: Profile = {
   duck: { depthDb: 12, attackDbPerSec: 30, releaseDbPerSec: 4, holdSec: 1.5 },
   farEnd: { ch: 'p.1', targetDb: -22, baseDb: 0, maxTrimDb: 10, stepDb: 0.5, intervalSec: 0.5 },
   vadThresholdDb: -45,
-  voiceBalance: { enabled: true, targetDb: -20, maxTrimDb: 6, stepDb: 0.5, intervalSec: 2, minSpeechSec: 5, baseFaderDb: 0 },
+  voiceBalance: { enabled: false, targetDb: -20, maxTrimDb: 6, stepDb: 0.5, intervalSec: 2, minSpeechSec: 5, baseFaderDb: 0 },
   loudness: { enabled: false, targetDb: -18, maxTrimDb: 6, stepDb: 0.5 },
   clipGuard: { enabled: true, ceilingDb: -1, framesToTrip: 3, reduceDb: 3, cooldownSec: 10 },
   overrideBackoffSec: 60,

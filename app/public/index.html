@@ -182,6 +182,7 @@
   .mic .bar { position:absolute; left:0; right:0; bottom:0; background:linear-gradient(to top, var(--ok) 70%, var(--warn) 88%, var(--bad)); transition:height 80ms linear; }
   .mic .fmark { position:absolute; left:-1px; right:-1px; height:3px; margin-bottom:-1.5px; background:#fff; border-radius:2px; box-shadow:0 0 0 1px #0008; pointer-events:none; } .mic .fmark.off { background:var(--muted, #8b939c); }
   .mic .fdb { font-size:11px; color:var(--muted, #8b939c); }
+  .mic .fsrc { font-size:10px; min-height:12px; color:var(--muted, #8b939c); } .mic .fsrc.sw { color:var(--warn, #f5b942); font-weight:700; }
   .mic .lab { font-size:12px; text-align:center; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; width:100%; }
   .mic.talk .lab { color:#7ee2a6; font-weight:700; }
   .mic button { width:100%; padding:6px 0; font-size:12px; }
@@ -710,7 +711,7 @@ function render(r) {
   // mics
   if ($('micList').childElementCount !== r.mics.length || $('micList').dataset.k !== r.mics.map((m) => m.ch + m.label).join()) {
     $('micList').dataset.k = r.mics.map((m) => m.ch + m.label).join()
-    $('micList').innerHTML = r.mics.map((m) => `<div class="mic" id="mic-${m.ch.replace('.', '_')}"><div class="meter"><div class="bar"></div><div class="fmark" title="Fader position"></div></div><div class="fdb tab">--</div><div class="lab">${esc(m.label)}</div><button class="ctl" data-mute="${m.ch}">Mute</button></div>`).join('')
+    $('micList').innerHTML = r.mics.map((m) => `<div class="mic" id="mic-${m.ch.replace('.', '_')}"><div class="meter"><div class="bar"></div><div class="fmark" title="Fader position"></div></div><div class="fdb tab">--</div><div class="fsrc"></div><div class="lab">${esc(m.label)}</div><button class="ctl" data-mute="${m.ch}">Mute</button></div>`).join('')
   }
   // fader position: a marker on the bar (-60..+6 dB, the console's "off" sits at the bottom) and the dB under it
   for (const m of r.mics) {
@@ -719,6 +720,11 @@ function render(r) {
     el.querySelector('.fmark').style.bottom = Math.max(0, Math.min(100, (db + 60) / 66 * 100)) + '%'
     el.querySelector('.fmark').classList.toggle('off', off)
     el.querySelector('.fdb').textContent = off ? 'off' : (db > 0 ? '+' : '') + db.toFixed(1)
+    // desk faders are not motorised: after the app sets a level the lever may be somewhere else
+    const sw = m.src === 'software', tag = el.querySelector('.fsrc')
+    tag.textContent = sw ? 'app set' : m.src === 'physical' ? 'desk' : ''
+    tag.classList.toggle('sw', sw)
+    tag.title = sw ? 'The app set this level. The physical fader is not motorised and may be at a different position.' : m.src === 'physical' ? 'Last moved on the desk.' : ''
   }
   { const key = r.mics.map((m) => m.ch + m.label).join()
     if ($('micStrip').dataset.k !== key) { $('micStrip').dataset.k = key; $('micStrip').innerHTML = r.mics.map((m) => `<div class="ms" id="ms-${m.ch.replace('.', '_')}"><span class="lb" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(m.label)}</span><div class="mt"><div class="bar"></div></div><button class="ctl" data-mute="${m.ch}">Mute</button></div>`).join('') }

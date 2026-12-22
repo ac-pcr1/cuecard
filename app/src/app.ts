@@ -27,7 +27,12 @@ export class App extends EventEmitter<{ actions: [Action[]]; desk: [key: string,
   private timer: NodeJS.Timeout | null = null
   /** What this app wrote lately, so a change that matches is ours and any other is somebody at the desk. */
   private own = new Map<string, { value: number; at: number }>()
+  /** Who last changed each fader or mute we have seen: this app ("software") or somebody at the desk ("physical"). */
+  private sources = new Map<string, { source: 'software' | 'physical'; at: number }>()
   private log = (msg: string) => console.log(new Date().toISOString(), msg)
+
+  /** Who last moved this key, or null if nobody since the app started. The desk faders are not motorised, so a "software" value may not match the lever. */
+  lastSource(key: string): 'software' | 'physical' | null { return this.sources.get(key)?.source ?? null }
 
   constructor(private opts: AppOptions) {
     super()
@@ -38,7 +43,9 @@ export class App extends EventEmitter<{ actions: [Action[]]; desk: [key: string,
       if (typeof v !== 'number') return
       this.engine.onStateChange(k, v, Date.now())
       const o = this.own.get(k)
-      if (o && Date.now() - o.at < 2500 && Math.abs(o.value - v) < 0.6) return // our own write coming back
+      const ours = !!o && Date.now() - o.at < 2500 && Math.abs(o.value - v) < 0.6
+      if (/\.(mix|mute)$/.test(k)) this.sources.set(k, { source: ours ? 'software' : 'physical', at: Date.now() })
+      if (ours) return // our own write coming back
       if (/\.(mix|mute)$/.test(k)) this.emit('desk', k, v, typeof prev === 'number' ? prev : undefined)
     })
     this.mixer.on('status', (s) => this.log(`mixer: ${s}`))

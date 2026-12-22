@@ -59,6 +59,9 @@
   .fields .rv { display:flex; gap:8px; align-items:center; } .fields .rv span { min-width:3ch; text-align:right; color:var(--text); }
   .chan { border-top:1px solid var(--line); margin-top:10px; padding-top:8px; } .chan h3 { margin:0 0 6px; font-size:13px; }
   #adv input[type=text], #adv input[type=number], #adv input[type=password], #adv select { background:var(--panel2); color:inherit; border:1px solid var(--line); border-radius:6px; padding:6px 8px; font:inherit; }
+  /* the settings tabs stay at the top of the screen while their fields scroll, next to the sticky picture */
+  #advTabs { position:sticky; top:0; z-index:2; background:var(--panel); padding:6px 0; margin:0 0 6px; border-bottom:1px solid var(--line); }
+  .rare { margin-top:14px; border-top:1px solid var(--line); padding-top:10px; } .rare > summary { cursor:pointer; font-weight:600; margin-bottom:10px; } .rare > summary .muted { font-weight:400; }
   .posbar { display:flex; gap:10px; flex-wrap:wrap; align-items:center; margin-bottom:10px; font-variant-numeric:tabular-nums; }
   .posbar input { width:80px; }
   @media (max-width:900px) { main { grid-template-columns:1fr; } main > .panel:first-of-type { position:static; grid-row:auto; max-height:none; } #adv { grid-column:1; } }
@@ -107,22 +110,25 @@
     <p class="muted" id="hint" style="font-size:13px"><span data-say="cam.hint">Tap a preset to recall it. Turn on Save mode to store the current view into a preset (it asks first).</span></p>
   </section>
   <section class="panel" id="adv" hidden>
-    <h2>Advanced</h2>
-    <div class="posbar">
-      <span>Position now: pan <b id="pp">-</b> tilt <b id="pt">-</b> zoom <b id="pz">-</b></span>
-      <span class="muted">Go to</span>
-      <input id="gp" type="number" placeholder="pan" step="any"><input id="gt" type="number" placeholder="tilt" step="any"><input id="gz" type="number" placeholder="zoom" step="any">
-      <button id="gcopy">Use current</button><button id="ggo">Go</button>
-    </div>
-    <div class="posbar" id="limbar">
-      <b>Your limits</b>
-      <span class="limedit">Pan <button data-lim="panMin">Left = here</button> <button data-lim="panMax">Right = here</button></span>
-      <span class="limedit">Tilt <button data-lim="tiltMin">Down = here</button> <button data-lim="tiltMax">Up = here</button></span>
-      <button id="limClear" class="limedit">Clear all</button> <button id="limLock">Lock limits</button><button id="limUnlock" hidden>Unlock…</button> <span id="limState"></span><span id="limShow" class="muted"></span>
-    </div>
+    <h2>Camera settings</h2>
     <div class="tabs" id="advTabs"></div>
     <div id="advBody"></div>
     <div id="advMsg" style="min-height:20px;font-size:13px;margin-top:8px"></div>
+    <details class="rare" id="rare">
+      <summary>Position and limits <span class="muted">(rarely needed)</span></summary>
+      <div class="posbar">
+        <span>Position now: pan <b id="pp">-</b> tilt <b id="pt">-</b> zoom <b id="pz">-</b></span>
+        <span class="muted">Go to</span>
+        <input id="gp" type="number" placeholder="pan" step="any"><input id="gt" type="number" placeholder="tilt" step="any"><input id="gz" type="number" placeholder="zoom" step="any">
+        <button id="gcopy">Use current</button><button id="ggo">Go</button>
+      </div>
+      <div class="posbar" id="limbar">
+        <b>Your limits</b>
+        <span class="limedit">Pan <button data-lim="panMin">Left = here</button> <button data-lim="panMax">Right = here</button></span>
+        <span class="limedit">Tilt <button data-lim="tiltMin">Down = here</button> <button data-lim="tiltMax">Up = here</button></span>
+        <button id="limClear" class="limedit">Clear all</button> <button id="limLock">Lock limits</button><button id="limUnlock" hidden>Unlock…</button> <span id="limState"></span><span id="limShow" class="muted"></span>
+      </div>
+      </details>
   </section>
 </main>
 <script src="/ui.js"></script>

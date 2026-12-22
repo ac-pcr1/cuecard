@@ -398,3 +398,11 @@ test('camera presets: the grids show 6 and a More button reveals the rest', () =
     assert.ok(html.includes("classList.toggle('all')"), file + ' toggles the full grid')
   }
 })
+test('camera page: settings tabs come first, position and limits sit last in a collapsed section', () => {
+  const html = readFileSync(join(import.meta.dirname, '..', '..', 'public', 'camera.html'), 'utf8')
+  const at = (s: string) => { const i = html.indexOf(s); assert.ok(i > 0, s + ' is on the page'); return i }
+  assert.ok(at('id="advTabs"') < at('id="advBody"') && at('id="advBody"') < at('id="rare"'), 'tabs and their fields come before the rare section')
+  assert.ok(at('id="rare"') < at('class="posbar"') && at('class="posbar"') < at('id="limbar"'), 'position and limits sit inside the rare section, last')
+  assert.ok(html.includes('<details class="rare" id="rare">') && !/<details[^>]*\bopen\b/.test(html), 'the rare section starts collapsed')
+  assert.ok(html.includes('#advTabs { position:sticky; top:0;'), 'the tab bar stays in view')
+})

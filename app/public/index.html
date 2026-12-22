@@ -57,6 +57,7 @@
   .navpill svg { width:15px; height:15px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
   .pill.navpill:hover { background:color-mix(in srgb, var(--accent) 32%, var(--panel2)); }
   .pill.navpill.bad { border-color:var(--bad,#c0392b); }
+  .pill[hidden] { display:none !important; }
   .pill { display:inline-flex; align-items:center; gap:6px; padding:3px 8px; border-radius:999px; background:var(--panel2); border:1px solid var(--line); font-size:12px; white-space:nowrap; }
   .dot { width:9px; height:9px; border-radius:50%; background:var(--muted); flex:none; }
   .ok .dot { background:var(--ok); } .warn .dot { background:var(--warn); } .idle .dot { background:#8a93a0; } .bad .dot { background:var(--bad); } .live .dot { background:var(--live); box-shadow:0 0 6px var(--live); }

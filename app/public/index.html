@@ -530,11 +530,11 @@ function camHold(btn, send, stop) {
   for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) btn.addEventListener(ev, end)
 }
 const cSpeed = () => Number($('cSpeed').value)
-uiJoystick($('cJoy'), { maxSpeed: cSpeed, enabled: () => !!control, move: (pan, tilt, sp) => post('/api/camera/move', { pan, tilt, speed: sp }).then((r) => csay(r)) })
+uiJoystick($('cJoy'), { maxSpeed: cSpeed, enabled: () => !!control, move: (pan, tilt, sp) => post('/api/camera/move', { pan, tilt, speed: sp }).then((r) => csay(r)), analog: (x, y, sp) => post('/api/camera/analog', { x, y, speed: sp }).then((r) => csay(r)) })
 { const setC = (m) => { document.body.classList.toggle('cjoy', m === 'joy'); document.querySelectorAll('#cCtl button').forEach((b) => { b.classList.toggle('on', b.dataset.ct === m); b.setAttribute('aria-pressed', b.dataset.ct === m) }); localStorage.setItem('camCtl', m) }
   document.querySelectorAll('#cCtl button').forEach((b) => b.onclick = () => setC(b.dataset.ct)); setC(localStorage.getItem('camCtl') || 'joy') }
 document.querySelectorAll('[data-cm]').forEach((b) => { const [pan, tilt] = b.dataset.cm.split(',').map(Number)
-  camHold(b, () => post('/api/camera/move', { pan, tilt, speed: cSpeed() }), () => post('/api/camera/move', { pan: 0, tilt: 0, speed: 1 })) })
+  camHold(b, () => post('/api/camera/analog', { x: pan, y: tilt, speed: cSpeed() }), () => post('/api/camera/analog', { x: 0, y: 0, speed: cSpeed() })) })
 document.querySelectorAll('[data-cz]').forEach((b) => { const dir = Number(b.dataset.cz)
   camHold(b, () => post('/api/camera/zoom', { dir, speed: Math.min(7, cSpeed()) }), () => post('/api/camera/zoom', { dir: 0, speed: 1 })) })
 document.querySelectorAll('[data-cf]').forEach((b) => { const dir = Number(b.dataset.cf)
@@ -567,11 +567,12 @@ $('cPresets').addEventListener('click', async (e) => {
   } else csay(await post(`/api/camera/preset/${n}/recall`), `Preset ${n}`)
 })
 async function camLiveTick() {
-  if (document.hidden || $('tabCamera').hidden) return
+  if (document.hidden || $('tabCamera').hidden) return false
   const r = await fetch('/api/camera/live').then((x) => (x.status === 403 ? { error: uiT('err.watch.live') } : x.json())).catch(() => ({ error: 'no answer' }))
-  if (r.image) { $('cLive').src = r.image; $('cLiveMsg').hidden = true } else { $('cLiveMsg').hidden = false; $('cLiveMsg').textContent = r.error || 'no picture' }
+  if (r.image) { $('cLive').src = r.image; $('cLiveMsg').hidden = true; return true } else { $('cLiveMsg').hidden = false; $('cLiveMsg').textContent = r.error || 'no picture'; return false }
 }
-setInterval(camLiveTick, 1000)
+// ~8 pictures a second while the camera tab is open: the next is asked for when the last has arrived; slow down when hidden or no picture
+;(async function camLiveLoop() { for (;;) { const t = Date.now(); let ok = false; try { ok = await camLiveTick() } catch {} await new Promise((r) => setTimeout(r, ok ? Math.max(20, 120 - (Date.now() - t)) : 1000)) } })()
 { const dv = () => { const bad = ['pMixer', 'pObs'].map($).some((e) => e.classList.contains('bad')), d = $('devBtn')
     d.classList.toggle('bad', bad); d.classList.toggle('ok', !bad); d.title = bad ? 'Setup: mixer or OBS not reachable' : 'Setup: addresses and what is connected' }
   setInterval(dv, 1000) }

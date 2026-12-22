@@ -186,7 +186,9 @@ async function post(path, body) {
 const set = (key, value) => post('/api/set', { key, value })
 const cmd = (c, args) => post('/api/cmd', { cmd: c, args })
 const mmss = (s) => s == null ? '–' : `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`
-const fmtDb = (v) => v == null ? '–' : v <= -95 ? '-∞' : (v > 0 ? '+' : '') + v.toFixed(1)
+// the bottom of a slider is "off": -200 for a strip fader (what the console itself reports), -96 for sends
+const sliderDb = (key, raw) => Number(raw) > -60 ? Number(raw) : key.endsWith('.mix') ? -200 : -96
+const fmtDb =(v) => v == null ? '–' : v <= -95 ? '-∞' : (v > 0 ? '+' : '') + v.toFixed(1)
 function pill(id, cls, text) { const e = $(id); e.className = 'pill ' + cls; e.lastElementChild.textContent = text }
 function el(tag, attrs = {}, kids = []) {
   const e = document.createElement(tag)
@@ -220,12 +222,12 @@ function buildStrips() {
     f.addEventListener('pointerdown', () => dragging.add(faderKey(s)))
     f.addEventListener('pointerup', () => setTimeout(() => dragging.delete(faderKey(s)), 600))
     f.addEventListener('input', () => {
-      const v = Number(f.value) <= -60 ? -96 : Number(f.value)
+      const v = sliderDb(faderKey(s), f.value)
       card.querySelector('.db').textContent = fmtDb(v)
       const k = faderKey(s), t = Date.now()
       if (t - (sentAt.get(k) ?? 0) > 60) { sentAt.set(k, t); set(k, v) }
     })
-    f.addEventListener('change', () => set(faderKey(s), Number(f.value) <= -60 ? -96 : Number(f.value)))
+    f.addEventListener('change', () => set(faderKey(s), sliderDb(faderKey(s), f.value)))
     card.append(el('div', { cls:'fwrap' }, [el('div', { cls:'meter' }, [el('i')]), f]))
     card.append(el('div', { cls:'db tab', text:'–' }))
     const row = el('div', { cls:'row' })
@@ -267,7 +269,7 @@ function updateStrips() {
     if (mute) mute.classList.toggle('on', layer === 'main' ? s.mute : s.aux[layer.split('.')[1]].mute)
     card.querySelector('[data-act=solo]')?.classList.toggle('on', !!s.solo)
     const pan = card.querySelector('.pan'); if (pan && s.pan !== null && document.activeElement !== pan) pan.value = s.pan
-    const gain = card.querySelector('.gain'); if (gain && s.gain !== null) { if (document.activeElement !== gain) gain.value = s.gain; card.querySelector('.gl').textContent = `gain ${s.gain} dB` }
+    const gain = card.querySelector('.gain'); if (gain && s.gain !== null) { if (document.activeElement !== gain) gain.value = s.gain; card.querySelector('.gl').textContent = `gain ${Number(s.gain).toFixed(1).replace(/\.0$/, '')} dB` }
     card.querySelector('[data-act=phantom]')?.classList.toggle('on', !!s.phantom)
     for (const p of ['eq', 'comp', 'gate', 'ds']) card.querySelector(`[data-act=bp-${p}]`)?.classList.toggle('on', s.bypass[p] === false)
   }

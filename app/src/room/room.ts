@@ -13,6 +13,7 @@ import { Companion } from './companion.js'
 import type { RoomConfig } from './config.js'
 import { Presenters } from './presenters.js'
 import { runCue } from './cues.js'
+import { deviceLine } from '../dlz/console.js'
 import { MicCheck } from '../engine/miccheck.js'
 import { LoudnessMeter } from '../engine/loudness.js'
 import { DeviceRegistry } from './devices.js'
@@ -92,6 +93,7 @@ export class Room {
       address: () => (config.dlz.host ? `${config.dlz.host}:${config.dlz.port}` : ''),
       status: () => (app.mixer.status === 'ready' ? 'connected' : app.mixer.status === 'disconnected' ? 'down' : 'connecting'),
       dryRun: () => app.mixer.dryRun,
+      info: () => (app.mixer.status === 'ready' ? deviceLine(app.mixer) : ''),
     })
     this.devices.register({
       id: 'obs', kind: 'obs', label: 'OBS (video core)', editable: true,

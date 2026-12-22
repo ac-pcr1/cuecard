@@ -6,6 +6,7 @@ import { createMixer, type Mixer } from './mixer/mixer.js'
 import type { Value } from './dlz/guard.js'
 import { AutoMixEngine, type Action } from './engine/automix.js'
 import { DEFAULT_PROFILE, mergeProfile, type Profile } from './engine/profile.js'
+import { deviceStatus } from './dlz/console.js'
 
 /**
  * The mix profile to write when the app starts, or null for none. A profile write turns AutoMix on and moves
@@ -128,7 +129,7 @@ export class App extends EventEmitter<{ actions: [Action[]]; desk: [key: string,
     for (const ch of ['i.0', 'i.1', 'i.2', 'i.3', 'p.0', 'p.1', 'p.2', 's', 'm'])
       if (this.mixer.state.has(`${ch}.mix`)) faders[ch] = this.mixer.num(`${ch}.mix`)
     return {
-      mixer: { status: this.mixer.status, model: this.mixer.model, dryRun: this.mixer.dryRun, keys: this.mixer.state.size },
+      mixer: { status: this.mixer.status, model: this.mixer.model, dryRun: this.mixer.dryRun, keys: this.mixer.state.size, device: deviceStatus(this.mixer) },
       metersArriving: now - this.mixer.lastMeterAt < 3000,
       engine: this.engine.status(now),
       faders,

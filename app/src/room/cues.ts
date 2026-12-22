@@ -4,9 +4,10 @@
  *   stop pads
  *   snapshot Lunch talk
  *   mute mic2 | unmute mic2        mic1-4, player1-3, samples, main, or a key like i.1
- *   fx reverb on | fx voice off    reverb, delay, phone, voice
+ *   fx reverb on | fx delay off    the two FX returns (this console has no phone or voice effect)
+ *   send mic1 phones2 -10          a channel's headphone (phones 1-4) or reverb / delay send level, dB or "off"
  *   player play | pause | stop | next | prev
- *   rec start | pause | stop
+ *   rec start | pause | resume | stop
  *   cam preset 3 | cam home        camera preset / home position
  *   fade player1 -20 over 3s       move a fader to a level (dB, or "off") over a time; add "ease" for a smooth start and end
  *   set i.0.comp.thresh -18        any key the guard allows
@@ -27,9 +28,10 @@ export type Cue =
 const CH: Record<string, string> = {
   mic1: 'i.0', mic2: 'i.1', mic3: 'i.2', mic4: 'i.3', player1: 'p.0', player2: 'p.1', player3: 'p.2', samples: 's', main: 'm',
 }
-const FX: Record<string, string> = { reverb: 'rev', delay: 'del', phone: 'phone', telephone: 'phone', voice: 'voice' }
+// the DLZ Creator's two FX returns: f.0 is the delay and f.1 the reverb (f.N.bypass: 1 = effect off). It has no telephone or voice effect.
+const FX: Record<string, string> = { reverb: 'f.1', delay: 'f.0' }
 const PLAYER: Record<string, string> = { play: 'MEDIA_PLAY', pause: 'MEDIA_PAUSE', stop: 'MEDIA_STOP', next: 'MEDIA_NEXT', prev: 'MEDIA_PREV' }
-const REC: Record<string, string> = { start: 'REC_START', pause: 'REC_PAUSE', stop: 'REC_STOP' }
+const REC: Record<string, string> = { start: 'REC_START', pause: 'REC_PAUSE', resume: 'REC_CONT', continue: 'REC_CONT', stop: 'REC_STOP' }
 
 export function parseCue(line: string): Cue | string {
   const t = line.trim().replace(/\s+/g, ' ')
@@ -62,8 +64,22 @@ export function parseCue(line: string): Cue | string {
       return { kind: 'fade', key: `${c}.mix`, to, ms, curve: m[4]?.trim() === 'ease' ? 'ease' : 'linear' }
     }
     case 'fx': {
-      if (!FX[w1] || !['on', 'off'].includes(w2)) return 'fx needs reverb, delay, phone or voice, then on or off'
-      return { kind: 'set', key: `fx.${FX[w1]}.enabled`, value: w2 === 'on' ? 1 : 0 }
+      if (['phone', 'telephone', 'voice'].includes(w1)) return `fx ${w1}: this mixer has no ${w1} effect (only reverb and delay)`
+      if (!FX[w1] || !['on', 'off'].includes(w2)) return 'fx needs reverb or delay, then on or off'
+      return { kind: 'set', key: `${FX[w1]}.bypass`, value: w2 === 'on' ? 0 : 1 }
+    }
+    case 'send': {
+      // send mic1 phones2 -10 | send player1 reverb off : a channel's headphone (aux) send or FX send level
+      const m = /^send (\S+) (phones? ?[1-4]|aux ?[1-4]|reverb|delay) (-?\d+(?:\.\d+)?|off)$/.exec(t.toLowerCase())
+      if (!m) return 'send needs a channel, a destination and a level, e.g. "send mic1 phones2 -10" or "send player1 reverb off"'
+      const c = ch(m[1])
+      if (!c || c === 'm' || !/^(i|p|v|s)(\.|$)/.test(c)) return `unknown channel "${m[1]}" for a send (mic1-4, player1-3, samples)`
+      const dest = m[2]
+      if (/^(reverb|delay)$/.test(dest) && c === 's') return 'the samples channel has no FX send'
+      const key = dest === 'reverb' ? `${c}.fx.1.value` : dest === 'delay' ? `${c}.fx.0.value` : `${c}.aux.${Number(dest.slice(-1)) - 1}.value`
+      const to = m[3] === 'off' ? -200 : Number(m[3])
+      if (!(to === -200 || (to >= -96 && to <= 6))) return 'send level must be from -96 to 6 dB, or "off"'
+      return { kind: 'set', key, value: to }
     }
     case 'player': return PLAYER[w1] ? { kind: 'cmd', cmd: PLAYER[w1] } : 'player needs play, pause, stop, next or prev'
     case 'cam': {
@@ -80,7 +96,7 @@ export function parseCue(line: string): Cue | string {
       }
       return 'cam needs "preset N" or "home" (name the camera first if you have several: cam stage preset 2)'
     }
-    case 'rec': return REC[w1] ? { kind: 'cmd', cmd: REC[w1] } : 'rec needs start, pause or stop'
+    case 'rec': return REC[w1] ? { kind: 'cmd', cmd: REC[w1] } : 'rec needs start, pause, resume or stop'
     case 'set': {
       const key = t.split(' ')[1] ?? ''
       const raw = t.split(' ').slice(2).join(' ')
@@ -112,17 +128,26 @@ export interface CueTarget {
   fade?(key: string, to: number, ms: number, curve: 'linear' | 'ease'): { ok: boolean; reason?: string }
 }
 
+/**
+ * Fire one sample pad: select its bank, press, release. Used by the pad cue and POST /api/pad/:bank/:idx.
+ * `bank` is 0-7 and `idx` 0-5 (the pad cue's 1-based numbers are converted before this). The press goes out as the
+ * guarded PADPRSD command; the press/release pair is the one the Companion module uses (the console's web UI has no pad press).
+ */
+export async function triggerPad(bank: number, idx: number, t: CueTarget, wait = (ms: number) => new Promise((r) => setTimeout(r, ms))) {
+  if (!Number.isInteger(bank) || bank < 0 || bank > 7) return { ok: false, reason: 'bank must be 0 to 7' }
+  if (!Number.isInteger(idx) || idx < 0 || idx > 5) return { ok: false, reason: 'pad must be 0 to 5' }
+  const b = t.set('bank', bank)
+  if (!b.ok) return b
+  await wait(150) // let the bank change land before the press
+  const r = t.command('PADPRSD', { idx, val: 1 })
+  if (!r.ok) return r
+  await wait(150)
+  return t.command('PADPRSD', { idx, val: 0 })
+}
+
 export async function runCue(c: Cue, t: CueTarget, wait = (ms: number) => new Promise((r) => setTimeout(r, ms))) {
   switch (c.kind) {
-    case 'pad': {
-      const b = t.set('bank', c.bank)
-      if (!b.ok) return b
-      await wait(150) // let the bank change land before the press
-      const r = t.command('PADPRSD', { idx: c.idx, val: 1 })
-      if (!r.ok) return r
-      await wait(150)
-      return t.command('PADPRSD', { idx: c.idx, val: 0 })
-    }
+    case 'pad': return triggerPad(c.bank, c.idx, t, wait)
     case 'stoppads': return t.command('STOP_ACTIVE_PADS')
     case 'snapshot': return t.command('SNAP_LOAD', { name: c.name })
     case 'set': return t.set(c.key, c.value)

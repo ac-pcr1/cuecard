@@ -887,7 +887,7 @@ function applyFinePos(host) {
 }
 function fineHandle(host, det) {
   const x = el('button', { text: '\u2715', title: 'Close' }); x.addEventListener('click', () => { det.open = false })
-  const h = el('div', { cls: 'fhandle', title: 'Drag to move' }, [el('span', { text: '\u283F Fine adjust \u00B7 drag to move' }), x])
+  const h = el('div', { cls: 'fhandle', title: 'Drag to move' }, [el('span', { text: '\u283F Fine adjust' }), x])
   h.addEventListener('pointerdown', (e) => {
     if (e.target === x) return
     const r = host.getBoundingClientRect(), dx = e.clientX - r.left, dy = e.clientY - r.top

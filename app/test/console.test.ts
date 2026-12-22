@@ -32,7 +32,7 @@ test('advanced commands: allowed with checked args, dangerous ones refused', () 
   assert.deepEqual(checkCommand('SNAP_LOAD', { name: 'Lunch', extra: 'x' }), { ok: true, args: { name: 'Lunch' }, read: false })
   assert.equal(checkCommand('SNAP_LOAD', {}).ok, false)
   for (const c of ['MEDIA_PLAY', 'MEDIA_STOP', 'REC_START', 'REC_STOP', 'STOP_ACTIVE_PADS']) assert.equal(checkCommand(c).ok, true, c)
-  for (const c of ['FORMAT_SD', 'FORMAT_USB', 'FACTORY_RESET', 'FIRMWARE_UPDATE', 'SNAP_DELETE', 'SNAP_SAVE', 'BT_PAIR', 'SAMPLE_LOAD', 'PAD_CLEAR', 'MEDIA_SWITCH_TRACK', 'toString', '__proto__']) {
+  for (const c of ['FORMAT_SD', 'FORMAT_USB', 'FACTORY_RESET', 'FIRMWARE_UPDATE', 'SNAP_DELETE', 'BT_PAIR', 'SAMPLE_LOAD', 'PAD_CLEAR', 'MEDIA_SWITCH_TRACK', 'toString', '__proto__']) {
     assert.equal(checkCommand(c).ok, false, c)
     assert.equal(ALLOWED_COMMANDS.has(c), false, c)
   }
@@ -156,4 +156,12 @@ test('FX return knobs: delay and reverb keys are clamped; the wrong return\'s ke
   const r = consoleState(d).fx.returns
   assert.deepEqual(r[0].params, { time: 500, feedback: 50, lpf: null })
   assert.deepEqual(r[1].params, { predelay: 10, time: null, lpf: null })
+})
+
+test('snapshot save and rename: plain names only, new name required for rename', () => {
+  assert.deepEqual(checkCommand('SNAP_SAVE', { name: 'Panel (4)', x: 1 }), { ok: true, args: { name: 'Panel (4)' }, read: false })
+  assert.deepEqual(checkCommand('SNAP_RENAME', { name: 'A', newName: 'B.2' }), { ok: true, args: { name: 'A', newName: 'B.2' }, read: false })
+  for (const a of [{ name: '' }, { name: '../x' }, { name: ' lead' }, { name: 'a'.repeat(41) }, {}]) assert.equal(checkCommand('SNAP_SAVE', a).ok, false, JSON.stringify(a))
+  for (const a of [{ name: 'A', newName: 'A' }, { name: 'A', newName: 'a/b' }, { name: 'A' }]) assert.equal(checkCommand('SNAP_RENAME', a).ok, false, JSON.stringify(a))
+  assert.equal(checkCommand('SNAP_DELETE', { name: 'A' }).ok, false, 'delete stays refused')
 })

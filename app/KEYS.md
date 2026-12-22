@@ -60,6 +60,8 @@ Channels: `i.0`-`i.3` mics, `p.0`-`p.2` players, `v.0`-`v.1` virtual (XS), `s` s
 | `INIT` | | module | (already in the probe) |
 | `SNAP_LIST` | | module | reply shape: run the probe with `--snaplist` |
 | `SNAP_LOAD` | `{name}` | module | |
+| `SNAP_SAVE` | `{name}` | web-ui | does the list refresh? does an existing name overwrite? |
+| `SNAP_RENAME` | `{name, newName}` | web-ui | |
 | `AUTO_GAIN_STOP` | | module | |
 | `PADPRSD` | `{idx 0-5, val 1 press / 0 release}` | module | is idx within the current bank? does an FX pad stop on release? |
 | `STOP_ACTIVE_PADS` | | module | |

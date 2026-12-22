@@ -174,7 +174,8 @@
       <h2>Snapshots</h2>
       <div>Current: <b id="snapCur">&ndash;</b></div>
       <div class="pickrow"><select id="snapSel" aria-label="Snapshot"><option value="">Choose a snapshot&hellip;</option></select><button class="ctl" id="snapList">Refresh list</button></div>
-      <div class="note">Loading a snapshot changes the whole mixer.</div>
+      <div class="pickrow"><button class="ctl" id="snapSave">Save current mix&hellip;</button><button class="ctl" id="snapRename">Rename selected&hellip;</button></div>
+      <div class="note">Loading a snapshot changes the whole mixer. Saving under an existing name replaces it.</div>
     </section>
     <section class="panel">
       <h2>Presenters</h2>
@@ -376,6 +377,22 @@ $('recStart').onclick = () => cmd(C?.recorder.state === 'paused' ? 'REC_CONT' : 
 $('recPause').onclick = () => cmd('REC_PAUSE')
 $('recStop').onclick = async () => { if (await uiConfirm('Stop and save the recording?', { ok: 'Stop recording' })) cmd('REC_STOP') }
 $('snapList').onclick = () => cmd('SNAP_LIST')
+const SNAP_OK = /^(?!\s)[A-Za-z0-9 ._()-]{1,40}(?<!\s)$/, snapNames = () => C.snapshots.list
+$('snapSave').onclick = async () => {
+  const n = await uiPrompt('Save the current mix as a snapshot. Name:', ''); if (n == null) return
+  if (!SNAP_OK.test(n)) return toast('Use 1-40 letters, digits, spaces, . _ - ( )')
+  if (snapNames().includes(n) && !(await uiConfirm(`A snapshot called \u201c${n}\u201d exists. Replace it with the current mix?`, { ok: 'Replace', danger: true }))) return
+  const r = await cmd('SNAP_SAVE', { name: n }, snapNames().includes(n)); if (r && r.ok === false) return
+  cmd('SNAP_LIST'); toast('\u2713 Saved ' + n)
+}
+$('snapRename').onclick = async () => {
+  const old = $('snapSel').value; if (!old) return toast('Pick a snapshot in the list first')
+  const n = await uiPrompt(`Rename \u201c${old}\u201d to:`, old); if (n == null || n === old) return
+  if (!SNAP_OK.test(n)) return toast('Use 1-40 letters, digits, spaces, . _ - ( )')
+  if (snapNames().includes(n) && !(await uiConfirm(`A snapshot called \u201c${n}\u201d exists. Replace it?`, { ok: 'Replace', danger: true }))) return
+  const r = await cmd('SNAP_RENAME', { name: old, newName: n }, snapNames().includes(n)); if (r && r.ok === false) return
+  cmd('SNAP_LIST'); toast('\u2713 Renamed to ' + n)
+}
 uiPick($('snapSel'), { verb: 'Load snapshot', danger: true, reset: true, question: (v, l) => `Load snapshot \u201c${l}\u201d? This changes the whole mixer.`, run: async (v) => { const r = await cmd('SNAP_LOAD', { name: v }, true) /* the question above is the confirmation */; if (r && r.ok === false) return false }, done: (v, l) => '\u2713 ' + l + ' loaded' })
 $('unlockBtn').onclick = async () => {
   const pin = await uiPrompt('Control PIN', '', { password: true }); if (!pin) return

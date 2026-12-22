@@ -126,6 +126,7 @@ export type CommandRule = {
   args?: (a: Record<string, unknown>) => Record<string, unknown> | string
 }
 
+const SNAP_NAME = /^(?!\s)[A-Za-z0-9 ._()-]{1,40}(?<!\s)$/
 const int = (v: unknown, lo: number, hi: number) => (typeof v === 'number' && Number.isInteger(v) && v >= lo && v <= hi ? v : null)
 
 export const PRESET_TYPES: readonly string[] = ['eq', 'comp', 'gate', 'ds']
@@ -141,6 +142,17 @@ export const COMMAND_RULES: Record<string, CommandRule> = {
     what: 'recall a snapshot by name',
     source: 'module',
     args: (a) => (typeof a.name === 'string' && a.name.length > 0 && a.name.length <= 64 ? { name: a.name } : 'snapshot name required'),
+  },
+  // Saving or renaming only touches the snapshot store (never delete). Names are kept to plain file-name characters.
+  SNAP_SAVE: {
+    what: 'save the current mix as a snapshot (an existing name is overwritten: the page asks first)',
+    source: 'web-ui',
+    args: (a) => (typeof a.name === 'string' && SNAP_NAME.test(a.name) ? { name: a.name } : 'snapshot name: 1-40 letters, digits, spaces, . _ - ( )'),
+  },
+  SNAP_RENAME: {
+    what: 'rename a snapshot',
+    source: 'web-ui',
+    args: (a) => (typeof a.name === 'string' && a.name.length > 0 && a.name.length <= 64 && typeof a.newName === 'string' && SNAP_NAME.test(a.newName) && a.newName !== a.name ? { name: a.name, newName: a.newName } : 'old name and a different new name (1-40 letters, digits, spaces, . _ - ( )) required'),
   },
   AUTO_GAIN_STOP: { what: 'stop auto gain', source: 'module' },
   PADPRSD: {

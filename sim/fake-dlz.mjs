@@ -182,6 +182,13 @@ function command(cmd, args) {
       put({ recState: 3 }); setTimeout(() => put({ recState: 4 }), 1200)
       return true
     case 'SNAP_LIST': return snapshots // reply shape is a guess: the real mixer may differ
+    case 'SNAP_SAVE':
+      if (!snapshots.includes(args.name)) snapshots.push(args.name)
+      return true
+    case 'SNAP_RENAME': {
+      const i = snapshots.indexOf(args.name); if (i < 0) return false
+      snapshots[i] = args.newName; return true
+    }
     case 'SNAP_LOAD':
       if (!snapshots.includes(args.name)) return false
       return put({ snapshot: args.name }), true

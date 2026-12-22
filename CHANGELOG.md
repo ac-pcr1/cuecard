@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **Console snapshots: save and rename**: Save current mix... and Rename selected... under Snapshots. Names are plain (1-40 letters, digits, spaces, . _ - ( )). Saving or renaming onto an existing name asks first and the server refuses it without a yes. Delete stays blocked. The reply shape and argument names (`SNAP_SAVE {name}`, `SNAP_RENAME {name, newName}`) come from the mixer web page, not yet tried on the real desk.
 - **Console FX knobs**: under FX, sliders for the delay (time, feedback, low-pass) and the reverb (pre-delay, decay, low-pass). Ranges are conservative guesses, clamped by the write guard; the sliders show what the console reports. Dry run still holds.
 - **Console strip editor now covers Player 1-3, Samples and Main**: the same EQ graph, compressor and gate curves and sliders as the mics (Main has no Sends tab; the de-esser stays mic-only). The write guard allows the same clamped EQ / compressor / gate keys on `p.0-2`, `s` and `m`. Dry run still holds.
 - **Claude (MCP) layer rebuilt for Cue Card** (`app/optional/mcp`, still optional): read the show and room (`get_show`, `get_mixer_status`) and step the run of show (`show_next`, `show_back`, `goto_step` with a title check). Mixer-changing tools from the old version (faders, mutes, profiles, snapshots) were removed on purpose. Env var is now `CUECARD_URL` (`DLZ_APP_URL` still works). Not in the Docker image.

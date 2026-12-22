@@ -478,6 +478,9 @@ export function startHttp(app: App, room: Room, access: Access, port: number, ho
         const b = await body(req)
         const args = b.args && typeof b.args === 'object' && !Array.isArray(b.args) ? b.args : undefined
         if (b.cmd === 'SNAP_LOAD' && b.confirm !== true) return json(res, 409, SNAP_CONFIRM)
+        // saving or renaming onto a name that exists replaces that snapshot: it needs a person's yes
+        const target = b.cmd === 'SNAP_SAVE' ? args?.name : b.cmd === 'SNAP_RENAME' ? args?.newName : undefined
+        if (typeof target === 'string' && app.mixer.snapshots.includes(target) && b.confirm !== true) return json(res, 409, { ok: false, needsConfirm: true, reason: `A snapshot called "${target}" already exists. Send it again with "confirm": true once a person has said replace.` })
         return json(res, 200, app.mixer.command(String(b.cmd), args))
       }
       if (path === '/api/preset/load') {

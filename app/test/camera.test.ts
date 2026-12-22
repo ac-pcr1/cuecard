@@ -293,3 +293,17 @@ test('moveAnalog: the dead-man stops a ramp that is not refreshed', async () => 
   assert.equal(a.length, n, 'ramp is no longer running')
   c.stop()
 })
+
+test('nudge: small exact moves only, refuses big, zero and non-numbers, dry run sends nothing', () => {
+  const calls: string[] = []
+  const d: any = Object.assign(new EventEmitter(), { status: 'connected', connect() {}, close() {}, nudge: (p: number, t: number) => (calls.push(`nudge ${p} ${t}`), { ok: true }) })
+  const c = ctl(d)
+  assert.equal(c.nudge(2, -1).ok, true)
+  assert.deepEqual(calls, ['nudge 2 -1'])
+  for (const [p, t] of [[11, 0], [0, -10.5], [0, 0], [NaN, 1]]) assert.equal(c.nudge(p, t).ok, false, `${p},${t}`)
+  assert.equal(calls.length, 1)
+  assert.deepEqual(ctl(d, { dryRun: true }).nudge(1, 1), { ok: true, dryRun: true })
+  assert.equal(calls.length, 1)
+  const noNudge: any = Object.assign(new EventEmitter(), { status: 'connected', connect() {}, close() {}, move: () => ({ ok: true }) })
+  assert.match(ctl(noNudge).nudge(1, 0).reason ?? '', /cannot nudge/)
+})

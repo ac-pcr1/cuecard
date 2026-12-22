@@ -75,6 +75,23 @@
   body.watch .ctl, body.watch input.fader, body.watch input.h { pointer-events:none; opacity:.55; }
   #toast { position:fixed; left:50%; bottom:16px; transform:translateX(-50%); background:#000d; padding:8px 14px; border-radius:8px; display:none; z-index:9; }
   .note { font-size:12px; color:var(--muted); margin-top:6px; }
+
+  /* strip editor: sends and DSP of one strip */
+  #editor { padding:10px; }
+  .edpills, .edtabs { display:flex; gap:6px; overflow-x:auto; padding-bottom:6px; }
+  .edpills button, .edtabs button { flex:none; padding:7px 14px; }
+  .edpills button.sel, .edtabs button.sel { background:#1e3a8a; border-color:var(--accent); }
+  .edtabs { position:sticky; top:48px; z-index:1; background:var(--panel); padding-top:2px; }
+  #edBody { display:grid; grid-template-columns:repeat(auto-fit, minmax(300px, 1fr)); gap:10px; margin-top:6px; }
+  .grp { background:var(--panel2); border:1px solid var(--line); border-radius:8px; padding:8px 10px; }
+  .grp .gh { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:4px; font-weight:600; }
+  .grp .gh button { padding:3px 10px; font-size:12px; }
+  .grp .gh button.live { background:#14532d; border-color:var(--ok); }
+  .prm { display:grid; grid-template-columns:96px 1fr 76px; align-items:center; gap:8px; padding:5px 0; }
+  .prm label { font-size:13px; color:var(--muted); } .prm output { text-align:right; font-size:13px; font-variant-numeric:tabular-nums; }
+  .prm input[type=range] { width:100%; margin:0; accent-color:var(--accent); height:28px; }
+  .prm.na { opacity:.45; }
+  .audio { font-size:11px; font-weight:700; letter-spacing:.04em; padding:2px 7px; border-radius:6px; background:#5a2d00; color:#ffc58a; margin-left:6px; text-transform:none; }
 </style>
 </head>
 <body class="watch">
@@ -97,9 +114,16 @@
 </header>
 <main>
   <section class="panel" id="strips"></section>
+  <section class="panel" id="editor">
+    <h2>Strip editor <span class="muted" style="text-transform:none; letter-spacing:0; font-weight:400">pick a strip, then what to edit</span></h2>
+    <div class="edpills" id="edStrips"></div>
+    <div class="edtabs" id="edTabs"></div>
+    <div id="edBody"></div>
+    <div class="note">Values come from the mixer. A level moved on the desk shows here; a level set here moves on the mixer. The app refuses and says why if a value is outside its safe range.</div>
+  </section>
   <div id="grid">
     <section class="panel" data-feat="pads">
-      <h2>Sample pads</h2>
+      <h2>Sample pads <span class="audio">PLAYS AUDIO</span></h2>
       <div class="banks" id="banks"></div>
       <div class="pads" id="pads"></div>
       <div class="togs">
@@ -173,7 +197,7 @@ async function post(path, body) {
 }
 const set = (key, value) => post('/api/set', { key, value })
 const cmd = (c, args, confirm) => post('/api/cmd', { cmd: c, args, ...(confirm ? { confirm: true } : {}) })
-const mmss = (s) => s == null ? '–' : `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`
+const mmss = (s) => s == null || s < 0 ? '–' : `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`
 // the bottom of a slider is "off": -200 for a strip fader (what the console itself reports), -96 for sends
 const sliderDb = (key, raw) => Number(raw) > -60 ? Number(raw) : -200 // the bottom of any fader or send is the console's own off
 const sendWas = new Map() // level a send had before it was muted (-200)
@@ -290,10 +314,12 @@ for (let b = 0; b < 8; b++) $('banks').append(el('button', { cls:'ctl', 'data-ba
 $('banks').onclick = (e) => { const b = e.target.closest('[data-bank]'); if (b) set('bank', Number(b.dataset.bank)) }
 for (let i = 0; i < 6; i++) {
   const p = el('button', { cls:'ctl pad', 'data-idx': i }, [el('span', { cls:'pn', text:`Pad ${i + 1}` }), el('small', { cls:'pm' })])
-  // press on touch-down, release on lift: FX pads are held, sample pads just fire
-  p.addEventListener('pointerdown', (e) => { e.preventDefault(); p.setPointerCapture(e.pointerId); p.dataset.down = '1'; cmd('PADPRSD', { idx: i, val: 1 }) })
+  // A tap fires the pad (POST /api/pad/:bank/:pad: bank, press, release). The censor bleep is held instead: it sounds while the pad is down.
+  const isBleep = () => C?.pads.pads[i]?.mode === 'bleep'
+  p.addEventListener('pointerdown', (e) => { if (!isBleep()) return; e.preventDefault(); p.setPointerCapture(e.pointerId); p.dataset.down = '1'; cmd('PADPRSD', { idx: i, val: 1 }) })
   const up = () => { if (p.dataset.down) { delete p.dataset.down; cmd('PADPRSD', { idx: i, val: 0 }) } }
   p.addEventListener('pointerup', up); p.addEventListener('pointercancel', up)
+  p.addEventListener('click', () => { if (!isBleep() && C) post(`/api/pad/${C.pads.bank}/${i}`, {}) })
   $('pads').append(p)
 }
 $('stopPads').onclick = () => cmd('STOP_ACTIVE_PADS')
@@ -313,7 +339,136 @@ $('unlockBtn').onclick = async () => {
   if (r.ok) { toast('Control unlocked on this device'); refresh() }
 }
 
-let snapKey = ''
+// ---- strip editor: sends and EQ / compressor / gate / de-esser of one strip ----
+// Each parameter: k = key after the strip id, min/max = the guard's allowed range (test/console-page.test.ts checks they agree),
+// log = log-scaled slider, dp = decimals written, unit = shown after the value.
+const band = (n) => ({ title: `Band ${n}`, bypass: `eq.b${n}.bypass`, params: [
+  { k: `eq.b${n}.freq`, l: 'Frequency', min: 20, max: 20000, log: true, unit: 'Hz', dp: 0 },
+  { k: `eq.b${n}.gain`, l: 'Gain', min: -18, max: 18, unit: 'dB', dp: 1 },
+  { k: `eq.b${n}.q`, l: 'Q', min: 0.1, max: 16, log: true, unit: '', dp: 2 } ] })
+const DSP_TABS = {
+  eq: { label: 'EQ', groups: [
+    { title: 'High-pass', bypass: 'eq.hp.bypass', params: [{ k: 'eq.hp.freq', l: 'Frequency', min: 20, max: 400, log: true, unit: 'Hz', dp: 0 }] },
+    band(1), band(2), band(3) ], master: 'eq.bypass' },
+  comp: { label: 'Compressor', master: 'comp.bypass', groups: [{ title: 'Compressor', params: [
+    { k: 'comp.thresh', l: 'Threshold', min: -60, max: 0, unit: 'dB', dp: 1 },
+    { k: 'comp.ratio', l: 'Ratio', min: 1, max: 20, log: true, unit: ': 1', dp: 1 },
+    { k: 'comp.attack', l: 'Attack', min: 0.1, max: 300, log: true, unit: 'ms', dp: 1 },
+    { k: 'comp.release', l: 'Release', min: 10, max: 2000, log: true, unit: 'ms', dp: 0 },
+    { k: 'comp.knee', l: 'Knee', min: 0, max: 1, unit: '', dp: 2 },
+    { k: 'comp.gain', l: 'Make-up gain', min: 0, max: 24, unit: 'dB', dp: 1 } ] }] },
+  gate: { label: 'Gate', master: 'gate.bypass', groups: [{ title: 'Gate', params: [
+    { k: 'gate.thresh', l: 'Threshold', min: -60, max: 0, unit: 'dB', dp: 1 },
+    { k: 'gate.depth', l: 'Depth', min: -80, max: 0, unit: 'dB', dp: 1 },
+    { k: 'gate.attack', l: 'Attack', min: 0.1, max: 300, log: true, unit: 'ms', dp: 1 },
+    { k: 'gate.hold', l: 'Hold', min: 0, max: 2000, unit: 'ms', dp: 0 },
+    { k: 'gate.release', l: 'Release', min: 5, max: 4000, log: true, unit: 'ms', dp: 0 },
+    { k: 'gate.knee', l: 'Knee', min: 0, max: 1, unit: '', dp: 2 } ] }] },
+  ds: { label: 'De-esser', master: 'ds.bypass', groups: [{ title: 'De-esser', params: [
+    { k: 'ds.thresh', l: 'Threshold', min: -60, max: 0, unit: 'dB', dp: 1 },
+    { k: 'ds.freq', l: 'Frequency', min: 1000, max: 16000, log: true, unit: 'Hz', dp: 0 },
+    { k: 'ds.q', l: 'Q', min: 0.3, max: 10, log: true, unit: '', dp: 2 },
+    { k: 'ds.range', l: 'Range', min: -24, max: 0, unit: 'dB', dp: 1 } ] }] },
+}
+const SENDS = [
+  { l: 'Phones 1', get: (s) => s.aux[0].value, key: (s) => `${s.id}.aux.0.value` }, { l: 'Phones 2', get: (s) => s.aux[1].value, key: (s) => `${s.id}.aux.1.value` },
+  { l: 'Phones 3', get: (s) => s.aux[2].value, key: (s) => `${s.id}.aux.2.value` }, { l: 'Phones 4', get: (s) => s.aux[3].value, key: (s) => `${s.id}.aux.3.value` },
+  { l: 'Delay (FX 1)', get: (s) => s.fx[0], key: (s) => `${s.id}.fx.0.value`, fx: true }, { l: 'Reverb (FX 2)', get: (s) => s.fx[1], key: (s) => `${s.id}.fx.1.value`, fx: true },
+]
+let edId = null, edTab = 'sends', edBuilt = ''
+const edActive = new Set()
+const toPos = (p, v) => Math.round(1000 * (p.log ? Math.log(v / p.min) / Math.log(p.max / p.min) : (v - p.min) / (p.max - p.min)))
+const fromPos = (p, pos) => { const t = pos / 1000; const v = p.log ? p.min * Math.pow(p.max / p.min, t) : p.min + t * (p.max - p.min); return Number(v.toFixed(p.dp)) }
+const fmtP = (p, v) => v == null ? '–' : p.unit === 'Hz' && v >= 1000 ? (v / 1000).toFixed(2) + ' kHz' : v.toFixed(p.dp) + (p.unit ? ' ' + p.unit : '')
+const edStrip = () => C.strips.find((s) => s.id === edId)
+const edAble = (s) => ['mic', 'player', 'virtual', 'samples'].includes(s.kind)
+function edTabsFor(s) {
+  const t = [['sends', 'Sends']]
+  for (const [id, d] of Object.entries(DSP_TABS)) if (s.dsp && Object.keys(s.dsp).some((k) => k.startsWith(id + '.'))) t.push([id, d.label])
+  return t
+}
+// a slider that writes `key`; read(s) gives its current value from the console state (null: the mixer does not report it)
+function slider(rowLabel, key, opt) {
+  const row = el('div', { cls: 'prm' }), out = el('output', { text: '–' }), lab = el('label', { text: rowLabel })
+  const inp = el('input', { type: 'range', min: 0, max: 1000, step: 1, 'data-key': key })
+  const send = (v) => { const t = Date.now(), k = 'ed:' + key; if (t - (sentAt.get(k) ?? 0) > 70) { sentAt.set(k, t); set(key, v) } }
+  inp.addEventListener('pointerdown', () => edActive.add(key))
+  inp.addEventListener('pointerup', () => setTimeout(() => edActive.delete(key), 600))
+  inp.addEventListener('input', () => { const v = opt.value(Number(inp.value)); out.textContent = opt.show(v); send(v) })
+  inp.addEventListener('change', () => set(key, opt.value(Number(inp.value))))
+  if (opt.reset !== undefined) inp.addEventListener('dblclick', () => set(key, opt.reset))
+  row.append(lab, inp, out); row._set = (v) => { // v: value from the console state, or null
+    row.classList.toggle('na', v == null); inp.disabled = v == null
+    out.textContent = opt.show(v)
+    if (v != null && !edActive.has(key) && document.activeElement !== inp) inp.value = opt.pos(v)
+  }
+  return row
+}
+function bypassBtn(key, label) {
+  const b = el('button', { cls: 'ctl', 'data-bypass': key, text: label, title: 'Lit = in circuit; tap to bypass' })
+  b.onclick = () => { const s = edStrip(); const cur = s?.dsp?.[key]; if (cur != null) set(`${s.id}.${key}`, cur ? 0 : 1) }
+  return b
+}
+function buildEditor() {
+  const s = edStrip(); const body = $('edBody'); body.textContent = ''
+  if (!s) return
+  if (edTab === 'sends') {
+    const g = el('div', { cls: 'grp' }, [el('div', { cls: 'gh' }, [el('span', { text: `${s.label} sends` })])])
+    for (const sd of SENDS) {
+      if (sd.fx && s.kind === 'samples') continue
+      const p = { min: -60, max: 6, dp: 1 }
+      const row = slider(sd.l, sd.key(s), { reset: undefined,
+        value: (pos) => (pos <= 0 ? -200 : Number((p.min + pos / 1000 * (p.max - p.min)).toFixed(1))),
+        pos: (v) => Math.round(Math.max(0, (Math.max(v, p.min) - p.min) / (p.max - p.min) * 1000)),
+        show: (v) => v == null ? '–' : v <= -150 ? 'off' : (v > 0 ? '+' : '') + v.toFixed(1) + ' dB' })
+      row.dataset.send = sd.l; row._read = (st) => sd.get(st); g.append(row)
+    }
+    g.append(el('div', { cls: 'note', text: 'Slide to the bottom for off. Up to +6 dB.' })); body.append(g)
+  } else {
+    const d = DSP_TABS[edTab]
+    if (d.groups.some((g) => g.bypass)) body.append(el('div', { cls: 'grp' }, [el('div', { cls: 'gh' }, [el('span', { text: `${d.label}, whole strip` }), bypassBtn(d.master, 'In circuit')])]))
+    for (const grp of d.groups) {
+      const head = el('div', { cls: 'gh' }, [el('span', { text: grp.title })])
+      const bk = grp.bypass || d.master
+      head.append(bypassBtn(bk, 'In circuit'))
+      const g = el('div', { cls: 'grp' }, [head])
+      for (const p of grp.params) {
+        const row = slider(p.l, `${s.id}.${p.k}`, { value: (pos) => fromPos(p, pos), pos: (v) => toPos(p, Math.min(p.max, Math.max(p.min, v))), show: (v) => fmtP(p, v) })
+        row._read = (st) => st.dsp?.[p.k] ?? null; g.append(row)
+      }
+      body.append(g)
+    }
+  }
+  edBuilt = [edId, edTab].join('|')
+}
+function renderEditor() {
+  const list = C.strips.filter(edAble)
+  if (!list.length) { $('editor').hidden = true; return }
+  $('editor').hidden = false
+  if (!edId || !list.some((s) => s.id === edId)) edId = (list.find((s) => s.kind === 'mic') || list[0]).id
+  const s = edStrip()
+  const pk = list.map((x) => x.id).join()
+  if ($('edStrips').dataset.k !== pk) {
+    $('edStrips').dataset.k = pk; $('edStrips').textContent = ''
+    for (const x of list) { const b = el('button', { cls: 'ctl', 'data-ed': x.id, text: x.label }); b.onclick = () => { edId = x.id; renderEditor() }; $('edStrips').append(b) }
+  }
+  $('edStrips').querySelectorAll('[data-ed]').forEach((b) => b.classList.toggle('sel', b.dataset.ed === edId))
+  const tabs = edTabsFor(s); if (!tabs.some(([id]) => id === edTab)) edTab = 'sends'
+  const tk = edId + '|' + tabs.map(([id]) => id).join()
+  if ($('edTabs').dataset.k !== tk) {
+    $('edTabs').dataset.k = tk; $('edTabs').textContent = ''
+    for (const [id, label] of tabs) { const b = el('button', { cls: 'ctl', 'data-tab': id, text: label }); b.onclick = () => { edTab = id; renderEditor() }; $('edTabs').append(b) }
+  }
+  $('edTabs').querySelectorAll('[data-tab]').forEach((b) => b.classList.toggle('sel', b.dataset.tab === edTab))
+  if (edBuilt !== edId + '|' + edTab) buildEditor()
+  for (const row of $('edBody').querySelectorAll('.prm')) row._set(row._read(s))
+  for (const b of $('edBody').querySelectorAll('[data-bypass]')) {
+    const v = s.dsp?.[b.dataset.bypass]; b.disabled = v == null
+    b.classList.toggle('live', v === 0); b.textContent = v == null ? 'n/a' : v ? 'Bypassed' : 'In circuit'
+  }
+}
+
+let snapKey = '', snapAsked = false
 function render(c) {
   C = c
   document.querySelectorAll('[data-feat]').forEach((e) => { e.hidden = !(c.features || []).includes(e.dataset.feat) }) // makes without pads, FX, player or recorder hide them
@@ -324,11 +479,13 @@ function render(c) {
   $('tagMode').className = 'tag watch'; $('tagMode').textContent = 'WATCH ONLY'; $('tagMode').hidden = !!control
   $('unlockBtn').hidden = control || !pinAvailable
   updateStrips()
+  renderEditor()
+  if (control && !snapAsked && c.status === 'ready' && !c.snapshots.list.length) { snapAsked = true; cmd('SNAP_LIST') } // a read: fills the snapshot list once
   document.querySelectorAll('#banks [data-bank]').forEach((b) => b.classList.toggle('on', Number(b.dataset.bank) === c.pads.bank))
   for (const p of c.pads.pads) {
     const b = document.querySelector(`.pad[data-idx="${p.idx}"]`)
     b.querySelector('.pn').textContent = p.name
-    b.querySelector('.pm').textContent = p.mode && p.mode !== 'stop' ? p.mode : ''
+    b.querySelector('.pm').textContent = [p.mode && p.mode !== 'stop' ? (p.mode === 'bleep' ? 'bleep (hold)' : p.mode) : '', p.active ? 'playing' : ''].filter(Boolean).join(' · ')
     b.classList.toggle('active', p.active)
     b.style.setProperty('--pc', p.color || 'var(--accent)'); b.style.borderColor = p.active ? '#fff' : (p.color || '')
   }

@@ -168,7 +168,7 @@
   .crow { display:flex; gap:6px; align-items:center; } .crow button { flex:1; min-width:0; padding:8px 4px; font-size:13px; }
   .crow .pmode { flex:none; } .crow .pmode button { flex:none; min-width:auto; padding:6px 10px; white-space:nowrap; }
   #cPresets { display:grid; grid-template-columns:repeat(3, 1fr); gap:6px; } #cPresets button { height:62px; font-size:15px; padding:0; background-size:cover; background-position:center; text-shadow:0 1px 3px #000; }
-  #cPresets button.on { background:#1e3a8a; border-color:var(--accent); } #cPresets.saving button { border-color:var(--warn); }
+  #cPresets button.on { background:#1e3a8a; border-color:var(--accent); } #cPresets.saving button { border-color:var(--warn); } #cPresets:not(.all) > button:nth-child(n+7) { display:none; } #cMore { margin-top:6px; }
   #cPresets small { display:block; font-size:10px; color:#e8edf3; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; padding:0 2px; }
   #micStrip { flex:none; border-top:1px solid var(--line); padding:6px 8px; display:grid; gap:4px; } #micStrip[hidden] { display:none; }
   .ms { display:grid; grid-template-columns:70px 1fr 54px; gap:6px; align-items:center; font-size:12px; }
@@ -427,6 +427,7 @@
       <div class="crow"><span class="muted" style="font-size:12px">Speed</span><input id="cSpeed" type="range" min="1" max="12" value="6" style="flex:1"></div>
       <div class="crow" style="justify-content:space-between"><span class="muted" style="font-size:12px">Presets</span><span class="pmode" id="cPm" role="group" aria-label="Preset action"><button data-pm="recall" class="on" aria-pressed="true">Recall</button><button data-pm="edit">Rename</button><button data-pm="save">Save</button><button data-pm="delete">Delete</button></span><input type="checkbox" id="cEdit" hidden><input type="checkbox" id="cDel" hidden><input type="checkbox" id="cSave" hidden></div>
       <div id="cPresets"></div>
+<button type="button" class="ctl" id="cMore" aria-expanded="false">More presets (7-16)</button>
       <div class="crow"><span id="cMsg" class="muted" style="font-size:12px;flex:1"></span><a href="/camera" class="muted" style="font-size:12px">all camera settings &#9654;</a></div>
     </div>
     <div id="micStrip" class="advOnly" hidden></div>
@@ -520,7 +521,7 @@ async function loadCamNames() {
 const curCam = () => { const l = R?.cameras || []; return l.find((c) => c.id === (CAM || l[0]?.id)) || R?.camera || {} }
 function renderCamPresets() {
   uiCamPicker($('cPick'), R?.cameras, () => { camNames = {}; camInfo = {}; $('cPresets').dataset.h = ''; loadCamNames(); renderCamPresets() })
-  const n = curCam().presets || 0, box = $('cPresets')
+  const n = curCam().presets || 0, box = $('cPresets'); $('cMore').hidden = n <= 6
   const want = Array.from({ length: n }, (_, i) => `<button data-cp="${i + 1}" class="ctl ${curCam().lastPreset === i + 1 ? 'on' : ''}" ${camInfo[i + 1]?.snapshot ? `style="background-image:linear-gradient(#0008,#0008),url(/api/camera/preset/${i + 1}.jpg?v=${camInfo[i + 1].snapshot}${CAM ? '&cam=' + encodeURIComponent(CAM) : ''})"` : ''}>${i + 1}${camNames[i + 1] ? `<small>${esc(camNames[i + 1])}</small>` : ''}</button>`).join('')
   if (box.dataset.h !== want) { box.dataset.h = want; box.innerHTML = want }
 }
@@ -547,6 +548,7 @@ function setPM(m) {
   document.querySelectorAll('#cPm button').forEach((b) => { const on = b.dataset.pm === m; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on) })
 }
 document.querySelectorAll('#cPm button').forEach((b) => b.onclick = () => setPM(b.dataset.pm))
+$('cMore').onclick = () => { const on = $('cPresets').classList.toggle('all'); $('cMore').textContent = on ? 'Fewer presets' : 'More presets (7-16)'; $('cMore').setAttribute('aria-expanded', on) }
 $('cPresets').addEventListener('click', (e) => { if (e.target.closest('button[data-cp]')) setTimeout(() => setPM('recall'), 0) })
 $('cPresets').addEventListener('click', async (e) => {
   const n = Number(e.target.closest('button')?.dataset.cp); if (!n) return

@@ -412,3 +412,9 @@ test('camera presets: one swipeable strip with chevrons; no helper text; plain P
   assert.ok(!cam.includes('id="hint"') && !cam.includes('cam.hint'), 'the Tap-to-recall helper text is gone')
   assert.ok(cam.includes('<summary>Position and limits</summary>') && !cam.includes('rarely needed'), 'the drop-down has a plain heading')
 })
+
+test('camera page: the settings area has a fixed height so switching tabs does not move the page', () => {
+  const html = readFileSync(join(import.meta.dirname, '..', '..', 'public', 'camera.html'), 'utf8')
+  assert.ok(/#advBody \{ height:clamp\([^)]*\)[^}]*overflow-y:auto/.test(html.replace(/calc\([^)]*\)/g, 'X')), 'advBody has a fixed height and scrolls inside')
+  assert.ok(html.includes('#advTabs { position:sticky;'), 'the tab buttons stay pinned')
+})

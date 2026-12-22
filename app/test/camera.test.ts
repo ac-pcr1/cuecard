@@ -390,14 +390,6 @@ test('limits lock: refuses changes and clearing, survives a restart, unlocks on 
   assert.equal(new CameraLimits(file).isLocked, false)
   assert.equal(again.clearAll().ok, true)
 })
-test('camera presets: the grids show 6 and a More button reveals the rest', () => {
-  for (const [file, grid, more] of [['camera.html', '.presets', 'presetMore'], ['index.html', '#cPresets', 'cMore']]) {
-    const html = readFileSync(join(import.meta.dirname, '..', '..', 'public', file), 'utf8')
-    assert.ok(html.includes(grid + ':not(.all) > button:nth-child(n+7) { display:none; }'), file + ' hides presets 7 and up until More is pressed')
-    assert.ok(html.includes('id="' + more + '"'), file + ' has the More button')
-    assert.ok(html.includes("classList.toggle('all')"), file + ' toggles the full grid')
-  }
-})
 test('camera page: settings tabs come first, position and limits sit last in a collapsed section', () => {
   const html = readFileSync(join(import.meta.dirname, '..', '..', 'public', 'camera.html'), 'utf8')
   const at = (s: string) => { const i = html.indexOf(s); assert.ok(i > 0, s + ' is on the page'); return i }
@@ -406,10 +398,17 @@ test('camera page: settings tabs come first, position and limits sit last in a c
   assert.ok(html.includes('<details class="rare" id="rare">') && !/<details[^>]*\bopen\b/.test(html), 'the rare section starts collapsed')
   assert.ok(html.includes('#advTabs { position:sticky; top:0;'), 'the tab bar stays in view')
 })
-test('camera page: compact presets toggle, no preset helper text, plain Position and limits heading', () => {
-  const html = readFileSync(join(import.meta.dirname, '..', '..', 'public', 'camera.html'), 'utf8')
-  assert.ok(/id="presetMore"[^>]*aria-label="More presets \(7-16\)"[^>]*>&#8943;<\/button>/.test(html), 'More is an icon with an accessible label')
-  assert.ok(!html.includes('More presets (7-16)</button>'), 'no long text on the More button')
-  assert.ok(!html.includes('id="hint"') && !html.includes('cam.hint'), 'the Tap-to-recall helper text is gone')
-  assert.ok(html.includes('<summary>Position and limits</summary>') && !html.includes('rarely needed'), 'the drop-down has a plain heading')
+
+test('camera presets: one swipeable strip with chevrons; no helper text; plain Position and limits heading', () => {
+  for (const [file, strip, prev, next] of [['camera.html', 'presets', 'presetPrev', 'presetNext'], ['index.html', 'cPresets', 'cPrev', 'cNext']]) {
+    const html = readFileSync(join(import.meta.dirname, '..', '..', 'public', file), 'utf8')
+    assert.ok(html.includes('overflow-x:auto') && html.includes('scroll-snap-type:x mandatory'), file + ': the presets are a horizontally scrolling, snapping strip')
+    assert.ok(html.includes('id="' + prev + '"') && html.includes('id="' + next + '"'), file + ': has the left and right chevrons')
+    assert.ok(html.includes("scrollBy({ left: $('" + strip + "').clientWidth"), file + ': a chevron moves one page')
+    assert.ok(!html.includes('nth-child(n+7)') && !html.includes('More presets (7-16)</button>'), file + ': the old More button is gone')
+  }
+  const cam = readFileSync(join(import.meta.dirname, '..', '..', 'public', 'camera.html'), 'utf8')
+  assert.ok(cam.includes('flex:0 0 calc((100% - 30px) / 6)'), 'six squares fill the strip width')
+  assert.ok(!cam.includes('id="hint"') && !cam.includes('cam.hint'), 'the Tap-to-recall helper text is gone')
+  assert.ok(cam.includes('<summary>Position and limits</summary>') && !cam.includes('rarely needed'), 'the drop-down has a plain heading')
 })

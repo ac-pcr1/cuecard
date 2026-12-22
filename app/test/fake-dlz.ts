@@ -11,7 +11,7 @@ import { Server } from 'socket.io'
 
 type Scalar = number | string
 
-export function startFakeDlz(port = 8089, opts: { vuIntervalMs?: number; log?: boolean } = {}) {
+export function startFakeDlz(port = 8089, opts: { vuIntervalMs?: number; log?: boolean; echo?: boolean } = {}) {
   const state: Record<string, Scalar> = { version: '1.2.0 (sim)', amix: 0, 'settings.ndi.devicename': 'DLZ Creator' }
   for (let i = 0; i < 4; i++) Object.assign(state, { [`i.${i}.mix`]: 0, [`i.${i}.mute`]: 0, [`i.${i}.gain`]: 40, [`i.${i}.amix`]: 0, [`i.${i}.amixweight`]: 1 })
   for (let i = 0; i < 3; i++) Object.assign(state, { [`p.${i}.mix`]: -10, [`p.${i}.mute`]: 0 })
@@ -30,7 +30,7 @@ export function startFakeDlz(port = 8089, opts: { vuIntervalMs?: number; log?: b
       for (const [k, v] of Object.entries(msg)) if (typeof v === 'number' || typeof v === 'string') { state[k] = v; changed[k] = v }
       writes.push(changed)
       if (opts.log) console.log('sim write', JSON.stringify(changed))
-      io.emit('message', changed)
+      if (opts.echo !== false) io.emit('message', changed) // the real console does not echo a client's own writes
     })
   })
 

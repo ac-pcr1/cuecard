@@ -114,17 +114,26 @@ export interface CueTarget {
   fade?(key: string, to: number, ms: number, curve: 'linear' | 'ease'): { ok: boolean; reason?: string }
 }
 
+/**
+ * Fire one sample pad: select its bank, press, release. Used by the pad cue and POST /api/pad/:bank/:idx.
+ * `bank` is 0-7 and `idx` 0-5 (the pad cue's 1-based numbers are converted before this). The press goes out as the
+ * guarded PADPRSD command; the press/release pair is the one the Companion module uses (the console's web UI has no pad press).
+ */
+export async function triggerPad(bank: number, idx: number, t: CueTarget, wait = (ms: number) => new Promise((r) => setTimeout(r, ms))) {
+  if (!Number.isInteger(bank) || bank < 0 || bank > 7) return { ok: false, reason: 'bank must be 0 to 7' }
+  if (!Number.isInteger(idx) || idx < 0 || idx > 5) return { ok: false, reason: 'pad must be 0 to 5' }
+  const b = t.set('bank', bank)
+  if (!b.ok) return b
+  await wait(150) // let the bank change land before the press
+  const r = t.command('PADPRSD', { idx, val: 1 })
+  if (!r.ok) return r
+  await wait(150)
+  return t.command('PADPRSD', { idx, val: 0 })
+}
+
 export async function runCue(c: Cue, t: CueTarget, wait = (ms: number) => new Promise((r) => setTimeout(r, ms))) {
   switch (c.kind) {
-    case 'pad': {
-      const b = t.set('bank', c.bank)
-      if (!b.ok) return b
-      await wait(150) // let the bank change land before the press
-      const r = t.command('PADPRSD', { idx: c.idx, val: 1 })
-      if (!r.ok) return r
-      await wait(150)
-      return t.command('PADPRSD', { idx: c.idx, val: 0 })
-    }
+    case 'pad': return triggerPad(c.bank, c.idx, t, wait)
     case 'stoppads': return t.command('STOP_ACTIVE_PADS')
     case 'snapshot': return t.command('SNAP_LOAD', { name: c.name })
     case 'set': return t.set(c.key, c.value)

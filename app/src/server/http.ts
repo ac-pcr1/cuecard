@@ -42,6 +42,7 @@
  *   POST /api/release/:ch       end a hands-off hold (e.g. i.1)
  *   POST /api/set               {"key":"i.1.mix","value":-3}  (same guard as the loop)
  *   POST /api/cmd               {"cmd":"PADPRSD","args":{"idx":0,"val":1}}  (guarded command list)
+ *   POST /api/pad/:bank/:pad    fire a sample pad (bank 0-7, pad 0-5): selects the bank, presses, releases
  *   POST /api/mute/:ch/on|off   mic mute (i.0 .. i.3)
  *   POST /api/snapshot/:name    recall a mixer snapshot
   *   POST /api/show/next|back    run of show; /api/show/goto/:n (0-based)
@@ -86,6 +87,7 @@ import { CAMERA_MAKES } from '../camera/camera.js'
 import { brandName, brandScript } from '../brand.js'
 import type { SettingsBackup } from '../room/backup.js'
 import { loadCopy, say } from '../copy.js'
+import { triggerPad } from '../room/cues.js'
 
 const PAGES: Record<string, string> = { '/help': 'help.html', '/help.html': 'help.html', '/': 'index.html', '/index.html': 'index.html', '/mix': 'mix.html', '/mix.html': 'mix.html', '/console': 'console.html', '/console.html': 'console.html', '/devices': 'devices.html', '/devices.html': 'devices.html', '/camera': 'camera.html', '/camera.html': 'camera.html', '/wireless': 'wireless.html', '/wireless.html': 'wireless.html', '/countdown': 'countdown.html', '/countdown.html': 'countdown.html', '/countdown-look': 'countdown-look.html', '/presenter': 'presenter.html', '/presenter.html': 'presenter.html' }
 
@@ -444,6 +446,12 @@ export function startHttp(app: App, room: Room, access: Access, port: number, ho
         const b = await body(req)
         const args = b.args && typeof b.args === 'object' && !Array.isArray(b.args) ? b.args : undefined
         return json(res, 200, app.mixer.command(String(b.cmd), args))
+      }
+      if ((m = /^\/api\/pad\/([0-7])\/([0-5])$/.exec(path))) {
+        // bank 0-7, pad 0-5 (the pad cue and Companion use 1-based numbers; this API is 0-based like /console)
+        const target = { set: (k: string, v: number | string) => app.manualSet(k, v), command: (c: string, a?: Record<string, unknown>) => app.mixer.command(c, a) }
+        const r = await triggerPad(Number(m[1]), Number(m[2]), target)
+        return json(res, 200, { ...r, dryRun: app.mixer.dryRun })
       }
       if ((m = /^\/api\/mute\/(i\.[0-3])\/(on|off)$/.exec(path))) {
         const r = app.manualSet(`${m[1]}.mute`, m[2] === 'on' ? 1 : 0)

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { parseCue, runCue, describeCue } from '../src/room/cues.js'
+import { parseCue, runCue, describeCue, triggerPad } from '../src/room/cues.js'
 import { Presenters } from '../src/room/presenters.js'
 import { LoudnessMeter } from '../src/engine/loudness.js'
 import { MicCheck } from '../src/engine/miccheck.js'
@@ -42,6 +42,15 @@ test('cues: a pad cue picks the bank, presses, then releases', async () => {
   const r = await runCue(parseCue('pad 3 2') as never, t, async () => {})
   assert.equal(r.ok, true)
   assert.deepEqual(sent, ['set bank=2', 'PADPRSD {"idx":1,"val":1}', 'PADPRSD {"idx":1,"val":0}'])
+})
+
+test('triggerPad: refuses a bad bank or pad and presses nothing', async () => {
+  const sent: string[] = []
+  const t = { set: (k: string, v: number | string) => (sent.push(`set ${k}=${v}`), { ok: true }), command: (c: string) => (sent.push(c), { ok: true }) }
+  for (const [b, i] of [[8, 0], [-1, 0], [0, 6], [0, -1], [0.5, 1], [0, 1.5]]) assert.equal((await triggerPad(b, i, t, async () => {})).ok, false, `${b},${i}`)
+  assert.deepEqual(sent, [])
+  assert.equal((await triggerPad(7, 5, t, async () => {})).ok, true)
+  assert.deepEqual(sent, ['set bank=7', 'PADPRSD', 'PADPRSD'])
 })
 
 // ---- presenters ----------------------------------------------------------------

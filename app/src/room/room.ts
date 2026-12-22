@@ -1,4 +1,4 @@
-﻿/** Ties the mixer app, OBS, Companion and the run of show together for the operator page. */
+/** Ties the mixer app, OBS, Companion and the run of show together for the operator page. */
 import { existsSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import type { App } from '../app.js'
@@ -237,7 +237,7 @@ export class Room {
       micCheck: this.micCheck.state(Date.now()),
       presenters: this.presenters.list(),
       profiles: this.profileNames(),
-      mics: mic.map((m) => ({ ch: m.ch, label: m.label, muted: this.app.mixer.num(`${m.ch}.mute`) === 1, handsOff: m.handsOff, /** fader position, dB; -200 is the console's "off" */ mix: this.app.mixer.num(`${m.ch}.mix`, -200) })),
+      mics: mic.map((m) => ({ ch: m.ch, label: m.label, muted: this.app.mixer.num(`${m.ch}.mute`) === 1, handsOff: m.handsOff, /** who last moved the fader: this app, or the desk (null: not since start) */ src: this.app.lastSource(`${m.ch}.mix`), /** fader position, dB; -200 is the console's "off" */ mix: this.app.mixer.num(`${m.ch}.mix`, -200) })),
       obs: { status: this.obs.status, version: this.obs.obsVersion, simulated: this.obs.simulated, program: this.obs.program, preview: this.obs.preview, studio: this.obs.studio, scenes: this.obs.scenes, error: this.obs.status === 'connected' ? '' : this.obs.lastError },
       camera: { label: this.config.camera.label, active: this.cameraActive, status: this.camera.status, lastPreset: this.camera.lastPreset, dryRun: this.camera.dryRun, presets: this.config.camera.presets },
       cameras: this.units.map((u) => ({ id: u.id, label: u.def.label, active: u.active, status: u.control.status, lastPreset: u.control.lastPreset, dryRun: u.control.dryRun, presets: u.def.presets })),

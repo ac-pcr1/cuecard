@@ -212,7 +212,8 @@ export class BolinHttpCamera extends EventEmitter<{ status: [CameraStatus] }> im
         this.log(`camera: recall preset ${n} at speed ${sp} sent`)
       } catch (e) {
         this.presetSpeedNow = null // unknown now: set it again next time
-        this.log(`camera: preset ${n} at speed ${sp} FAILED: ${(e as Error).message}`)
+        const msg = (e as Error).message
+        this.log(`camera: preset ${n} at speed ${sp} FAILED: ${msg}${/status -1/.test(msg) ? ` (the camera refused it: preset ${n} is probably empty, save it on the Camera page first)` : ''}`)
         if (!/failed \(status/.test((e as Error).message)) { this.set('down'); this.schedule() }
       }
     })

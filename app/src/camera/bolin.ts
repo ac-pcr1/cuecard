@@ -272,7 +272,10 @@ export class BolinHttpCamera extends EventEmitter<{ status: [CameraStatus] }> im
         const row = (Array.isArray(cur) ? cur.find((r: any) => String(r?.Channel) === String(values.Channel)) ?? cur[0] : cur) ?? {}
         body = { ...row, ...values }
       } catch { /* fall back to sending only the change */ }
-      await this.call(g.area, g.set, { [g.key]: g.list ? [body] : body })
+      try { await this.call(g.area, g.set, { [g.key]: g.list ? [body] : body }) } catch (e) {
+        this.log(`camera: ${g.set} refused. Sent ${JSON.stringify({ [g.key]: g.list ? [body] : body })} (you changed ${JSON.stringify(values)})`)
+        throw e
+      }
       return { ok: true }
     },
     position: async (): Promise<Position> => {

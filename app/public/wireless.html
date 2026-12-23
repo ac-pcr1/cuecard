@@ -66,6 +66,7 @@ function chip(c, linkUp) {
   if (!linkUp) return ['bad', 'No data']
   if (c.txType === null || c.txType === undefined) return ['', 'No transmitter']
   if (c.interference) return ['warn', 'Interference']
+  if (c.audioDb !== null && c.audioDb >= -3) return ['bad', 'Clipping']
   if (c.audioDb === null && c.rfDbm === null) return ['', 'No signal']
   if (c.muted) return ['bad', 'Muted']
   if (c.battBars !== null && c.battBars <= 1) return ['bad', 'Battery low']
@@ -86,7 +87,7 @@ function render(w) {
       const [cc, ct] = chip(c, r.status === 'connected')
       const nosig = c.audioDb === null
       const rfPct = c.rfDbm === null ? 0 : Math.max(0, Math.min(100, (c.rfDbm + 120) / 90 * 100))
-      const sub = [c.freqMhz ? esc(c.freqMhz) + ' MHz' : '', c.txType ? esc(c.txType) : ''].filter(Boolean).join(' · ') || 'Channel ' + c.ch
+      const sub = [c.freqMhz ? esc(c.freqMhz) + ' MHz' : '', c.group ? 'Group/Ch ' + esc(c.group) : '', c.txType ? esc(c.txType) : ''].filter(Boolean).join(' · ') || 'Channel ' + c.ch
       return `<div class="strip${nosig ? ' nosig' : ''}"><div class="sh"><div class="num">${c.ch}</div><div class="nm"><b>${esc(c.name)}</b><div class="muted">${sub}</div></div><span class="chip ${cc}">${ct}</span></div>
       <div class="lv"><span>RF</span><div class="meter"><i style="width:${rfPct}%;background:var(--accent)"></i></div><span>${c.rfDbm === null ? 'no RF' : c.rfDbm + ' dBm ' + esc(c.antenna)}</span></div>
       <div class="lv"><span>AUDIO</span>${c.audioDb === null ? '<div class="meter"></div><span>no signal</span>' : `<div class="meter"><i style="width:${Math.max(0, Math.min(100, (c.audioDb + 60) / 60 * 100))}%"></i></div><span>${c.audioDb} dB</span>`}</div>

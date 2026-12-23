@@ -385,3 +385,13 @@ test('a delayed cue ("after 0.2s ...") fires later on the same step, and not aft
   await new Promise((r) => setTimeout(r, 350))
   assert.ok(!calls.some((c) => c.includes('i.2')), 'cancelled by SAFE')
 })
+
+test('testCue with a delay waits, then fires', async () => {
+  const { runner, calls } = setup()
+  const r = await runner.testCue('after 0.2s mute mic1')
+  assert.equal(r.ok, true)
+  assert.match(r.reason ?? '', /fire in 0.2s/)
+  assert.equal(calls.length, 0)
+  await new Promise((res) => setTimeout(res, 350))
+  assert.ok(calls.some((c) => c.includes('i.0')))
+})

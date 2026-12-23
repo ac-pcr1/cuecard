@@ -57,7 +57,7 @@
   .fields { display:grid; grid-template-columns:repeat(auto-fill, minmax(230px, 1fr)); gap:8px 14px; }
   .fields label { display:flex; flex-direction:column; gap:3px; font-size:12px; color:var(--muted); }
   .fields input[type=number], .fields input[type=text], .fields input[type=password], .fields select { width:100%; }
-  .fields .rv { display:flex; gap:8px; align-items:center; } .fields .rv span { min-width:3ch; text-align:right; color:var(--text); }
+  .fields .rv { display:flex; gap:8px; align-items:center; } .fields .rv input.rvn { flex:none; width:7ch; text-align:right; }
   .chan { border-top:1px solid var(--line); margin-top:10px; padding-top:8px; } .chan h3 { margin:0 0 6px; font-size:13px; }
   #adv input[type=text], #adv input[type=number], #adv input[type=password], #adv select { background:var(--panel2); color:inherit; border:1px solid var(--line); border-radius:6px; padding:6px 8px; font:inherit; }
   /* the settings tabs stay at the top of the screen while their fields scroll, next to the sticky picture */
@@ -287,8 +287,12 @@ function fieldHtml(f, v, id) {
   const dis = f.readonly ? 'disabled' : ''
   if (f.type === 'enum') return `<select id="${id}" data-k="${f.key}" ${dis}>${(f.options || []).map((o) => `<option value="${esc(o.value)}" ${String(o.value) === String(v) ? 'selected' : ''}>${esc(o.label)}</option>`).join('')}</select>`
   if (f.type === 'bool') return `<input type="checkbox" id="${id}" data-k="${f.key}" ${v ? 'checked' : ''} ${dis} style="width:auto;align-self:flex-start">`
-  if (f.type === 'range' && Number.isFinite(f.min) && Number.isFinite(f.max)) return `<div class="rv"><input type="range" id="${id}" data-k="${f.key}" min="${f.min}" max="${f.max}" value="${esc(v)}" ${dis} style="flex:1" oninput="this.nextElementSibling.textContent=this.value"><span>${esc(v)}</span></div>`
-  if (f.type === 'range') return `<input type="number" id="${id}" data-k="${f.key}" value="${esc(v)}" ${dis}>`
+  if (f.type === 'range') {
+    // A slider for every number. When the camera gives no limits, guess a sensible span around the current value.
+    let lo = f.min, hi = f.max; const n = Number(v) || 0
+    if (!(Number.isFinite(lo) && Number.isFinite(hi))) { const k = 10 ** Math.max(1, Math.ceil(Math.log10(Math.abs(n) + 1))); if (n >= 0 && n <= 255) { lo = 0; hi = 255 } else if (n < 0) { lo = -k; hi = k } else { lo = 0; hi = k } }
+    return `<div class="rv"><input type="range" id="${id}" data-k="${f.key}" data-live="1" min="${lo}" max="${hi}" step="any" value="${esc(v)}" ${dis} style="flex:1" oninput="this.nextElementSibling.value=this.value"><input type="number" class="rvn" value="${esc(v)}" ${dis} step="any" style="width:7ch" oninput="this.previousElementSibling.value=this.value"></div>`
+  }
   return `<input type="${/pass|key|secret/i.test(f.key) ? 'password' : 'text'}" id="${id}" data-k="${f.key}" value="${esc(v)}" ${dis}>`
 }
 function formHtml(fields, vals, prefix) {
@@ -307,6 +311,11 @@ async function openGroup(id, keepMsg) {
   advLoaded = { id, rows, fields: r.fields }
 }
 let advLoaded = null
+$('advBody').addEventListener('change', (e) => {
+  const el = e.target
+  if (el.dataset?.live) { el.nextElementSibling.value = el.value; el.closest('.chan')?.querySelector('[data-apply]')?.click() }
+  else if (el.classList?.contains('rvn')) { const r = el.previousElementSibling; r.value = el.value; el.closest('.chan')?.querySelector('[data-apply]')?.click() }
+})
 $('advBody').addEventListener('click', async (e) => {
   const i = e.target.dataset?.apply; if (i === undefined || !advLoaded) return
   const box = e.target.closest('.chan'), before = advLoaded.rows[Number(i)], g = advGroups.find((x) => x.id === advLoaded.id)

@@ -22,6 +22,8 @@ export type Step = {
   camera?: number
   /** which camera the preset is on (default: the first) */
   cameraId?: string
+  /** How fast the camera travels to `camera` (0-5): slow (1-2) when it is live, fast (4-5) in the dark. Unset = the camera's own setting. */
+  cameraSpeed?: number
   profile?: string
   /** Presenter profile per mic, e.g. {"i.0": "Dana"}. */
   presenters?: Record<string, string>
@@ -121,6 +123,7 @@ export function validateShow(raw: any): Show {
       scene: clean(s.scene, 80) || undefined,
       camera: Number.isInteger(Number(s.camera)) && s.camera !== null && s.camera !== '' && Number(s.camera) >= 1 && Number(s.camera) <= 255 ? Number(s.camera) : undefined,
       cameraId: clean(s.cameraId, 20) || undefined,
+      cameraSpeed: s.cameraSpeed !== null && s.cameraSpeed !== '' && s.cameraSpeed !== undefined && Number.isInteger(Number(s.cameraSpeed)) && Number(s.cameraSpeed) >= 0 && Number(s.cameraSpeed) <= 5 ? Number(s.cameraSpeed) : undefined,
       presenters: s.presenters && typeof s.presenters === 'object' && !Array.isArray(s.presenters)
         ? Object.fromEntries(Object.entries(s.presenters).filter(([ch, n]) => /^i\.[0-3]$/.test(ch) && typeof n === 'string' && n.trim()).map(([ch, n]) => [ch, clean(n, 40)]))
         : undefined,
@@ -409,7 +412,7 @@ export class ShowRunner extends EventEmitter<{ changed: [] }> {
     const plan: Array<[string, () => Promise<{ ok: boolean; reason?: string }>]> = []
     const take = this.show.previewFirst !== false && d.takeScene
     if (step.scene) plan.push([`OBS scene ${step.scene}`, () => (take ? d.takeScene!(step.scene!) : d.setScene(step.scene!))])
-    if (step.camera) plan.push([`Camera preset ${step.camera}`, () => d.runCue({ kind: 'cam', action: 'preset', n: step.camera!, ...(step.cameraId ? { cam: step.cameraId } : {}) })])
+    if (step.camera) plan.push([`Camera preset ${step.camera}`, () => d.runCue({ kind: 'cam', action: 'preset', n: step.camera!, ...(step.cameraId ? { cam: step.cameraId } : {}), ...(step.cameraSpeed !== undefined ? { speed: step.cameraSpeed } : {}) })])
     for (const [ch, name] of Object.entries(step.presenters ?? {})) plan.push([`Presenter ${name} on ${ch}`, async () => d.loadPresenter(name, ch)])
     if (this.show.profile && !wasStarted) plan.push([`Mix profile ${this.show.profile}`, () => d.loadProfile(this.show.profile!)])
     for (const line of step.cues ?? []) {

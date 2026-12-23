@@ -401,3 +401,13 @@ test('a delayed cue adds its result to the fired list when it goes out', async (
   await new Promise((r) => setTimeout(r, 250))
   assert.ok(runner.lastFired.some((f) => f.what.startsWith('Delayed cue') && f.ok))
 })
+
+test('a step camera move carries its travel speed, and a bad speed is dropped', async () => {
+  const seen: unknown[] = []
+  const { runner } = setup({ runCue: async (c) => (seen.push(c), { ok: true }) })
+  runner.setShow({ name: 'S', steps: [{ id: 'a', title: 'A', camera: 3, cameraSpeed: 2 }, { id: 'b', title: 'B', camera: 4, cameraSpeed: 9 as number }] } as never)
+  assert.equal(runner.show.steps[0].cameraSpeed, 2)
+  assert.equal(runner.show.steps[1].cameraSpeed, undefined)
+  await runner.goTo(0)
+  assert.deepEqual(seen[0], { kind: 'cam', action: 'preset', n: 3, speed: 2 })
+})

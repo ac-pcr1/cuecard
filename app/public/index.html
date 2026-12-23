@@ -1006,38 +1006,37 @@ function edRender() {
   $('edRows').innerHTML = draft.steps.map((s, i) => {
     const camTxt = s.camera ? (((R.cameras || []).length > 1 && s.cameraId ? ((R.cameras.find((c) => c.id === s.cameraId) || {}).label || s.cameraId) + ' ' : '') + ((!s.cameraId || s.cameraId === CAM || (!CAM && s.cameraId === R.cameras?.[0]?.id)) && camNames[s.camera] || 'preset ' + s.camera)) : ''
     const sum = [s.scene, camTxt && '\u{1F4F7} ' + camTxt, s.durationMin && s.durationMin + ' min', i === 0 && s.holdClock && 'manual clock', i === last && s.stopAfter && 'stops outputs'].filter(Boolean).map((t) => `<span>${esc(t)}</span>`).join('')
-    const hasAudio = false || Object.keys(s.presenters || {}).length || (s.cues || []).length
     return `<div class="stc ${edOpen.has(s.id) ? 'open' : ''}" data-i="${i}" data-id="${esc(s.id)}">
     <div class="hd"><button type="button" class="handle" aria-label="Move step ${i + 1}: drag, or press the up and down arrow keys" title="Drag to reorder">&#8942;&#8942;</button><span class="num">${i + 1}</span>
       <input data-f="title" value="${esc(s.title)}" placeholder="Title"><span class="sum" title="${esc([s.scene, camTxt, s.durationMin ? s.durationMin + ' min' : ''].filter(Boolean).join(' · '))}">${sum}</span>
       <button data-act="toggle">${edOpen.has(s.id) ? 'Done' : 'Edit'}</button></div>
     <div class="body">
-      <div class="g">
+      <div class="stRow" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;align-items:end">
         <label class="muted">Scene<select data-f="scene" style="width:100%"><option value="">(no scene change)</option>${[...new Set([...scenes, ...(s.scene ? [s.scene] : [])])].map((n) => `<option ${n === s.scene ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></label>
-        <label class="muted">Length (minutes)<input data-f="durationMin" type="number" min="0" step="0.5" value="${s.durationMin ?? ''}" placeholder="none" style="width:100%"></label>
+        ${(R.cameras || []).length > 1 ? `<label class="muted">Camera<select data-f="cameraId" style="width:100%">${R.cameras.map((c) => `<option value="${esc(c.id)}" ${(s.cameraId || R.cameras[0].id).toLowerCase() === c.id.toLowerCase() ? 'selected' : ''}>${esc(c.label)}</option>`).join('')}</select></label>` : ''}
+        <label class="muted">${(R.cameras || []).length > 1 ? 'Preset at start' : 'Camera preset at start'}<select data-f="camera" style="width:100%"><option value="">(no camera move)</option>${Array.from({ length: Math.max(R.camera?.presets || 16, ...(R.cameras || []).map((c) => c.presets)) }, (_, k) => k + 1).map((n) => `<option value="${n}" ${n === s.camera ? 'selected' : ''}>${n}${camNames[n] ? ': ' + esc(camNames[n]) : ''}</option>`).join('')}</select></label>
+        <label class="muted">Move speed<select data-f="cameraSpeed" style="width:100%">${CAM_SPEEDS.map(([v, l]) => `<option value="${v}" ${String(s.cameraSpeed ?? '') === v ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></label>
+        <label class="muted">Length (min)<input data-f="durationMin" type="number" min="0" step="0.5" value="${s.durationMin ?? ''}" placeholder="none" style="width:100%"></label>
       </div>
-      <div><div class="muted" style="font-size:13px;margin-bottom:4px">Camera preset (recalled after the scene; tap again to clear)</div>
-        ${(R.cameras || []).length > 1 ? `<label class="muted" style="display:block;margin-bottom:6px">Which camera<select data-f="cameraId" style="width:100%">${R.cameras.map((c, k) => `<option value="${esc(c.id)}" ${(s.cameraId || R.cameras[0].id).toLowerCase() === c.id.toLowerCase() ? 'selected' : ''}>${esc(c.label)}</option>`).join('')}</select></label>` : ''}
-        <input type="hidden" data-f="camera" value="${s.camera ?? ''}">
-        <div class="chips">${Array.from({ length: Math.max(R.camera?.presets || 16, ...(R.cameras || []).map((c) => c.presets)) }, (_, k) => k + 1).map((n) => `<button type="button" class="chip ${n === s.camera ? 'on' : ''}" data-cam="${n}">${n}${camNames[n] ? ': ' + esc(camNames[n]) : ''}</button>`).join('')}</div></div>
       <div class="g">${isCd(s, i) || i === last ? `<label class="muted" style="grid-column:1/-1">${isCd(s, i) ? 'Message on the viewer countdown' : 'Closing message'}<input data-f="message" value="${esc(s.message || '')}" placeholder="${isCd(s, i) ? 'e.g. We begin shortly' : 'e.g. Thank you for attending'}" style="width:100%"></label>` : ''}
         ${i === 0 ? `<label class="ck"><input type="checkbox" data-f="holdClock" ${s.holdClock ? 'checked' : ''} style="width:auto"> I start the clock myself (the step runs, the countdown waits for Start clock)</label>` : ''}
         ${i === last ? `<label class="ck"><input type="checkbox" data-f="stopAfter" ${s.stopAfter ? 'checked' : ''} style="width:auto"> Stop all outputs when time is up</label>` : ''}</div>
-      <details ${hasAudio ? 'open' : ''}><summary>Audio: presenters and mixer cues</summary>
+      <details ${(s.presenters && Object.keys(s.presenters).length) ? 'open' : ''}><summary>Presenters on mics</summary>
         <div class="g">${R.mics.map((m) => `<label class="muted">${esc(m.label)}<select data-pres="${m.ch}" style="width:100%"><option value="">(as is)</option>${[...new Set([...R.presenters, ...(s.presenters?.[m.ch] ? [s.presenters[m.ch]] : [])])].map((n) => `<option ${s.presenters?.[m.ch] === n ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></label>`).join('')}</div>
-        <div class="cuegrid"><div class="cuel">
+      </details>
+      <details open data-cuebox><summary>Timeline and cues</summary>
         <div data-cuestrip class="muted" style="margin-top:6px;border:1px solid var(--line,#30363d);border-radius:8px;padding:8px;font-size:12px"></div>
-        <textarea data-f="cues" rows="3" placeholder="Mixer cues, one per line" style="width:100%;margin-top:6px;font-family:ui-monospace,monospace;font-size:12px">${esc((s.cues || []).join('\n'))}</textarea>
-        </div>
         <div class="cueb" data-cueb style="margin-top:6px;padding:8px;border:1px solid var(--line,#30363d);border-radius:8px">
-          <div class="muted" style="font-size:12px;margin-bottom:4px">Cue helper: pick what to do, fill in the boxes, then Test now or Add to step</div>
+          <div class="muted" style="font-size:12px;margin-bottom:4px">Add to the timeline: pick what to do (camera, mics, effects, music), set when, then Add to step or Test now</div>
           <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:end">
-            <label class="muted" style="font-size:12px">Do<select data-cuekind>${CUE_KINDS.map((k, n) => `<option value="${n}">${esc(k.label)}</option>`).join('')}</select></label>
+            <label class="muted" style="font-size:12px">Do<select data-cuekind>${['Camera', 'Mics and levels', 'Effects and sends', 'Music and recorder', 'Snapshots and other'].map((g) => `<optgroup label="${g}">${CUE_KINDS.map((k, n) => k.grp === g ? `<option value="${n}">${esc(k.label)}</option>` : '').join('')}</optgroup>`).join('')}</select></label>
             <span data-cuef style="display:contents"></span>
             <label class="muted" style="font-size:12px">When<select data-cuewhen><option value="">at step start</option>${[1, 2, 3, 5, 8, 10, 15, 20, 30, 45, 60, 90, 120].map((n) => `<option value="${n}">after ${n}s</option>`).join('')}</select></label>
           </div>
           <div style="display:flex;gap:6px;margin-top:6px"><input data-cueline placeholder="The cue line appears here (you can edit it)" style="flex:1;font-family:ui-monospace,monospace;font-size:12px"><button type="button" data-cueadd>Add to step</button><button type="button" data-cueupd hidden>Update selected</button><button type="button" data-cuedel hidden>Delete selected</button><button type="button" data-cuetest title="Sends this cue to the mixer or camera right now (dry run if the mixer is in dry run)">Test now</button></div>
-          <div class="muted" data-cueres style="font-size:12px;min-height:1.2em"></div></div></div></details>
+          <div class="muted" data-cueres style="font-size:12px;min-height:1.2em"></div></div></div>
+        <textarea data-f="cues" rows="3" placeholder="Cue lines, one per line (the box above writes these for you)" style="width:100%;margin-top:6px;font-family:ui-monospace,monospace;font-size:12px">${esc((s.cues || []).join('\n'))}</textarea>
+      </details>
       <details ${s.notes || (s.companion || []).length ? 'open' : ''}><summary>Notes and Companion</summary>
         <textarea data-f="notes" rows="2" placeholder="Notes for the operator" style="width:100%">${esc(s.notes || '')}</textarea>
         <input data-f="companion" value="${esc((s.companion || []).map((p) => `${p.page}/${p.row}/${p.col}`).join(', '))}" placeholder="Companion 1/0/1, 1/0/2" style="width:100%;margin-top:6px"></details>
@@ -1053,7 +1052,7 @@ function edRead() {
     const s = draft.steps[Number(tr.dataset.i)]
     const v = (f) => tr.querySelector(`[data-f="${f}"]`).value.trim()
     const ck = (f) => tr.querySelector(`[data-f="${f}"]`)?.checked || undefined
-    s.title = v('title'); s.notes = v('notes') || undefined; s.scene = v('scene') || undefined; s.camera = v('camera') ? Number(v('camera')) : undefined; { const ci = tr.querySelector('[data-f="cameraId"]')?.value; s.cameraId = s.camera && ci && ci !== R.cameras[0].id ? ci : undefined };
+    s.title = v('title'); s.notes = v('notes') || undefined; s.scene = v('scene') || undefined; s.camera = v('camera') ? Number(v('camera')) : undefined; { const ci = tr.querySelector('[data-f="cameraId"]')?.value; s.cameraId = s.camera && ci && ci !== R.cameras[0].id ? ci : undefined }; { const sp = tr.querySelector('[data-f="cameraSpeed"]')?.value; s.cameraSpeed = s.camera && sp !== '' && sp !== undefined ? Number(sp) : undefined };
     s.durationMin = v('durationMin') ? Number(v('durationMin')) : undefined
     s.message = tr.querySelector('[data-f="message"]')?.value.trim() || undefined
     s.stopAfter = ck('stopAfter'); s.holdClock = ck('holdClock') // only the last / first step offer these; others drop them
@@ -1078,23 +1077,25 @@ $('editBtn').onclick = async () => {
   edRender(); edRead(); edSnap = JSON.stringify(draft); edQuickShow(); $('editor').classList.add('open')
 }
 // Cue helper: each kind lists its boxes and turns them into one cue line (see room/cues.ts for the syntax)
+// Camera travel speed: slow while the camera is on air, fast when it moves in the dark (the camera's own preset speed, 0-5)
+const CAM_SPEEDS = [['', 'Camera default'], ['2', 'Live: slow (2)'], ['1', 'Live: very slow (1)'], ['3', 'Medium (3)'], ['4', 'In the dark: fast (4)'], ['5', 'In the dark: fastest (5)']]
 const CH_ALL = ['mic1', 'mic2', 'mic3', 'mic4', 'player1', 'player2', 'player3', 'samples', 'main'], CH_SEND = CH_ALL.slice(0, 7)
 const camIds = () => (R.cameras || []).map((c) => ({ id: c.id, label: c.label || c.id, presets: c.presets || 16 }))
 const camPrefix = (id) => (id && R.cameras && R.cameras[0] && id !== R.cameras[0].id ? id + ' ' : '')
 const CUE_KINDS = [
-  { label: 'Mute a mic or channel', f: [{ k: 'ch', l: 'Channel', o: CH_ALL }], line: (v) => `mute ${v.ch}` },
-  { label: 'Unmute a mic or channel', f: [{ k: 'ch', l: 'Channel', o: CH_ALL }], line: (v) => `unmute ${v.ch}` },
-  { label: 'Fade a channel', f: [{ k: 'ch', l: 'Channel', o: CH_ALL }, { k: 'to', l: 'To (dB)', o: ['off', '-40', '-30', '-20', '-15', '-10', '-6', '0'], d: '-20' }, { k: 'sec', l: 'Over', o: ['1', '2', '3', '5', '8', '10', '20'], d: '3', u: 's' }, { k: 'ease', l: 'Curve', o: ['straight', 'ease'] }], line: (v) => `fade ${v.ch} ${v.to} over ${v.sec}s${v.ease === 'ease' ? ' ease' : ''}` },
-  { label: 'Reverb or delay on/off', f: [{ k: 'fx', l: 'Effect', o: ['reverb', 'delay'] }, { k: 'on', l: 'Set', o: ['on', 'off'] }], line: (v) => `fx ${v.fx} ${v.on}` },
-  { label: 'Send level (reverb, delay, headphones)', f: [{ k: 'ch', l: 'Channel', o: CH_SEND }, { k: 'dest', l: 'To', o: ['reverb', 'delay', 'phones1', 'phones2', 'phones3', 'phones4'] }, { k: 'lv', l: 'Level (dB)', o: ['off', '-40', '-30', '-20', '-15', '-10', '-6', '0'], d: '-20' }], line: (v) => `send ${v.ch} ${v.dest} ${v.lv}` },
-  { label: 'Music player', f: [{ k: 'a', l: 'Action', o: ['play', 'pause', 'stop', 'next', 'prev'] }], line: (v) => `player ${v.a}` },
-  { label: 'Sample pad', f: [{ k: 'bank', l: 'Bank', o: [1, 2, 3, 4, 5, 6, 7, 8].map(String) }, { k: 'pad', l: 'Pad', o: [1, 2, 3, 4, 5, 6].map(String) }], line: (v) => `pad ${v.bank} ${v.pad}` },
-  { label: 'Stop all pads', f: [], line: () => 'stop pads' },
-  { label: 'Recorder', f: [{ k: 'a', l: 'Action', o: ['start', 'pause', 'resume', 'stop'] }], line: (v) => `rec ${v.a}` },
-  { label: 'Recall a mixer snapshot', f: [{ k: 'name', l: 'Snapshot name', t: 'text' }], line: (v) => `snapshot ${v.name || 'Name'}` },
-  { label: 'Camera preset', cam: 1, f: [{ k: 'n', l: 'Preset', o: 'presets' }, { k: 'spd', l: 'Travel speed', o: ['camera default', '1 (slowest?)', '2', '3', '4', '5'] }], line: (v) => `cam ${camPrefix(v.cam)}preset ${v.n}${v.spd && /^[1-5]/.test(v.spd) ? ' speed ' + v.spd[0] : ''}` },
-  { label: 'Camera home', cam: 1, f: [], line: (v) => `cam ${camPrefix(v.cam)}home` },
-  { label: 'Any other mixer setting', f: [{ k: 'key', l: 'Key', t: 'text', d: 'i.0.mix' }, { k: 'val', l: 'Value', t: 'text', d: '-10' }], line: (v) => `set ${v.key} ${v.val}` },
+  { label: 'Mute a mic or channel', grp: 'Mics and levels', f: [{ k: 'ch', l: 'Channel', o: CH_ALL }], line: (v) => `mute ${v.ch}` },
+  { label: 'Unmute a mic or channel', grp: 'Mics and levels', f: [{ k: 'ch', l: 'Channel', o: CH_ALL }], line: (v) => `unmute ${v.ch}` },
+  { label: 'Fade a channel', grp: 'Mics and levels', f: [{ k: 'ch', l: 'Channel', o: CH_ALL }, { k: 'to', l: 'To (dB)', o: ['off', '-40', '-30', '-20', '-15', '-10', '-6', '0'], d: '-20' }, { k: 'sec', l: 'Over', o: ['1', '2', '3', '5', '8', '10', '20'], d: '3', u: 's' }, { k: 'ease', l: 'Curve', o: ['straight', 'ease'] }], line: (v) => `fade ${v.ch} ${v.to} over ${v.sec}s${v.ease === 'ease' ? ' ease' : ''}` },
+  { label: 'Reverb or delay on/off', grp: 'Effects and sends', f: [{ k: 'fx', l: 'Effect', o: ['reverb', 'delay'] }, { k: 'on', l: 'Set', o: ['on', 'off'] }], line: (v) => `fx ${v.fx} ${v.on}` },
+  { label: 'Send level (reverb, delay, headphones)', grp: 'Effects and sends', f: [{ k: 'ch', l: 'Channel', o: CH_SEND }, { k: 'dest', l: 'To', o: ['reverb', 'delay', 'phones1', 'phones2', 'phones3', 'phones4'] }, { k: 'lv', l: 'Level (dB)', o: ['off', '-40', '-30', '-20', '-15', '-10', '-6', '0'], d: '-20' }], line: (v) => `send ${v.ch} ${v.dest} ${v.lv}` },
+  { label: 'Music player', grp: 'Music and recorder', f: [{ k: 'a', l: 'Action', o: ['play', 'pause', 'stop', 'next', 'prev'] }], line: (v) => `player ${v.a}` },
+  { label: 'Sample pad', grp: 'Music and recorder', f: [{ k: 'bank', l: 'Bank', o: [1, 2, 3, 4, 5, 6, 7, 8].map(String) }, { k: 'pad', l: 'Pad', o: [1, 2, 3, 4, 5, 6].map(String) }], line: (v) => `pad ${v.bank} ${v.pad}` },
+  { label: 'Stop all pads', grp: 'Music and recorder', f: [], line: () => 'stop pads' },
+  { label: 'Recorder', grp: 'Music and recorder', f: [{ k: 'a', l: 'Action', o: ['start', 'pause', 'resume', 'stop'] }], line: (v) => `rec ${v.a}` },
+  { label: 'Recall a mixer snapshot', grp: 'Snapshots and other', f: [{ k: 'name', l: 'Snapshot name', t: 'text' }], line: (v) => `snapshot ${v.name || 'Name'}` },
+  { label: 'Camera: move to a preset', grp: 'Camera', cam: 1, f: [{ k: 'n', l: 'Preset', o: 'presets' }, { k: 'spd', l: 'Move speed', o: CAM_SPEEDS, d: '2' }], line: (v) => `cam ${camPrefix(v.cam)}preset ${v.n}${v.spd !== undefined && v.spd !== '' ? ' speed ' + v.spd : ''}` },
+  { label: 'Camera: go home', grp: 'Camera', cam: 1, f: [], line: (v) => `cam ${camPrefix(v.cam)}home` },
+  { label: 'Any other mixer setting', grp: 'Snapshots and other', f: [{ k: 'key', l: 'Key', t: 'text', d: 'i.0.mix' }, { k: 'val', l: 'Value', t: 'text', d: '-10' }], line: (v) => `set ${v.key} ${v.val}` },
 ]
 // Timeline strip: the step's scene, camera and cue lines laid out by time. Click a cue to edit or delete it.
 const cueSecs = (line) => { const m = /^\s*after\s+(\d+(?:\.\d+)?)\s*(ms|s)?\s+(.+)$/i.exec(line); return m ? { t: Number(m[1]) * (m[2] === 'ms' ? 0.001 : 1), rest: m[3] } : { t: 0, rest: line.trim() } }
@@ -1115,7 +1116,7 @@ function drawStrip(box) {
   const lines = box.querySelector('[data-f="cues"]').value.split('\n')
   const items = []
   if (val('scene')) items.push({ lane: 0, t: 0, text: val('scene'), fixed: true })
-  if (val('camera')) { const id = val('cameraId'), first = R.cameras && R.cameras[0] && R.cameras[0].id, txt = 'cam ' + (id && id !== first ? id + ' ' : '') + 'preset ' + val('camera'); items.push({ lane: 1, t: 0, text: txt, fixed: true, ...cueDur(txt) }) }
+  if (val('camera')) { const id = val('cameraId'), first = R.cameras && R.cameras[0] && R.cameras[0].id, txt = 'cam ' + (id && id !== first ? id + ' ' : '') + 'preset ' + val('camera') + (val('cameraSpeed') !== '' && val('cameraSpeed') != null ? ' speed ' + val('cameraSpeed') : ''); items.push({ lane: 1, t: 0, text: txt, fixed: true, ...cueDur(txt) }) }
   lines.forEach((ln, i) => { if (!ln.trim()) return; const { t, rest } = cueSecs(ln); items.push({ lane: /^cam\b/i.test(rest) ? 1 : 2, t, text: rest, i, ...cueDur(rest), bad: /\bspeed\s+([6-9]|\d\d)\b/i.test(rest) }) })
   // overlaps: the same camera asked to move again before it arrives, or two fades on one channel
   const overlaps = [], byRes = {}
@@ -1157,7 +1158,7 @@ function cueFields(box) {
       return `<label class="muted" style="font-size:12px">${esc(f.l)}<select data-cv="${f.k}">${Array.from({ length: n }, (_, i) => i + 1).map((k) => `<option value="${k}">${k}${camNames[k] ? ': ' + esc(camNames[k]) : known(k) ? '' : ' (not saved here?)'}</option>`).join('')}</select></label>`
     }
     const opts = f.o
-    return `<label class="muted" style="font-size:12px">${esc(f.l)}<select data-cv="${f.k}">${opts.map((o) => `<option ${o === f.d ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select></label>`
+    return `<label class="muted" style="font-size:12px">${esc(f.l)}<select data-cv="${f.k}">${opts.map((o) => { const [v, l] = Array.isArray(o) ? o : [o, o]; return `<option value="${esc(v)}" ${v === f.d ? 'selected' : ''}>${esc(l)}</option>` }).join('')}</select></label>`
   }
   host.innerHTML = (kind.cam && cams.length > 1 ? `<label class="muted" style="font-size:12px">Camera<select data-cv="cam">${cams.map((c) => `<option value="${esc(c.id)}">${esc(c.label)}</option>`).join('')}</select></label>` : '') + kind.f.map(one).join('')
   cueLine(box)
@@ -1170,7 +1171,7 @@ function cueLine(box) {
   box.querySelector('[data-cueres]').textContent = ''
 }
 $('edRows').onchange = (e) => {
-  if (e.target.matches('[data-f="scene"],[data-f="durationMin"]')) e.target.closest('.stc')?.querySelectorAll('details').forEach((d) => d.querySelector('[data-cuestrip]') && drawStrip(d))
+  if (e.target.matches('[data-f="scene"],[data-f="durationMin"],[data-f="camera"],[data-f="cameraId"],[data-f="cameraSpeed"]')) e.target.closest('.stc')?.querySelectorAll('details').forEach((d) => d.querySelector('[data-cuestrip]') && drawStrip(d))
   const box = e.target.closest('[data-cueb]'); if (!box) return
   if (e.target.matches('[data-cuekind]')) cueFields(box)
   else if (e.target.matches('[data-cv],[data-cuewhen]')) cueLine(box)

@@ -321,7 +321,7 @@ window.uiUnlockButton = () => {
 
 // Page menu: the control pages (Console, Camera, Wireless, Setup, ...) share one list. On a wide window it is a rail on the left;
 // on a narrow one the same list opens from a Menu button in the header. The operator page has its own header menu and no rail.
-(() => {
+;(() => {
   const here = location.pathname.replace(/\.html$/, '').replace(/\/$/, '') || '/'
   if (here === '/' || here === '/index' || here === '/presenter' || here === '/countdown' || here === '/mix' || here === '/help') return
   const I = (d) => `<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`

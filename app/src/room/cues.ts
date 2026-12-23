@@ -8,7 +8,7 @@
  *   send mic1 phones2 -10          a channel's headphone (phones 1-4) or reverb / delay send level, dB or "off"
  *   player play | pause | stop | next | prev
  *   rec start | pause | resume | stop
- *   cam preset 3 | cam home        camera preset / home position
+ *   cam preset 3 | cam home        camera preset / home position; "cam preset 3 speed 2" sets how fast it travels (0-5, camera's own preset speed)
  *   fade player1 -20 over 3s       move a fader to a level (dB, or "off") over a time; add "ease" for a smooth start and end
  *   set i.0.comp.thresh -18        any key the guard allows
  *   after 5s <any cue above>      hold the cue back until 5 seconds into the step (0.1 s to 1 hour)
@@ -23,7 +23,7 @@ type CueBase =
   | { kind: 'set'; key: string; value: number | string }
   | { kind: 'cmd'; cmd: string }
   | { kind: 'fade'; key: string; to: number; ms: number; curve: 'linear' | 'ease' }
-  | { kind: 'cam'; action: 'preset'; n: number; cam?: string }
+  | { kind: 'cam'; action: 'preset'; n: number; cam?: string; speed?: number }
   | { kind: 'cam'; action: 'home'; cam?: string }
 /** A cue, optionally held back by a delay: "after 5s mute mic2" (afterMs = 5000). */
 export type Cue = CueBase & { afterMs?: number }
@@ -105,7 +105,11 @@ function parseCueNow(line: string): Cue | string {
       if (a === 'home') return { kind: 'cam', action: 'home', ...tag }
       if (a === 'preset') {
         const n = Number(b)
-        return Number.isInteger(n) && n >= 1 && n <= 255 && /^\d+$/.test(b ?? '') ? { kind: 'cam', action: 'preset', n, ...tag } : 'cam preset needs a preset number (1-255)'
+        if (!(Number.isInteger(n) && n >= 1 && n <= 255 && /^\d+$/.test(b ?? ''))) return 'cam preset needs a preset number (1-255)'
+        const rest = words.slice(2)
+        if (rest.length === 0) return { kind: 'cam', action: 'preset', n, ...tag }
+        if (rest[0] === 'speed' && rest.length === 2 && /^[0-5]$/.test(rest[1] ?? '')) return { kind: 'cam', action: 'preset', n, speed: Number(rest[1]), ...tag }
+        return 'after "cam preset N" only "speed 0-5" can follow (e.g. cam preset 3 speed 2)'
       }
       return 'cam needs "preset N" or "home" (name the camera first if you have several: cam stage preset 2)'
     }
@@ -133,7 +137,7 @@ function describeCueNow(c: Cue): string {
     case 'set': return `${c.key} = ${c.value}`
     case 'cmd': return c.cmd
     case 'fade': return `Fade ${c.key.replace('.mix', '')} to ${c.to <= -96 ? 'off' : c.to + ' dB'} over ${c.ms / 1000}s`
-    case 'cam': return (c.cam ? `Camera ${c.cam} ` : 'Camera ') + (c.action === 'home' ? 'home' : `preset ${c.n}`)
+    case 'cam': return (c.cam ? `Camera ${c.cam} ` : 'Camera ') + (c.action === 'home' ? 'home' : `preset ${c.n}${c.speed !== undefined ? ` at speed ${c.speed}` : ''}`)
   }
 }
 

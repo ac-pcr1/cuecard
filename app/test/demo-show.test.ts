@@ -41,3 +41,13 @@ test('after N s holds a cue back, and rejects nesting or silly delays', () => {
   assert.equal(typeof parseCue('after 5s nonsense'), 'string')
   assert.equal((parseCue('mute mic2') as { afterMs?: number }).afterMs, undefined)
 })
+
+test('cam preset accepts an optional speed 0-5 and rejects other trailing words', () => {
+  const c = parseCue('cam stage preset 3 speed 2') as { kind: string; n: number; speed: number; cam: string }
+  assert.deepEqual([c.n, c.speed, c.cam], [3, 2, 'stage'])
+  assert.equal((parseCue('after 5s cam preset 3 speed 1') as { afterMs: number; speed: number }).speed, 1)
+  assert.equal(typeof parseCue('cam preset 3 speed 9'), 'string')
+  assert.equal(typeof parseCue('cam preset 3 fast'), 'string')
+  assert.equal((parseCue('cam preset 3') as { speed?: number }).speed, undefined)
+  assert.equal(describeCue(parseCue('cam preset 3 speed 2') as never), 'Camera preset 3 at speed 2')
+})

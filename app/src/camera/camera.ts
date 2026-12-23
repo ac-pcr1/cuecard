@@ -25,8 +25,8 @@ export interface CameraDriver extends EventEmitter<{ status: [CameraStatus] }> {
   focus(dir: -1 | 0 | 1): Result
   autoFocus(on: boolean): Result
   home(): Result
-  /** Preset numbers are 1-based. */
-  recallPreset(n: number): Result
+  /** Preset numbers are 1-based. `speed` (0-5) is how fast the camera travels to it, for drivers that support it; others ignore it. */
+  recallPreset(n: number, speed?: number): Result
   savePreset(n: number, name?: string): Result
   /** Optional: only drivers that can do more than the basics implement this. */
   readonly advanced?: CameraAdvanced
@@ -232,10 +232,10 @@ export class CameraControl {
   autoFocus(on: boolean): CamResult { return this.run(`auto focus ${on ? 'on' : 'off'}`, (d) => d.autoFocus(on)) }
   home(): CamResult { return this.run('go home', (d) => d.home()) }
 
-  recall(n: number): CamResult {
+  recall(n: number, speed?: number): CamResult {
     const bad = this.presetOk(n)
     if (bad) return bad
-    const r = this.run(`recall preset ${n}`, (d) => d.recallPreset(n))
+    const r = this.run(`recall preset ${n}${speed !== undefined ? ` at speed ${speed}` : ''}`, (d) => d.recallPreset(n, speed))
     if (r.ok && !r.dryRun) this.lastPreset = n
     return r
   }

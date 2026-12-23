@@ -1022,6 +1022,7 @@ function edRender() {
         ${i === last ? `<label class="ck"><input type="checkbox" data-f="stopAfter" ${s.stopAfter ? 'checked' : ''} style="width:auto"> Stop all outputs when time is up</label>` : ''}</div>
       <details ${hasAudio ? 'open' : ''}><summary>Audio: presenters and mixer cues</summary>
         <div class="g">${R.mics.map((m) => `<label class="muted">${esc(m.label)}<select data-pres="${m.ch}" style="width:100%"><option value="">(as is)</option>${[...new Set([...R.presenters, ...(s.presenters?.[m.ch] ? [s.presenters[m.ch]] : [])])].map((n) => `<option ${s.presenters?.[m.ch] === n ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></label>`).join('')}</div>
+        <div data-cuestrip class="muted" style="margin-top:6px;border:1px solid var(--line,#30363d);border-radius:8px;padding:8px;font-size:12px"></div>
         <textarea data-f="cues" rows="3" placeholder="Mixer cues, one per line" style="width:100%;margin-top:6px;font-family:ui-monospace,monospace;font-size:12px">${esc((s.cues || []).join('\n'))}</textarea>
         <div class="cueb" data-cueb style="margin-top:6px;padding:8px;border:1px solid var(--line,#30363d);border-radius:8px">
           <div class="muted" style="font-size:12px;margin-bottom:4px">Cue helper: pick what to do, fill in the boxes, then Test now or Add to step</div>
@@ -1030,7 +1031,7 @@ function edRender() {
             <span data-cuef style="display:contents"></span>
             <label class="muted" style="font-size:12px">When<select data-cuewhen><option value="">at step start</option>${[1, 2, 3, 5, 8, 10, 15, 20, 30, 45, 60, 90, 120].map((n) => `<option value="${n}">after ${n}s</option>`).join('')}</select></label>
           </div>
-          <div style="display:flex;gap:6px;margin-top:6px"><input data-cueline placeholder="The cue line appears here (you can edit it)" style="flex:1;font-family:ui-monospace,monospace;font-size:12px"><button type="button" data-cueadd>Add to step</button><button type="button" data-cuetest title="Sends this cue to the mixer or camera right now (dry run if the mixer is in dry run)">Test now</button></div>
+          <div style="display:flex;gap:6px;margin-top:6px"><input data-cueline placeholder="The cue line appears here (you can edit it)" style="flex:1;font-family:ui-monospace,monospace;font-size:12px"><button type="button" data-cueadd>Add to step</button><button type="button" data-cueupd hidden>Update selected</button><button type="button" data-cuedel hidden>Delete selected</button><button type="button" data-cuetest title="Sends this cue to the mixer or camera right now (dry run if the mixer is in dry run)">Test now</button></div>
           <div class="muted" data-cueres style="font-size:12px;min-height:1.2em"></div></div></details>
       <details ${s.notes || (s.companion || []).length ? 'open' : ''}><summary>Notes and Companion</summary>
         <textarea data-f="notes" rows="2" placeholder="Notes for the operator" style="width:100%">${esc(s.notes || '')}</textarea>
@@ -1038,7 +1039,7 @@ function edRender() {
       <div style="display:flex;gap:6px;justify-content:flex-end"><button data-act="up">&uarr; Move up</button><button data-act="down">&darr; Move down</button><button data-act="del">Delete step</button></div>
     </div></div>`
   }).join('')
-  document.querySelectorAll('#edRows [data-cueb]').forEach(cueFields)
+  document.querySelectorAll('#edRows [data-cueb]').forEach((b) => { cueFields(b); drawStrip(b.closest('details')) })
 }
 let edOpen = new Set()
 function edRead() {
@@ -1090,6 +1091,32 @@ const CUE_KINDS = [
   { label: 'Camera home', cam: 1, f: [], line: (v) => `cam ${camPrefix(v.cam)}home` },
   { label: 'Any other mixer setting', f: [{ k: 'key', l: 'Key', t: 'text', d: 'i.0.mix' }, { k: 'val', l: 'Value', t: 'text', d: '-10' }], line: (v) => `set ${v.key} ${v.val}` },
 ]
+// Timeline strip: the step's scene, camera and cue lines laid out by time. Click a cue to edit or delete it.
+const cueSecs = (line) => { const m = /^\s*after\s+(\d+(?:\.\d+)?)\s*(ms|s)?\s+(.+)$/i.exec(line); return m ? { t: Number(m[1]) * (m[2] === 'ms' ? 0.001 : 1), rest: m[3] } : { t: 0, rest: line.trim() } }
+function drawStrip(box) {
+  const card = box.closest('.stc'), host = box.querySelector('[data-cuestrip]'); if (!host || !card) return
+  const val = (f) => card.querySelector(`[data-f="${f}"]`)?.value || ''
+  const lines = box.querySelector('[data-f="cues"]').value.split('\n')
+  const items = []
+  if (val('scene')) items.push({ lane: 0, t: 0, text: val('scene'), fixed: true })
+  if (val('camera')) items.push({ lane: 1, t: 0, text: 'cam preset ' + val('camera'), fixed: true })
+  lines.forEach((ln, i) => { if (!ln.trim()) return; const { t, rest } = cueSecs(ln); items.push({ lane: /^cam\b/i.test(rest) ? 1 : 2, t, text: rest, i }) })
+  const dur = Number(val('durationMin')) * 60 || 0, last = Math.max(0, ...items.map((x) => x.t))
+  const total = Math.max(dur, last + 15, 30), W = Math.max(300, host.clientWidth - 90), sel = box.dataset.sel === undefined ? -1 : Number(box.dataset.sel)
+  const px = (x) => Math.round((x.t / total) * W), colors = ['#58a6ff', '#7ee2a6', '#ff9d5c'], names = ['Scene', 'Cameras', 'Audio']
+  let out = ''
+  for (let lane = 0; lane < 3; lane++) {
+    const rowsEnd = []; let chips = ''
+    items.filter((x) => x.lane === lane).sort((a, b) => a.t - b.t).forEach((x) => {
+      const w = Math.min(220, x.text.length * 7 + 18), left = px(x); let r = rowsEnd.findIndex((e) => e + 4 <= left); if (r < 0) { r = rowsEnd.length; rowsEnd.push(0) }
+      rowsEnd[r] = left + w
+      chips += `<button type="button" ${x.fixed ? 'disabled title="Set above (scene or camera chips)"' : `data-cuechip="${x.i}"`} title="${esc(x.text)}" style="position:absolute;left:${left}px;top:${r * 28}px;width:${w}px;height:24px;padding:0 6px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:left;font:11px ui-monospace,monospace;color:${colors[lane]};border:1px solid ${colors[lane]};border-radius:6px;background:${x.i === sel && !x.fixed ? '#3a3315' : 'transparent'};${x.i === sel ? 'outline:2px solid #ffc857;' : ''}">${esc(x.text)}</button>`
+    })
+    out += `<div style="display:flex;gap:8px;margin-bottom:4px"><div style="width:74px;flex:none;color:${colors[lane]};font-weight:600">${names[lane]}</div><div style="position:relative;flex:1;min-height:${Math.max(1, rowsEnd.length) * 28}px;border-top:1px dotted var(--line,#30363d)">${chips}</div></div>`
+  }
+  const ticks = [0, 0.25, 0.5, 0.75, 1].map((f) => `<span style="position:absolute;left:${Math.round(f * W)}px;transform:${f === 1 ? 'translateX(-100%)' : 'none'}">${Math.round(f * total)}s</span>`).join('')
+  host.innerHTML = out + `<div style="display:flex;gap:8px"><div style="width:74px;flex:none"></div><div style="position:relative;flex:1;height:14px">${ticks}</div></div>`
+}
 function cueFields(box) {
   const kind = CUE_KINDS[Number(box.querySelector('[data-cuekind]').value)], cams = camIds(), host = box.querySelector('[data-cuef]')
   const one = (f, i) => {
@@ -1108,12 +1135,28 @@ function cueLine(box) {
   box.querySelector('[data-cueres]').textContent = ''
 }
 $('edRows').onchange = (e) => {
+  if (e.target.matches('[data-f="scene"],[data-f="durationMin"]')) e.target.closest('.stc')?.querySelectorAll('details').forEach((d) => d.querySelector('[data-cuestrip]') && drawStrip(d))
   const box = e.target.closest('[data-cueb]'); if (!box) return
   if (e.target.matches('[data-cuekind]')) cueFields(box)
   else if (e.target.matches('[data-cv],[data-cuewhen]')) cueLine(box)
 }
-$('edRows').oninput = (e) => { if (e.target.matches('[data-cv]')) cueLine(e.target.closest('[data-cueb]')) }
+$('edRows').oninput = (e) => {
+  if (e.target.matches('[data-cv]')) cueLine(e.target.closest('[data-cueb]'))
+  else if (e.target.matches('[data-f="cues"]')) { const d = e.target.closest('details'); delete d.dataset.sel; drawStrip(d) }
+  else if (e.target.matches('[data-f="durationMin"],[data-f="scene"]')) e.target.closest('.stc')?.querySelectorAll('details').forEach((d) => d.querySelector('[data-cuestrip]') && drawStrip(d))
+}
+document.addEventListener('toggle', (e) => { if (e.target.matches?.('#edRows details') && e.target.open && e.target.querySelector('[data-cuestrip]')) drawStrip(e.target) }, true)
 $('edRows').onclick = async (e) => {
+  const sc = e.target.closest('[data-cuechip],[data-cueupd],[data-cuedel]')
+  if (sc) {
+    const box = sc.closest('details'), ta = box.querySelector('[data-f="cues"]'), inp = box.querySelector('[data-cueline]'), out = box.querySelector('[data-cueres]')
+    const lines = ta.value.split('\n'), show = (on) => box.querySelectorAll('[data-cueupd],[data-cuedel]').forEach((b) => { b.hidden = !on })
+    if (sc.hasAttribute('data-cuechip')) { const i = Number(sc.dataset.cuechip); box.dataset.sel = i; inp.value = lines[i].trim(); show(true); out.textContent = 'Selected. Change the line (or the boxes), then Update selected, Test now or Delete selected.'; drawStrip(box); return }
+    const i = Number(box.dataset.sel)
+    if (!(i >= 0 && i < lines.length)) return
+    if (sc.hasAttribute('data-cueupd')) { if (!inp.value.trim()) return; lines[i] = inp.value.trim(); out.textContent = 'Updated.' } else { lines.splice(i, 1); out.textContent = 'Deleted.'; inp.value = '' }
+    ta.value = lines.join('\n'); delete box.dataset.sel; show(false); drawStrip(box); return
+  }
   const cb = e.target.closest('[data-cueadd],[data-cuetest]')
   if (cb) {
     const box = cb.closest('details'), inp = box.querySelector('[data-cueline]'), out = box.querySelector('[data-cueres]'), line = inp.value.trim()
@@ -1121,7 +1164,7 @@ $('edRows').onclick = async (e) => {
     if (cb.hasAttribute('data-cueadd')) {
       const ta = box.querySelector('[data-f="cues"]')
       ta.value = (ta.value.trim() ? ta.value.replace(/\s+$/, '') + '\n' : '') + line
-      inp.value = ''; out.textContent = 'Added.'; return
+      inp.value = ''; out.textContent = 'Added.'; drawStrip(box); return
     }
     out.textContent = 'Testing…'
     try { const r = await post('/api/cue/test', { line }); out.textContent = r.ok ? (r.reason ? r.reason : 'Sent: ' + (r.described || line)) : 'Not sent: ' + (r.reason || 'refused') } catch { out.textContent = 'Could not reach the app.' }
@@ -1132,6 +1175,7 @@ $('edRows').onclick = async (e) => {
     const card = chip.closest('.stc'), inp = card.querySelector('[data-f="camera"]'), n = chip.dataset.cam
     inp.value = inp.value === n ? '' : n
     card.querySelectorAll('[data-cam]').forEach((c) => c.classList.toggle('on', c.dataset.cam === inp.value))
+    card.querySelectorAll('details').forEach((d) => d.querySelector('[data-cuestrip]') && drawStrip(d))
     return
   }
   const b = e.target.closest('[data-act]'); if (!b) return

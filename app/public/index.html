@@ -1022,7 +1022,8 @@ function edRender() {
         ${i === last ? `<label class="ck"><input type="checkbox" data-f="stopAfter" ${s.stopAfter ? 'checked' : ''} style="width:auto"> Stop all outputs when time is up</label>` : ''}</div>
       <details ${hasAudio ? 'open' : ''}><summary>Audio: presenters and mixer cues</summary>
         <div class="g">${R.mics.map((m) => `<label class="muted">${esc(m.label)}<select data-pres="${m.ch}" style="width:100%"><option value="">(as is)</option>${[...new Set([...R.presenters, ...(s.presenters?.[m.ch] ? [s.presenters[m.ch]] : [])])].map((n) => `<option ${s.presenters?.[m.ch] === n ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></label>`).join('')}</div>
-        <textarea data-f="cues" rows="3" placeholder="Mixer cues, one per line" style="width:100%;margin-top:6px;font-family:ui-monospace,monospace;font-size:12px">${esc((s.cues || []).join('\n'))}</textarea></details>
+        <textarea data-f="cues" rows="3" placeholder="Mixer cues, one per line" style="width:100%;margin-top:6px;font-family:ui-monospace,monospace;font-size:12px">${esc((s.cues || []).join('\n'))}</textarea>
+        <select data-cuepick style="width:100%;margin-top:4px"><option value="">+ Add a cue… (pick one, then edit the channel or level)</option>${CUE_TEMPLATES.map(([g, items]) => `<optgroup label="${g}">${items.map(([label, line]) => `<option value="${esc(line)}">${esc(label)}</option>`).join('')}</optgroup>`).join('')}</select></details>
       <details ${s.notes || (s.companion || []).length ? 'open' : ''}><summary>Notes and Companion</summary>
         <textarea data-f="notes" rows="2" placeholder="Notes for the operator" style="width:100%">${esc(s.notes || '')}</textarea>
         <input data-f="companion" value="${esc((s.companion || []).map((p) => `${p.page}/${p.row}/${p.col}`).join(', '))}" placeholder="Companion 1/0/1, 1/0/2" style="width:100%;margin-top:6px"></details>
@@ -1060,6 +1061,19 @@ $('editBtn').onclick = async () => {
   $('tplSel').innerHTML = `<optgroup label="Templates">${R.show.templates.map((t) => `<option value="t:${esc(t)}">${esc(t)}</option>`).join('')}</optgroup>` +
     (R.show.savedShows?.length ? `<optgroup label="My shows">${R.show.savedShows.map((t) => `<option value="s:${esc(t)}">${esc(t)}</option>`).join('')}</optgroup>` : '')
   edRender(); edRead(); edSnap = JSON.stringify(draft); edQuickShow(); $('editor').classList.add('open')
+}
+const CUE_TEMPLATES = [
+  ['Mics and channels', [['Mute a mic', 'mute mic1'], ['Unmute a mic', 'unmute mic1'], ['Mute the music player', 'mute player1'], ['Fade a channel to a level', 'fade player1 -20 over 3s'], ['Fade a channel to silence', 'fade mic1 off over 2s ease']]],
+  ['Effects and sends', [['Reverb on', 'fx reverb on'], ['Reverb off', 'fx reverb off'], ['Delay on', 'fx delay on'], ['Delay off', 'fx delay off'], ['Mic reverb send level', 'send mic1 reverb -20'], ['Headphone send level', 'send mic1 phones2 -10']]],
+  ['Music, pads, recorder', [['Player play', 'player play'], ['Player pause', 'player pause'], ['Player stop', 'player stop'], ['Player next track', 'player next'], ['Fire a sample pad', 'pad 1 1'], ['Stop all pads', 'stop pads'], ['Recorder start', 'rec start'], ['Recorder stop', 'rec stop']]],
+  ['Snapshots and camera', [['Recall a snapshot', 'snapshot Name'], ['Camera preset', 'cam preset 1'], ['Camera home', 'cam home']]],
+  ['Advanced', [['Set any mixer key', 'set i.0.mix -10']]],
+]
+$('edRows').onchange = (e) => {
+  const sel = e.target.closest('[data-cuepick]'); if (!sel || !sel.value) return
+  const ta = sel.closest('details').querySelector('[data-f="cues"]')
+  ta.value = (ta.value.trim() ? ta.value.replace(/\s+$/, '') + '\n' : '') + sel.value
+  sel.value = ''; ta.focus()
 }
 $('edRows').onclick = async (e) => {
   const chip = e.target.closest('[data-cam]')

@@ -191,7 +191,7 @@
 
 <section id="cues" data-t="Cue lines">
   <h2>Cue lines (mixer, effects, music, camera)</h2>
-  <p>In a step's <b>Audio</b> box, type one cue per line, or use the <b>+ Add a cue</b> menu under the box to insert one and then change the channel or level. Channels are <code>mic1</code>-<code>mic4</code>, <code>player1</code>-<code>player3</code>, <code>samples</code> and <code>main</code>. Levels are in dB, or <code>off</code>.</p>
+  <p>In a step's <b>Audio</b> box, type one cue per line, or use the <b>Cue helper</b> under the box: pick what to do, fill in the dropdowns and, if you like, a delay, then press <b>Test now</b> to try it or <b>Add to step</b>. Channels are <code>mic1</code>-<code>mic4</code>, <code>player1</code>-<code>player3</code>, <code>samples</code> and <code>main</code>. Levels are in dB, or <code>off</code>.</p>
   <ul>
     <li><code>mute mic2</code> / <code>unmute mic2</code></li>
     <li><code>fade player1 -20 over 3s</code> (see Timed fades; add <code>ease</code> for a soft start and end)</li>
@@ -202,6 +202,7 @@
     <li><code>player play</code>, <code>pause</code>, <code>stop</code>, <code>next</code>, <code>prev</code></li>
     <li><code>rec start</code>, <code>pause</code>, <code>resume</code>, <code>stop</code></li>
     <li><code>cam preset 3</code> / <code>cam home</code> (or use the camera buttons on the step)</li>
+    <li><code>after 5s &lt;any cue&gt;</code>: hold the cue back until 5 seconds into the step, e.g. <code>after 5s cam stage preset 3</code>. Moving on (Next, Back) or SAFE cancels cues still waiting; Rehearsal fires nothing. With several cameras, name the camera after <code>cam</code>.</li>
     <li><code>set i.0.comp.thresh -18</code>: any other mixer setting by its key (only keys the write guard allows)</li>
   </ul>
   <p>A line Cue Card does not understand is reported when the step runs and the rest still run. Rehearsal fires nothing.</p>

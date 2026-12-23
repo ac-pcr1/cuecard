@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os'
 import { ShowRunner } from '../src/show/show.js'
 import { join } from 'node:path'
 import { validateShow } from '../src/show/show.js'
-import { parseCue } from '../src/room/cues.js'
+import { parseCue, describeCue } from '../src/room/cues.js'
 
 test('Demo 8 step template is valid, has 8 steps, and every cue parses', () => {
   const show = validateShow(JSON.parse(readFileSync(join(process.cwd(), 'shows', 'templates', 'demo-8-step.json'), 'utf8')))
@@ -27,4 +27,17 @@ test('testCue parses one line, runs it through runCue, and reports bad lines', a
   const bad = await r.testCue('mute banana')
   assert.equal(bad.ok, false)
   assert.equal(seen.length, 1)
+})
+
+test('after N s holds a cue back, and rejects nesting or silly delays', () => {
+  const c = parseCue('after 5s mute mic2')
+  assert.equal(typeof c, 'object')
+  if (typeof c === 'string') return
+  assert.equal(c.afterMs, 5000)
+  assert.equal(describeCue(c), 'After 5s: mic2.mute'.replace('mic2.mute', 'i.1.mute = 1'))
+  assert.equal((parseCue('after 500ms cam preset 2') as { afterMs: number }).afterMs, 500)
+  assert.equal(typeof parseCue('after 5s after 2s mute mic1'), 'string')
+  assert.equal(typeof parseCue('after 0s mute mic1'), 'string')
+  assert.equal(typeof parseCue('after 5s nonsense'), 'string')
+  assert.equal((parseCue('mute mic2') as { afterMs?: number }).afterMs, undefined)
 })

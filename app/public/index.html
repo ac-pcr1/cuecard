@@ -1023,15 +1023,22 @@ function edRender() {
       <details ${hasAudio ? 'open' : ''}><summary>Audio: presenters and mixer cues</summary>
         <div class="g">${R.mics.map((m) => `<label class="muted">${esc(m.label)}<select data-pres="${m.ch}" style="width:100%"><option value="">(as is)</option>${[...new Set([...R.presenters, ...(s.presenters?.[m.ch] ? [s.presenters[m.ch]] : [])])].map((n) => `<option ${s.presenters?.[m.ch] === n ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></label>`).join('')}</div>
         <textarea data-f="cues" rows="3" placeholder="Mixer cues, one per line" style="width:100%;margin-top:6px;font-family:ui-monospace,monospace;font-size:12px">${esc((s.cues || []).join('\n'))}</textarea>
-        <select data-cuepick style="width:100%;margin-top:4px"><option value="">+ Add a cue… (pick one, then edit the channel or level)</option>${CUE_TEMPLATES.map(([g, items]) => `<optgroup label="${g}">${items.map(([label, line]) => `<option value="${esc(line)}">${esc(label)}</option>`).join('')}</optgroup>`).join('')}</select>
-        <div class="cueb" style="display:flex;gap:6px;margin-top:4px"><input data-cueline placeholder="Pick a cue above, then change the channel or level here" style="flex:1;font-family:ui-monospace,monospace;font-size:12px"><button type="button" data-cueadd>Add to step</button><button type="button" data-cuetest title="Sends this cue to the mixer or camera right now (dry run if the mixer is in dry run)">Test now</button></div>
-        <div class="muted" data-cueres style="font-size:12px;min-height:1.2em"></div></details>
+        <div class="cueb" data-cueb style="margin-top:6px;padding:8px;border:1px solid var(--line,#30363d);border-radius:8px">
+          <div class="muted" style="font-size:12px;margin-bottom:4px">Cue helper: pick what to do, fill in the boxes, then Test now or Add to step</div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:end">
+            <label class="muted" style="font-size:12px">Do<select data-cuekind>${CUE_KINDS.map((k, n) => `<option value="${n}">${esc(k.label)}</option>`).join('')}</select></label>
+            <span data-cuef style="display:contents"></span>
+            <label class="muted" style="font-size:12px">When<select data-cuewhen><option value="">at step start</option>${[1, 2, 3, 5, 8, 10, 15, 20, 30, 45, 60, 90, 120].map((n) => `<option value="${n}">after ${n}s</option>`).join('')}</select></label>
+          </div>
+          <div style="display:flex;gap:6px;margin-top:6px"><input data-cueline placeholder="The cue line appears here (you can edit it)" style="flex:1;font-family:ui-monospace,monospace;font-size:12px"><button type="button" data-cueadd>Add to step</button><button type="button" data-cuetest title="Sends this cue to the mixer or camera right now (dry run if the mixer is in dry run)">Test now</button></div>
+          <div class="muted" data-cueres style="font-size:12px;min-height:1.2em"></div></div></details>
       <details ${s.notes || (s.companion || []).length ? 'open' : ''}><summary>Notes and Companion</summary>
         <textarea data-f="notes" rows="2" placeholder="Notes for the operator" style="width:100%">${esc(s.notes || '')}</textarea>
         <input data-f="companion" value="${esc((s.companion || []).map((p) => `${p.page}/${p.row}/${p.col}`).join(', '))}" placeholder="Companion 1/0/1, 1/0/2" style="width:100%;margin-top:6px"></details>
       <div style="display:flex;gap:6px;justify-content:flex-end"><button data-act="up">&uarr; Move up</button><button data-act="down">&darr; Move down</button><button data-act="del">Delete step</button></div>
     </div></div>`
   }).join('')
+  document.querySelectorAll('#edRows [data-cueb]').forEach(cueFields)
 }
 let edOpen = new Set()
 function edRead() {
@@ -1064,23 +1071,53 @@ $('editBtn').onclick = async () => {
     (R.show.savedShows?.length ? `<optgroup label="My shows">${R.show.savedShows.map((t) => `<option value="s:${esc(t)}">${esc(t)}</option>`).join('')}</optgroup>` : '')
   edRender(); edRead(); edSnap = JSON.stringify(draft); edQuickShow(); $('editor').classList.add('open')
 }
-const CUE_TEMPLATES = [
-  ['Mics and channels', [['Mute a mic', 'mute mic1'], ['Unmute a mic', 'unmute mic1'], ['Mute the music player', 'mute player1'], ['Fade a channel to a level', 'fade player1 -20 over 3s'], ['Fade a channel to silence', 'fade mic1 off over 2s ease']]],
-  ['Effects and sends', [['Reverb on', 'fx reverb on'], ['Reverb off', 'fx reverb off'], ['Delay on', 'fx delay on'], ['Delay off', 'fx delay off'], ['Mic reverb send level', 'send mic1 reverb -20'], ['Headphone send level', 'send mic1 phones2 -10']]],
-  ['Music, pads, recorder', [['Player play', 'player play'], ['Player pause', 'player pause'], ['Player stop', 'player stop'], ['Player next track', 'player next'], ['Fire a sample pad', 'pad 1 1'], ['Stop all pads', 'stop pads'], ['Recorder start', 'rec start'], ['Recorder stop', 'rec stop']]],
-  ['Snapshots and camera', [['Recall a snapshot', 'snapshot Name'], ['Camera preset', 'cam preset 1'], ['Camera home', 'cam home']]],
-  ['Advanced', [['Set any mixer key', 'set i.0.mix -10']]],
+// Cue helper: each kind lists its boxes and turns them into one cue line (see room/cues.ts for the syntax)
+const CH_ALL = ['mic1', 'mic2', 'mic3', 'mic4', 'player1', 'player2', 'player3', 'samples', 'main'], CH_SEND = CH_ALL.slice(0, 7)
+const camIds = () => (R.cameras || []).map((c) => ({ id: c.id, label: c.label || c.id, presets: c.presets || 16 }))
+const camPrefix = (id) => (id && R.cameras && R.cameras[0] && id !== R.cameras[0].id ? id + ' ' : '')
+const CUE_KINDS = [
+  { label: 'Mute a mic or channel', f: [{ k: 'ch', l: 'Channel', o: CH_ALL }], line: (v) => `mute ${v.ch}` },
+  { label: 'Unmute a mic or channel', f: [{ k: 'ch', l: 'Channel', o: CH_ALL }], line: (v) => `unmute ${v.ch}` },
+  { label: 'Fade a channel', f: [{ k: 'ch', l: 'Channel', o: CH_ALL }, { k: 'to', l: 'To (dB)', o: ['off', '-40', '-30', '-20', '-15', '-10', '-6', '0'], d: '-20' }, { k: 'sec', l: 'Over', o: ['1', '2', '3', '5', '8', '10', '20'], d: '3', u: 's' }, { k: 'ease', l: 'Curve', o: ['straight', 'ease'] }], line: (v) => `fade ${v.ch} ${v.to} over ${v.sec}s${v.ease === 'ease' ? ' ease' : ''}` },
+  { label: 'Reverb or delay on/off', f: [{ k: 'fx', l: 'Effect', o: ['reverb', 'delay'] }, { k: 'on', l: 'Set', o: ['on', 'off'] }], line: (v) => `fx ${v.fx} ${v.on}` },
+  { label: 'Send level (reverb, delay, headphones)', f: [{ k: 'ch', l: 'Channel', o: CH_SEND }, { k: 'dest', l: 'To', o: ['reverb', 'delay', 'phones1', 'phones2', 'phones3', 'phones4'] }, { k: 'lv', l: 'Level (dB)', o: ['off', '-40', '-30', '-20', '-15', '-10', '-6', '0'], d: '-20' }], line: (v) => `send ${v.ch} ${v.dest} ${v.lv}` },
+  { label: 'Music player', f: [{ k: 'a', l: 'Action', o: ['play', 'pause', 'stop', 'next', 'prev'] }], line: (v) => `player ${v.a}` },
+  { label: 'Sample pad', f: [{ k: 'bank', l: 'Bank', o: [1, 2, 3, 4, 5, 6, 7, 8].map(String) }, { k: 'pad', l: 'Pad', o: [1, 2, 3, 4, 5, 6].map(String) }], line: (v) => `pad ${v.bank} ${v.pad}` },
+  { label: 'Stop all pads', f: [], line: () => 'stop pads' },
+  { label: 'Recorder', f: [{ k: 'a', l: 'Action', o: ['start', 'pause', 'resume', 'stop'] }], line: (v) => `rec ${v.a}` },
+  { label: 'Recall a mixer snapshot', f: [{ k: 'name', l: 'Snapshot name', t: 'text' }], line: (v) => `snapshot ${v.name || 'Name'}` },
+  { label: 'Camera preset', cam: 1, f: [{ k: 'n', l: 'Preset', o: 'presets' }], line: (v) => `cam ${camPrefix(v.cam)}preset ${v.n}` },
+  { label: 'Camera home', cam: 1, f: [], line: (v) => `cam ${camPrefix(v.cam)}home` },
+  { label: 'Any other mixer setting', f: [{ k: 'key', l: 'Key', t: 'text', d: 'i.0.mix' }, { k: 'val', l: 'Value', t: 'text', d: '-10' }], line: (v) => `set ${v.key} ${v.val}` },
 ]
-$('edRows').onchange = (e) => {
-  const sel = e.target.closest('[data-cuepick]'); if (!sel || !sel.value) return
-  const box = sel.closest('details'), inp = box.querySelector('[data-cueline]')
-  inp.value = sel.value; sel.value = ''; box.querySelector('[data-cueres]').textContent = ''; inp.focus(); inp.select()
+function cueFields(box) {
+  const kind = CUE_KINDS[Number(box.querySelector('[data-cuekind]').value)], cams = camIds(), host = box.querySelector('[data-cuef]')
+  const one = (f, i) => {
+    if (f.t === 'text') return `<label class="muted" style="font-size:12px">${esc(f.l)}<input data-cv="${f.k}" value="${esc(f.d || '')}" style="width:9em"></label>`
+    const first = cams[0], opts = f.o === 'presets' ? Array.from({ length: first ? first.presets : 16 }, (_, n) => String(n + 1)) : f.o
+    return `<label class="muted" style="font-size:12px">${esc(f.l)}<select data-cv="${f.k}">${opts.map((o) => `<option ${o === f.d ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select></label>`
+  }
+  host.innerHTML = (kind.cam && cams.length > 1 ? `<label class="muted" style="font-size:12px">Camera<select data-cv="cam">${cams.map((c) => `<option value="${esc(c.id)}">${esc(c.label)}</option>`).join('')}</select></label>` : '') + kind.f.map(one).join('')
+  cueLine(box)
 }
+function cueLine(box) {
+  const kind = CUE_KINDS[Number(box.querySelector('[data-cuekind]').value)], v = {}
+  box.querySelectorAll('[data-cv]').forEach((x) => { v[x.dataset.cv] = x.value })
+  const when = box.querySelector('[data-cuewhen]').value
+  box.querySelector('[data-cueline]').value = (when ? `after ${when}s ` : '') + kind.line(v)
+  box.querySelector('[data-cueres]').textContent = ''
+}
+$('edRows').onchange = (e) => {
+  const box = e.target.closest('[data-cueb]'); if (!box) return
+  if (e.target.matches('[data-cuekind]')) cueFields(box)
+  else if (e.target.matches('[data-cv],[data-cuewhen]')) cueLine(box)
+}
+$('edRows').oninput = (e) => { if (e.target.matches('[data-cv]')) cueLine(e.target.closest('[data-cueb]')) }
 $('edRows').onclick = async (e) => {
   const cb = e.target.closest('[data-cueadd],[data-cuetest]')
   if (cb) {
     const box = cb.closest('details'), inp = box.querySelector('[data-cueline]'), out = box.querySelector('[data-cueres]'), line = inp.value.trim()
-    if (!line) { out.textContent = 'Pick a cue from the menu first.'; return }
+    if (!line) { out.textContent = 'Pick what to do first.'; return }
     if (cb.hasAttribute('data-cueadd')) {
       const ta = box.querySelector('[data-f="cues"]')
       ta.value = (ta.value.trim() ? ta.value.replace(/\s+$/, '') + '\n' : '') + line

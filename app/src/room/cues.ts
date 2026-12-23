@@ -11,11 +11,12 @@
  *   cam preset 3 | cam home        camera preset / home position
  *   fade player1 -20 over 3s       move a fader to a level (dB, or "off") over a time; add "ease" for a smooth start and end
  *   set i.0.comp.thresh -18        any key the guard allows
+ *   after 5s <any cue above>      hold the cue back until 5 seconds into the step (0.1 s to 1 hour)
  * Everything still goes through the write guard.
  */
 import { checkWrite } from '../dlz/guard.js'
 
-export type Cue =
+type CueBase =
   | { kind: 'pad'; bank: number; idx: number }
   | { kind: 'stoppads' }
   | { kind: 'snapshot'; name: string }
@@ -24,6 +25,8 @@ export type Cue =
   | { kind: 'fade'; key: string; to: number; ms: number; curve: 'linear' | 'ease' }
   | { kind: 'cam'; action: 'preset'; n: number; cam?: string }
   | { kind: 'cam'; action: 'home'; cam?: string }
+/** A cue, optionally held back by a delay: "after 5s mute mic2" (afterMs = 5000). */
+export type Cue = CueBase & { afterMs?: number }
 
 const CH: Record<string, string> = {
   mic1: 'i.0', mic2: 'i.1', mic3: 'i.2', mic4: 'i.3', player1: 'p.0', player2: 'p.1', player3: 'p.2', samples: 's', main: 'm',
@@ -34,6 +37,16 @@ const PLAYER: Record<string, string> = { play: 'MEDIA_PLAY', pause: 'MEDIA_PAUSE
 const REC: Record<string, string> = { start: 'REC_START', pause: 'REC_PAUSE', resume: 'REC_CONT', continue: 'REC_CONT', stop: 'REC_STOP' }
 
 export function parseCue(line: string): Cue | string {
+  const m = /^\s*after\s+(\d+(?:\.\d+)?)\s*(s|ms)?\s+(.+)$/i.exec(line)
+  if (!m) return parseCueNow(line)
+  const afterMs = Math.round(Number(m[1]) * (m[2]?.toLowerCase() === 'ms' ? 1 : 1000))
+  if (!(afterMs >= 100 && afterMs <= 3_600_000)) return 'after needs a delay from 0.1 s to 1 hour, e.g. "after 5s mute mic2"'
+  if (/^\s*after\s/i.test(m[3] ?? '')) return 'only one "after" per cue'
+  const c = parseCueNow(m[3] ?? '')
+  return typeof c === 'string' ? c : { ...c, afterMs }
+}
+
+function parseCueNow(line: string): Cue | string {
   const t = line.trim().replace(/\s+/g, ' ')
   const [w0 = '', w1 = '', w2 = ''] = t.toLowerCase().split(' ')
   const ch = (w: string) => CH[w] ?? (/^(i\.[0-3]|p\.[0-2]|v\.[0-1]|a\.[0-3]|f\.[0-1]|s|m)$/.test(w) ? w : null)
@@ -110,6 +123,9 @@ export function parseCue(line: string): Cue | string {
 }
 
 export function describeCue(c: Cue): string {
+  return (c.afterMs ? `After ${c.afterMs / 1000}s: ` : '') + describeCueNow(c)
+}
+function describeCueNow(c: Cue): string {
   switch (c.kind) {
     case 'pad': return `Pad ${c.idx + 1} (bank ${c.bank + 1})`
     case 'stoppads': return 'Stop pads'

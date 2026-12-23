@@ -237,6 +237,9 @@
   #editor .edScroll { flex:1 1 auto; min-height:0; overflow:auto; margin:6px 0; }
   #editor .edFoot { flex:none; display:flex; gap:8px; justify-content:flex-end; padding-top:8px; border-top:1px solid var(--line); }
   #edRows { display:flex; flex-direction:column; gap:8px; position:relative; }
+  .cuegrid { display:grid; gap:10px; margin-top:6px; } .cuegrid .cueb { margin-top:0 !important; align-self:start; } .cuel { min-width:0; }
+  @media (min-width:1000px) { .cuegrid { grid-template-columns:minmax(0,1fr) 330px; } }
+  .cuegrid [data-cuestrip] button { min-height:0; box-sizing:border-box; line-height:20px; padding:0 6px; border-radius:6px; }
   .stc { background:var(--panel2); border:1px solid var(--line); border-radius:10px; }
   .stc.drag { position:relative; z-index:5; box-shadow:0 8px 24px #000a; border-color:var(--accent); opacity:.95; }
   .stc.shift { transition:transform var(--dur-ui); }
@@ -1022,8 +1025,10 @@ function edRender() {
         ${i === last ? `<label class="ck"><input type="checkbox" data-f="stopAfter" ${s.stopAfter ? 'checked' : ''} style="width:auto"> Stop all outputs when time is up</label>` : ''}</div>
       <details ${hasAudio ? 'open' : ''}><summary>Audio: presenters and mixer cues</summary>
         <div class="g">${R.mics.map((m) => `<label class="muted">${esc(m.label)}<select data-pres="${m.ch}" style="width:100%"><option value="">(as is)</option>${[...new Set([...R.presenters, ...(s.presenters?.[m.ch] ? [s.presenters[m.ch]] : [])])].map((n) => `<option ${s.presenters?.[m.ch] === n ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></label>`).join('')}</div>
+        <div class="cuegrid"><div class="cuel">
         <div data-cuestrip class="muted" style="margin-top:6px;border:1px solid var(--line,#30363d);border-radius:8px;padding:8px;font-size:12px"></div>
         <textarea data-f="cues" rows="3" placeholder="Mixer cues, one per line" style="width:100%;margin-top:6px;font-family:ui-monospace,monospace;font-size:12px">${esc((s.cues || []).join('\n'))}</textarea>
+        </div>
         <div class="cueb" data-cueb style="margin-top:6px;padding:8px;border:1px solid var(--line,#30363d);border-radius:8px">
           <div class="muted" style="font-size:12px;margin-bottom:4px">Cue helper: pick what to do, fill in the boxes, then Test now or Add to step</div>
           <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:end">
@@ -1032,7 +1037,7 @@ function edRender() {
             <label class="muted" style="font-size:12px">When<select data-cuewhen><option value="">at step start</option>${[1, 2, 3, 5, 8, 10, 15, 20, 30, 45, 60, 90, 120].map((n) => `<option value="${n}">after ${n}s</option>`).join('')}</select></label>
           </div>
           <div style="display:flex;gap:6px;margin-top:6px"><input data-cueline placeholder="The cue line appears here (you can edit it)" style="flex:1;font-family:ui-monospace,monospace;font-size:12px"><button type="button" data-cueadd>Add to step</button><button type="button" data-cueupd hidden>Update selected</button><button type="button" data-cuedel hidden>Delete selected</button><button type="button" data-cuetest title="Sends this cue to the mixer or camera right now (dry run if the mixer is in dry run)">Test now</button></div>
-          <div class="muted" data-cueres style="font-size:12px;min-height:1.2em"></div></div></details>
+          <div class="muted" data-cueres style="font-size:12px;min-height:1.2em"></div></div></div></details>
       <details ${s.notes || (s.companion || []).length ? 'open' : ''}><summary>Notes and Companion</summary>
         <textarea data-f="notes" rows="2" placeholder="Notes for the operator" style="width:100%">${esc(s.notes || '')}</textarea>
         <input data-f="companion" value="${esc((s.companion || []).map((p) => `${p.page}/${p.row}/${p.col}`).join(', '))}" placeholder="Companion 1/0/1, 1/0/2" style="width:100%;margin-top:6px"></details>
@@ -1110,7 +1115,7 @@ function drawStrip(box) {
     items.filter((x) => x.lane === lane).sort((a, b) => a.t - b.t).forEach((x) => {
       const w = Math.min(220, x.text.length * 7 + 18), left = px(x); let r = rowsEnd.findIndex((e) => e + 4 <= left); if (r < 0) { r = rowsEnd.length; rowsEnd.push(0) }
       rowsEnd[r] = left + w
-      chips += `<button type="button" ${x.fixed ? 'disabled title="Set above (scene or camera chips)"' : `data-cuechip="${x.i}"`} title="${esc(x.text)}" style="position:absolute;left:${left}px;top:${r * 28}px;width:${w}px;height:24px;padding:0 6px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:left;font:11px ui-monospace,monospace;color:${colors[lane]};border:1px solid ${colors[lane]};border-radius:6px;background:${x.i === sel && !x.fixed ? '#3a3315' : 'transparent'};${x.i === sel ? 'outline:2px solid #ffc857;' : ''}">${esc(x.text)}</button>`
+      chips += `<button type="button" ${x.fixed ? 'disabled title="Set above (scene or camera chips)"' : `data-cuechip="${x.i}"`} title="${esc(x.text)}" style="position:absolute;left:${left}px;top:${r * 28}px;width:${w}px;height:24px;min-height:0;line-height:20px;box-sizing:border-box;padding:0 6px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:left;font:11px ui-monospace,monospace;color:${colors[lane]};border:1px solid ${colors[lane]};border-radius:6px;background:${x.i === sel && !x.fixed ? '#3a3315' : 'transparent'};${x.i === sel ? 'outline:2px solid #ffc857;' : ''}">${esc(x.text)}</button>`
     })
     out += `<div style="display:flex;gap:8px;margin-bottom:4px"><div style="width:74px;flex:none;color:${colors[lane]};font-weight:600">${names[lane]}</div><div style="position:relative;flex:1;min-height:${Math.max(1, rowsEnd.length) * 28}px;border-top:1px dotted var(--line,#30363d)">${chips}</div></div>`
   }

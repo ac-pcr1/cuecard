@@ -53,6 +53,7 @@
  *   POST /api/show/next|back    run of show; /api/show/goto/:n (0-based)
  *   GET  /api/companion         flat tally JSON for Stream Deck key lights (Companion polls it)
  *   POST /api/countdown/style {style | reset:true}   how the countdown page looks (page: /countdown-look)
+ *   GET  /api/log?lines=200      the tail of state/app.log (camera, cue and mixer messages), plain text
  *   GET  /api/countdown           for the /countdown page (an OBS browser source); POST /api/show/cancel-stop
  *   POST /api/show/rehearsal/on|off
  *   POST /api/show/template/:name   replace the current show with a template
@@ -93,6 +94,7 @@ import { brandName, brandScript } from '../brand.js'
 import type { SettingsBackup } from '../room/backup.js'
 import { loadCopy, say } from '../copy.js'
 import { triggerPad } from '../room/cues.js'
+import { tailLog } from '../logfile.js'
 import { withSource, requestSource } from '../writesource.js'
 
 const SNAP_CONFIRM = { ok: false, needsConfirm: true, reason: 'Loading a snapshot changes the whole mixer. Send it again with confirm (?confirm=1 on /api/snapshot/:name, "confirm": true on /api/cmd) once a person has said yes.' }
@@ -215,6 +217,11 @@ export function startHttp(app: App, room: Room, access: Access, port: number, ho
       if (req.method === 'GET' && PAGES[path]) {
         res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' })
         return res.end(await readFile(join(publicDir, PAGES[path])))
+      }
+      if (req.method === 'GET' && path === '/api/log') {
+        const n = Number(new URL(req.url ?? '', 'http://x').searchParams.get('lines')) || 200
+        res.writeHead(200, { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' })
+        return res.end(tailLog(n))
       }
       if (req.method === 'GET' && path === '/api/countdown') {
         const sh = room.show.state(), st = sh.steps[sh.index]

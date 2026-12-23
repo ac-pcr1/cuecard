@@ -49,12 +49,18 @@ test('ShureReceiver against the fake: connect, read, meters, mute, junk, drop', 
   assert.equal(rx.channels()[0].gainDb, -12, 'raw 006 is -12 dB')
   assert.equal(rx.channels()[0].txType, 'ULXD1')
   assert.equal(rx.channels()[1].txType, null, 'UNKN means no transmitter')
+  assert.equal(rx.channels()[0].runMins, 370)
+  await until(() => rx.channels()[1].runMins === null && rx.channels()[0].runMins === 370)
+  assert.equal(rx.channels()[1].runMins, null, '65535 means unknown')
+  fake.sample(2, 'XX', 40, 10)
+  await new Promise((r) => setTimeout(r, 30))
+  assert.equal(rx.channels()[1].audioDb, null, 'no transmitter: audio is not shown')
 
-  fake.sample(1, 'AX', 100, 90)
+  fake.sample(1, 'AX', 100, 30)
   await until(() => rx.channels()[0].audioDb !== null)
   const ch = rx.channels()[0]
   assert.equal(ch.rfDbm, -28)
-  assert.equal(ch.audioDb, -30)
+  assert.equal(ch.audioDb, -20, 'ULX-D audio 0-50: value - 50')
   assert.equal(ch.antenna, 'A')
   clock += 4000
   assert.equal(rx.channels()[0].audioDb, null, 'stale audio reads as no signal')

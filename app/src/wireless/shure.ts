@@ -35,8 +35,10 @@ export const buildSet = (ch: number, key: string, value: string | number) => `< 
 
 const ANTENNA: Record<string, string> = { AX: 'A', XB: 'B', AB: 'A+B', XX: '-' }
 const STALE_MS = 3000
+/** ULX-D meter audio is 0-50 (dB = value - 50), seen on a real ULXD4D; the older -120 guess was for another family. */
+const AUDIO_OFFSET = 50
 
-type Chan = { name: string; muted: boolean | null; battBars: number | null; rfDbm: number | null; audioDb: number | null; audioAt: number; antenna: string; freqMhz: string | null; gainDb: number | null; txType: string | null }
+type Chan = { name: string; muted: boolean | null; battBars: number | null; rfDbm: number | null; audioDb: number | null; audioAt: number; antenna: string; freqMhz: string | null; gainDb: number | null; txType: string | null; runMins: number | null; interference: string | null }
 
 export class ShureReceiver extends EventEmitter<{ status: [WirelessStatus]; change: [] }> implements WirelessDriver {
   status: WirelessStatus = 'down'
@@ -49,7 +51,7 @@ export class ShureReceiver extends EventEmitter<{ status: [WirelessStatus]; chan
 
   constructor(private cfg: { id: string; host: string; port: number; channels: number }, private log: (m: string) => void, private now: () => number = Date.now) {
     super()
-    this.chans = Array.from({ length: cfg.channels }, (_, i) => ({ name: `Channel ${i + 1}`, muted: null, battBars: null, rfDbm: null, audioDb: null, audioAt: 0, antenna: '-', freqMhz: null, gainDb: null, txType: null }))
+    this.chans = Array.from({ length: cfg.channels }, (_, i) => ({ name: `Channel ${i + 1}`, muted: null, battBars: null, rfDbm: null, audioDb: null, audioAt: 0, antenna: '-', freqMhz: null, gainDb: null, txType: null, runMins: null, interference: null }))
   }
 
   get id() { return this.cfg.id }
@@ -59,8 +61,9 @@ export class ShureReceiver extends EventEmitter<{ status: [WirelessStatus]; chan
     const t = this.now()
     return this.chans.map((c, i) => ({
       rx: this.cfg.id, ch: i + 1, name: c.name, muted: c.muted, battBars: c.battBars, rfDbm: c.rfDbm,
-      audioDb: t - c.audioAt > STALE_MS ? null : c.audioDb, antenna: c.antenna,
-      freqMhz: c.freqMhz, gainDb: c.gainDb, txType: c.txType,
+      // no transmitter (TX_TYPE UNKN) means the audio level is just receiver noise: show no signal
+      audioDb: t - c.audioAt > STALE_MS || c.txType === null ? null : c.audioDb, antenna: c.antenna,
+      freqMhz: c.freqMhz, gainDb: c.gainDb, txType: c.txType, runMins: c.runMins, interference: c.interference,
     }))
   }
 
@@ -101,8 +104,8 @@ export class ShureReceiver extends EventEmitter<{ status: [WirelessStatus]; chan
 
   private hello() {
     this.write('< SET 0 METER_RATE 00500 >')
-    for (let ch = 1; ch <= this.cfg.channels; ch++) for (const k of ['CHAN_NAME', 'AUDIO_MUTE', 'BATT_BARS', 'FREQUENCY', 'AUDIO_GAIN', 'TX_TYPE']) this.write(buildGet(ch, k))
-    this.poll = setInterval(() => { for (let ch = 1; ch <= this.cfg.channels; ch++) for (const k of ['BATT_BARS', 'TX_TYPE', 'FREQUENCY', 'AUDIO_GAIN']) this.write(buildGet(ch, k)) }, 30_000)
+    for (let ch = 1; ch <= this.cfg.channels; ch++) for (const k of ['CHAN_NAME', 'AUDIO_MUTE', 'BATT_BARS', 'FREQUENCY', 'AUDIO_GAIN', 'TX_TYPE', 'BATT_RUN_TIME', 'RF_INT_DET']) this.write(buildGet(ch, k))
+    this.poll = setInterval(() => { for (let ch = 1; ch <= this.cfg.channels; ch++) for (const k of ['BATT_BARS', 'TX_TYPE', 'BATT_RUN_TIME', 'RF_INT_DET']) this.write(buildGet(ch, k)) }, 5_000)
   }
 
   private onData(chunk: string) {
@@ -117,7 +120,7 @@ export class ShureReceiver extends EventEmitter<{ status: [WirelessStatus]; chan
         const [ant, rf, audio] = f.args
         const rfN = Number(rf), auN = Number(audio)
         if (f.key === 'ALL' && ant && Number.isFinite(rfN) && Number.isFinite(auN)) {
-          c.antenna = ANTENNA[ant] ?? '-'; c.rfDbm = rfN - 128; c.audioDb = auN - 120; c.audioAt = this.now(); changed = true
+          c.antenna = ANTENNA[ant] ?? '-'; c.rfDbm = rfN - 128; c.audioDb = auN - AUDIO_OFFSET; c.audioAt = this.now(); changed = true
         }
       } else if (f.key === 'BATT_BARS' && Number.isFinite(n)) { c.battBars = n === 255 ? null : Math.min(5, Math.max(0, n)); changed = true }
       else if (f.key === 'AUDIO_MUTE' && (f.args[0] === 'ON' || f.args[0] === 'OFF')) { c.muted = f.args[0] === 'ON'; changed = true }
@@ -125,6 +128,8 @@ export class ShureReceiver extends EventEmitter<{ status: [WirelessStatus]; chan
       else if (f.key === 'FREQUENCY' && /^\d{6}$/.test(f.args[0] ?? '')) { c.freqMhz = (Number(f.args[0]) / 1000).toFixed(3); changed = true }
       // ULX-D gain is sent as 0-60 for -18..+42 dB (confirmed on a ULXD4D: raw 006 = the panel's Gain -12 dB)
       else if (f.key === 'AUDIO_GAIN' && Number.isFinite(n)) { c.gainDb = n - 18; changed = true }
+      else if (f.key === 'BATT_RUN_TIME' && Number.isFinite(n)) { c.runMins = n >= 65535 ? null : n; changed = true }
+      else if (f.key === 'RF_INT_DET' && f.args[0] !== undefined) { c.interference = f.args[0] === 'NONE' ? null : f.args[0]; changed = true }
       else if (f.key === 'TX_TYPE' && f.args[0] !== undefined) { c.txType = f.args[0] === 'UNKN' ? null : f.args[0]; changed = true }
     }
     if (changed) this.emit('change')

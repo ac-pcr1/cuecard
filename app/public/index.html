@@ -1034,7 +1034,7 @@ function edRender() {
             <label class="muted" style="font-size:12px">When<select data-cuewhen><option value="">at step start</option>${[1, 2, 3, 5, 8, 10, 15, 20, 30, 45, 60, 90, 120].map((n) => `<option value="${n}">after ${n}s</option>`).join('')}</select></label>
           </div>
           <div style="display:flex;gap:6px;margin-top:6px"><input data-cueline placeholder="The cue line appears here (you can edit it)" style="flex:1;font-family:ui-monospace,monospace;font-size:12px"><button type="button" data-cueadd>Add to step</button><button type="button" data-cueupd hidden>Update selected</button><button type="button" data-cuedel hidden>Delete selected</button><button type="button" data-cuetest title="Sends this cue to the mixer or camera right now (dry run if the mixer is in dry run)">Test now</button></div>
-          <div class="muted" data-cueres style="font-size:12px;min-height:1.2em"></div></div></div>
+          <div class="muted" data-cueres style="font-size:12px;min-height:1.2em"></div></div>
         <textarea data-f="cues" rows="3" placeholder="Cue lines, one per line (the box above writes these for you)" style="width:100%;margin-top:6px;font-family:ui-monospace,monospace;font-size:12px">${esc((s.cues || []).join('\n'))}</textarea>
       </details>
       <details ${s.notes || (s.companion || []).length ? 'open' : ''}><summary>Notes and Companion</summary>

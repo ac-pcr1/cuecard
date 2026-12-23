@@ -73,7 +73,9 @@ function chip(c, linkUp) {
   if (c.audioDb === null) return ['', 'No signal']
   return ['live', 'Live']
 }
+let busy = false // a gain slider is being dragged: do not redraw under the finger
 function render(w) {
+  if (busy) return
   $('tagDry').hidden = !w.dryRun
   $('empty').hidden = w.receivers.length > 0
   const down = w.receivers.filter((r) => r.status !== 'connected')
@@ -89,12 +91,23 @@ function render(w) {
       <div class="lv"><span>RF</span><div class="meter"><i style="width:${rfPct}%;background:var(--accent)"></i></div><span>${c.rfDbm === null ? 'no RF' : c.rfDbm + ' dBm ' + esc(c.antenna)}</span></div>
       <div class="lv"><span>AUDIO</span>${c.audioDb === null ? '<div class="meter"></div><span>no signal</span>' : `<div class="meter"><i style="width:${Math.max(0, Math.min(100, (c.audioDb + 60) / 60 * 100))}%"></i></div><span>${c.audioDb} dB</span>`}</div>
       <div class="lv"><span>BATT</span><div>${bars(c.battBars)}</div><span>${c.battBars === null ? '' : c.battBars + ' of 5' + (c.runMins ? ' · ' + Math.floor(c.runMins / 60) + 'h ' + (c.runMins % 60) + 'm' : '')}</span></div>
-      <div class="sf"><div class="gain"><span class="muted">Gain</span> <b>${c.gainDb === null || c.gainDb === undefined ? '--' : (c.gainDb > 0 ? '+' : '') + c.gainDb + ' dB'}</b> <span class="muted">(set on the receiver)</span></div>
+      <div class="sf"><div class="gain">${c.gainDb === null || c.gainDb === undefined ? '<span class="muted">Gain --</span>' : `<label class="muted" for="g${esc(r.id)}${c.ch}">Gain</label> <input type="range" id="g${esc(r.id)}${c.ch}" data-gain data-rx="${esc(r.id)}" data-ch="${c.ch}" min="-18" max="20" step="1" value="${Math.min(20, c.gainDb)}" ${control ? '' : 'disabled'} aria-label="Gain for channel ${c.ch}, capped at plus 20 dB"> <b class="gv">${(c.gainDb > 0 ? '+' : '') + c.gainDb} dB</b>${c.gainDb > 20 ? ' <span class="muted">(set above the +20 cap on the receiver)</span>' : ''}`}</div>
       <button data-rx="${esc(r.id)}" data-ch="${c.ch}" data-muted="${c.muted === true}" class="${c.muted ? 'on' : ''}" ${control ? '' : 'disabled'}>${c.muted ? 'Unmute' : 'Mute'}</button></div></div>`
     }).join('') + '</div></section>').join('')
   $('ctl').textContent = 'WATCH ONLY'; $('ctl').classList.toggle('hideok', !!control)
 }
 async function refresh() { const w = await (await fetch('/api/wireless')).json(); control = w.control; render(w) }
+$('list').addEventListener('pointerdown', (e) => { if (e.target.closest('input[data-gain]')) busy = true })
+$('list').addEventListener('input', (e) => { const g = e.target.closest('input[data-gain]'); if (!g) return; busy = true; const v = Number(g.value); g.parentElement.querySelector('.gv').textContent = (v > 0 ? '+' : '') + v + ' dB' })
+$('list').addEventListener('change', async (e) => {
+  const g = e.target.closest('input[data-gain]')
+  if (!g) return
+  const r = await (await fetch(`/api/wireless/${g.dataset.rx}/${g.dataset.ch}/gain/${g.value}`, { method: 'POST', body: '{}' })).json().catch(() => ({ ok: false, reason: 'failed' }))
+  busy = false
+  $('msg').textContent = r.ok ? (r.dryRun ? 'Dry run: not sent' : '') : (r.reason || 'Refused')
+  refresh()
+})
+$('list').addEventListener('focusout', (e) => { if (e.target.closest('input[data-gain]')) { busy = false } })
 $('list').addEventListener('click', async (e) => {
   const b = e.target.closest('button[data-rx]')
   if (!b) return

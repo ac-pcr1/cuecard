@@ -15,6 +15,8 @@ Conversions: RF dBm = level - 128, audio dB = level - 120. A channel with no sam
 
 ULXD4D notes: names come back space padded (trimmed). Also read: `FREQUENCY` (kHz, shown as MHz), `AUDIO_GAIN` (0-60 = -18..+42 dB; shown read only), `TX_TYPE` (UNKN = no transmitter). `< GET 0 MODEL >` and similar return `< REP ERR >`. The receiver uses DHCP and can change address: give it a reservation or a fixed IP.
 
+Gain: `< SET n AUDIO_GAIN 022 >` is +4 dB (value = dB + 18, 0-60). The app sets whole dB from -18 to +20 only (page slider and `POST /api/wireless/:rx/:ch/gain/:db`); the receiver itself allows up to +42. Unconfirmed on hardware until desk-tested.
+
 ## Settings (room.json `wireless`)
 `driver` (`shure-cmd`), `dryRun` (true) and `receivers`: a list of `{ id, label, host, port (2202), channels (2) }`. Ids use letters, digits, `-` and `_`. Hosts can be edited on the Devices page (restart to apply); adding a receiver means adding an entry to room.json.
 

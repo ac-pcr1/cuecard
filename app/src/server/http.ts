@@ -27,6 +27,7 @@
  *   POST /api/camera/group/:id {values} | /api/camera/goto {pan,tilt,zoom}
  *   GET  /api/wireless          receivers and channels (battery, RF, level, mute)
  *   POST /api/wireless/:rx/:ch/mute/(on|off)
+ *   POST /api/wireless/:rx/:ch/gain/:db   receiver gain, whole dB from -18 to +20
  *   GET  /api/quiet   POST /api/quiet {"on":true}   Windows program: quiet mode (mute Windows sounds and notifications, restore later)
  *   GET  /api/update   POST /api/update/check | /api/update/enabled {"on":true}   newer-release check (off until turned on)
  *   GET  /api/mode, POST /api/mode/(simple|advanced)   Simple hides the advanced pages (/console)
@@ -453,6 +454,7 @@ export function startHttp(app: App, room: Room, access: Access, port: number, ho
       }
 
       let m: RegExpExecArray | null
+      if ((m = /^\/api\/wireless\/([a-z0-9_-]{1,20})\/(\d{1,3})\/gain\/(-?\d{1,3})$/i.exec(path))) { const r = room.wireless.gain(m[1], Number(m[2]), Number(m[3])); pushRoom(); return json(res, 200, r) }
       if ((m = /^\/api\/wireless\/([a-z0-9_-]{1,20})\/(\d{1,3})\/mute\/(on|off)$/i.exec(path))) { const r = room.wireless.mute(m[1], Number(m[2]), m[3] === 'on'); pushRoom(); return json(res, 200, r) }
       if (path === '/api/update/check') return json(res, 200, { ok: true, ...(await room.update.check()) })
       if (path === '/api/update/enabled') { room.update.setEnabled((await body(req)).on === true); return json(res, 200, { ok: true, ...room.update.state() }) }

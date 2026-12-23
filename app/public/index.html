@@ -1023,7 +1023,9 @@ function edRender() {
       <details ${hasAudio ? 'open' : ''}><summary>Audio: presenters and mixer cues</summary>
         <div class="g">${R.mics.map((m) => `<label class="muted">${esc(m.label)}<select data-pres="${m.ch}" style="width:100%"><option value="">(as is)</option>${[...new Set([...R.presenters, ...(s.presenters?.[m.ch] ? [s.presenters[m.ch]] : [])])].map((n) => `<option ${s.presenters?.[m.ch] === n ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></label>`).join('')}</div>
         <textarea data-f="cues" rows="3" placeholder="Mixer cues, one per line" style="width:100%;margin-top:6px;font-family:ui-monospace,monospace;font-size:12px">${esc((s.cues || []).join('\n'))}</textarea>
-        <select data-cuepick style="width:100%;margin-top:4px"><option value="">+ Add a cue… (pick one, then edit the channel or level)</option>${CUE_TEMPLATES.map(([g, items]) => `<optgroup label="${g}">${items.map(([label, line]) => `<option value="${esc(line)}">${esc(label)}</option>`).join('')}</optgroup>`).join('')}</select></details>
+        <select data-cuepick style="width:100%;margin-top:4px"><option value="">+ Add a cue… (pick one, then edit the channel or level)</option>${CUE_TEMPLATES.map(([g, items]) => `<optgroup label="${g}">${items.map(([label, line]) => `<option value="${esc(line)}">${esc(label)}</option>`).join('')}</optgroup>`).join('')}</select>
+        <div class="cueb" style="display:flex;gap:6px;margin-top:4px"><input data-cueline placeholder="Pick a cue above, then change the channel or level here" style="flex:1;font-family:ui-monospace,monospace;font-size:12px"><button type="button" data-cueadd>Add to step</button><button type="button" data-cuetest title="Sends this cue to the mixer or camera right now (dry run if the mixer is in dry run)">Test now</button></div>
+        <div class="muted" data-cueres style="font-size:12px;min-height:1.2em"></div></details>
       <details ${s.notes || (s.companion || []).length ? 'open' : ''}><summary>Notes and Companion</summary>
         <textarea data-f="notes" rows="2" placeholder="Notes for the operator" style="width:100%">${esc(s.notes || '')}</textarea>
         <input data-f="companion" value="${esc((s.companion || []).map((p) => `${p.page}/${p.row}/${p.col}`).join(', '))}" placeholder="Companion 1/0/1, 1/0/2" style="width:100%;margin-top:6px"></details>
@@ -1071,11 +1073,23 @@ const CUE_TEMPLATES = [
 ]
 $('edRows').onchange = (e) => {
   const sel = e.target.closest('[data-cuepick]'); if (!sel || !sel.value) return
-  const ta = sel.closest('details').querySelector('[data-f="cues"]')
-  ta.value = (ta.value.trim() ? ta.value.replace(/\s+$/, '') + '\n' : '') + sel.value
-  sel.value = ''; ta.focus()
+  const box = sel.closest('details'), inp = box.querySelector('[data-cueline]')
+  inp.value = sel.value; sel.value = ''; box.querySelector('[data-cueres]').textContent = ''; inp.focus(); inp.select()
 }
 $('edRows').onclick = async (e) => {
+  const cb = e.target.closest('[data-cueadd],[data-cuetest]')
+  if (cb) {
+    const box = cb.closest('details'), inp = box.querySelector('[data-cueline]'), out = box.querySelector('[data-cueres]'), line = inp.value.trim()
+    if (!line) { out.textContent = 'Pick a cue from the menu first.'; return }
+    if (cb.hasAttribute('data-cueadd')) {
+      const ta = box.querySelector('[data-f="cues"]')
+      ta.value = (ta.value.trim() ? ta.value.replace(/\s+$/, '') + '\n' : '') + line
+      inp.value = ''; out.textContent = 'Added.'; return
+    }
+    out.textContent = 'Testing…'
+    try { const r = await post('/api/cue/test', { line }); out.textContent = r.ok ? (r.reason ? r.reason : 'Sent: ' + (r.described || line)) : 'Not sent: ' + (r.reason || 'refused') } catch { out.textContent = 'Could not reach the app.' }
+    return
+  }
   const chip = e.target.closest('[data-cam]')
   if (chip) {
     const card = chip.closest('.stc'), inp = card.querySelector('[data-f="camera"]'), n = chip.dataset.cam

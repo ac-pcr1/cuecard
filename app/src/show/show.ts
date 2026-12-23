@@ -142,6 +142,13 @@ export class ShowRunner extends EventEmitter<{ changed: [] }> {
   stepStartedAt = Date.now()
   rehearsal = false
   safeAt: number | null = null
+  /** Run one cue line now, outside any step (the step editor's Test button). Goes through the same guard as a step's cues. */
+  async testCue(line: string): Promise<{ ok: boolean; reason?: string; described?: string }> {
+    const c = parseCue(String(line ?? '').slice(0, 200))
+    if (typeof c === 'string') return { ok: false, reason: c }
+    const r = await this.deps.runCue(c)
+    return { ...r, described: describeCue(c) }
+  }
   /** Logs what happens during a run (set by the room). */
   recorder?: ShowRecorder
   private safeAutoWasOn = false

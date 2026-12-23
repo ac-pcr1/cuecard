@@ -49,7 +49,8 @@
  *   POST /api/pad/:bank/:pad    fire a sample pad (bank 0-7, pad 0-5): selects the bank, presses, releases
  *   POST /api/mute/:ch/on|off   mic mute (i.0 .. i.3)
  *   POST /api/snapshot/:name?confirm=1   recall a mixer snapshot (refused with 409 unless confirmed: it replaces the whole mixer state)
-  *   POST /api/show/next|back    run of show; /api/show/goto/:n (0-based)
+  *   POST /api/cue/test {line}   run one mixer or camera cue line now (the step editor's Test button)
+ *   POST /api/show/next|back    run of show; /api/show/goto/:n (0-based)
  *   GET  /api/companion         flat tally JSON for Stream Deck key lights (Companion polls it)
  *   POST /api/countdown/style {style | reset:true}   how the countdown page looks (page: /countdown-look)
  *   GET  /api/countdown           for the /countdown page (an OBS browser source); POST /api/show/cancel-stop
@@ -503,6 +504,7 @@ export function startHttp(app: App, room: Room, access: Access, port: number, ho
         pushRoom()
         return json(res, 200, { ...r, dryRun: app.mixer.dryRun })
       }
+      if (path === '/api/cue/test') return json(res, 200, await room.show.testCue(String((await body(req)).line ?? '')))
       if (path === '/api/show/next') return json(res, 200, await room.show.next())
       if (path === '/api/show/back') return json(res, 200, await room.show.back())
       if ((m = /^\/api\/show\/goto\/(\d{1,3})$/.exec(path))) {

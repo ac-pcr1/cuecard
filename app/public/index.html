@@ -1098,6 +1098,16 @@ const CUE_KINDS = [
 ]
 // Timeline strip: the step's scene, camera and cue lines laid out by time. Click a cue to edit or delete it.
 const cueSecs = (line) => { const m = /^\s*after\s+(\d+(?:\.\d+)?)\s*(ms|s)?\s+(.+)$/i.exec(line); return m ? { t: Number(m[1]) * (m[2] === 'ms' ? 0.001 : 1), rest: m[3] } : { t: 0, rest: line.trim() } }
+// How long a cue occupies the timeline. Fades are exact. A camera move is an ESTIMATE from its speed (a guess until measured on the camera).
+const CAM_TRAVEL_S = { 0: 25, 1: 20, 2: 14, 3: 9, 4: 6, 5: 4 }
+function cueDur(rest) {
+  const f = /^fade\s+\S+\s+\S+\s+over\s+(\d+(?:\.\d+)?)\s*(ms|s)?/i.exec(rest)
+  if (f) return { d: Number(f[1]) * (f[2] === 'ms' ? 0.001 : 1), est: false }
+  const c = /^cam\b.*\bpreset\s+\d+(?:\s+speed\s+(\d))?/i.exec(rest)
+  if (c) return { d: c[1] !== undefined ? CAM_TRAVEL_S[c[1]] : 5, est: true }
+  if (/^cam\b.*\bhome\b/i.test(rest)) return { d: 5, est: true }
+  return { d: 0, est: false }
+}
 function drawStrip(box) {
   const card = box.closest('.stc'), host = box.querySelector('[data-cuestrip]'); if (!host || !card) return
   const val = (f) => card.querySelector(`[data-f="${f}"]`)?.value || ''
@@ -1105,8 +1115,8 @@ function drawStrip(box) {
   const items = []
   if (val('scene')) items.push({ lane: 0, t: 0, text: val('scene'), fixed: true })
   if (val('camera')) items.push({ lane: 1, t: 0, text: 'cam preset ' + val('camera'), fixed: true })
-  lines.forEach((ln, i) => { if (!ln.trim()) return; const { t, rest } = cueSecs(ln); items.push({ lane: /^cam\b/i.test(rest) ? 1 : 2, t, text: rest, i, bad: /\bspeed\s+([6-9]|\d\d)\b/i.test(rest) }) })
-  const dur = Number(val('durationMin')) * 60 || 0, last = Math.max(0, ...items.map((x) => x.t))
+  lines.forEach((ln, i) => { if (!ln.trim()) return; const { t, rest } = cueSecs(ln); items.push({ lane: /^cam\b/i.test(rest) ? 1 : 2, t, text: rest, i, ...cueDur(rest), bad: /\bspeed\s+([6-9]|\d\d)\b/i.test(rest) }) })
+  const dur = Number(val('durationMin')) * 60 || 0, last = Math.max(0, ...items.map((x) => x.t + (x.d || 0)))
   const total = Math.max(dur, last + 15, 30), W = Math.max(300, host.clientWidth - 90), sel = box.dataset.sel === undefined ? -1 : Number(box.dataset.sel)
   const px = (x) => Math.round((x.t / total) * W), colors = ['#58a6ff', '#7ee2a6', '#ff9d5c'], names = ['Scene', 'Cameras', 'Audio']
   const step = [1, 2, 5, 10, 15, 30, 60, 120, 300].find((x) => total / x <= 8) || 600, marks = []
@@ -1119,9 +1129,10 @@ function drawStrip(box) {
     items.filter((x) => x.lane === lane).sort((a, b) => a.t - b.t).forEach((x) => {
       const w = Math.min(220, x.text.length * 7 + 18), left = px(x); let r = rowsEnd.findIndex((e) => e + 4 <= left); if (r < 0) { r = rowsEnd.length; rowsEnd.push(0) }
       rowsEnd[r] = left + w
-      chips += `<button type="button" ${x.fixed ? 'disabled title="Set above (scene or camera chips)"' : `data-cuechip="${x.i}"`} title="${esc(x.text)}${x.bad ? ' (speed must be 0 to 5: this cue will not run)' : ''}" style="position:absolute;left:${left}px;top:${r * 28}px;width:${w}px;height:24px;min-height:0;line-height:20px;box-sizing:border-box;padding:0 6px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:left;font:11px ui-monospace,monospace;color:${colors[lane]};border:1px solid ${colors[lane]};border-radius:6px;background:${x.i === sel && !x.fixed ? '#3a3315' : 'transparent'};${x.i === sel ? 'outline:2px solid #ffc857;' : ''}${x.bad ? 'border-color:#ff5d55;color:#ff5d55;' : ''}">${esc(x.text)}</button>`
+      chips += `<button type="button" ${x.fixed ? 'disabled title="Set above (scene or camera chips)"' : `data-cuechip="${x.i}"`} title="${esc(x.text)}${x.bad ? ' (speed must be 0 to 5: this cue will not run)' : ''}" style="position:absolute;left:${left}px;top:${r * 34}px;width:${w}px;height:24px;min-height:0;line-height:20px;box-sizing:border-box;padding:0 6px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:left;font:11px ui-monospace,monospace;color:${colors[lane]};border:1px solid ${colors[lane]};border-radius:6px;background:${x.i === sel && !x.fixed ? '#3a3315' : 'transparent'};${x.i === sel ? 'outline:2px solid #ffc857;' : ''}${x.bad ? 'border-color:#ff5d55;color:#ff5d55;' : ''}">${esc(x.text)}</button>`
+      if (x.d > 0) chips += `<div title="${x.est ? 'Estimated travel time (' + x.d + ' s at this speed)' : x.d + ' s'}" style="position:absolute;left:${left}px;top:${r * 34 + 26}px;width:${Math.max(4, Math.round((x.d / total) * W))}px;height:5px;border-radius:3px;background:${x.est ? 'repeating-linear-gradient(90deg,' + colors[lane] + ' 0 6px,transparent 6px 9px)' : colors[lane]}"></div>`
     })
-    out += `<div style="display:flex;gap:8px;margin-bottom:4px"><div style="width:74px;flex:none;color:${colors[lane]};font-weight:600">${names[lane]}</div><div style="position:relative;flex:1;min-height:${Math.max(1, rowsEnd.length) * 28}px;border-top:1px dotted var(--line,#30363d)">${grid}${chips}</div></div>`
+    out += `<div style="display:flex;gap:8px;margin-bottom:4px"><div style="width:74px;flex:none;color:${colors[lane]};font-weight:600">${names[lane]}</div><div style="position:relative;flex:1;min-height:${Math.max(1, rowsEnd.length) * 34}px;border-top:1px dotted var(--line,#30363d)">${grid}${chips}</div></div>`
   }
   host.innerHTML = out + `<div style="display:flex;gap:8px"><div style="width:74px;flex:none"></div><div style="position:relative;flex:1;height:14px">${ticks}</div></div>`
 }

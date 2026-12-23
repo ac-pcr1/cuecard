@@ -1,6 +1,13 @@
 # Changelog
 
-## Unreleased
+## 0.9.0
+
+- **Camera settings**: read and change Bolin picture settings, with dropdowns for Mode and Sensitivity and sliders limited to safe ranges. Camera preset travel speed (`cam preset 3 speed 2`); recalls run in order and report the camera's real answer.
+- **Step editor**: cue builder and picker with Test now, delayed cues (`after 5s ...`), and a timeline strip with durations and overlap warnings.
+- **Shure ULXD4D**: channel strips on the Wireless page with meters, battery time, interference and a capped gain slider.
+- **Console**: new layouts, EQ and dynamics graphs, Auto-mix panel, sends, pads, player and recorder controls.
+- **Camera limits and nudge**: app-enforced pan and tilt limits, and exact small moves.
+- **App log file** and `GET /api/log`; portable config export and import.
 
 - **Red "Output" light no longer shows when nothing is wrong**: the Output light in the top bar is meant to appear only when OBS reports a stream or recording in trouble, but its style overrode the hidden setting, so it showed red all the time. Now it stays hidden until there is a real problem.
 - **Camera standby is a plain grey light, not an amber warning**: a camera that is connected but not in the scene OBS is showing is normal, so it no longer turns the health light amber or shows under "needs attention". A camera that cannot be reached is still red.

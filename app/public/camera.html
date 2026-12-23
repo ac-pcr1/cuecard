@@ -287,6 +287,11 @@ function fieldHtml(f, v, id) {
   const dis = f.readonly ? 'disabled' : ''
   if (f.type === 'enum') return `<select id="${id}" data-k="${f.key}" ${dis}>${(f.options || []).map((o) => `<option value="${esc(o.value)}" ${String(o.value) === String(v) ? 'selected' : ''}>${esc(o.label)}</option>`).join('')}</select>`
   if (f.type === 'bool') return `<input type="checkbox" id="${id}" data-k="${f.key}" ${v ? 'checked' : ''} ${dis} style="width:auto;align-self:flex-start">`
+  // Modes are a short list of choices, not a quantity: a dropdown of whole numbers (the camera doesn't publish the names)
+  if (f.type === 'range' && !Number.isFinite(f.min) && /(^|[a-z])Mode$|Sensitivity$/.test(f.key)) {
+    const n = Number(v) || 0
+    return `<select id="${id}" data-k="${f.key}" data-num="1" ${dis}>${Array.from({ length: Math.max(8, n + 1) }, (_, k) => `<option value="${k}" ${k === n ? 'selected' : ''}>${k}${k === n ? ' (now)' : ''}</option>`).join('')}</select>`
+  }
   if (f.type === 'range') {
     // A slider for every number. When the camera gives no limits, guess a sensible span around the current value.
     let lo = f.min, hi = f.max; const known = Number.isFinite(lo) && Number.isFinite(hi); const n = Number(v) || 0

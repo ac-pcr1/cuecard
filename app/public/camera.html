@@ -289,9 +289,9 @@ function fieldHtml(f, v, id) {
   if (f.type === 'bool') return `<input type="checkbox" id="${id}" data-k="${f.key}" ${v ? 'checked' : ''} ${dis} style="width:auto;align-self:flex-start">`
   if (f.type === 'range') {
     // A slider for every number. When the camera gives no limits, guess a sensible span around the current value.
-    let lo = f.min, hi = f.max; const n = Number(v) || 0
+    let lo = f.min, hi = f.max; const known = Number.isFinite(lo) && Number.isFinite(hi); const n = Number(v) || 0
     if (!(Number.isFinite(lo) && Number.isFinite(hi))) { const k = 10 ** Math.max(1, Math.ceil(Math.log10(Math.abs(n) + 1))); if (n >= 0 && n <= 255) { lo = 0; hi = 255 } else if (n < 0) { lo = -k; hi = k } else { lo = 0; hi = k } }
-    return `<div class="rv"><input type="range" id="${id}" data-k="${f.key}" data-live="1" min="${lo}" max="${hi}" step="${Number.isInteger(n) && !/float/i.test(f.type) ? 1 : 'any'}" value="${esc(v)}" ${dis} style="flex:1" oninput="this.nextElementSibling.value=this.value"><input type="number" class="rvn" value="${esc(v)}" ${dis} step="${Number.isInteger(n) ? 1 : 'any'}" style="width:7ch" oninput="this.previousElementSibling.value=this.value"></div>`
+    return `<div class="rv"><input type="range" id="${id}" data-k="${f.key}" ${known ? 'data-live="1"' : ''} min="${lo}" max="${hi}" step="${Number.isInteger(n) && !/float/i.test(f.type) ? 1 : 'any'}" value="${esc(v)}" ${dis} style="flex:1" oninput="this.nextElementSibling.value=this.value"><input type="number" class="rvn" value="${esc(v)}" ${dis} step="${Number.isInteger(n) ? 1 : 'any'}" style="width:7ch" oninput="this.previousElementSibling.value=this.value"></div>`
   }
   return `<input type="${/pass|key|secret/i.test(f.key) ? 'password' : 'text'}" id="${id}" data-k="${f.key}" value="${esc(v)}" ${dis}>`
 }
@@ -314,7 +314,7 @@ let advLoaded = null
 $('advBody').addEventListener('change', (e) => {
   const el = e.target
   if (el.dataset?.live) { el.nextElementSibling.value = el.value; el.closest('.chan')?.querySelector('[data-apply]')?.click() }
-  else if (el.classList?.contains('rvn')) { const r = el.previousElementSibling; r.value = el.value; el.closest('.chan')?.querySelector('[data-apply]')?.click() }
+  else if (el.classList?.contains('rvn')) { const r = el.previousElementSibling; r.value = el.value; if (r.dataset.live) el.closest('.chan')?.querySelector('[data-apply]')?.click() }
 })
 $('advBody').addEventListener('click', async (e) => {
   const i = e.target.dataset?.apply; if (i === undefined || !advLoaded) return

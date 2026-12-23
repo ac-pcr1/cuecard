@@ -1,0 +1,74 @@
+{
+  "name": "Demo 8 step",
+  "previewFirst": true,
+  "autoStart": false,
+  "outputs": [],
+  "steps": [
+    {
+      "id": "holding",
+      "title": "1. Holding",
+      "notes": "Demo walk-through. Holding scene up, all four mics muted. Nothing here goes out live.",
+      "scene": "Holding",
+      "cues": ["mute mic1", "mute mic2", "mute mic3", "mute mic4"],
+      "durationMin": 1
+    },
+    {
+      "id": "wide",
+      "title": "2. Wide shot",
+      "notes": "Bolin goes to preset 1 (wide). Watch the camera move and the scene change.",
+      "scene": "Wide",
+      "camera": 1,
+      "durationMin": 1
+    },
+    {
+      "id": "host-mic",
+      "title": "3. Host mic on",
+      "notes": "Mic 1 unmutes. Talk and watch the meter, then it stays open for the next steps.",
+      "scene": "Presenter",
+      "camera": 2,
+      "cues": ["unmute mic1"],
+      "durationMin": 1
+    },
+    {
+      "id": "presenter",
+      "title": "4. Presenter",
+      "notes": "Camera preset 3. Mic 1 stays open.",
+      "scene": "Presenter",
+      "camera": 3,
+      "durationMin": 2
+    },
+    {
+      "id": "reverb",
+      "title": "5. Reverb on",
+      "notes": "Reverb return on, then a -20 dB send from mic 1 so you can hear the difference. Turned off in step 6.",
+      "scene": "Presenter",
+      "cues": ["fx reverb on", "send mic1 reverb -20"],
+      "durationMin": 1
+    },
+    {
+      "id": "slides",
+      "title": "6. Slides",
+      "notes": "Cut to the Slides scene. Reverb goes back off.",
+      "scene": "Slides",
+      "cues": ["send mic1 reverb off", "fx reverb off"],
+      "durationMin": 1
+    },
+    {
+      "id": "qa",
+      "title": "7. Q&A wide",
+      "notes": "Back to Wide, camera home. Mic 1 still open.",
+      "scene": "Wide",
+      "cues": ["cam home"],
+      "durationMin": 1
+    },
+    {
+      "id": "close",
+      "title": "8. Close",
+      "notes": "Holding scene, all mics muted again. End of demo.",
+      "scene": "Holding",
+      "message": "Thank you for watching",
+      "cues": ["mute mic1", "mute mic2", "mute mic3", "mute mic4"],
+      "durationMin": 1
+    }
+  ]
+}

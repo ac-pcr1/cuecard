@@ -1105,21 +1105,24 @@ function drawStrip(box) {
   const items = []
   if (val('scene')) items.push({ lane: 0, t: 0, text: val('scene'), fixed: true })
   if (val('camera')) items.push({ lane: 1, t: 0, text: 'cam preset ' + val('camera'), fixed: true })
-  lines.forEach((ln, i) => { if (!ln.trim()) return; const { t, rest } = cueSecs(ln); items.push({ lane: /^cam\b/i.test(rest) ? 1 : 2, t, text: rest, i }) })
+  lines.forEach((ln, i) => { if (!ln.trim()) return; const { t, rest } = cueSecs(ln); items.push({ lane: /^cam\b/i.test(rest) ? 1 : 2, t, text: rest, i, bad: /\bspeed\s+([6-9]|\d\d)\b/i.test(rest) }) })
   const dur = Number(val('durationMin')) * 60 || 0, last = Math.max(0, ...items.map((x) => x.t))
   const total = Math.max(dur, last + 15, 30), W = Math.max(300, host.clientWidth - 90), sel = box.dataset.sel === undefined ? -1 : Number(box.dataset.sel)
   const px = (x) => Math.round((x.t / total) * W), colors = ['#58a6ff', '#7ee2a6', '#ff9d5c'], names = ['Scene', 'Cameras', 'Audio']
+  const step = [1, 2, 5, 10, 15, 30, 60, 120, 300].find((x) => total / x <= 8) || 600, marks = []
+  for (let t = 0; t <= total + 0.001; t += step) marks.push(t)
+  const ticks = marks.map((t, k) => `<span style="position:absolute;left:${Math.round((t / total) * W)}px;${k === marks.length - 1 && t / total > 0.97 ? 'transform:translateX(-100%)' : ''}">${t >= 60 && t % 60 === 0 ? t / 60 + 'm' : t + 's'}</span>`).join('')
+  const grid = marks.map((t) => `<div style="position:absolute;left:${Math.round((t / total) * W)}px;top:0;bottom:0;border-left:1px dotted rgba(139,147,156,.35);pointer-events:none"></div>`).join('')
   let out = ''
   for (let lane = 0; lane < 3; lane++) {
     const rowsEnd = []; let chips = ''
     items.filter((x) => x.lane === lane).sort((a, b) => a.t - b.t).forEach((x) => {
       const w = Math.min(220, x.text.length * 7 + 18), left = px(x); let r = rowsEnd.findIndex((e) => e + 4 <= left); if (r < 0) { r = rowsEnd.length; rowsEnd.push(0) }
       rowsEnd[r] = left + w
-      chips += `<button type="button" ${x.fixed ? 'disabled title="Set above (scene or camera chips)"' : `data-cuechip="${x.i}"`} title="${esc(x.text)}" style="position:absolute;left:${left}px;top:${r * 28}px;width:${w}px;height:24px;min-height:0;line-height:20px;box-sizing:border-box;padding:0 6px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:left;font:11px ui-monospace,monospace;color:${colors[lane]};border:1px solid ${colors[lane]};border-radius:6px;background:${x.i === sel && !x.fixed ? '#3a3315' : 'transparent'};${x.i === sel ? 'outline:2px solid #ffc857;' : ''}">${esc(x.text)}</button>`
+      chips += `<button type="button" ${x.fixed ? 'disabled title="Set above (scene or camera chips)"' : `data-cuechip="${x.i}"`} title="${esc(x.text)}${x.bad ? ' (speed must be 0 to 5: this cue will not run)' : ''}" style="position:absolute;left:${left}px;top:${r * 28}px;width:${w}px;height:24px;min-height:0;line-height:20px;box-sizing:border-box;padding:0 6px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:left;font:11px ui-monospace,monospace;color:${colors[lane]};border:1px solid ${colors[lane]};border-radius:6px;background:${x.i === sel && !x.fixed ? '#3a3315' : 'transparent'};${x.i === sel ? 'outline:2px solid #ffc857;' : ''}${x.bad ? 'border-color:#ff5d55;color:#ff5d55;' : ''}">${esc(x.text)}</button>`
     })
-    out += `<div style="display:flex;gap:8px;margin-bottom:4px"><div style="width:74px;flex:none;color:${colors[lane]};font-weight:600">${names[lane]}</div><div style="position:relative;flex:1;min-height:${Math.max(1, rowsEnd.length) * 28}px;border-top:1px dotted var(--line,#30363d)">${chips}</div></div>`
+    out += `<div style="display:flex;gap:8px;margin-bottom:4px"><div style="width:74px;flex:none;color:${colors[lane]};font-weight:600">${names[lane]}</div><div style="position:relative;flex:1;min-height:${Math.max(1, rowsEnd.length) * 28}px;border-top:1px dotted var(--line,#30363d)">${grid}${chips}</div></div>`
   }
-  const ticks = [0, 0.25, 0.5, 0.75, 1].map((f) => `<span style="position:absolute;left:${Math.round(f * W)}px;transform:${f === 1 ? 'translateX(-100%)' : 'none'}">${Math.round(f * total)}s</span>`).join('')
   host.innerHTML = out + `<div style="display:flex;gap:8px"><div style="width:74px;flex:none"></div><div style="position:relative;flex:1;height:14px">${ticks}</div></div>`
 }
 function cueFields(box) {

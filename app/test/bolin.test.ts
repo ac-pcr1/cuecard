@@ -135,3 +135,22 @@ test('bolin nudge body is a relative move in degrees, clamped to what the camera
   assert.equal(nudgeBody(500, -500).PTZFRelPosition.PanPosition, 100)
   assert.equal(nudgeBody(500, -500).PTZFRelPosition.TiltPosition, -100)
 })
+
+test('bolin-http: preset recall with speed sets the speed first, keeps zoom speed, and reports an empty preset', async () => {
+  const fake = await startFakeBolinHttp({ refusePreset: 6 })
+  const logs: string[] = []
+  const cam = new BolinHttpCamera('127.0.0.1', fake.port, 'admin', 'secret', (m) => logs.push(m), 100)
+  cam.connect()
+  await until(() => cam.status === 'connected')
+  const [a, b] = await Promise.all([cam.recallPresetAsync(2, 1), cam.recallPresetAsync(3, 1)])
+  assert.equal(a.ok && b.ok, true)
+  const names = fake.calls.map((c) => c.cmd).filter((c) => /Preset/.test(c))
+  assert.deepEqual(names, ['ReqGetPTZFPresetSpeed', 'ReqSetPTZFPresetSpeed', 'ReqSetPTZFPreset', 'ReqSetPTZFPreset'], 'speed set once, then both recalls in order')
+  assert.deepEqual(fake.calls.find((c) => c.cmd === 'ReqSetPTZFPresetSpeed').content.PTZFPresetSpeed, { PresetSpeed: 1, PresetZoomSpeed: 4 })
+  const bad = await cam.recallPresetAsync(6, 2)
+  assert.equal(bad.ok, false)
+  assert.match(bad.reason ?? '', /refused/)
+  assert.ok(logs.some((l) => /preset 6 at speed 2 FAILED/.test(l)))
+  assert.equal(cam.status, 'connected', 'a refused preset does not take the camera down')
+  cam.close(); fake.close()
+})

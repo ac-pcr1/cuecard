@@ -245,7 +245,15 @@ export class BolinHttpCamera extends EventEmitter<{ status: [CameraStatus] }> im
     const cmd = area === 'image' ? 'ReqGetImageCapabilities' : area === 'av' ? 'ReqGetAVStreamCapabilities' : area === 'ptzctrl' ? 'ReqGetPTZFCapabilities' : ''
     if (!cmd) return Promise.resolve({})
     let p = this.caps.get(area)
-    if (!p) { p = this.call(area, cmd).catch(() => ({})); this.caps.set(area, p) }
+    // The capability reply carries no Status field, so call() (which insists on Status 0) threw it away and every group looked limitless. Read it directly.
+    if (!p) {
+      p = (async () => {
+        let r = await this.post(area, cmd)
+        if (r.Status === 36 || r.Status === 37) { await this.login(); r = await this.post(area, cmd) }
+        return r
+      })().catch(() => { this.caps.delete(area); return {} })
+      this.caps.set(area, p)
+    }
     return p
   }
 
@@ -267,10 +275,16 @@ export class BolinHttpCamera extends EventEmitter<{ status: [CameraStatus] }> im
       if (g.list && values.Channel === undefined) return { ok: false, reason: 'say which channel' }
       // The camera wants the whole block back, not just the one value that changed (a lone Iris gives status -1), so lay the change over what it has now.
       let body: Record<string, unknown> = values
+      // Fields the camera marks read-only (Gain, Iris and Shutter speed it chooses itself, RGain/BGain, the colour temperature read-out) are refused if sent back.
+      const capsNow = await this.capsFor(g.area)
+      const capG = capsNow?.[g.key] && !Array.isArray(capsNow[g.key]) ? capsNow[g.key] : Array.isArray(capsNow?.[g.key]) ? capsNow[g.key][0] : {}
+      const readOnly = Object.keys(capG ?? {}).filter((k) => capG[k]?.Readonly)
+      for (const k of readOnly) delete (values as Record<string, unknown>)[k]
       try {
         const cur = (await this.call(g.area, g.get))[g.key]
         const row = (Array.isArray(cur) ? cur.find((r: any) => String(r?.Channel) === String(values.Channel)) ?? cur[0] : cur) ?? {}
         body = { ...row, ...values }
+        for (const k of readOnly) delete body[k]
       } catch { /* fall back to sending only the change */ }
       try { await this.call(g.area, g.set, { [g.key]: g.list ? [body] : body }) } catch (e) {
         this.log(`camera: ${g.set} refused. Sent ${JSON.stringify({ [g.key]: g.list ? [body] : body })} (you changed ${JSON.stringify(values)})`)

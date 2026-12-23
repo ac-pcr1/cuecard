@@ -20,6 +20,7 @@ export function startFakeShure(port = 0, channels = 2): Promise<{ port: number; 
         const ch = Number(c)
         if (!st[ch - 1]) continue
         if (op === 'SET' && key === 'AUDIO_MUTE') { st[ch - 1].mute = rest[0]; s.write(`< REP ${ch} AUDIO_MUTE ${rest[0]} >`) }
+        if (op === 'SET' && key === 'AUDIO_GAIN') { st[ch - 1].gain = Number(rest[0]); s.write(`< REP ${ch} AUDIO_GAIN ${rest[0]} >`) }
         if (op === 'GET' && key === 'CHAN_NAME') s.write(`< REP ${ch} CHAN_NAME {${st[ch - 1].name}} >`)
         if (op === 'GET' && key === 'AUDIO_MUTE') s.write(`< REP ${ch} AUDIO_MUTE ${st[ch - 1].mute} >`)
         if (op === 'GET' && key === 'FREQUENCY') s.write(`< REP ${ch} FREQUENCY ${st[ch - 1].freq} >`)

@@ -135,6 +135,15 @@ export class ShureReceiver extends EventEmitter<{ status: [WirelessStatus]; chan
     if (changed) this.emit('change')
   }
 
+  /** ULX-D gain is 0-60 for -18..+42 dB. The reply (or the next report) updates the read-out. */
+  setGain(ch: number, db: number): Result {
+    if (!Number.isInteger(ch) || ch < 1 || ch > this.cfg.channels) return { ok: false, reason: `channel must be 1-${this.cfg.channels}` }
+    if (!Number.isInteger(db) || db < -18 || db > 42) return { ok: false, reason: 'gain must be -18 to 42 dB' }
+    if (this.status !== 'connected') return { ok: false, reason: 'receiver not connected' }
+    this.write(buildSet(ch, 'AUDIO_GAIN', String(db + 18).padStart(3, '0')))
+    return { ok: true }
+  }
+
   setMute(ch: number, on: boolean): Result {
     if (!Number.isInteger(ch) || ch < 1 || ch > this.cfg.channels) return { ok: false, reason: `channel must be 1-${this.cfg.channels}` }
     if (this.status !== 'connected') return { ok: false, reason: 'receiver not connected' }

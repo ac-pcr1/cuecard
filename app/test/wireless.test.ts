@@ -99,6 +99,7 @@ function stubRx(id: string, status: WirelessStatus = 'connected', batt: (number 
     channels: (): WirelessChannel[] => batt.map((b, i) => ({ rx: id, ch: i + 1, name: `C${i + 1}`, muted: false, battBars: b, rfDbm: -40, audioDb: -30, antenna: 'A' })),
     connect() { calls.push('connect') }, close() { calls.push('close') },
     setMute: (ch: number, on: boolean) => (calls.push(`mute ${ch} ${on}`), { ok: true }),
+    setGain: (ch: number, db: number) => (calls.push(`gain ${ch} ${db}`), { ok: true }),
   }) as unknown as WirelessDriver
   return { d, calls }
 }
@@ -232,4 +233,51 @@ test('devices/save wirelessHosts updates the matching receiver and keeps its oth
     assert.equal((await wpost(18136, '/api/devices/save', { wirelessHosts: { nope: '10.0.0.9' } })).json.ok, false)
     assert.equal((await wpost(18136, '/api/devices/save', { wirelessHosts: { rx1: 'a b' } })).json.ok, false)
   } finally { s.close() }
+})
+
+test('gain: capped at -18..+20, dry run sends nothing, live sends, make without gain refused', () => {
+  const a = stubRx('rx1')
+  const live = wc([a.d])
+  assert.equal(live.gain('rx9', 1, 0).ok, false)
+  assert.equal(live.gain('rx1', 3, 0).ok, false)
+  assert.equal(live.gain('rx1', 1, 21).ok, false, 'above the +20 cap')
+  assert.equal(live.gain('rx1', 1, -19).ok, false)
+  assert.equal(live.gain('rx1', 1, 2.5).ok, false)
+  assert.deepEqual(a.calls, [])
+  assert.equal(live.gain('rx1', 2, 20).ok, true)
+  assert.deepEqual(a.calls, ['gain 2 20'])
+  const b = stubRx('rx2')
+  assert.deepEqual(wc([b.d], true).gain('rx2', 1, 5), { ok: true, dryRun: true })
+  assert.deepEqual(b.calls, [])
+  const nogain = stubRx('rx3'); delete (nogain.d as any).setGain
+  assert.equal(wc([nogain.d]).gain('rx3', 1, 5).ok, false)
+})
+
+test('gain API: live and watch-only', async () => {
+  const l = bootW(18137, { dryRun: false })
+  try {
+    assert.equal((await wpost(18137, '/api/wireless/rx1/1/gain/6')).json.ok, true)
+    assert.equal((await wpost(18137, '/api/wireless/rx1/1/gain/-5')).json.ok, true)
+    assert.equal((await wpost(18137, '/api/wireless/rx1/1/gain/30')).json.ok, false)
+    assert.deepEqual(l.calls, ['gain 1 6', 'gain 1 -5'])
+  } finally { l.close() }
+  const w = bootW(18138, { control: false, dryRun: false })
+  try { assert.equal((await wpost(18138, '/api/wireless/rx1/1/gain/6')).status, 403) } finally { w.close() }
+})
+
+test('ShureReceiver setGain sends 0-60 (dB + 18) and refuses bad values', async () => {
+  const fake = await startFakeShure()
+  const rx = new ShureReceiver({ id: 'rx1', host: '127.0.0.1', port: fake.port, channels: 2 }, () => {})
+  try {
+    assert.equal(rx.setGain(1, 0).ok, false, 'not connected')
+    rx.connect()
+    await until(() => rx.status === 'connected')
+    assert.equal(rx.setGain(3, 0).ok, false)
+    assert.equal(rx.setGain(1, 43).ok, false)
+    assert.equal(rx.setGain(1, 4).ok, true)
+    await until(() => rx.channels()[0].gainDb === 4)
+    assert.ok(fake.received.includes('< SET 1 AUDIO_GAIN 022 >'))
+    assert.equal(rx.setGain(2, -18).ok, true)
+    await until(() => fake.received.includes('< SET 2 AUDIO_GAIN 000 >'))
+  } finally { rx.close(); fake.close() }
 })

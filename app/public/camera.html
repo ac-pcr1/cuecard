@@ -283,6 +283,10 @@ async function initAdv() {
 }
 $('advTabs').addEventListener('click', (e) => { const g = e.target.dataset?.g; if (g) openGroup(g) })
 function amsg(t, ok) { const m = $('advMsg'); m.style.color = ok ? '#7ee2a8' : '#ffb4ae'; m.textContent = t }
+// What Bolin's own web page shows for settings the camera gives no limits for (B7-220 user guide, Image Settings): these are 0-100 sliders.
+const KNOWN_RANGE = { RTuning: [0, 100], GTuning: [0, 100], BTuning: [0, 100], Sharpness: [0, 100], Hue: [0, 100], Contrast: [0, 100], Saturation: [0, 100], Brightness: [0, 100], '2DNR': [0, 100], '3DNR': [0, 100] }
+// Names from the same guide. The white balance order is the guide's list order (not confirmed against the camera); only Full Auto is known for exposure.
+const MODE_NAMES = { WhiteBalanceInfo: ['Auto', 'Indoor', 'Outdoor', 'OPW', 'ATW', 'User', 'Outdoor Auto', 'SVL Auto', 'SVL', 'SVL Outdoor Auto'], ExposureInfo: ['Full Auto'] }
 function fieldHtml(f, v, id) {
   const dis = f.readonly ? 'disabled' : ''
   if (f.type === 'enum') return `<select id="${id}" data-k="${f.key}" ${dis}>${(f.options || []).map((o) => `<option value="${esc(o.value)}" ${String(o.value) === String(v) ? 'selected' : ''}>${esc(o.label)}</option>`).join('')}</select>`
@@ -290,11 +294,12 @@ function fieldHtml(f, v, id) {
   // Modes are a short list of choices, not a quantity: a dropdown of whole numbers (the camera doesn't publish the names)
   if (f.type === 'range' && !Number.isFinite(f.min) && /(^|[a-z])Mode$|Sensitivity$/.test(f.key)) {
     const n = Number(v) || 0
-    return `<select id="${id}" data-k="${f.key}" data-num="1" ${dis}>${Array.from({ length: Math.max(8, n + 1) }, (_, k) => `<option value="${k}" ${k === n ? 'selected' : ''}>${k}${k === n ? ' (now)' : ''}</option>`).join('')}</select>`
+    const nm = (/white/.test(advCur || '') ? MODE_NAMES.WhiteBalanceInfo : /expos/.test(advCur || '') ? MODE_NAMES.ExposureInfo : []) || []
+    return `<select id="${id}" data-k="${f.key}" data-num="1" ${dis}>${Array.from({ length: Math.max(nm.length, 8, n + 1) }, (_, k) => `<option value="${k}" ${k === n ? 'selected' : ''}>${k}${nm[k] ? ': ' + nm[k] : ''}${k === n ? ' (now)' : ''}</option>`).join('')}</select>`
   }
   if (f.type === 'range') {
     // A slider for every number. When the camera gives no limits, guess a sensible span around the current value.
-    let lo = f.min, hi = f.max; const known = Number.isFinite(lo) && Number.isFinite(hi); const n = Number(v) || 0
+    let lo = f.min, hi = f.max; if (!Number.isFinite(lo) && KNOWN_RANGE[f.key]) [lo, hi] = KNOWN_RANGE[f.key]; const known = Number.isFinite(lo) && Number.isFinite(hi); const n = Number(v) || 0
     if (!(Number.isFinite(lo) && Number.isFinite(hi))) { const k = 10 ** Math.max(1, Math.ceil(Math.log10(Math.abs(n) + 1))); if (n >= 0 && n <= 255) { lo = 0; hi = 255 } else if (n < 0) { lo = -k; hi = k } else { lo = 0; hi = k } }
     return `<div class="rv"><input type="range" id="${id}" data-k="${f.key}" ${known ? 'data-live="1"' : ''} min="${lo}" max="${hi}" step="${Number.isInteger(n) && !/float/i.test(f.type) ? 1 : 'any'}" value="${esc(v)}" ${dis} style="flex:1" oninput="this.nextElementSibling.value=this.value"><input type="number" class="rvn" value="${esc(v)}" ${dis} step="${Number.isInteger(n) ? 1 : 'any'}" style="width:7ch" oninput="this.previousElementSibling.value=this.value"></div>`
   }
@@ -313,6 +318,7 @@ async function openGroup(id, keepMsg) {
   const g = advGroups.find((x) => x.id === id)
   const rows = g.list ? r.values : [r.values]
   $('advBody').innerHTML = rows.map((vals, i) => `<div class="chan" data-row="${i}" data-ch="${esc(vals.Channel ?? '')}">${g.list ? `<h3>Channel ${esc(vals.Channel ?? i)}</h3>` : ''}${formHtml(r.fields, vals, `f${i}_`)}<div class="row" style="justify-content:flex-end"><button data-apply="${i}" style="flex:none">Apply${g.list ? ' channel ' + esc(vals.Channel ?? i) : ''}</button></div></div>`).join('')
+  if (/expos/.test(id)) $('advBody').insertAdjacentHTML('afterbegin', '<p class="muted" style="margin:0 0 8px">In Full Auto the camera sets Iris, Gain and Shutter itself and refuses your values. Change Mode to a manual mode first, press Apply, then adjust them.</p>')
   advLoaded = { id, rows, fields: r.fields }
 }
 let advLoaded = null

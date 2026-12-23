@@ -1086,7 +1086,7 @@ const CUE_KINDS = [
   { label: 'Stop all pads', f: [], line: () => 'stop pads' },
   { label: 'Recorder', f: [{ k: 'a', l: 'Action', o: ['start', 'pause', 'resume', 'stop'] }], line: (v) => `rec ${v.a}` },
   { label: 'Recall a mixer snapshot', f: [{ k: 'name', l: 'Snapshot name', t: 'text' }], line: (v) => `snapshot ${v.name || 'Name'}` },
-  { label: 'Camera preset', cam: 1, f: [{ k: 'n', l: 'Preset', o: 'presets' }], line: (v) => `cam ${camPrefix(v.cam)}preset ${v.n}` },
+  { label: 'Camera preset', cam: 1, f: [{ k: 'n', l: 'Preset', o: 'presets' }, { k: 'spd', l: 'Travel speed', o: ['camera default', '1 (slowest?)', '2', '3', '4', '5'] }], line: (v) => `cam ${camPrefix(v.cam)}preset ${v.n}${v.spd && /^[1-5]/.test(v.spd) ? ' speed ' + v.spd[0] : ''}` },
   { label: 'Camera home', cam: 1, f: [], line: (v) => `cam ${camPrefix(v.cam)}home` },
   { label: 'Any other mixer setting', f: [{ k: 'key', l: 'Key', t: 'text', d: 'i.0.mix' }, { k: 'val', l: 'Value', t: 'text', d: '-10' }], line: (v) => `set ${v.key} ${v.val}` },
 ]

@@ -189,7 +189,28 @@ export class BolinHttpCamera extends EventEmitter<{ status: [CameraStatus] }> im
   focus(dir: -1 | 0 | 1) { return this.send('ReqSetPTZFFocus', focusBody(dir)) }
   autoFocus(on: boolean) { return this.send('ReqSetPTZFFocus', autoFocusBody(on)) }
   home() { return this.send('ReqGoHome', homeBody()) }
-  recallPreset(n: number) { return this.send('ReqSetPTZFPreset', presetBody('recall', n)) }
+  /**
+   * With a speed (0-5), set the camera's own preset speed first (keeping its zoom speed), then recall: one after the other, so the
+   * recall never overtakes the setting. The camera keeps that speed for later recalls until another cue sets one.
+   */
+  private presetSpeedNow: number | null = null
+  recallPreset(n: number, speed?: number) {
+    if (speed === undefined) return this.send('ReqSetPTZFPreset', presetBody('recall', n))
+    if (this.status !== 'connected') return { ok: false, reason: 'camera not connected' }
+    const sp = Math.max(0, Math.min(5, Math.round(speed)))
+    ;(async () => {
+      if (this.presetSpeedNow !== sp) {
+        const cur = (await this.call('ptzctrl', 'ReqGetPTZFPresetSpeed'))?.PTZFPresetSpeed ?? {}
+        await this.call('ptzctrl', 'ReqSetPTZFPresetSpeed', { PTZFPresetSpeed: { ...cur, PresetSpeed: sp } })
+        this.presetSpeedNow = sp
+      }
+      await this.call('ptzctrl', 'ReqSetPTZFPreset', presetBody('recall', n))
+    })().catch((e) => {
+      this.log(`camera: ${e.message}`)
+      if (!/failed \(status/.test(e.message)) { this.set('down'); this.schedule() }
+    })
+    return { ok: true }
+  }
   savePreset(n: number, name?: string) { return this.send('ReqSetPTZFPreset', presetBody('save', n, name)) }
 
   // ---- advanced: settings groups are discovered from the camera's own capability lists ----

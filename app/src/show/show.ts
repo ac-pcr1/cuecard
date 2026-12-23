@@ -146,8 +146,9 @@ export class ShowRunner extends EventEmitter<{ changed: [] }> {
   async testCue(line: string): Promise<{ ok: boolean; reason?: string; described?: string }> {
     const c = parseCue(String(line ?? '').slice(0, 200))
     if (typeof c === 'string') return { ok: false, reason: c }
-    const r = await this.deps.runCue(c)
-    return { ...r, described: describeCue(c) }
+    const { afterMs: _ignored, ...now } = c
+    const r = await this.deps.runCue(now as Cue)
+    return { ...r, described: describeCue(now as Cue) }
   }
   /** Logs what happens during a run (set by the room). */
   recorder?: ShowRecorder
@@ -388,7 +389,20 @@ export class ShowRunner extends EventEmitter<{ changed: [] }> {
     if (!r.ok) d.log(`preview: ${scene}: ${r.reason}`)
   }
 
+  /** Delayed cues ("after 5s ..."): fire later, only if the show is still on the same step and nothing (Next, Back, SAFE, End) has moved on. */
+  private cueGen = 0
+  private later(c: Cue): { ok: boolean; reason?: string } {
+    const gen = this.cueGen
+    const timer = setTimeout(() => {
+      if (gen !== this.cueGen || this.rehearsal) return
+      this.deps.runCue(c).then((r) => { if (!r.ok) this.deps.log(`delayed cue ${describeCue(c)} failed: ${r.reason}`) }).catch((e) => this.deps.log(`delayed cue failed: ${(e as Error).message}`))
+    }, c.afterMs)
+    timer.unref?.()
+    return { ok: true, reason: `in ${(c.afterMs ?? 0) / 1000}s` }
+  }
+
   private async fire(step: Step, wasStarted: boolean): Promise<Fired[]> {
+    this.cueGen++ // a new step cancels the last step's waiting cues
     const d = this.deps
     const out: Fired[] = []
     const plan: Array<[string, () => Promise<{ ok: boolean; reason?: string }>]> = []
@@ -400,6 +414,7 @@ export class ShowRunner extends EventEmitter<{ changed: [] }> {
     for (const line of step.cues ?? []) {
       const c = parseCue(line)
       if (typeof c === 'string') plan.push([`Cue "${line}"`, async () => ({ ok: false, reason: c })])
+      else if (c.afterMs) plan.push([`Cue: ${describeCue(c)}`, async () => this.later(c)])
       else plan.push([`Cue: ${describeCue(c)}`, () => d.runCue(c)])
     }
     for (const p of step.companion ?? []) plan.push([`Companion ${p.page}/${p.row}/${p.col}`, () => d.press(p)])
@@ -421,6 +436,7 @@ export class ShowRunner extends EventEmitter<{ changed: [] }> {
     const d = this.deps
     const p = d.room.safe
     this.safeAt = Date.now()
+    this.cueGen++ // SAFE cancels cues still waiting
     const out: Fired[] = []
     d.stopFades?.()
     this.safeAutoWasOn = !!d.autoMixIsOn?.()

@@ -370,3 +370,18 @@ test('resume leaves SAFE and stays on the step', async () => {
   assert.deepEqual(calls2, ['unmute i.0', 'unmute i.1', 'auto on'])
   assert.deepEqual(calls, ['scene Presenter'], "returns to the step's scene")
 })
+
+test('a delayed cue ("after 0.2s ...") fires later on the same step, and not after Next or SAFE', async () => {
+  const { runner, calls } = setup()
+  runner.show.steps[0].cues = ['after 0.2s mute mic1', 'mute mic2']
+  runner.show.steps[1].cues = ['after 0.2s mute mic3']
+  await runner.goTo(0)
+  assert.ok(calls.some((c) => c.includes('i.1')) && !calls.some((c) => c.includes('i.0.mute')), 'only the immediate cue so far')
+  await new Promise((r) => setTimeout(r, 350))
+  assert.ok(calls.some((c) => c.includes('i.0')), 'delayed cue fired')
+  calls.length = 0
+  await runner.next() // step 2 queues a delayed cue
+  await runner.safe() // SAFE cancels it
+  await new Promise((r) => setTimeout(r, 350))
+  assert.ok(!calls.some((c) => c.includes('i.2')), 'cancelled by SAFE')
+})

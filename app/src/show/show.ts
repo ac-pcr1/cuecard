@@ -146,9 +146,14 @@ export class ShowRunner extends EventEmitter<{ changed: [] }> {
   async testCue(line: string): Promise<{ ok: boolean; reason?: string; described?: string }> {
     const c = parseCue(String(line ?? '').slice(0, 200))
     if (typeof c === 'string') return { ok: false, reason: c }
-    const { afterMs: _ignored, ...now } = c
-    const r = await this.deps.runCue(now as Cue)
-    return { ...r, described: describeCue(now as Cue) }
+    if (c.afterMs) {
+      // a delayed test waits like the real thing, on its own (a step change does not cancel it)
+      const t = setTimeout(() => { this.deps.runCue(c).then((r) => { if (!r.ok) this.deps.log(`test cue ${describeCue(c)} failed: ${r.reason}`) }).catch(() => {}) }, c.afterMs)
+      t.unref?.()
+      return { ok: true, reason: `will fire in ${c.afterMs / 1000}s`, described: describeCue(c) }
+    }
+    const r = await this.deps.runCue(c)
+    return { ...r, described: describeCue(c) }
   }
   /** Logs what happens during a run (set by the room). */
   recorder?: ShowRecorder

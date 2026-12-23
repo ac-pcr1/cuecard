@@ -189,6 +189,29 @@
   <p>A fade starts from where the fader is <b>now</b>, not from a remembered level. If someone moves that fader by hand, the fade stops and leaves it where they put it. The SAFE button stops every fade. A fade keeps going if you press Next. In dry run, and in rehearsal, nothing is sent (dry run logs a single write of the end level).</p>
 </section>
 
+<section id="cues" data-t="Cue lines">
+  <h2>Cue lines (mixer, effects, music, camera)</h2>
+  <p>In a step's <b>Audio</b> box, type one cue per line, or use the <b>+ Add a cue</b> menu under the box to insert one and then change the channel or level. Channels are <code>mic1</code>-<code>mic4</code>, <code>player1</code>-<code>player3</code>, <code>samples</code> and <code>main</code>. Levels are in dB, or <code>off</code>.</p>
+  <ul>
+    <li><code>mute mic2</code> / <code>unmute mic2</code></li>
+    <li><code>fade player1 -20 over 3s</code> (see Timed fades; add <code>ease</code> for a soft start and end)</li>
+    <li><code>fx reverb on</code> / <code>fx reverb off</code>; the same with <code>delay</code>. This mixer has no phone or voice effect.</li>
+    <li><code>send mic1 reverb -20</code> or <code>send mic1 phones2 -10</code> (headphone sends are phones1-4); <code>off</code> cuts the send</li>
+    <li><code>snapshot Name</code>: recall a saved snapshot by name</li>
+    <li><code>pad 1 3</code>: fire pad 3 in bank 1 (banks 1-8, pads 1-6); <code>stop pads</code></li>
+    <li><code>player play</code>, <code>pause</code>, <code>stop</code>, <code>next</code>, <code>prev</code></li>
+    <li><code>rec start</code>, <code>pause</code>, <code>resume</code>, <code>stop</code></li>
+    <li><code>cam preset 3</code> / <code>cam home</code> (or use the camera buttons on the step)</li>
+    <li><code>set i.0.comp.thresh -18</code>: any other mixer setting by its key (only keys the write guard allows)</li>
+  </ul>
+  <p>A line Cue Card does not understand is reported when the step runs and the rest still run. Rehearsal fires nothing.</p>
+</section>
+
+<section id="api" data-t="HTTP API">
+  <h2>HTTP API (for scripts)</h2>
+  <p>Everything the pages do goes through an HTTP API on the app's port, for example <code>POST /api/show/template/demo-8-step</code> to load a show or <code>POST /api/cmd</code> with <code>{"cmd":"MEDIA_PLAY"}</code> to send a mixer command. From PowerShell: <code>Invoke-RestMethod -Method Post http://localhost:8080/api/show/template/demo-8-step</code>. The full endpoint list is in <code>app/README.md</code> and the mixer commands in <code>app/KEYS.md</code>.</p>
+</section>
+
 <section id="safe" data-t="SAFE button">
   <h2>The SAFE button</h2>
   <p>For when something goes wrong. Tap it once to arm it (it blinks), tap again within three seconds to fire it. It mutes the mics and switches to the safe scene. It does not stop the stream.</p>

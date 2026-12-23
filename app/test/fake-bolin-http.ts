@@ -2,7 +2,7 @@
 import { createServer } from 'node:http'
 import { createHash } from 'node:crypto'
 
-export function startFakeBolinHttp(opts: { password?: string; port?: number } = {}): Promise<{ port: number; calls: any[]; logins: number; expireToken(): void; close(): void }> {
+export function startFakeBolinHttp(opts: { password?: string; port?: number; refusePreset?: number } = {}): Promise<{ port: number; calls: any[]; logins: number; expireToken(): void; close(): void }> {
   const password = opts.password ?? 'secret'
   const calls: any[] = []
   const store: Record<string, any> = {
@@ -32,6 +32,9 @@ export function startFakeBolinHttp(opts: { password?: string; port?: number } = 
         calls.push({ cmd: b.Cmd, content: b.Content })
         let m: RegExpExecArray | null
         if (b.Cmd === 'ReqGetImageCapabilities') return reply({ Status: 0, ...caps })
+        if (b.Cmd === 'ReqGetPTZFPresetSpeed') return reply({ Status: 0, PTZFPresetSpeed: store.PTZFPresetSpeed ?? (store.PTZFPresetSpeed = { PresetSpeed: 3, PresetZoomSpeed: 4 }) })
+        if (b.Cmd === 'ReqSetPTZFPresetSpeed') { store.PTZFPresetSpeed = b.Content.PTZFPresetSpeed; return reply({ Status: 0 }) }
+        if (b.Cmd === 'ReqSetPTZFPreset' && b.Content?.PresetInfo?.Action === 'Call' && b.Content.PresetInfo.Number === opts.refusePreset) return reply({ Status: -1 })
         if (b.Cmd === 'ReqGetPTZFPreset') return reply({ Status: 0, PresetInfo: [{ Number: 2, Name: 'Wide' }] })
         if ((m = /^ReqGet(\w+Info)$/.exec(b.Cmd)) && store[m[1]]) return reply({ Status: 0, [m[1]]: store[m[1]] })
         if ((m = /^ReqSet(\w+Info)$/.exec(b.Cmd)) && store[m[1]]) {

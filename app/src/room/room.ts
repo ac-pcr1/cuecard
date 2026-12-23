@@ -171,7 +171,7 @@ export class Room {
           if (c.kind === 'cam') {
             const u = this.unit(c.cam)
             if (!u) return { ok: false, reason: `no camera called "${c.cam}"` }
-            return c.action === 'home' ? u.control.home() : u.control.recall(c.n, c.speed)
+            return c.action === 'home' ? u.control.home() : u.control.recallAsync(c.n, c.speed)
           }
           if (app.mixer.status !== 'ready') return { ok: false, reason: 'mixer not connected' }
           const r = await withSource(`cue:${cleanLabel(describeCue(c), 80)}`, () => runCue(c, target))

@@ -27,6 +27,8 @@ export interface CameraDriver extends EventEmitter<{ status: [CameraStatus] }> {
   home(): Result
   /** Preset numbers are 1-based. `speed` (0-5) is how fast the camera travels to it, for drivers that support it; others ignore it. */
   recallPreset(n: number, speed?: number): Result
+  /** Optional: the same, but resolves with the camera's real answer (cues use it so a refusal shows in the rundown). */
+  recallPresetAsync?(n: number, speed?: number): Promise<Result>
   savePreset(n: number, name?: string): Result
   /** Optional: only drivers that can do more than the basics implement this. */
   readonly advanced?: CameraAdvanced
@@ -237,6 +239,17 @@ export class CameraControl {
     if (bad) return bad
     const r = this.run(`recall preset ${n}${speed !== undefined ? ` at speed ${speed}` : ''}`, (d) => d.recallPreset(n, speed))
     if (r.ok && !r.dryRun) this.lastPreset = n
+    return r
+  }
+
+  /** For cues: waits for the camera's answer where the driver can give one. */
+  async recallAsync(n: number, speed?: number): Promise<CamResult> {
+    const bad = this.presetOk(n)
+    if (bad) return bad
+    if (!this.driver?.recallPresetAsync || this.opts.dryRun) return this.recall(n, speed)
+    if (this.driver.status !== 'connected') return { ok: false, reason: 'camera not connected' }
+    const r = await this.driver.recallPresetAsync(n, speed)
+    if (r.ok) this.lastPreset = n
     return r
   }
 

@@ -40,15 +40,23 @@ test('ducks the bed under voice and brings it back after the hold', () => {
 })
 
 test('voice balance raises a quiet mic in 0.5 dB steps, within the trim limit', () => {
-  const { e, faders, tick } = rig({ duck: { ...DEFAULT_PROFILE.duck }, beds: [] })
+  const { e, faders, tick } = rig({ duck: { ...DEFAULT_PROFILE.duck }, beds: [], voiceBalance: { ...DEFAULT_PROFILE.voiceBalance, enabled: true } })
   let t = 0
   for (; t < 120000; t += 100) { e.onMeters(frame(t, { 'i.0': -20, 'i.1': -32 })); if (t % 1000 === 0) tick(t) }
   assert.equal(faders['i.0.mix'], 0, 'already on target')
   assert.equal(faders['i.1.mix'], 6, 'quiet guest raised to the +6 dB limit')
 })
 
-test('operator fader move puts the channel on hold', () => {
+test('voice balance is off unless a profile turns it on, so mic faders are not moved by the app', () => {
   const { e, faders, tick } = rig({ beds: [] })
+  let t = 0
+  for (; t < 60000; t += 100) { e.onMeters(frame(t, { 'i.0': -20, 'i.1': -32 })); if (t % 1000 === 0) tick(t) }
+  assert.equal(faders['i.0.mix'], 0)
+  assert.equal(faders['i.1.mix'], 0, 'quiet guest left where the hand put it')
+})
+
+test('operator fader move puts the channel on hold', () => {
+  const { e, faders, tick } = rig({ beds: [], voiceBalance: { ...DEFAULT_PROFILE.voiceBalance, enabled: true } })
   let t = 0
   for (; t < 30000; t += 100) { e.onMeters(frame(t, { 'i.1': -30 })); if (t % 1000 === 0) tick(t) }
   const before = faders['i.1.mix']

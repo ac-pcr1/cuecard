@@ -1,7 +1,25 @@
 # Changelog
 
-## Unreleased
+## 0.9.0
 
+- **Camera settings**: read and change Bolin picture settings, with dropdowns for Mode and Sensitivity and sliders limited to safe ranges. Camera preset travel speed (`cam preset 3 speed 2`); recalls run in order and report the camera's real answer.
+- **Step editor**: cue builder and picker with Test now, delayed cues (`after 5s ...`), and a timeline strip with durations and overlap warnings.
+- **Shure ULXD4D**: channel strips on the Wireless page with meters, battery time, interference and a capped gain slider.
+- **Console**: new layouts, EQ and dynamics graphs, Auto-mix panel, sends, pads, player and recorder controls.
+- **Camera limits and nudge**: app-enforced pan and tilt limits, and exact small moves.
+- **App log file** and `GET /api/log`; portable config export and import.
+
+- **Red "Output" light no longer shows when nothing is wrong**: the Output light in the top bar is meant to appear only when OBS reports a stream or recording in trouble, but its style overrode the hidden setting, so it showed red all the time. Now it stays hidden until there is a real problem.
+- **Camera standby is a plain grey light, not an amber warning**: a camera that is connected but not in the scene OBS is showing is normal, so it no longer turns the health light amber or shows under "needs attention". A camera that cannot be reached is still red.
+- **Strip names and AutoMix opens in a pop-up**: in the small One screen panel it was cramped, so the panel is now just the AutoMix switch and a Names... button; the names and per-mic AutoMix ticks open in a pop-up.
+- **Console: strip names and AutoMix** (own panel, `public/stripsetup.js`): type the name shown on each strip of the mixer (up to 16 plain characters), tick which mics take part in the mixer's AutoMix, and turn the mixer's AutoMix on or off (asks first). Strip colours and AutoMix weights are left out until their scales are known from the probe. New file route `/stripsetup.js`, so this one needs the rebuild and restart.
+- **Console pad editor (part 1)**: under Sample pads, Edit a pad lets you pick a pad in the current bank, set what it does (stop, pause, restart, loop, or bleep while held) and its fade in and fade out. Keys are `B.<bank>.<pad>.type`, `.fadeIn`, `.fadeOut`; the fade range (0-1500 ms) is a guess and clamped. Loading, recording and trimming samples are not included on purpose. Not yet tried on the real desk.
+- **Console recorder warns when there is nowhere to save**: the DLZ records only to an SD card or USB drive. With neither inserted the Recorder panel now says so, and Rec asks first. (Found on the real desk: it recorded 35 s but kept no file, and the mixer reports no SD or USB.)
+- **Console: Set gain for me**: a button under each mic strip's gain slider. It asks first, then starts the mixer's own auto-gain (`i.N.autogain`); the speaker talks normally and the mixer sets the preamp. The button shows Listening while it runs and stops it with `AUTO_GAIN_STOP`. The write and the stop command were already allowed; only the button is new. Not yet tried on the real desk.
+- **Console player extras**: tap the Player progress bar to jump to that point (`MEDIA_SEEK`, a 0-1 fraction of the track); under the transport, a trim slider (-20 to +40 dB, double-tap for 0) and a Mix-minus switch for Player 1-3. Key names and the seek argument come from the mixer web page, not yet tried on the real desk. Dry run still holds.
+- **Console snapshots: save and rename**: Save current mix... and Rename selected... under Snapshots. Names are plain (1-40 letters, digits, spaces, . _ - ( )). Saving or renaming onto an existing name asks first and the server refuses it without a yes. Delete stays blocked. The reply shape and argument names (`SNAP_SAVE {name}`, `SNAP_RENAME {name, newName}`) come from the mixer web page, not yet tried on the real desk.
+- **Console FX knobs**: under FX, sliders for the delay (time, feedback, low-pass) and the reverb (pre-delay, decay, low-pass). Ranges are conservative guesses, clamped by the write guard; the sliders show what the console reports. Dry run still holds.
+- **Console strip editor now covers Player 1-3, Samples and Main**: the same EQ graph, compressor and gate curves and sliders as the mics (Main has no Sends tab; the de-esser stays mic-only). The write guard allows the same clamped EQ / compressor / gate keys on `p.0-2`, `s` and `m`. Dry run still holds.
 - **Claude (MCP) layer rebuilt for Cue Card** (`app/optional/mcp`, still optional): read the show and room (`get_show`, `get_mixer_status`) and step the run of show (`show_next`, `show_back`, `goto_step` with a title check). Mixer-changing tools from the old version (faders, mutes, profiles, snapshots) were removed on purpose. Env var is now `CUECARD_URL` (`DLZ_APP_URL` still works). Not in the Docker image.
 - **Public demo mode (branch `studioshare_launch`)**: `DEMO=1` starts the simulators inside the container, gives every visitor control (no PIN), shows a DEMO banner, and locks settings, device addresses, backups and OBS setup. See `docs/demo.md`.
 - **Demo upkeep**: Reset demo button (restarts the program clean), automatic reset after 30 idle minutes (`DEMO_IDLE_MIN`), caps on saved shows and presenters, a per-visitor request limit, and a first-visit Try the demo card with a Tour button.

@@ -4,7 +4,7 @@ import { createServer, type Socket } from 'node:net'
 export function startFakeShure(port = 0, channels = 2): Promise<{ port: number; received: string[]; sample(ch: number, ant: string, rf: number, audio: number): void; raw(s: string): void; close(): void }> {
   const received: string[] = []
   const socks = new Set<Socket>()
-  const st = Array.from({ length: channels }, (_, i) => ({ name: `Ch ${i + 1}`, mute: 'OFF', batt: i === 0 ? 4 : 255 }))
+  const st = Array.from({ length: channels }, (_, i) => ({ name: `Ch ${i + 1}`, mute: 'OFF', batt: i === 0 ? 4 : 255, freq: i === 0 ? '597500' : '541600', gain: 6, tx: i === 0 ? 'ULXD1' : 'UNKN', run: i === 0 ? 370 : 65535 }))
   const srv = createServer((s) => {
     socks.add(s)
     s.on('close', () => socks.delete(s))
@@ -20,8 +20,15 @@ export function startFakeShure(port = 0, channels = 2): Promise<{ port: number; 
         const ch = Number(c)
         if (!st[ch - 1]) continue
         if (op === 'SET' && key === 'AUDIO_MUTE') { st[ch - 1].mute = rest[0]; s.write(`< REP ${ch} AUDIO_MUTE ${rest[0]} >`) }
+        if (op === 'SET' && key === 'AUDIO_GAIN') { st[ch - 1].gain = Number(rest[0]); s.write(`< REP ${ch} AUDIO_GAIN ${rest[0]} >`) }
         if (op === 'GET' && key === 'CHAN_NAME') s.write(`< REP ${ch} CHAN_NAME {${st[ch - 1].name}} >`)
         if (op === 'GET' && key === 'AUDIO_MUTE') s.write(`< REP ${ch} AUDIO_MUTE ${st[ch - 1].mute} >`)
+        if (op === 'GET' && key === 'FREQUENCY') s.write(`< REP ${ch} FREQUENCY ${st[ch - 1].freq} >`)
+        if (op === 'GET' && key === 'AUDIO_GAIN') s.write(`< REP ${ch} AUDIO_GAIN ${String(st[ch - 1].gain).padStart(3, '0')} >`)
+        if (op === 'GET' && key === 'BATT_RUN_TIME') s.write(`< REP ${ch} BATT_RUN_TIME ${String(st[ch - 1].run).padStart(5, '0')} >`)
+        if (op === 'GET' && key === 'GROUP_CHAN') s.write(`< REP ${ch} GROUP_CHAN 01,${ch === 1 ? '65' : '11'} >`)
+        if (op === 'GET' && key === 'RF_INT_DET') s.write(`< REP ${ch} RF_INT_DET NONE >`)
+        if (op === 'GET' && key === 'TX_TYPE') s.write(`< REP ${ch} TX_TYPE ${st[ch - 1].tx} >`)
         if (op === 'GET' && key === 'BATT_BARS') s.write(`< REP ${ch} BATT_BARS ${String(st[ch - 1].batt).padStart(3, '0')} >`)
       }
     })

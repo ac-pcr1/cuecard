@@ -1,7 +1,7 @@
-import { test } from 'node:test'
+﻿import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { startFakeBolinHttp } from './fake-bolin-http.js'
-import { BolinHttpCamera, loginSign, moveBody, zoomBody, focusBody, autoFocusBody, presetBody, homeBody } from '../src/camera/bolin.js'
+import { BolinHttpCamera, loginSign, moveBody, analogMoveBody, nudgeBody, zoomBody, focusBody, autoFocusBody, presetBody, homeBody } from '../src/camera/bolin.js'
 import { createDriver } from '../src/camera/camera.js'
 import { DEFAULT_ROOM } from '../src/room/config.js'
 
@@ -93,9 +93,64 @@ test('bolin-http advanced: groups, capability-driven fields, writes, position, p
   assert.deepEqual(await a.position(), { pan: 0, tilt: 0, zoom: 0 })
   await a.goto({ pan: 10, tilt: 5, zoom: 100 })
   assert.deepEqual(fake.calls.find((c) => c.cmd === 'ReqSetPTZFPosition').content.PTZFPosition.PanPosition, 10)
+  assert.deepEqual(await a.position(), { pan: 10, tilt: 5, zoom: 100 }, 'tilt round-trips: what goto sets is what position reads')
+  await a.goto({ pan: -4.25, tilt: -16.83, zoom: 521 })
+  assert.deepEqual(await a.position(), { pan: -4.25, tilt: -16.83, zoom: 521 })
   assert.deepEqual(await a.presets(), [{ number: 2, name: 'Wide' }])
   cam.savePreset(4, 'Host close')
   await until(() => fake.calls.some((c) => c.cmd === 'ReqSetPTZFPreset'))
   assert.equal(fake.calls.find((c) => c.cmd === 'ReqSetPTZFPreset').content.PresetInfo.Name, 'Host close')
   } finally { cam.close(); fake.close() }
+})
+
+test('bolin analog move: nearest of 8 directions, speed follows the push, Mode 1', () => {
+  assert.deepEqual(analogMoveBody(1, 0, 6), { PTZFMoveInfo: { Mode: 1, SuperfineSpeed: 126, Direction: 'Right' } })
+  assert.equal(analogMoveBody(-0.5, 0.05, 6).PTZFMoveInfo.Direction, 'Left')
+  assert.equal(analogMoveBody(-0.5, 0.5, 6).PTZFMoveInfo.Direction, 'LeftUp')
+  assert.equal(analogMoveBody(0.1, -0.6, 6).PTZFMoveInfo.Direction, 'Down')
+  assert.equal(analogMoveBody(0.3, 0, 6).PTZFMoveInfo.SuperfineSpeed, 38)
+  assert.equal(analogMoveBody(0, 0, 6).PTZFMoveInfo.Direction, 'Stop')
+  assert.equal(analogMoveBody(9, 9, 99).PTZFMoveInfo.SuperfineSpeed, 255)
+})
+test('bolin-http: a burst of moves goes out in order, one at a time, and the stop is always last', async () => {
+  const fake = await startFakeBolinHttp()
+  const cam = new BolinHttpCamera('127.0.0.1', fake.port, 'admin', 'secret', () => {}, 100)
+  cam.connect()
+  await until(() => cam.status === 'connected')
+  fake.calls.length = 0
+  for (let i = 1; i <= 20; i++) cam.moveAnalog(i / 20, 0, 6)
+  cam.moveAnalog(0, 0, 6)
+  await until(() => fake.calls.at(-1)?.content?.PTZFMoveInfo?.Direction === 'Stop')
+  const all = fake.calls.filter((c) => c.cmd === 'ReqSetPTZFMove').map((c) => c.content.PTZFMoveInfo)
+  assert.equal(all.at(-1).Direction, 'Stop', 'stop is last')
+  const moves = all.filter((m) => m.Direction !== 'Stop').map((m) => m.SuperfineSpeed)
+  assert.deepEqual(moves, [...moves].sort((x, y) => x - y), 'never out of order')
+  assert.ok(moves.length < 21, 'queued moves were merged, not all sent')
+  cam.close(); fake.close()
+})
+
+
+test('bolin nudge body is a relative move in degrees, clamped to what the camera accepts', () => {
+  assert.deepEqual(nudgeBody(2, -1), { PTZFRelPosition: { PanPosition: 2, TiltPosition: -1, PanTiltSpeed: 60 } })
+  assert.equal(nudgeBody(500, -500).PTZFRelPosition.PanPosition, 100)
+  assert.equal(nudgeBody(500, -500).PTZFRelPosition.TiltPosition, -100)
+})
+
+test('bolin-http: preset recall with speed sets the speed first, keeps zoom speed, and reports an empty preset', async () => {
+  const fake = await startFakeBolinHttp({ refusePreset: 6 })
+  const logs: string[] = []
+  const cam = new BolinHttpCamera('127.0.0.1', fake.port, 'admin', 'secret', (m) => logs.push(m), 100)
+  cam.connect()
+  await until(() => cam.status === 'connected')
+  const [a, b] = await Promise.all([cam.recallPresetAsync(2, 1), cam.recallPresetAsync(3, 1)])
+  assert.equal(a.ok && b.ok, true)
+  const names = fake.calls.map((c) => c.cmd).filter((c) => /Preset/.test(c))
+  assert.deepEqual(names, ['ReqGetPTZFPresetSpeed', 'ReqSetPTZFPresetSpeed', 'ReqSetPTZFPreset', 'ReqSetPTZFPreset'], 'speed set once, then both recalls in order')
+  assert.deepEqual(fake.calls.find((c) => c.cmd === 'ReqSetPTZFPresetSpeed').content.PTZFPresetSpeed, { PresetSpeed: 1, PresetZoomSpeed: 4 })
+  const bad = await cam.recallPresetAsync(6, 2)
+  assert.equal(bad.ok, false)
+  assert.match(bad.reason ?? '', /refused/)
+  assert.ok(logs.some((l) => /preset 6 at speed 2 FAILED/.test(l)))
+  assert.equal(cam.status, 'connected', 'a refused preset does not take the camera down')
+  cam.close(); fake.close()
 })

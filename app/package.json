@@ -1,6 +1,6 @@
 {
   "name": "cuecard",
-  "version": "0.8.2",
+  "version": "0.9.0",
   "private": true,
   "description": "LAN room control for the Mackie DLZ Creator: auto-mix, OBS outputs, run of show, operator page. No AI, no cloud.",
   "type": "module",

@@ -25,13 +25,15 @@ import { TestStream } from './teststream.js'
 import { spawn } from 'node:child_process'
 import { dirname, join, resolve } from 'node:path'
 import { networkInterfaces } from 'node:os'
-import { App } from './app.js'
+import { App, startupProfile } from './app.js'
+import { withSource } from './writesource.js'
 import { startHttp } from './server/http.js'
 import { Access } from './server/access.js'
 import { loadRoom } from './room/config.js'
 import { Room } from './room/room.js'
 import { brandName } from './brand.js'
 import { SettingsBackup } from './room/backup.js'
+import { initLogFile, appendLog } from './logfile.js'
 
 // Packaged executable: the folders (public, shows, profiles, ...) sit next to the .exe, or in CUECARD_HOME.
 const root = isSea() ? (process.env.CUECARD_HOME ?? dirname(process.execPath)) : join(dirname(fileURLToPath(import.meta.url)), '..', '..')
@@ -48,7 +50,8 @@ function startDemoSims() {
   console.log(`demo: simulators started from ${dir}`)
 }
 const version = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')).version as string
-const log = (msg: string) => console.log(new Date().toISOString(), msg)
+initLogFile(join(root, 'state', 'app.log'))
+const log = (msg: string) => { const line = `${new Date().toISOString()} ${msg}`; console.log(line); appendLog(line) }
 const dryRun = process.env.DLZ_DRY_RUN !== '0' && process.env.DEMO !== '1' // the demo only talks to its own simulators
 const profilesDir = join(root, 'profiles')
 const roomPath = resolve(process.env.ROOM_CONFIG ?? join(root, 'room.json'))
@@ -71,9 +74,12 @@ const access = new Access(config.control, join(root, 'state', 'unlock.json'))
 
 app.start()
 room.start()
-app.mixer.once('ready', () => {
-  app.loadProfile(process.env.DLZ_PROFILE ?? 'default').catch((e) => console.error('profile:', e.message))
+// no profile is written on start unless DLZ_PROFILE names one: it would move faders and turn AutoMix on
+const bootProfile = startupProfile(process.env)
+if (bootProfile) app.mixer.once('ready', () => {
+  withSource('startup', () => app.loadProfile(bootProfile)).catch((e) => console.error('profile:', e.message))
 })
+else log('no mix profile written at start (set DLZ_PROFILE to apply one; load one from the page when wanted)')
 const httpPort = Number(process.env.HTTP_PORT ?? 8080)
 const httpHost = process.env.HTTP_HOST ?? '0.0.0.0'
 startHttp(app, room, access, httpPort, httpHost, join(root, 'public'), roomPath, new SettingsBackup({ roomPath, profilesDir, presentersDir: join(root, 'presenters'), stateDir: join(root, 'state') }))

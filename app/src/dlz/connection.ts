@@ -128,6 +128,21 @@ export class DlzConnection extends EventEmitter<DlzEvents> implements Mixer {
     return { ok: true }
   }
 
+  private reqChain: Promise<unknown> = Promise.resolve()
+  /** Send a read command and wait for the console's reply to it (one at a time, so replies are not mixed up). */
+  request(cmd: string, args?: Record<string, unknown>, timeoutMs = 4000): Promise<{ ok: boolean; data?: unknown; reason?: string }> {
+    const run = () => new Promise<{ ok: boolean; data?: unknown; reason?: string }>((resolve) => {
+      const on = (c: string, d: unknown) => { if (c === cmd) { clearTimeout(timer); this.off('reply', on); resolve({ ok: true, data: d }) } }
+      const timer = setTimeout(() => { this.off('reply', on); resolve({ ok: false, reason: 'no answer from the mixer' }) }, timeoutMs)
+      this.on('reply', on)
+      const r = this.command(cmd, args)
+      if (!r.ok || r.dryRun) { clearTimeout(timer); this.off('reply', on); resolve({ ok: false, reason: r.reason ?? 'not sent (dry run)' }) }
+    })
+    const p = this.reqChain.then(run, run)
+    this.reqChain = p.catch(() => undefined)
+    return p
+  }
+
   num(key: string, fallback = 0): number {
     const v = this.state.get(key)
     return typeof v === 'number' ? v : typeof v === 'string' && v.trim() !== '' && !isNaN(+v) ? +v : fallback
@@ -137,6 +152,9 @@ export class DlzConnection extends EventEmitter<DlzEvents> implements Mixer {
     this.emit('write', batch, this.dryRun)
     if (this.dryRun) return
     this.socket?.emit('message', batch)
+    // The console does not echo a client's own writes back, so record what we sent (already guarded and
+    // clamped) or our state, and every page driven by it, would keep showing the old value.
+    this.receive(batch)
   }
 
   private setStatus(s: ConnectionStatus): void {

@@ -6,6 +6,19 @@ import { createMixer, type Mixer } from './mixer/mixer.js'
 import type { Value } from './dlz/guard.js'
 import { AutoMixEngine, type Action } from './engine/automix.js'
 import { DEFAULT_PROFILE, mergeProfile, type Profile } from './engine/profile.js'
+import { deviceStatus } from './dlz/console.js'
+import { currentSource, sourcesFor, withSource } from './writesource.js'
+
+/**
+ * The mix profile to write when the app starts, or null for none. A profile write turns AutoMix on and moves
+ * faders on the real console, so it only happens when an operator asked for it by setting DLZ_PROFILE (the
+ * profile can still be loaded on demand from the page). It never runs on a reconnect, such as after the
+ * console reboots for a firmware update.
+ */
+export function startupProfile(env: Record<string, string | undefined>): string | null {
+  const n = env.DLZ_PROFILE?.trim()
+  return n ? n : null
+}
 
 export type AppOptions = {
   host: string
@@ -27,7 +40,14 @@ export class App extends EventEmitter<{ actions: [Action[]]; desk: [key: string,
   private timer: NodeJS.Timeout | null = null
   /** What this app wrote lately, so a change that matches is ours and any other is somebody at the desk. */
   private own = new Map<string, { value: number; at: number }>()
+  /** who last asked to write each key (writesource.ts), for the log line when its batch goes out */
+  private writeSrc = new Map<string, string>()
+  /** Who last changed each fader or mute we have seen: this app ("software") or somebody at the desk ("physical"). */
+  private sources = new Map<string, { source: 'software' | 'physical'; at: number }>()
   private log = (msg: string) => console.log(new Date().toISOString(), msg)
+
+  /** Who last moved this key, or null if nobody since the app started. The desk faders are not motorised, so a "software" value may not match the lever. */
+  lastSource(key: string): 'software' | 'physical' | null { return this.sources.get(key)?.source ?? null }
 
   constructor(private opts: AppOptions) {
     super()
@@ -38,13 +58,16 @@ export class App extends EventEmitter<{ actions: [Action[]]; desk: [key: string,
       if (typeof v !== 'number') return
       this.engine.onStateChange(k, v, Date.now())
       const o = this.own.get(k)
-      if (o && Date.now() - o.at < 2500 && Math.abs(o.value - v) < 0.6) return // our own write coming back
+      const ours = !!o && Date.now() - o.at < 2500 && Math.abs(o.value - v) < 0.6
+      if (/\.(mix|mute)$/.test(k)) this.sources.set(k, { source: ours ? 'software' : 'physical', at: Date.now() })
+      if (ours) return // our own write coming back
       if (/\.(mix|mute)$/.test(k)) this.emit('desk', k, v, typeof prev === 'number' ? prev : undefined)
     })
     this.mixer.on('status', (s) => this.log(`mixer: ${s}`))
     this.mixer.on('ready', () => this.log(`synced: ${this.mixer.state.size} keys, model ${this.mixer.model}`))
-    this.mixer.on('write', (b, dry) => this.log(`${dry ? '[dry-run] would write' : 'write'} ${JSON.stringify(b)}`))
-    this.mixer.on('command', (c, a, dry) => this.log(`${dry ? '[dry-run] would send' : 'send'} ${c}${a ? ' ' + JSON.stringify(a) : ''}`))
+    // the source tag is what the caller declared (writesource.ts); a command is logged inside the caller's call, a key write when its batch goes out
+    this.mixer.on('write', (b, dry) => this.log(`${dry ? '[dry-run] would write' : 'write'} [source=${sourcesFor(Object.keys(b), this.writeSrc)}] ${JSON.stringify(b)}`))
+    this.mixer.on('command', (c, a, dry) => this.log(`${dry ? '[dry-run] would send' : 'send'} [source=${currentSource() ?? 'internal'}] ${c}${a ? ' ' + JSON.stringify(a) : ''}`))
   }
 
   start(): void {
@@ -54,6 +77,10 @@ export class App extends EventEmitter<{ actions: [Action[]]; desk: [key: string,
   }
 
   tick(now = Date.now()): void {
+    withSource('engine', () => this.tickInner(now))
+  }
+
+  private tickInner(now: number): void {
     if (this.mixer.status !== 'ready') return
     const e = this.engine
     if ((e.enabled || e.duckOn || e.farEndOn) && now - this.mixer.lastMeterAt > (this.opts.meterTimeoutSec ?? 3) * 1000) return // no meters: hold still
@@ -81,7 +108,11 @@ export class App extends EventEmitter<{ actions: [Action[]]; desk: [key: string,
     return { ok: true }
   }
 
-  async loadProfile(name: string) {
+  loadProfile(name: string) {
+    return withSource(`profile:${name}`, () => this.loadProfileInner(name))
+  }
+
+  private async loadProfileInner(name: string) {
     const raw = JSON.parse(await readFile(join(this.opts.profilesDir, `${name}.json`), 'utf8')) as Partial<Profile>
     const p = mergeProfile(DEFAULT_PROFILE, raw)
     this.engine.setProfile(p)
@@ -98,8 +129,38 @@ export class App extends EventEmitter<{ actions: [Action[]]; desk: [key: string,
     return r
   }
 
+  /** Names of the presets stored on the console for one kind (eq, comp, gate, ds): a read. */
+  async presetList(type: string): Promise<{ ok: boolean; names?: string[]; reason?: string }> {
+    if (!this.mixer.request) return { ok: false, reason: 'this mixer has no presets' }
+    const r = await this.mixer.request('PRESET_LIST', { type })
+    if (!r.ok) return { ok: false, reason: r.reason }
+    return { ok: true, names: Array.isArray(r.data) ? r.data.filter((x): x is string => typeof x === 'string').slice(0, 200) : [] }
+  }
+
+  /** Load a console preset onto a mic strip: read its values from the console, then write each through the key guard (same as the web UI does). */
+  async presetLoad(strip: string, type: string, name: string) {
+    if (!/^i\.[0-3]$/.test(strip)) return { ok: false, reason: 'presets load onto a mic strip (i.0 to i.3)' }
+    if (!this.mixer.request) return { ok: false, reason: 'this mixer has no presets' }
+    const r = await this.mixer.request('PRESET_READ', { type, name })
+    if (!r.ok) return { ok: false, reason: r.reason }
+    const data = r.data && typeof r.data === 'object' && !Array.isArray(r.data) ? (r.data as Record<string, unknown>) : null
+    if (!data) return { ok: false, reason: 'the console sent no values for that preset' }
+    return withSource(`preset:${type}:${name}`, () => {
+      const applied: string[] = [], skipped: string[] = []
+      for (const [rel, v] of Object.entries(data)) {
+        if (typeof v !== 'number' || /^(bypass|prmod|prname)$/.test(rel)) continue // the web UI leaves the section's own switch and name alone
+        const key = `${strip}.${type}.${rel}`
+        const w = this.manualSet(key, v)
+        ;(w.ok ? applied : skipped).push(rel)
+      }
+      this.manualSet(`${strip}.${type}.prname`, name)
+      return { ok: true, applied, skipped }
+    })
+  }
+
   private write(key: string, value: Value) {
     const r = this.mixer.set(key, value)
+    if (r.ok) this.writeSrc.set(key, currentSource() ?? 'internal')
     if (r.ok && typeof value === 'number') this.own.set(key, { value, at: Date.now() })
     return r
   }
@@ -110,7 +171,7 @@ export class App extends EventEmitter<{ actions: [Action[]]; desk: [key: string,
     for (const ch of ['i.0', 'i.1', 'i.2', 'i.3', 'p.0', 'p.1', 'p.2', 's', 'm'])
       if (this.mixer.state.has(`${ch}.mix`)) faders[ch] = this.mixer.num(`${ch}.mix`)
     return {
-      mixer: { status: this.mixer.status, model: this.mixer.model, dryRun: this.mixer.dryRun, keys: this.mixer.state.size },
+      mixer: { status: this.mixer.status, model: this.mixer.model, dryRun: this.mixer.dryRun, keys: this.mixer.state.size, device: deviceStatus(this.mixer) },
       metersArriving: now - this.mixer.lastMeterAt < 3000,
       engine: this.engine.status(now),
       faders,

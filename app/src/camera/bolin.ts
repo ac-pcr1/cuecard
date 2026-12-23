@@ -1,4 +1,4 @@
-/**
+﻿/**
  * Bolin HTTP/JSON API v2 (POST http://host:port/apiv2/<area>, salted login, token in a Cookie).
  * The only file that knows this protocol. Written from the published N2-220X docs, see
  * ../../../docs/bolin-n2-api-notes.md. NOT yet confirmed on a real camera.
@@ -18,6 +18,20 @@ const DIR8: Record<string, string> = { '-1,1': 'LeftUp', '0,1': 'Up', '1,1': 'Ri
 
 export const moveBody = (pan: -1 | 0 | 1, tilt: -1 | 0 | 1, speed: number) =>
   ({ PTZFMoveInfo: { Mode: 1, SuperfineSpeed: clamp(speed * 21, 1, 255), Direction: DIR8[`${pan},${tilt}`] } })
+/**
+ * Proportional move. The camera (firmware 1.04.017) refuses Mode 2 (separate pan and tilt speeds, status -1), so this uses Mode 1:
+ * the direction is the nearest of the 8, and the speed follows how far the stick is pushed. x right+, y up+.
+ */
+export const analogMoveBody = (x: number, y: number, speed: number) => {
+  const ax = Math.abs(x), ay = Math.abs(y), mag = Math.min(1, Math.hypot(x, y))
+  const k = Math.tan(Math.PI / 8) // inside 22.5 degrees of an axis counts as straight along it
+  const sx = (ay > ax * (1 / k) ? 0 : Math.sign(x)) as -1 | 0 | 1, sy = (ax > ay * (1 / k) ? 0 : Math.sign(y)) as -1 | 0 | 1
+  const sp = Math.round(mag * clamp(speed * 21, 1, 255))
+  return { PTZFMoveInfo: { Mode: 1, SuperfineSpeed: Math.max(1, sp), Direction: sp === 0 ? 'Stop' : DIR8[`${sx},${sy}`] } }
+}
+/** Relative move in degrees; the camera accepts -100..100 on each axis. */
+export const nudgeBody = (pan: number, tilt: number, speed = 60) =>
+  ({ PTZFRelPosition: { PanPosition: Math.max(-100, Math.min(100, pan)), TiltPosition: Math.max(-100, Math.min(100, tilt)), PanTiltSpeed: clamp(speed, 1, 255) } })
 export const zoomBody = (dir: -1 | 0 | 1, speed: number) =>
   ({ PTZFZoomInfo: { Speed: clamp(speed, 1, 8), Direction: dir === 0 ? 'Stop' : dir > 0 ? 'Tele' : 'Wide' } })
 export const focusBody = (dir: -1 | 0 | 1) =>
@@ -141,12 +155,88 @@ export class BolinHttpCamera extends EventEmitter<{ status: [CameraStatus] }> im
     return { ok: true }
   }
 
-  move(pan: -1 | 0 | 1, tilt: -1 | 0 | 1, speed: number) { return this.send('ReqSetPTZFMove', moveBody(pan, tilt, speed)) }
-  zoom(dir: -1 | 0 | 1, speed: number) { return this.send('ReqSetPTZFZoom', zoomBody(dir, speed)) }
+  /**
+   * Movement commands go out one at a time, in order, and a newer command for the same thing replaces one still waiting.
+   * Sending them all at once let a late "move" overtake a "stop" and made motion stutter.
+   */
+  private motionPending = new Map<string, object>()
+  private motionBusy = false
+  private sendMotion(cmd: string, content: object): Result {
+    if (this.status !== 'connected') return { ok: false, reason: 'camera not connected' }
+    this.motionPending.set(cmd, content)
+    this.pumpMotion()
+    return { ok: true }
+  }
+  private pumpMotion() {
+    if (this.motionBusy) return
+    const next = this.motionPending.entries().next()
+    if (next.done) return
+    const [cmd, content] = next.value
+    this.motionPending.delete(cmd)
+    this.motionBusy = true
+    this.call('ptzctrl', cmd, content)
+      .catch((e) => {
+        this.log(`camera: ${e.message}`)
+        if (!/failed \(status/.test(e.message)) { this.set('down'); this.schedule() }
+      })
+      .finally(() => { this.motionBusy = false; this.pumpMotion() })
+  }
+
+  move(pan: -1 | 0 | 1, tilt: -1 | 0 | 1, speed: number) { return this.sendMotion('ReqSetPTZFMove', moveBody(pan, tilt, speed)) }
+  moveAnalog(x: number, y: number, speed: number) { return this.sendMotion('ReqSetPTZFMove', analogMoveBody(x, y, speed)) }
+  nudge(pan: number, tilt: number) { return this.send('ReqSetPTZFRelPosition', nudgeBody(pan, tilt)) }
+  zoom(dir: -1 | 0 | 1, speed: number) { return this.sendMotion('ReqSetPTZFZoom', zoomBody(dir, speed)) }
   focus(dir: -1 | 0 | 1) { return this.send('ReqSetPTZFFocus', focusBody(dir)) }
   autoFocus(on: boolean) { return this.send('ReqSetPTZFFocus', autoFocusBody(on)) }
   home() { return this.send('ReqGoHome', homeBody()) }
-  recallPreset(n: number) { return this.send('ReqSetPTZFPreset', presetBody('recall', n)) }
+  /**
+   * With a speed (0-5), set the camera's own preset speed first (keeping its zoom speed), then recall: one after the other, so the
+   * recall never overtakes the setting. The camera keeps that speed for later recalls until another cue sets one.
+   */
+  private presetSpeedNow: number | null = null
+  private presetChain: Promise<unknown> = Promise.resolve()
+  /** Like recallPreset, but resolves with what the camera really answered, so a cue's result shows a refusal. */
+  recallPresetAsync(n: number, speed?: number): Promise<Result> {
+    if (this.status !== 'connected') return Promise.resolve({ ok: false, reason: 'camera not connected' })
+    const sp = speed === undefined ? undefined : Math.max(0, Math.min(5, Math.round(speed)))
+    // one preset recall at a time, in the order asked: two moves close together must not tangle their speed setting
+    const run = this.presetChain.then(async (): Promise<Result> => {
+      try {
+        if (sp !== undefined && this.presetSpeedNow !== sp) {
+          const cur = (await this.call('ptzctrl', 'ReqGetPTZFPresetSpeed'))?.PTZFPresetSpeed ?? {}
+          await this.call('ptzctrl', 'ReqSetPTZFPresetSpeed', { PTZFPresetSpeed: { ...cur, PresetSpeed: sp } })
+          this.presetSpeedNow = sp
+          this.log(`camera: preset speed set to ${sp}`)
+        }
+        try {
+          await this.call('ptzctrl', 'ReqSetPTZFPreset', presetBody('recall', n))
+        } catch (e) {
+          // right after a speed change the camera has been seen to answer -1 once; give it a moment and ask again
+          if (!/status -1/.test((e as Error).message)) throw e
+          this.log(`camera: preset ${n} refused (status -1), trying once more`)
+          await new Promise((r) => setTimeout(r, 400))
+          await this.call('ptzctrl', 'ReqSetPTZFPreset', presetBody('recall', n))
+        }
+        this.log(`camera: recall preset ${n}${sp !== undefined ? ` at speed ${sp}` : ''} sent`)
+        return { ok: true }
+      } catch (e) {
+        this.presetSpeedNow = null // unknown now: set it again next time
+        const msg = (e as Error).message
+        const reason = /status -1/.test(msg) ? `the camera refused preset ${n} twice (status -1). If it plays from the Camera page, tell me: it may dislike a recall right after a speed change` : msg
+        this.log(`camera: preset ${n}${sp !== undefined ? ` at speed ${sp}` : ''} FAILED: ${msg}${reason !== msg ? ` (${reason})` : ''}`)
+        if (!/failed \(status/.test(msg)) { this.set('down'); this.schedule() }
+        return { ok: false, reason }
+      }
+    })
+    this.presetChain = run
+    return run
+  }
+  recallPreset(n: number, speed?: number) {
+    if (speed === undefined) return this.send('ReqSetPTZFPreset', presetBody('recall', n))
+    if (this.status !== 'connected') return { ok: false, reason: 'camera not connected' }
+    void this.recallPresetAsync(n, speed)
+    return { ok: true }
+  }
   savePreset(n: number, name?: string) { return this.send('ReqSetPTZFPreset', presetBody('save', n, name)) }
 
   // ---- advanced: settings groups are discovered from the camera's own capability lists ----
@@ -155,7 +245,15 @@ export class BolinHttpCamera extends EventEmitter<{ status: [CameraStatus] }> im
     const cmd = area === 'image' ? 'ReqGetImageCapabilities' : area === 'av' ? 'ReqGetAVStreamCapabilities' : area === 'ptzctrl' ? 'ReqGetPTZFCapabilities' : ''
     if (!cmd) return Promise.resolve({})
     let p = this.caps.get(area)
-    if (!p) { p = this.call(area, cmd).catch(() => ({})); this.caps.set(area, p) }
+    // The capability reply carries no Status field, so call() (which insists on Status 0) threw it away and every group looked limitless. Read it directly.
+    if (!p) {
+      p = (async () => {
+        let r = await this.post(area, cmd)
+        if (r.Status === 36 || r.Status === 37) { await this.login(); r = await this.post(area, cmd) }
+        return r
+      })().catch(() => { this.caps.delete(area); return {} })
+      this.caps.set(area, p)
+    }
     return p
   }
 
@@ -169,19 +267,37 @@ export class BolinHttpCamera extends EventEmitter<{ status: [CameraStatus] }> im
       const sample = (Array.isArray(values) ? values[0] : values) ?? {}
       const capGroup = caps?.[g.key] && !Array.isArray(caps[g.key]) ? caps[g.key] : Array.isArray(caps?.[g.key]) ? caps[g.key][0] : {}
       const fields = Object.keys(sample).map((k) => (capGroup?.[k]?.Type ? fieldFromCap(k, capGroup[k], sample[k]) : fieldFromSample(k, sample[k])))
-      return { fields, values } as SettingRead
+      return { fields, values, caps: capGroup, capsRaw: Object.keys(capGroup ?? {}).length ? undefined : caps } as SettingRead
     },
     write: async (id, values) => {
       const g = GROUPS.find((x) => x.id === id)
       if (!g) return { ok: false, reason: 'unknown setting group' }
       if (g.list && values.Channel === undefined) return { ok: false, reason: 'say which channel' }
-      await this.call(g.area, g.set, { [g.key]: g.list ? [values] : values })
+      // The camera wants the whole block back, not just the one value that changed (a lone Iris gives status -1), so lay the change over what it has now.
+      let body: Record<string, unknown> = values
+      // Fields the camera marks read-only (Gain, Iris and Shutter speed it chooses itself, RGain/BGain, the colour temperature read-out) are refused if sent back.
+      const capsNow = await this.capsFor(g.area)
+      const capG = capsNow?.[g.key] && !Array.isArray(capsNow[g.key]) ? capsNow[g.key] : Array.isArray(capsNow?.[g.key]) ? capsNow[g.key][0] : {}
+      const readOnly = Object.keys(capG ?? {}).filter((k) => capG[k]?.Readonly)
+      for (const k of readOnly) delete (values as Record<string, unknown>)[k]
+      try {
+        const cur = (await this.call(g.area, g.get))[g.key]
+        const row = (Array.isArray(cur) ? cur.find((r: any) => String(r?.Channel) === String(values.Channel)) ?? cur[0] : cur) ?? {}
+        body = { ...row, ...values }
+        for (const k of readOnly) delete body[k]
+      } catch { /* fall back to sending only the change */ }
+      try { await this.call(g.area, g.set, { [g.key]: g.list ? [body] : body }) } catch (e) {
+        this.log(`camera: ${g.set} refused. Sent ${JSON.stringify({ [g.key]: g.list ? [body] : body })} (you changed ${JSON.stringify(values)})`)
+        throw e
+      }
       return { ok: true }
     },
     position: async (): Promise<Position> => {
       const c = await this.call('ptzctrl', 'ReqGetPTZFPosition')
       const p = c.PTZFPosition ?? {}
-      return { pan: p.PanPosition, tilt: p.TiltPosition, zoom: p.ZoomPosition }
+      // N2-210XW: ReqGetPTZFPosition reports tilt with the opposite sign to the one ReqSetPTZFPosition takes (measured on a real camera:
+      // set 16.83 -> read -16.82). Flip it here, once, so goto(position()) lands where it was and Up raises the number, as the API's -30..90 range implies.
+      return { pan: p.PanPosition, tilt: typeof p.TiltPosition === 'number' ? 0 - p.TiltPosition : p.TiltPosition, zoom: p.ZoomPosition }
     },
     goto: async (p): Promise<Result> => {
       await this.call('ptzctrl', 'ReqSetPTZFPosition', { PTZFPosition: { PanPosition: p.pan, TiltPosition: p.tilt, ZoomPosition: p.zoom, PanTiltSpeed: 200, ZoomSpeed: 3 } })

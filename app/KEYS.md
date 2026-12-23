@@ -19,9 +19,12 @@ Channels: `i.0`-`i.3` mics, `p.0`-`p.2` players, `v.0`-`v.1` virtual (XS), `s` s
 | `<ch>.mix` | fader | -96 to +6 dB | module | |
 | `<ch>.mute` | mute | 0/1 | module | |
 | `i.N.gain` | preamp gain | 0-80 dB | module | |
-| `amix`, `i.N.amix` | AutoMix on, mic assigned | 0/1 | module | |
+| `amix`, `i.N.amix` | AutoMix on, mic assigned | 0/1 | module | now also on the console page |
+| `<i,p,v,a,s>.name` | name shown on the strip | up to 16 plain characters | web-ui | the console's own length limit |
 | `i.N.amixweight` | AutoMix weight | not clamped | guess | find the range |
 | `<i,p,v,s>.solo` | solo | 0/1 | module | master solo is refused by the mixer (notes) |
+| `p.N.trim` | player input trim | -20 to +40 dB | web-ui | |
+| `p.N.mixminus` | player mix-minus | 0/1 | web-ui | |
 | `<i,p,v>.pan` | pan | 0 left, 0.5 centre, 1 right | module | |
 | `i.N.phantom` | 48 V | 0/1 | module | page asks before turning it on |
 | `<i,p,v>.eq/comp/gate.bypass` | processing bypass | 0/1 | module | do players have these? |
@@ -38,6 +41,8 @@ Channels: `i.0`-`i.3` mics, `p.0`-`p.2` players, `v.0`-`v.1` virtual (XS), `s` s
 | `fx.voice.mode` | voice FX | pitch, disguise, robot | module | |
 | `censorBleep`, `autoDucking`, `ctrl.fade.enable` | control toggles | 0/1 | module | |
 | `bank` | sample pad bank | 0-7 | module | |
+| `B.<bank>.<pad>.type` | pad behaviour | stop, pause, retrigger, loop, bleep | web-ui | does the pad change on the desk? |
+| `B.<bank>.<pad>.fadeIn` / `.fadeOut` | pad fades | 0-1500 ms (guess) | guess | units and real range |
 
 ## Keys the app only reads
 
@@ -60,10 +65,13 @@ Channels: `i.0`-`i.3` mics, `p.0`-`p.2` players, `v.0`-`v.1` virtual (XS), `s` s
 | `INIT` | | module | (already in the probe) |
 | `SNAP_LIST` | | module | reply shape: run the probe with `--snaplist` |
 | `SNAP_LOAD` | `{name}` | module | |
+| `SNAP_SAVE` | `{name}` | web-ui | does the list refresh? does an existing name overwrite? |
+| `SNAP_RENAME` | `{name, newName}` | web-ui | |
 | `AUTO_GAIN_STOP` | | module | |
 | `PADPRSD` | `{idx 0-5, val 1 press / 0 release}` | module | is idx within the current bank? does an FX pad stop on release? |
 | `STOP_ACTIVE_PADS` | | module | |
 | `MEDIA_PLAY/PAUSE/STOP/NEXT/PREV` | | module | |
+| `MEDIA_SEEK` | `{pos 0-1}` | web-ui | is pos a fraction of the track (the web page sends position / length)? |
 | `REC_START/PAUSE/CONT/STOP` | | module | where does it record, SD or USB? |
 
 Read-only commands (`INIT`, `SNAP_LIST`) go out even in dry run. Every other command and every key write is only logged in dry run.

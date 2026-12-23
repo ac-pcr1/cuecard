@@ -22,6 +22,15 @@ export type WirelessChannel = {
   /** null when no recent level (no signal). */
   audioDb: number | null
   antenna: string
+  /** Read from the receiver where it reports them (Shure): MHz text, gain in dB (read only), transmitter model. */
+  freqMhz?: string | null
+  gainDb?: number | null
+  txType?: string | null
+  /** Transmitter battery run time in minutes, and an interference warning (null = none). */
+  runMins?: number | null
+  interference?: string | null
+  /** Group and channel as the receiver reports them, e.g. "01,65". */
+  group?: string | null
 }
 
 export interface WirelessDriver extends EventEmitter<{ status: [WirelessStatus]; change: [] }> {
@@ -33,7 +42,13 @@ export interface WirelessDriver extends EventEmitter<{ status: [WirelessStatus];
   close(): void
   /** Channels are 1-based. */
   setMute(ch: number, on: boolean): Result
+  /** Receiver input gain in dB. Optional: a driver without it answers "not supported". */
+  setGain?(ch: number, db: number): Result
 }
+
+/** The gain the app will set: the receiver allows more, but a slip of the finger should not blast the room. */
+export const GAIN_MIN_DB = -18
+export const GAIN_MAX_DB = 20
 
 /** The wireless makes this build can talk to. Add a make here (and a driver file) to support another. */
 export type WirelessMake = { id: string; label: string; port: number; create(r: ReceiverDef, log: (m: string) => void): WirelessDriver }
@@ -80,6 +95,19 @@ export class WirelessControl {
       return { ok: true, dryRun: true }
     }
     return d.setMute(ch, on)
+  }
+
+  gain(rx: string, ch: number, db: number): Result & { dryRun?: boolean } {
+    const d = this.drivers.find((x) => x.id === rx)
+    if (!d) return { ok: false, reason: 'no such receiver' }
+    if (!Number.isInteger(ch) || ch < 1 || ch > d.channelCount) return { ok: false, reason: `channel must be a whole number from 1 to ${d.channelCount}` }
+    if (!Number.isInteger(db) || db < GAIN_MIN_DB || db > GAIN_MAX_DB) return { ok: false, reason: `gain must be a whole number from ${GAIN_MIN_DB} to ${GAIN_MAX_DB} dB` }
+    if (!d.setGain) return { ok: false, reason: 'this receiver make cannot set gain from here' }
+    if (this.opts.dryRun) {
+      this.opts.log(`[dry-run] wireless would set ${rx} channel ${ch} gain to ${db} dB`)
+      return { ok: true, dryRun: true }
+    }
+    return d.setGain(ch, db)
   }
 
   state(): WirelessState {

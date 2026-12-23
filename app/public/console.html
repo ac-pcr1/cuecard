@@ -23,6 +23,10 @@
   header h1 { font-size:17px; margin:0 6px 0 2px; }
   .pill { display:inline-flex; align-items:center; gap:6px; padding:4px 10px; border-radius:999px; background:var(--panel2); border:1px solid var(--line); font-size:13px; }
   .dot { width:9px; height:9px; border-radius:50%; background:var(--muted); }
+  .stripsetup .ss-head { display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin-bottom:6px; } .stripsetup .ss-row { display:flex; align-items:center; gap:8px; padding:3px 0; } .stripsetup .ss-row > label:first-child, .ss-card .ss-row > label:first-child { flex:0 0 76px; width:76px; color:var(--muted); font-size:13px; } .stripsetup input[type=text], .ss-card input[type=text] { width:140px; max-width:40vw; } .ss-card .ss-row { display:flex; align-items:center; gap:8px; padding:3px 0; } .ss-card .ss-row > label:first-child { color:var(--muted); font-size:13px; } .ss-card .ss-am { font-size:13px; display:flex; align-items:center; gap:4px; } .stripsetup .ss-am { font-size:13px; display:flex; align-items:center; gap:4px; }
+  .ss-modal { position:fixed; inset:0; background:rgba(0,0,0,.55); display:flex; align-items:center; justify-content:center; z-index:50; } .ss-modal[hidden] { display:none; }
+  .ss-card { background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:14px 16px; width:min(420px, 92vw); max-height:84vh; overflow:auto; } .ss-title { display:flex; justify-content:space-between; align-items:center; margin-bottom:6px; }
+  .note.warn { color:var(--warn); }
   .ok .dot { background:var(--ok); } .warn .dot { background:var(--warn); } .bad .dot { background:var(--bad); }
   .tag { font-size:12px; font-weight:700; letter-spacing:.04em; padding:3px 8px; border-radius:6px; }
   .tag.dry { background:#5a4500; color:#ffd666; } .tag.watch { background:#3a3f46; color:#cfd6de; } .tag.ctl { background:#14532d; color:#a7f3c6; }
@@ -64,6 +68,8 @@
   .tog { padding:12px 6px; }
   .tog.fx.on { background:#4c1d95; border-color:#a78bfa; }
   .transport { display:flex; gap:6px; margin-top:8px; } .transport button { flex:1; padding:12px 0; font-size:18px; }
+  .bar.seek { height:14px; cursor:pointer; touch-action:none; } .bar.seek.na { cursor:default; opacity:.5; }
+  .plin { margin-top:10px; } .plin .row { display:flex; flex-wrap:wrap; align-items:center; gap:2px 10px; margin-bottom:6px; } .plin .prm { grid-template-columns:62px minmax(60px,150px) 62px; flex:1 1 280px; padding:2px 0; } .plin .ctl { min-height:34px; padding:4px 10px; }
   .bar { height:8px; background:#000; border-radius:4px; overflow:hidden; margin-top:6px; } .bar i { display:block; height:100%; width:0; background:var(--accent); }
   .big { font-size:20px; font-weight:600; }
   button.rec { background:#7a1d18; border-color:var(--bad); }
@@ -75,10 +81,82 @@
   body.watch .ctl, body.watch input.fader, body.watch input.h { pointer-events:none; opacity:.55; }
   #toast { position:fixed; left:50%; bottom:16px; transform:translateX(-50%); background:#000d; padding:8px 14px; border-radius:8px; display:none; z-index:9; }
   .note { font-size:12px; color:var(--muted); margin-top:6px; }
+
+  /* strip editor: sends and DSP of one strip */
+  #editor { padding:10px; }
+  .edpills, .edtabs { display:flex; gap:6px; overflow-x:auto; padding-bottom:6px; }
+  .edpills button, .edtabs button { flex:none; padding:7px 14px; }
+  .edpills button.sel, .edtabs button.sel { background:#1e3a8a; border-color:var(--accent); }
+  .edtabs { position:sticky; top:48px; z-index:1; background:var(--panel); padding-top:2px; }
+  #edBody { display:grid; grid-template-columns:repeat(auto-fit, minmax(300px, 1fr)); gap:10px; margin-top:6px; }
+  .grp { background:var(--panel2); border:1px solid var(--line); border-radius:8px; padding:8px 10px; }
+  .grp .gh { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:4px; font-weight:600; }
+  .grp .gh button { padding:3px 10px; font-size:12px; }
+  .grp .gh button.live { background:#14532d; border-color:var(--ok); }
+  .prm { display:grid; grid-template-columns:88px minmax(0,190px) 66px; justify-content:start; align-items:center; gap:8px; padding:5px 0; }
+  .prm label { font-size:13px; color:var(--muted); } .prm output { text-align:right; font-size:13px; font-variant-numeric:tabular-nums; }
+  .prm input[type=range] { width:100%; margin:0; accent-color:var(--accent); height:28px; }
+  .prm.na { opacity:.45; }
+  .fxp { display:flex; flex-wrap:wrap; gap:6px 28px; margin-top:8px; } .fxp .grp { flex:0 1 340px; min-width:240px; } .fxp .prm input[type=range] { max-width:180px; }
+  .gsw { display:inline-flex; align-items:center; gap:8px; background:none; border:0; padding:2px 4px; font-weight:600; color:var(--text); }
+  .gsw i { width:46px; height:24px; border-radius:12px; background:#333; position:relative; display:inline-block; transition:background .15s; }
+  .gsw i::after { content:''; position:absolute; top:3px; left:3px; width:18px; height:18px; border-radius:50%; background:#fff; transition:left .15s; }
+  .gsw.live i { background:var(--acc, #20a8d8); } .gsw.live i::after { left:25px; } .gsw:disabled { opacity:.4; }
+  /* like the DLZ page: the preset and the on/off switches in a column on the left, the graph on the right */
+  .grp.gl { display:grid; grid-template-columns:150px minmax(0,1fr); gap:14px; align-items:start; }
+  .gl .side { display:flex; flex-direction:column; gap:12px; } .gl .gmain { min-width:0; }
+  .presetcol { display:flex; flex-direction:column; gap:6px; border-top:1px solid var(--line); padding-top:10px; } .presetcol select, .presetcol button { width:100%; min-height:36px; }
+  @media (max-width:640px) { .grp.gl { grid-template-columns:1fr; } .gl .side { flex-direction:row; flex-wrap:wrap; align-items:center; } .presetcol { border-top:0; padding-top:0; flex-direction:row; align-items:center; } .presetcol select, .presetcol button { width:auto; } }
+  details.fine { grid-column:1 / -1; } details.fine > summary { cursor:pointer; color:var(--muted); padding:4px 2px; }
+  details.fine > .fgrid { display:grid; grid-template-columns:repeat(auto-fit, minmax(260px, 1fr)); gap:8px; margin-top:6px; }
+  .audio { font-size:11px; font-weight:700; letter-spacing:.04em; padding:2px 7px; border-radius:6px; background:#5a2d00; color:#ffc58a; margin-left:6px; text-transform:none; }
+  /* layouts (saved per browser): classic = the long page; one = everything on one screen; live/tune = two modes */
+  body.lay-one, body.lay-live, body.lay-tune { height:100vh; overflow:hidden; display:flex; flex-direction:column; }
+  body.lay-one main, body.lay-live main, body.lay-tune main { flex:1; min-height:0; }
+  .strip.sel { border-color:var(--accent); box-shadow:0 0 0 1px var(--accent); }
+  #modeSw { display:inline-flex; border:1px solid var(--line); border-radius:999px; overflow:hidden; } #modeSw[hidden] { display:none; } #modeSw button { border:0; border-radius:0; padding:5px 16px; } #modeSw button.sel { background:#1e3a8a; }
+  body.lay-one #strips, body.lay-live #strips, body.lay-tune #strips { overflow:hidden; gap:4px; padding:6px; }
+  body.lay-one .strip, body.lay-live .strip, body.lay-tune .strip { flex:1 1 0; width:auto; min-width:0; padding:4px; gap:4px; }
+  body.lay-one .strip .lbl, body.lay-one .strip input.h, body.lay-one .strip .agc, body.lay-live .strip .lbl, body.lay-live .strip input.h, body.lay-live .strip .agc, body.lay-live .strip .chips { display:none; }
+  body.lay-one #strips { flex:1 1 0; min-height:max(150px, 30vh); } body.lay-one .fwrap { flex:1; height:auto; min-height:50px; } .chips { align-content:start; } body.lay-one .strip .name { font-size:12px; } body.lay-one .strip .db { font-size:12px; } body.lay-one input.fader { width:24px; }
+  body.lay-one .chips, body.lay-tune .chips { display:flex; flex-wrap:wrap; justify-content:center; gap:2px; } body.lay-one .chips button { font-size:9px; padding:2px 3px; white-space:nowrap; line-height:1.2; }
+  body.lay-one .row > *, body.lay-tune .row > * { padding:2px 0; }
+  body.lay-one #editor, body.lay-tune #editor { flex:1; min-height:0; overflow:auto; padding:6px 10px; } body.lay-one #editor { flex:0 1 auto; min-height:0; max-height:40vh; }
+  body.lay-one .edpills, body.lay-tune .edpills, body.lay-one #editor > h2, body.lay-tune #editor > h2, body.lay-one #editor .note, body.lay-tune #editor .note { display:none; }
+  body.lay-one .edtabs, body.lay-tune .edtabs { position:static; }
+  body.lay-one { --gvh:26vh; --touch:32px; } body.lay-one .strip button { min-height:0; } body.lay-tune { --gvh:46vh; }
+  body.lay-one #grid, body.lay-live #grid { flex:none; grid-template-columns:repeat(auto-fit, minmax(150px, 1fr)); gap:6px; }
+  body.lay-one #grid { max-height:25vh; } body.lay-one #grid h2, body.lay-live #grid h2 { margin:0 0 4px; font-size:11px; } body.lay-one #grid button { padding:4px 6px; } body.lay-live #grid { max-height:36vh; }
+  body.lay-one #grid > section, body.lay-live #grid > section { padding:6px 8px; overflow-y:auto; overflow-x:hidden; }
+  body.lay-one #grid .note, body.lay-one #plIn, body.lay-live #grid .note { display:none; }
+  body.lay-one .pad { height:clamp(28px,5vh,44px); } body.lay-live .pad { height:clamp(44px,8vh,80px); } body.lay-one .pad small { display:none; }
+  body.lay-live #editor { display:none; }
+  body.lay-live #strips { flex:1; min-height:0; } body.lay-live .fwrap { flex:1; height:auto; min-height:0; } body.lay-live input.fader { width:44px; } body.lay-live .row > * { padding:10px 0; }
+  #amBtn.on { background:#14532d; color:#a7f3c6; border-color:var(--ok); } .amlog { font-size:12px; color:var(--muted); margin-top:6px; } #amHold { margin-top:6px; }
+  /* Editor: the tabs (Sends, EQ, Compressor, Gate, De-esser) are a side menu on the left in every layout; Fine adjust is the last item and opens a panel */
+  #editor { position:relative; display:grid; grid-template-columns:150px minmax(0,1fr); gap:10px; align-items:start; align-content:start; } #editor[hidden] { display:none; }
+  #editor > h2, .edpills, #editor > .note { grid-column:1 / -1; }
+  .edtabs { grid-column:1; flex-direction:column; overflow:visible; gap:6px; padding:0; position:static; }
+  .edtabs button { text-align:left; padding:0 14px; min-height:44px; }
+  #edBody { grid-column:2; margin-top:0; min-width:0; }
+  details.fine { position:absolute; bottom:10px; left:10px; width:150px; z-index:6; grid-column:auto; }
+  details.fine > summary { display:block; list-style:none; cursor:pointer; text-align:left; padding:0 14px; min-height:44px; line-height:42px; border:1px solid var(--line); border-radius:8px; background:var(--panel2); color:var(--text); white-space:nowrap; }
+  details.fine > summary::-webkit-details-marker { display:none; }
+  details.fine[open] > summary { background:#1e3a8a; border-color:var(--accent); }
+  details.fine > .fgrid { position:fixed; left:176px; bottom:16px; top:auto; width:min(460px, calc(100vw - 200px)); max-height:calc(100vh - 110px); overflow:auto; display:grid; grid-template-columns:1fr; gap:8px; margin:0; padding:10px; background:var(--panel2); border:1px solid var(--line); border-radius:10px; box-shadow:0 8px 24px #000a; z-index:20; }
+  body.lay-one #editor { flex:0 0 auto; height:max(250px, 38vh); min-height:0; max-height:none; overflow:hidden; } #edBody { overflow:hidden; } body.lay-one .edtabs { gap:4px; } body.lay-one .edtabs button, body.lay-one details.fine > summary { min-height:32px; line-height:30px; } body.lay-one details.fine { bottom:6px; }
+  /* Fine adjust window: bright outline and a title bar so it stands out from the grey and can be dragged */
+  details.fine > .fgrid { border:2px solid #60a5fa; box-shadow:0 0 0 1px #000, 0 14px 44px #000d, 0 0 22px #3b82f655; background:#161b26; }
+  .fhandle { display:none; }
+  body.lay-one details.fine > .fgrid > .fhandle, body.lay-tune details.fine > .fgrid > .fhandle { display:flex; position:sticky; top:-10px; z-index:2; align-items:center; justify-content:space-between; margin:-10px -10px 4px; padding:8px 10px; background:#1e3a8a; color:#fff; font-weight:600; font-size:13px; cursor:grab; touch-action:none; user-select:none; border-radius:8px 8px 0 0; }
+  .fhandle:active { cursor:grabbing; } .fhandle button { min-height:0; padding:2px 9px; background:#0003; border:1px solid #fff5; color:#fff; border-radius:6px; }
+  /* no scrollbars anywhere on this page; scrolling still works with the wheel, touch and keys */
+  html, body, * { scrollbar-width:none; } *::-webkit-scrollbar { display:none; }
+  body.lay-tune #grid { display:none; }
+  body.lay-tune #strips { flex:none; } body.lay-tune .strip { cursor:pointer; padding:6px 2px; } body.lay-tune .strip > :not(.name) { display:none; }
 </style>
 </head>
-<body class="watch">
-<header data-help="/help#mics">
+<body class="watch"><header data-help="/help#mics">
   <img data-logo width="26" height="26" alt="" style="flex:none">
   <a class="pill" href="/?operator=1">&#9664; Run show</a>
   <h1>Console</h1>
@@ -94,39 +172,41 @@
       <option value="fx.0">FX 1 sends</option><option value="fx.1">FX 2 sends</option>
     </select>
   </label>
-</header>
-<main>
+  <span id="modeSw" hidden><button type="button" data-mode="live">Live</button><button type="button" data-mode="tune">Tune</button></span>
+  <label class="muted" title="Layout of this page on this browser">Layout <select id="layoutSel"><option value="one">One screen</option><option value="modes">Live + Tune</option><option value="classic">Classic</option></select></label>
+</header><main>
   <section class="panel" id="strips"></section>
+  <section class="panel" id="editor">
+    <h2>Strip editor <span class="muted" style="text-transform:none; letter-spacing:0; font-weight:400">pick a strip, then what to edit</span></h2>
+    <div class="edpills" id="edStrips"></div>
+    <div class="edtabs" id="edTabs"></div>
+    <div id="edBody"></div>
+    <div class="note">Values come from the mixer. A level moved on the desk shows here; a level set here moves on the mixer. The app refuses and says why if a value is outside its safe range.</div>
+  </section>
   <div id="grid">
     <section class="panel" data-feat="pads">
-      <h2>Sample pads</h2>
+      <h2>Sample pads <span class="audio">PLAYS AUDIO</span></h2>
       <div class="banks" id="banks"></div>
       <div class="pads" id="pads"></div>
       <div class="togs">
         <button class="ctl" id="stopPads">Stop all pads</button>
-        <button class="ctl tog" data-key="censorBleep">Censor</button>
-        <button class="ctl tog" data-key="autoDucking">Ducking</button>
-        <button class="ctl tog" data-key="ctrl.fade.enable">Fade</button>
       </div>
+      <details class="padedit" id="padEdit"><summary>Edit a pad</summary>
+        <div class="pickrow"><select id="peIdx" aria-label="Pad"></select><select id="peMode" aria-label="What the pad does when pressed again"><option value="stop">Press again: stop</option><option value="pause">Press again: pause</option><option value="retrigger">Press again: restart</option><option value="loop">Loop</option><option value="bleep">Bleep (plays while held)</option></select></div>
+        <div id="peFades"></div>
+        <div class="note">Applies to the current bank. Changes the pad on the mixer itself.</div>
+      </details>
     </section>
     <section class="panel" data-feat="fx">
       <h2>FX</h2>
-      <div class="togs">
-        <button class="ctl tog fx" data-key="fx.rev.enabled">Reverb</button>
-        <button class="ctl tog fx" data-key="fx.del.enabled">Delay</button>
-        <button class="ctl tog fx" data-key="fx.phone.enabled">Telephone</button>
-        <button class="ctl tog fx" data-key="fx.voice.enabled">Voice</button>
-      </div>
-      <div style="margin-top:8px" class="muted">Voice mode
-        <select id="voiceMode" class="ctl"><option value="pitch">Pitch</option><option value="disguise">Disguise</option><option value="robot">Robot</option></select>
-      </div>
       <div class="togs" id="fxReturns"></div>
+      <div class="fxp" id="fxParams"></div>
     </section>
     <section class="panel" data-feat="player">
       <h2>Player</h2>
       <div class="big" id="plName">&ndash;</div>
       <div class="muted tab" id="plState">&ndash;</div>
-      <div class="bar"><i id="plBar"></i></div>
+      <div class="bar seek" id="plSeek" title="Tap to jump"><i id="plBar"></i></div>
       <div class="transport">
         <button class="ctl" data-cmd="MEDIA_PREV" title="Previous">&#9198;</button>
         <button class="ctl" data-cmd="MEDIA_PLAY" title="Play">&#9654;</button>
@@ -134,11 +214,13 @@
         <button class="ctl" data-cmd="MEDIA_STOP" title="Stop">&#9632;</button>
         <button class="ctl" data-cmd="MEDIA_NEXT" title="Next">&#9197;</button>
       </div>
+      <div class="plin" id="plIn"></div>
     </section>
     <section class="panel" data-feat="recorder">
       <h2>Recorder</h2>
       <div class="big tab" id="recTime">0:00</div>
       <div class="muted" id="recState">&ndash;</div>
+      <div class="note warn" id="recWarn" hidden>No SD card or USB drive in the mixer. It can only record to one of those, so a recording now would not be saved.</div>
       <div class="transport">
         <button class="ctl rec" id="recStart">&#9679; Rec</button>
         <button class="ctl" id="recPause">Pause</button>
@@ -149,7 +231,12 @@
       <h2>Snapshots</h2>
       <div>Current: <b id="snapCur">&ndash;</b></div>
       <div class="pickrow"><select id="snapSel" aria-label="Snapshot"><option value="">Choose a snapshot&hellip;</option></select><button class="ctl" id="snapList">Refresh list</button></div>
-      <div class="note">Loading a snapshot changes the whole mixer.</div>
+      <div class="pickrow"><button class="ctl" id="snapSave">Save current mix&hellip;</button><button class="ctl" id="snapRename">Rename selected&hellip;</button></div>
+      <div class="note">Loading a snapshot changes the whole mixer. Saving under an existing name replaces it.</div>
+    </section>
+    <section class="panel">
+      <h2>Strip names and AutoMix</h2>
+      <div class="stripsetup" id="stripSetup"></div>
     </section>
     <section class="panel">
       <h2>Presenters</h2>
@@ -161,10 +248,18 @@
       <div class="pickrow" style="margin-top:10px"><label class="muted">Load a saved presenter onto the mic above <select id="presSel" aria-label="Saved presenter"><option value="">Choose a presenter&hellip;</option></select></label></div>
       <div class="note">Saves the mic's gain, pan, EQ/comp/gate/de-ess on/off, comp threshold, ratio and makeup, and gate threshold under that name. Pick a name to load it onto the mic picked above. A run-of-show step can load it too.</div>
     </section>
+    <section class="panel" id="autoMixPanel">
+      <h2 title="The app's own loop that watches levels and moves faders. Separate from the mixer's AutoMix switches in Strip names and AutoMix. A fader you move by hand is left alone for a while; tap hands off to give it back.">Auto-level <span class="muted" style="text-transform:none; letter-spacing:0; font-weight:400">app fader loop</span></h2>
+      <div class="pickrow"><button class="ctl" id="amBtn">Auto-level: off</button><select id="amProfile" class="ctl" aria-label="Mix profile"><option value="default">default</option><option value="two-person">two-person</option></select><button class="ctl" id="amLoad">Load profile</button></div>
+      <div id="amHold" class="snaps"></div>
+      <div id="amLog" class="amlog"></div>
+      <div class="note">The app's own loop that watches levels and moves faders for you. It is separate from the mixer's AutoMix switches under Strip names and AutoMix. If someone moves a fader by hand, auto-level leaves that channel alone for a while; tap hands off to give it back.</div>
+    </section>
   </div>
-</main>
-<div id="toast"></div>
+</main><div id="toast"></div>
 <script src="/ui.js"></script>
+<script src="/dspcurve.js"></script>
+<script src="/stripsetup.js"></script>
 <script>
 const $ = (id) => document.getElementById(id)
 let C = null, control = false, pinAvailable = false
@@ -184,9 +279,12 @@ async function post(path, body) {
   return j
 }
 const set = (key, value) => post('/api/set', { key, value })
-const cmd = (c, args) => post('/api/cmd', { cmd: c, args })
-const mmss = (s) => s == null ? '–' : `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`
-const fmtDb = (v) => v == null ? '–' : v <= -95 ? '-∞' : (v > 0 ? '+' : '') + v.toFixed(1)
+const cmd = (c, args, confirm) => post('/api/cmd', { cmd: c, args, ...(confirm ? { confirm: true } : {}) })
+const mmss = (s) => s == null || s < 0 ? '–' : `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`
+// the bottom of a slider is "off": -200 for a strip fader (what the console itself reports), -96 for sends
+const sliderDb = (key, raw) => Number(raw) > -60 ? Number(raw) : -200 // the bottom of any fader or send is the console's own off
+const sendWas = new Map() // level a send had before it was muted (-200)
+const fmtDb =(v) => v == null ? '–' : v <= -95 ? '-∞' : (v > 0 ? '+' : '') + v.toFixed(1)
 function pill(id, cls, text) { const e = $(id); e.className = 'pill ' + cls; e.lastElementChild.textContent = text }
 function el(tag, attrs = {}, kids = []) {
   const e = document.createElement(tag)
@@ -215,17 +313,18 @@ function buildStrips() {
   if (!shown.length) box.append(el('div', { cls:'muted', text: layer === 'main' ? 'No channels yet (mixer not synced).' : 'The mixer reported no send levels for this layer.' }))
   for (const s of shown) {
     const card = el('div', { cls: 'strip' + (s.kind === 'master' ? ' master' : ''), 'data-id': s.id })
+    card.addEventListener('click', (e) => { if (!/lay-(one|tune)/.test(document.body.className) || e.target.closest('button,input') || !edAble(s)) return; edId = s.id; renderEditor() })
     card.append(el('div', { cls:'name', text: s.label }))
-    const f = el('input', { type:'range', cls:'fader', min: layer === 'main' ? -60 : -60, max: layer === 'main' ? 6 : 10, step: 0.5 })
+    const f = el('input', { type:'range', cls:'fader', min: layer === 'main' ? -60 : -60, max: 6, step: 0.5 })
     f.addEventListener('pointerdown', () => dragging.add(faderKey(s)))
     f.addEventListener('pointerup', () => setTimeout(() => dragging.delete(faderKey(s)), 600))
     f.addEventListener('input', () => {
-      const v = Number(f.value) <= -60 ? -96 : Number(f.value)
+      const v = sliderDb(faderKey(s), f.value)
       card.querySelector('.db').textContent = fmtDb(v)
       const k = faderKey(s), t = Date.now()
       if (t - (sentAt.get(k) ?? 0) > 60) { sentAt.set(k, t); set(k, v) }
     })
-    f.addEventListener('change', () => set(faderKey(s), Number(f.value) <= -60 ? -96 : Number(f.value)))
+    f.addEventListener('change', () => set(faderKey(s), sliderDb(faderKey(s), f.value)))
     card.append(el('div', { cls:'fwrap' }, [el('div', { cls:'meter' }, [el('i')]), f]))
     card.append(el('div', { cls:'db tab', text:'–' }))
     const row = el('div', { cls:'row' })
@@ -242,6 +341,7 @@ function buildStrips() {
       const g = el('input', { type:'range', cls:'h gain', min:0, max:80, step:1 })
       g.addEventListener('change', () => set(`${s.id}.gain`, Number(g.value)))
       card.append(el('div', { cls:'lbl gl', text:'gain' }), g)
+      if (s.autoGain !== null) card.append(el('button', { cls:'ctl agc', 'data-act':'agc', text:'Set gain for me', title:'The mixer listens to the speaker and sets the preamp gain' }))
     }
     if (layer === 'main' && (s.phantom !== null || Object.keys(s.bypass).length)) {
       const chips = el('div', { cls:'chips' })
@@ -252,6 +352,7 @@ function buildStrips() {
     box.append(card)
   }
   builtFor = layer + '|' + shown.map((s) => s.id).join(',')
+  markSel()
 }
 function updateStrips() {
   const want = layer + '|' + C.strips.filter(visible).map((s) => s.id).join(',')
@@ -267,8 +368,9 @@ function updateStrips() {
     if (mute) mute.classList.toggle('on', layer === 'main' ? s.mute : s.aux[layer.split('.')[1]].mute)
     card.querySelector('[data-act=solo]')?.classList.toggle('on', !!s.solo)
     const pan = card.querySelector('.pan'); if (pan && s.pan !== null && document.activeElement !== pan) pan.value = s.pan
-    const gain = card.querySelector('.gain'); if (gain && s.gain !== null) { if (document.activeElement !== gain) gain.value = s.gain; card.querySelector('.gl').textContent = `gain ${s.gain} dB` }
+    const gain = card.querySelector('.gain'); if (gain && s.gain !== null) { if (document.activeElement !== gain) gain.value = s.gain; card.querySelector('.gl').textContent = `gain ${Number(s.gain).toFixed(1).replace(/\.0$/, '')} dB` }
     card.querySelector('[data-act=phantom]')?.classList.toggle('on', !!s.phantom)
+    { const a = card.querySelector('[data-act=agc]'); if (a) { a.classList.toggle('on', !!s.autoGain); a.textContent = s.autoGain ? 'Listening\u2026 (tap to stop)' : 'Set gain for me' } }
     for (const p of ['eq', 'comp', 'gate', 'ds']) card.querySelector(`[data-act=bp-${p}]`)?.classList.toggle('on', s.bypass[p] === false)
   }
 }
@@ -278,7 +380,17 @@ $('strips').addEventListener('click', async (e) => {
   const act = b.dataset.act
   if (act === 'mute') {
     if (layer === 'main') set(`${s.id}.mute`, s.mute ? 0 : 1)
-    else { const n = layer.split('.')[1]; set(`${s.id}.aux.${n}.mute`, s.aux[n].mute ? 0 : 1) }
+    else { // the console has no aux mute key: a muted send is one at -200 (off); remember its level to bring it back
+      const n = layer.split('.')[1], k = `${s.id}.aux.${n}.value`
+      if (s.aux[n].mute) set(k, sendWas.get(k) ?? 0)
+      else { sendWas.set(k, s.aux[n].value); set(k, -200) }
+    }
+
+  }
+  if (act === 'agc') {
+    if (s.autoGain) { cmd('AUTO_GAIN_STOP'); return }
+    if (!(await uiConfirm(`Set ${s.label} gain automatically? Have the speaker talk at their normal level for a few seconds. The preamp gain will change.`, { ok: 'Start listening' }))) return
+    set(`${s.id}.autogain`, 1); toast('Listening to ' + s.label + '\u2026')
   }
   if (act === 'solo') set(`${s.id}.solo`, s.solo ? 0 : 1)
   if (act === 'phantom') {
@@ -294,32 +406,528 @@ for (let b = 0; b < 8; b++) $('banks').append(el('button', { cls:'ctl', 'data-ba
 $('banks').onclick = (e) => { const b = e.target.closest('[data-bank]'); if (b) set('bank', Number(b.dataset.bank)) }
 for (let i = 0; i < 6; i++) {
   const p = el('button', { cls:'ctl pad', 'data-idx': i }, [el('span', { cls:'pn', text:`Pad ${i + 1}` }), el('small', { cls:'pm' })])
-  // press on touch-down, release on lift: FX pads are held, sample pads just fire
-  p.addEventListener('pointerdown', (e) => { e.preventDefault(); p.setPointerCapture(e.pointerId); p.dataset.down = '1'; cmd('PADPRSD', { idx: i, val: 1 }) })
+  // A tap fires the pad (POST /api/pad/:bank/:pad: bank, press, release). The censor bleep is held instead: it sounds while the pad is down.
+  const isBleep = () => C?.pads.pads[i]?.mode === 'bleep'
+  p.addEventListener('pointerdown', (e) => { if (!isBleep()) return; e.preventDefault(); p.setPointerCapture(e.pointerId); p.dataset.down = '1'; cmd('PADPRSD', { idx: i, val: 1 }) })
   const up = () => { if (p.dataset.down) { delete p.dataset.down; cmd('PADPRSD', { idx: i, val: 0 }) } }
   p.addEventListener('pointerup', up); p.addEventListener('pointercancel', up)
+  p.addEventListener('click', () => { if (!isBleep() && C) post(`/api/pad/${C.pads.bank}/${i}`, {}) })
   $('pads').append(p)
 }
 $('stopPads').onclick = () => cmd('STOP_ACTIVE_PADS')
-document.querySelectorAll('.tog[data-key]').forEach((b) => b.onclick = () => set(b.dataset.key, b.classList.contains('on') ? 0 : 1))
-$('voiceMode').onchange = () => set('fx.voice.mode', $('voiceMode').value)
+// ---- pad editor: behaviour and fades of one pad in the current bank
+{
+  const idx = $('peIdx'), mode = $('peMode'), fades = $('peFades'), edit = new Set(), rows = []
+  for (let i = 0; i < 6; i++) idx.append(new Option('Pad ' + (i + 1), i))
+  const pad = () => C?.pads.pads[Number(idx.value)]
+  const pk = (k) => `B.${C.pads.bank}.${idx.value}.${k}`
+  mode.onchange = () => { if (C) set(pk('type'), mode.value) }
+  for (const [k, label] of [['fadeIn', 'Fade in'], ['fadeOut', 'Fade out']]) {
+    const out = el('output', { text: '–' }), inp = el('input', { type: 'range', min: 0, max: 1500, step: 5 })
+    const show = (v) => v == null ? '–' : Math.round(v) + ' ms'
+    inp.addEventListener('pointerdown', () => edit.add(k)); inp.addEventListener('pointerup', () => setTimeout(() => edit.delete(k), 600))
+    inp.addEventListener('input', () => { out.textContent = show(Number(inp.value)); const t = Date.now(); if (C && t - (sentAt.get('pe' + k) ?? 0) > 70) { sentAt.set('pe' + k, t); set(pk(k), Number(inp.value)) } })
+    inp.addEventListener('change', () => { if (C) set(pk(k), Number(inp.value)) })
+    const row = el('div', { cls: 'prm' }, [el('label', { text: label }), inp, out]); row._set = (p) => { const v = p?.[k] ?? null; row.classList.toggle('na', v == null); inp.disabled = v == null; out.textContent = show(v); if (v != null && !edit.has(k) && document.activeElement !== inp) inp.value = v }
+    rows.push(row); fades.append(row)
+  }
+  window.renderPadEdit = () => { const p = pad(); if (!p) return; if (document.activeElement !== mode) mode.value = p.mode || 'stop'; for (const r of rows) r._set(p) }
+}
+// ---- FX return knobs: delay (time, feedback, low-pass) and reverb (pre-delay, decay, low-pass). Ranges mirror the write guard.
+const FXP = {
+  'f.0': [['time', 'Time', 10, 2000, 'ms', 0, true], ['feedback', 'Feedback', 0, 95, '%', 0, false], ['lpf', 'Low-pass', 200, 20000, 'Hz', 0, true]],
+  'f.1': [['predelay', 'Pre-delay', 0, 250, 'ms', 0, false], ['time', 'Decay', 100, 10000, 'ms', 0, true], ['lpf', 'Low-pass', 200, 20000, 'Hz', 0, true]],
+}
+const fxEdit = new Set()
+function renderFxParams(returns) {
+  const box = $('fxParams'), sig = returns.map((r) => r.id).join()
+  if (box.dataset.k !== sig) {
+    box.dataset.k = sig; box.textContent = ''
+    for (const r of returns) {
+      const g = el('div', { cls: 'grp', 'data-fx': r.id }, [el('div', { cls: 'gh' }, [el('span', { text: r.id === 'f.0' ? 'FX 1 knobs' : 'FX 2 knobs' })])])
+      for (const [k, label, min, max, unit, dp, log] of FXP[r.id] || []) {
+        const key = `${r.id}.${k}`
+        const toPos = (v) => Math.round(1000 * (log ? Math.log(Math.max(v, min) / min) / Math.log(max / min) : (v - min) / (max - min)))
+        const fromPos = (p) => { const t = p / 1000; return Number((log ? min * Math.pow(max / min, t) : min + t * (max - min)).toFixed(dp)) }
+        const out = el('output', { text: '–' }), inp = el('input', { type: 'range', min: 0, max: 1000, step: 1 })
+        const show = (v) => v == null ? '–' : (unit === 'Hz' && v >= 1000 ? (v / 1000).toFixed(2) + ' kHz' : v.toFixed(dp) + ' ' + unit)
+        inp.addEventListener('pointerdown', () => fxEdit.add(key)); inp.addEventListener('pointerup', () => setTimeout(() => fxEdit.delete(key), 600))
+        inp.addEventListener('input', () => { const v = fromPos(Number(inp.value)); out.textContent = show(v); const t = Date.now(); if (t - (sentAt.get('fx:' + key) ?? 0) > 70) { sentAt.set('fx:' + key, t); set(key, v) } })
+        inp.addEventListener('change', () => set(key, fromPos(Number(inp.value))))
+        const row = el('div', { cls: 'prm' }, [el('label', { text: label }), inp, out])
+        row._set = (v) => { row.classList.toggle('na', v == null); inp.disabled = v == null; out.textContent = show(v); if (v != null && !fxEdit.has(key) && document.activeElement !== inp) inp.value = toPos(v) }
+        row._k = k; g.append(row)
+      }
+      box.append(g)
+    }
+  }
+  for (const r of returns) for (const row of box.querySelectorAll(`[data-fx="${r.id}"] .prm`)) row._set(r.params?.[row._k] ?? null)
+}
 $('fxReturns').onclick = (e) => {
   const b = e.target.closest('[data-ret]'); if (!b) return
   const r = C.fx.returns.find((x) => x.id === b.dataset.ret); set(`${r.id}.bypass`, r.bypass ? 0 : 1)
 }
 document.querySelectorAll('[data-cmd]').forEach((b) => b.onclick = () => cmd(b.dataset.cmd))
-$('recStart').onclick = () => cmd(C?.recorder.state === 'paused' ? 'REC_CONT' : 'REC_START')
+$('recStart').onclick = async () => { if (C?.recorder.canSave === false && C.recorder.state !== 'paused' && !(await uiConfirm('There is no SD card or USB drive in the mixer, so this recording will not be saved. Record anyway?', { ok: 'Record anyway', danger: true }))) return; cmd(C?.recorder.state === 'paused' ? 'REC_CONT' : 'REC_START') }
 $('recPause').onclick = () => cmd('REC_PAUSE')
 $('recStop').onclick = async () => { if (await uiConfirm('Stop and save the recording?', { ok: 'Stop recording' })) cmd('REC_STOP') }
+// per player input: trim (-20..+40 dB) and the mix-minus switch
+function renderPlayerIn(list) {
+  const box = $('plIn'), sig = list.map((s) => s.id).join()
+  if (box.dataset.k !== sig) {
+    box.dataset.k = sig; box.textContent = ''
+    for (const s of list) {
+      const out = el('output', { text: '–' }), inp = el('input', { type: 'range', min: 0, max: 600, step: 1 }), key = `${s.id}.trim`
+      const val = (p) => Number((-20 + p / 10).toFixed(1)), pos = (v) => Math.round((Math.min(40, Math.max(-20, v)) + 20) * 10), show = (v) => v == null ? '–' : (v > 0 ? '+' : '') + v.toFixed(1) + ' dB'
+      inp.addEventListener('pointerdown', () => fxEdit.add(key)); inp.addEventListener('pointerup', () => setTimeout(() => fxEdit.delete(key), 600))
+      inp.addEventListener('input', () => { const v = val(Number(inp.value)); out.textContent = show(v); const t = Date.now(); if (t - (sentAt.get(key) ?? 0) > 70) { sentAt.set(key, t); set(key, v) } })
+      inp.addEventListener('change', () => set(key, val(Number(inp.value))))
+      inp.addEventListener('dblclick', () => set(key, 0))
+      const mm = el('button', { cls: 'ctl tog', text: 'Mix-minus', title: 'Keeps this input out of its own return' }); mm.onclick = () => { const c = C.strips.find((x) => x.id === s.id); if (c && c.mixMinus !== null) set(`${s.id}.mixminus`, c.mixMinus ? 0 : 1) }
+      const row = el('div', { cls: 'prm', 'data-pin': s.id }, [el('label', { text: s.label, title: 'Input trim: double-tap the bar for 0 dB' }), inp, out]); row._set = (st) => { row.classList.toggle('na', st.trim == null); inp.disabled = st.trim == null; out.textContent = show(st.trim); if (st.trim != null && !fxEdit.has(key) && document.activeElement !== inp) inp.value = pos(st.trim); mm.disabled = st.mixMinus === null; mm.classList.toggle('on', st.mixMinus === true) }
+      box.append(el('div', { cls: 'row' }, [row, mm]))
+    }
+  }
+  for (const s of list) box.querySelector(`[data-pin="${s.id}"]`)?._set(s)
+}
+$('plSeek').onclick = (e) => { const pl = C?.player; if (!pl || !(pl.length > 0)) return; const r = $('plSeek').getBoundingClientRect(); cmd('MEDIA_SEEK', { pos: Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)) }) }
 $('snapList').onclick = () => cmd('SNAP_LIST')
-uiPick($('snapSel'), { verb: 'Load snapshot', danger: true, reset: true, question: (v, l) => `Load snapshot \u201c${l}\u201d? This changes the whole mixer.`, run: async (v) => { const r = await cmd('SNAP_LOAD', { name: v }); if (r && r.ok === false) return false }, done: (v, l) => '\u2713 ' + l + ' loaded' })
+const SNAP_OK = /^(?!\s)[A-Za-z0-9 ._()-]{1,40}(?<!\s)$/, snapNames = () => C.snapshots.list
+$('snapSave').onclick = async () => {
+  const n = await uiPrompt('Save the current mix as a snapshot. Name:', ''); if (n == null) return
+  if (!SNAP_OK.test(n)) return toast('Use 1-40 letters, digits, spaces, . _ - ( )')
+  if (snapNames().includes(n) && !(await uiConfirm(`A snapshot called \u201c${n}\u201d exists. Replace it with the current mix?`, { ok: 'Replace', danger: true }))) return
+  const r = await cmd('SNAP_SAVE', { name: n }, snapNames().includes(n)); if (r && r.ok === false) return
+  cmd('SNAP_LIST'); toast('\u2713 Saved ' + n)
+}
+$('snapRename').onclick = async () => {
+  const old = $('snapSel').value; if (!old) return toast('Pick a snapshot in the list first')
+  const n = await uiPrompt(`Rename \u201c${old}\u201d to:`, old); if (n == null || n === old) return
+  if (!SNAP_OK.test(n)) return toast('Use 1-40 letters, digits, spaces, . _ - ( )')
+  if (snapNames().includes(n) && !(await uiConfirm(`A snapshot called \u201c${n}\u201d exists. Replace it?`, { ok: 'Replace', danger: true }))) return
+  const r = await cmd('SNAP_RENAME', { name: old, newName: n }, snapNames().includes(n)); if (r && r.ok === false) return
+  cmd('SNAP_LIST'); toast('\u2713 Renamed to ' + n)
+}
+uiPick($('snapSel'), { verb: 'Load snapshot', danger: true, reset: true, question: (v, l) => `Load snapshot \u201c${l}\u201d? This changes the whole mixer.`, run: async (v) => { const r = await cmd('SNAP_LOAD', { name: v }, true) /* the question above is the confirmation */; if (r && r.ok === false) return false }, done: (v, l) => '\u2713 ' + l + ' loaded' })
 $('unlockBtn').onclick = async () => {
   const pin = await uiPrompt('Control PIN', '', { password: true }); if (!pin) return
   const r = await post('/api/unlock', { pin })
   if (r.ok) { toast('Control unlocked on this device'); refresh() }
 }
 
-let snapKey = ''
+// ---- strip editor: sends and EQ / compressor / gate / de-esser of one strip ----
+// Each parameter: k = key after the strip id, min/max = the guard's allowed range (test/console-page.test.ts checks they agree),
+// log = log-scaled slider, dp = decimals written, unit = shown after the value.
+const band = (n) => ({ title: `Band ${n}`, bypass: `eq.b${n}.bypass`, params: [
+  { k: `eq.b${n}.freq`, l: 'Frequency', min: 20, max: 20000, log: true, unit: 'Hz', dp: 0 },
+  { k: `eq.b${n}.gain`, l: 'Gain', min: -18, max: 18, unit: 'dB', dp: 1 },
+  { k: `eq.b${n}.q`, l: 'Q', min: 0.1, max: 16, log: true, unit: '', dp: 2 } ] })
+const DSP_TABS = {
+  eq: { label: 'EQ', groups: [
+    { title: 'High-pass', bypass: 'eq.hp.bypass', params: [{ k: 'eq.hp.freq', l: 'Frequency', min: 20, max: 400, log: true, unit: 'Hz', dp: 0 }] },
+    band(1), band(2), band(3) ], master: 'eq.bypass' },
+  comp: { label: 'Compressor', master: 'comp.bypass', groups: [{ title: 'Compressor', params: [
+    { k: 'comp.thresh', l: 'Threshold', min: -60, max: 0, unit: 'dB', dp: 1 },
+    { k: 'comp.ratio', l: 'Ratio', min: 1, max: 20, log: true, unit: ': 1', dp: 1 },
+    { k: 'comp.attack', l: 'Attack', min: 0.1, max: 300, log: true, unit: 'ms', dp: 1 },
+    { k: 'comp.release', l: 'Release', min: 10, max: 2000, log: true, unit: 'ms', dp: 0 },
+    { k: 'comp.knee', l: 'Knee', min: 0, max: 1, unit: '', dp: 2 },
+    { k: 'comp.gain', l: 'Make-up gain', min: 0, max: 24, unit: 'dB', dp: 1 } ] }] },
+  gate: { label: 'Gate', master: 'gate.bypass', groups: [{ title: 'Gate', params: [
+    { k: 'gate.thresh', l: 'Threshold', min: -60, max: 0, unit: 'dB', dp: 1 },
+    { k: 'gate.depth', l: 'Depth', min: -80, max: 0, unit: 'dB', dp: 1 },
+    { k: 'gate.attack', l: 'Attack', min: 0.1, max: 300, log: true, unit: 'ms', dp: 1 },
+    { k: 'gate.hold', l: 'Hold', min: 0, max: 2000, unit: 'ms', dp: 0 },
+    { k: 'gate.release', l: 'Release', min: 5, max: 4000, log: true, unit: 'ms', dp: 0 },
+    { k: 'gate.knee', l: 'Knee', min: 0, max: 1, unit: '', dp: 2 } ] }] },
+  ds: { label: 'De-esser', master: 'ds.bypass', groups: [{ title: 'De-esser', params: [
+    { k: 'ds.thresh', l: 'Threshold', min: -60, max: 0, unit: 'dB', dp: 1 },
+    { k: 'ds.freq', l: 'Frequency', min: 1000, max: 16000, log: true, unit: 'Hz', dp: 0 },
+    { k: 'ds.q', l: 'Q', min: 0.3, max: 10, log: true, unit: '', dp: 2 },
+    { k: 'ds.range', l: 'Range', min: -24, max: 0, unit: 'dB', dp: 1 } ] }] },
+}
+const SENDS = [
+  { l: 'Phones 1', get: (s) => s.aux[0].value, key: (s) => `${s.id}.aux.0.value` }, { l: 'Phones 2', get: (s) => s.aux[1].value, key: (s) => `${s.id}.aux.1.value` },
+  { l: 'Phones 3', get: (s) => s.aux[2].value, key: (s) => `${s.id}.aux.2.value` }, { l: 'Phones 4', get: (s) => s.aux[3].value, key: (s) => `${s.id}.aux.3.value` },
+  { l: 'Delay (FX 1)', get: (s) => s.fx[0], key: (s) => `${s.id}.fx.0.value`, fx: true }, { l: 'Reverb (FX 2)', get: (s) => s.fx[1], key: (s) => `${s.id}.fx.1.value`, fx: true },
+]
+let edId = null, edTab = 'sends', edBuilt = ''
+const edActive = new Set()
+const toPos = (p, v) => Math.round(1000 * (p.log ? Math.log(v / p.min) / Math.log(p.max / p.min) : (v - p.min) / (p.max - p.min)))
+const fromPos = (p, pos) => { const t = pos / 1000; const v = p.log ? p.min * Math.pow(p.max / p.min, t) : p.min + t * (p.max - p.min); return Number(v.toFixed(p.dp)) }
+const fmtP = (p, v) => v == null ? '–' : p.unit === 'Hz' && v >= 1000 ? (v / 1000).toFixed(2) + ' kHz' : v.toFixed(p.dp) + (p.unit ? ' ' + p.unit : '')
+const edStrip = () => C.strips.find((s) => s.id === edId)
+const edAble = (s) => ['mic', 'player', 'virtual', 'samples', 'master'].includes(s.kind)
+function edTabsFor(s) {
+  const t = s.kind === 'master' ? [] : [['sends', 'Sends']]
+  for (const [id, d] of Object.entries(DSP_TABS)) if (s.dsp && Object.keys(s.dsp).some((k) => k.startsWith(id + '.'))) t.push([id, d.label])
+  return t
+}
+// a slider that writes `key`; read(s) gives its current value from the console state (null: the mixer does not report it)
+function slider(rowLabel, key, opt) {
+  const row = el('div', { cls: 'prm' }), out = el('output', { text: '–' }), lab = el('label', { text: rowLabel })
+  const inp = el('input', { type: 'range', min: 0, max: 1000, step: 1, 'data-key': key })
+  const send = (v) => { const t = Date.now(), k = 'ed:' + key; if (t - (sentAt.get(k) ?? 0) > 70) { sentAt.set(k, t); set(key, v) } }
+  inp.addEventListener('pointerdown', () => edActive.add(key))
+  inp.addEventListener('pointerup', () => setTimeout(() => edActive.delete(key), 600))
+  inp.addEventListener('input', () => { const v = opt.value(Number(inp.value)); out.textContent = opt.show(v); send(v) })
+  inp.addEventListener('change', () => set(key, opt.value(Number(inp.value))))
+  if (opt.reset !== undefined) inp.addEventListener('dblclick', () => set(key, opt.reset))
+  row.append(lab, inp, out); row._set = (v) => { // v: value from the console state, or null
+    row.classList.toggle('na', v == null); inp.disabled = v == null
+    out.textContent = opt.show(v)
+    if (v != null && !edActive.has(key) && document.activeElement !== inp) inp.value = opt.pos(v)
+  }
+  return row
+}
+function bypassBtn(key, label) {
+  const b = el('button', { cls: 'ctl', 'data-bypass': key, text: label, title: 'Lit = in circuit; tap to bypass' })
+  b.onclick = () => { const s = edStrip(); const cur = s?.dsp?.[key]; if (cur != null) set(`${s.id}.${key}`, cur ? 0 : 1) }
+  return b
+}
+// ---- graphs: the EQ response and the compressor / gate transfer curves, drawn from the console's own values (dspcurve.js).
+// Drag a point to write its keys (at most every 50 ms, and the final value when you let go); the sliders below stay in step. ----
+const NS = 'http://www.w3.org/2000/svg'
+// the graph never gets taller than about a third of the window, so the graph and the sliders under it fit one screen (aspect 640:200)
+const GSTYLE = 'display:block;margin:0 auto;width:100%;max-width:calc(var(--gvh, 34vh) * 3.2);height:auto;background:#0b0d10;border-radius:8px;touch-action:none;user-select:none'
+const sv = (tag, attrs, kids) => { const n = document.createElementNS(NS, tag); for (const [k, v] of Object.entries(attrs || {})) n.setAttribute(k, v); for (const c of kids || []) n.append(c); return n }
+const clampTo = (v, lo, hi) => Math.min(hi, Math.max(lo, v))
+function gwrite(key, v, final) { const t = Date.now(), k = 'gx:' + key; if (final || t - (sentAt.get(k) ?? 0) > 50) { sentAt.set(k, t); set(key, v) } }
+// make `node` draggable inside `svg`: onMove(x, y) in viewBox units, with the keys it writes held out of the sliders' updates meanwhile
+function dragPoint(svg, node, keys, onMove, onEnd, W, H) {
+  node.style.cursor = 'grab'; node.style.touchAction = 'none'
+  node.addEventListener('pointerdown', (e) => {
+    e.preventDefault(); node.setPointerCapture(e.pointerId); keys.forEach((k) => edActive.add(k)); if (onMove.start) onMove.start()
+    const mv = (ev) => { const r = svg.getBoundingClientRect(); onMove((ev.clientX - r.left) * W / r.width, (ev.clientY - r.top) * H / r.height, false) }
+    const up = (ev) => {
+      node.removeEventListener('pointermove', mv); node.removeEventListener('pointerup', up); node.removeEventListener('pointercancel', up)
+      const r = svg.getBoundingClientRect(); onMove((ev.clientX - r.left) * W / r.width, (ev.clientY - r.top) * H / r.height, true)
+      setTimeout(() => keys.forEach((k) => edActive.delete(k)), 600); if (onEnd) onEnd()
+    }
+    node.addEventListener('pointermove', mv); node.addEventListener('pointerup', up); node.addEventListener('pointercancel', up)
+  })
+}
+function eqGraph(s) {
+  const W = 640, H = 200, L = 34, R = 8, T = 8, B = 18, pw = W - L - R, ph = H - T - B
+  const fx = (f) => L + pw * Math.log(f / 20) / Math.log(1000), xf = (x) => 20 * Math.pow(1000, (x - L) / pw)
+  const yg = (g) => T + ph * (15 - g) / 30, gy = (y) => 15 - 30 * (y - T) / ph
+  const svg = sv('svg', { viewBox: `0 0 ${W} ${H}`, style: GSTYLE })
+  for (const f of [20, 50, 100, 200, 500, 1000, 2000, 5000, 10000, 20000]) {
+    svg.append(sv('line', { x1: fx(f), x2: fx(f), y1: T, y2: T + ph, stroke: '#ffffff18' }))
+    const t = sv('text', { x: fx(f), y: H - 6, fill: '#8a93a0', 'font-size': 10, 'text-anchor': 'middle' }); t.textContent = f >= 1000 ? f / 1000 + 'k' : f; svg.append(t)
+  }
+  for (let g = -15; g <= 15; g += 5) {
+    svg.append(sv('line', { x1: L, x2: W - R, y1: yg(g), y2: yg(g), stroke: g === 0 ? '#ffffff55' : '#ffffff18' }))
+    const t = sv('text', { x: L - 4, y: yg(g) + 3, fill: '#8a93a0', 'font-size': 10, 'text-anchor': 'end' }); t.textContent = (g > 0 ? '+' : '') + g; svg.append(t)
+  }
+  const area = sv('path', { fill: '#1f8a9a44', stroke: 'none' }), line = sv('path', { fill: 'none', stroke: '#fff', 'stroke-width': 2 })
+  svg.append(area, line)
+  const COL = ['#3bb8e0', '#2f6fd0', '#a678b8']
+  const pts = [{ id: 'hp', label: 'HP', col: '#e5244f' }, ...[1, 2, 3].map((n) => ({ id: 'b' + n, label: String(n), col: COL[n - 1], n }))]
+  for (const p of pts) {
+    p.c = sv('circle', { r: 11, 'stroke-width': 2, stroke: p.col, fill: '#0b0d10' }); p.t = sv('text', { 'font-size': 11, 'text-anchor': 'middle', fill: '#fff', style: 'pointer-events:none' }); p.t.textContent = p.label
+    svg.append(p.c, p.t)
+  }
+  const info = el('div', { cls: 'note tab', text: '' })
+  let sel = 'b1', last = {}; const over = {}   // over: values held while a point is being dragged
+  const val = (k) => (k in over ? over[k] : last[k])
+  const model = () => ({ hp: { freq: val('eq.hp.freq') ?? 80, on: val('eq.hp.bypass') === 0 }, bands: [1, 2, 3].map((n) => ({ freq: val(`eq.b${n}.freq`) ?? 1000, gain: val(`eq.b${n}.gain`) ?? 0, q: val(`eq.b${n}.q`) ?? 1, on: val(`eq.b${n}.bypass`) === 0 })) })
+  function draw() {
+    const m = model(), off = last['eq.bypass'] === 1
+    const xs = []; for (let i = 0; i <= 200; i++) xs.push(20 * Math.pow(1000, i / 200))
+    const ys = xs.map((f) => yg(clampTo(DspCurve.eqDb(m, f), -15, 15)))
+    const d = xs.map((f, i) => (i ? 'L' : 'M') + fx(f).toFixed(1) + ' ' + ys[i].toFixed(1)).join('')
+    line.setAttribute('d', d); area.setAttribute('d', d + `L${fx(20000)} ${yg(0)}L${fx(20)} ${yg(0)}Z`)
+    line.setAttribute('stroke', off ? '#6b7078' : '#fff'); area.setAttribute('fill', off ? '#ffffff0d' : '#1f8a9a44')   // live: bright line, teal fill, coloured rings; off: dim grey
+    for (const p of pts) {
+      const hp = p.id === 'hp', b = hp ? m.hp : m.bands[p.n - 1]
+      p.c.setAttribute('cx', fx(clampTo(b.freq, 20, 20000))); p.c.setAttribute('cy', yg(clampTo(hp ? DspCurve.eqDb(m, b.freq) : b.gain, -15, 15)))
+      p.t.setAttribute('x', p.c.getAttribute('cx')); p.t.setAttribute('y', Number(p.c.getAttribute('cy')) + 4)
+      p.c.setAttribute('stroke', off ? '#8a8f96' : b.on ? p.col : '#555'); p.c.setAttribute('fill', p.id === sel ? (off ? '#8a8f9633' : p.col + '55') : '#0b0d10'); p.c.setAttribute('stroke-width', p.id === sel ? 3 : 2)
+    }
+    const b = sel === 'hp' ? null : m.bands[Number(sel[1]) - 1]
+    info.textContent = sel === 'hp' ? `High-pass · ${Math.round(m.hp.freq)} Hz${m.hp.on ? '' : ' (bypassed)'}`
+      : `Band ${sel[1]} · ${Math.round(b.freq)} Hz · ${b.gain > 0 ? '+' : ''}${b.gain.toFixed(1)} dB · Q ${b.q.toFixed(2)}${b.on ? '' : ' (bypassed)'}` + (last['eq.prname'] ? ' · Preset: ' + last['eq.prname'] : '')
+    qbar.hidden = sel === 'hp'
+  }
+  for (const p of pts) {
+    const hp = p.id === 'hp', keys = hp ? [`${s.id}.eq.hp.freq`] : [`${s.id}.eq.${p.id}.freq`, `${s.id}.eq.${p.id}.gain`]
+    const mv = (x, y, fin) => {
+      sel = p.id
+      const f = Math.round(clampTo(xf(x), hp ? 20 : 20, hp ? 400 : 20000)); over[`eq.${hp ? 'hp' : p.id}.freq`] = f; gwrite(keys[0], f, fin)
+      if (!hp) { const g = Number(clampTo(gy(y), -15, 15).toFixed(1)); over[`eq.${p.id}.gain`] = g; gwrite(keys[1], g, fin) }
+      draw()
+    }
+    mv.start = () => { sel = p.id }
+    dragPoint(svg, p.c, keys, mv, () => { for (const k of Object.keys(over)) delete over[k]; draw() }, W, H)
+    p.c.addEventListener('click', () => { sel = p.id; draw() })
+    if (!hp) p.c.addEventListener('wheel', (e) => { e.preventDefault(); sel = p.id; qstep(e.deltaY < 0 ? 1 : -1) }, { passive: false })
+  }
+  function qstep(dir) {
+    if (sel === 'hp') return; const k = `eq.${sel}.q`, q = clampTo(Number(((last[k] ?? 1) * (dir > 0 ? 1.15 : 1 / 1.15)).toFixed(2)), 0.1, 16)
+    last[k] = q; set(`${s.id}.${k}`, q); draw()
+  }
+  const qbar = el('span', {}, [el('button', { cls: 'ctl', text: 'Q \u2212', title: 'Wider band' }), el('button', { cls: 'ctl', text: 'Q +', title: 'Narrower band' })])
+  qbar.children[0].onclick = () => qstep(-1); qbar.children[1].onclick = () => qstep(1)
+  const box = el('div', { cls: 'grp gl', style: 'grid-column:1 / -1' }, [el('div', { cls: 'side' }, [swBtn('eq.bypass', 'EQ', '#20a8d8'), swBtn('eq.hp.bypass', 'HPF', '#e5244f'), presetBar(s, 'eq', 'EQ')]), el('div', { cls: 'gmain' }, [svg, el('div', { style: 'display:flex;gap:10px;align-items:center;justify-content:space-between;margin-top:6px;flex-wrap:wrap' }, [info, qbar]),
+    el('div', { cls: 'note', text: 'Drag a point: across for frequency, up and down for gain. Mouse wheel on a point, or the Q buttons, change its width. Hollow = bypassed.' })])])
+  box._draw = (dsp) => { last = dsp; draw() }
+  return box
+}
+function xferGraph(s, kind) {
+  const comp = kind === 'comp', W = 640, H = 200, L = 34, R = 90, T = 8, B = 18, pw = W - L - R, ph = H - T - B
+  const X0 = -60, X1 = 0, Y0 = comp ? -60 : -90, Y1 = comp ? 12 : 0
+  const px = (x) => L + pw * (x - X0) / (X1 - X0), xp = (x) => X0 + (x - L) * (X1 - X0) / pw
+  const py = (y) => T + ph * (Y1 - y) / (Y1 - Y0), yp = (y) => Y1 - (y - T) * (Y1 - Y0) / ph
+  const svg = sv('svg', { viewBox: `0 0 ${W} ${H}`, style: GSTYLE })
+  for (let v = -60; v <= 0; v += 10) {
+    svg.append(sv('line', { x1: px(v), x2: px(v), y1: T, y2: T + ph, stroke: '#ffffff18' }))
+    const t = sv('text', { x: px(v), y: H - 6, fill: '#8a93a0', 'font-size': 10, 'text-anchor': 'middle' }); t.textContent = v; svg.append(t)
+  }
+  for (let v = Y0; v <= Y1; v += comp ? 12 : 10) {
+    svg.append(sv('line', { x1: L, x2: L + pw, y1: py(v), y2: py(v), stroke: '#ffffff18' }))
+    const t = sv('text', { x: L - 4, y: py(v) + 3, fill: '#8a93a0', 'font-size': 10, 'text-anchor': 'end' }); t.textContent = v; svg.append(t)
+  }
+  svg.append(sv('line', { x1: px(X0), y1: py(X0), x2: px(0), y2: py(0), stroke: '#ffffff44', 'stroke-dasharray': '4 4' })) // 1:1
+  const line = sv('path', { fill: 'none', stroke: '#fff', 'stroke-width': 2 }), live = sv('circle', { r: 4, fill: '#4ade80', cx: -9, cy: -9 })
+  svg.append(line, live)
+  const pts = comp ? [{ id: 'T', label: 'T' }, { id: 'R', label: 'R' }, { id: 'G', label: 'G' }] : [{ id: 'T', label: 'T' }, { id: 'D', label: 'D' }]
+  for (const p of pts) { p.c = sv('circle', { r: 11, stroke: '#a678b8', 'stroke-width': 2, fill: '#2a2d31' }); p.t = sv('text', { 'font-size': 11, 'text-anchor': 'middle', fill: '#fff', style: 'pointer-events:none' }); p.t.textContent = p.label; svg.append(p.c, p.t) }
+  // meters on the right: in, gain change, out
+  const mx0 = L + pw + 22, bars = {}
+  for (const [i, [id, lab]] of [['in', 'IN'], ['gr', comp ? 'GR' : 'GATE'], ['out', 'OUT']].entries()) {
+    const x = mx0 + i * 22
+    svg.append(sv('rect', { x, y: T, width: 12, height: ph, fill: '#000', stroke: '#ffffff30' }))
+    bars[id] = sv('rect', { x, y: T + ph, width: 12, height: 0, fill: id === 'gr' ? '#f59e0b' : '#22c55e' }); svg.append(bars[id])
+    const t = sv('text', { x: x + 6, y: H - 6, fill: '#8a93a0', 'font-size': 9, 'text-anchor': 'middle' }); t.textContent = lab; svg.append(t)
+  }
+  let last = {}; const over = {}
+  const val = (k, d) => (k in over ? over[k] : last[k] ?? d)
+  const P = () => comp ? { t: val('comp.thresh', -20), r: val('comp.ratio', 2), k: val('comp.knee', 0), g: val('comp.gain', 0) } : { t: val('gate.thresh', -40), d: val('gate.depth', -40), k: val('gate.knee', 0) }
+  const out = (x, p) => comp ? DspCurve.compOut(x, p.t, p.r, p.k, p.g) : DspCurve.gateOut(x, p.t, p.d, p.k)
+  const lastMeter = {}
+  function draw() {
+    const p = P(), xs = []; for (let x = X0; x <= X1; x += 1) xs.push(x)
+    line.setAttribute('d', xs.map((x, i) => (i ? 'L' : 'M') + px(x).toFixed(1) + ' ' + py(clampTo(out(x, p), Y0, Y1)).toFixed(1)).join(''))
+    const off = last[kind + '.bypass'] === 1, acc = comp ? '#a678b8' : '#3aa857'
+    line.setAttribute('stroke', off ? '#6b7078' : '#fff')
+    for (const n of pts) { n.c.setAttribute('stroke', off ? '#8a8f96' : acc); n.c.setAttribute('fill', off ? '#2a2d31' : acc + '55') }
+    if (env) envPoly.setAttribute('fill', off ? '#5a5e64' : acc)
+    const set1 = (n, x, y) => { n.c.setAttribute('cx', px(x)); n.c.setAttribute('cy', py(clampTo(y, Y0, Y1))); n.t.setAttribute('x', px(x)); n.t.setAttribute('y', py(clampTo(y, Y0, Y1)) + 4) }
+    const by = Object.fromEntries(pts.map((n) => [n.id, n]))
+    set1(by.T, p.t, out(p.t, p))
+    if (comp) { set1(by.R, 0, out(0, p)); set1(by.G, X0, out(X0, p)) } else set1(by.D, p.xd = Math.max(X0, p.t - 12), out(p.xd, p))
+    knee.querySelectorAll('button').forEach((b) => b.classList.toggle('live', (Number(b.dataset.k) === 0) === (p.k < 0.05)))
+    if (env) { const a = val('comp.attack', 10), r = val('comp.release', 200), x = 600 * a / (a + r); envPoly.setAttribute('points', `0,30 ${x.toFixed(1)},2 600,30`); envA.textContent = `Attack ${a.toFixed(a < 10 ? 1 : 0)} ms`; envR.textContent = `Release ${Math.round(r)} ms` }
+    info.textContent = comp ? `Threshold ${p.t.toFixed(1)} dB · Ratio ${p.r.toFixed(1)}:1 · Make-up +${p.g.toFixed(1)} dB · Knee ${p.k.toFixed(2)}` + pn() : `Threshold ${p.t.toFixed(1)} dB · Depth ${p.d.toFixed(1)} dB · Knee ${p.k.toFixed(2)}` + pn()
+  }
+  const info = el('div', { cls: 'note tab', text: '' })
+  const pn = () => (last[kind + '.prname'] ? ' · Preset: ' + last[kind + '.prname'] : '')
+  let env = null, envPoly = null, envA = null, envR = null
+  if (comp) { // attack and release as the DLZ draws them: rise over the attack time, fall over the release time
+    envPoly = sv('polygon', { fill: '#a678b8', points: '' }); envA = el('span', { text: '' }); envR = el('span', { text: '' })
+    env = el('div', {}, [sv('svg', { viewBox: '0 0 600 32', preserveAspectRatio: 'none', style: 'display:block;width:100%;max-width:calc(var(--gvh, 34vh) * 3.2);height:22px;margin:4px auto 0' }, [envPoly]), el('div', { cls: 'note', style: 'display:flex;justify-content:space-between;max-width:calc(34vh * 3.2);margin:0 auto' }, [envA, envR])])
+  }
+  const knee = el('span', {}, [el('button', { cls: 'ctl', text: 'Hard knee', 'data-k': '0' }), el('button', { cls: 'ctl', text: 'Soft knee', 'data-k': '0.5' })])
+  knee.querySelectorAll('button').forEach((b) => { b.onclick = () => { const v = Number(b.dataset.k); last[kind + '.knee'] = v; set(`${s.id}.${kind}.knee`, v); draw() } })
+  const wk = (name) => `${s.id}.${kind}.${name}`
+  for (const p of pts) {
+    const keys = p.id === 'T' ? [wk('thresh')] : p.id === 'R' ? [wk('ratio')] : p.id === 'G' ? [wk('gain')] : [wk('depth')]
+    const mv = (x, y, fin) => {
+      const q = P()
+      if (p.id === 'T') { const v = Number((Math.round(clampTo(xp(x), -60, 0) * 2) / 2).toFixed(1)); over[kind + '.thresh'] = v; gwrite(keys[0], v, fin) }
+      else if (p.id === 'R') { const v = Number(DspCurve.ratioFor(yp(y), q.t, q.g).toFixed(1)); over['comp.ratio'] = v; gwrite(keys[0], v, fin) }
+      else if (p.id === 'G') { const v = Number(clampTo(yp(y) - X0, 0, 24).toFixed(1)); over['comp.gain'] = v; gwrite(keys[0], v, fin) }
+      else { const v = Number(clampTo(yp(y) - (q.xd ?? X0), -80, 0).toFixed(1)); over['gate.depth'] = v; gwrite(keys[0], v, fin) }
+      draw()
+    }
+    dragPoint(svg, p.c, keys, mv, () => { for (const k of Object.keys(over)) delete over[k]; draw() }, W, H)
+  }
+  const box = el('div', { cls: 'grp gl', style: 'grid-column:1 / -1' }, [el('div', { cls: 'side' }, [swBtn(kind + '.bypass', comp ? 'Comp' : 'Gate', comp ? '#a678b8' : '#3aa857'), presetBar(s, kind, comp ? 'compressor' : 'gate')]), el('div', { cls: 'gmain' }, [svg, ...(env ? [env] : []), el('div', { style: 'display:flex;gap:10px;align-items:center;justify-content:space-between;margin-top:4px;flex-wrap:wrap' }, [info, knee]),
+    el('div', { cls: 'note', text: comp ? 'Drag T (threshold) across, R (ratio) up or down at the right edge, G (make-up gain) up or down at the left. The green dot is the live signal.'
+      : 'Drag T (threshold) across and D (depth: how far it closes) up or down. The green dot is the live signal.' })])])
+  box._draw = (dsp) => { last = dsp; draw() }
+  box._meter = (l) => {
+    const i = l.dynin, o = l.dynout, g = l[kind]
+    const bar = (n, db, lo, hi, fromTop) => { const f = clampTo((db - lo) / (hi - lo), 0, 1) * ph; n.setAttribute('height', f); n.setAttribute('y', fromTop ? T : T + ph - f) }
+    if (i != null) bar(bars.in, i, -60, 0); if (o != null) bar(bars.out, o, -60, 0); if (g != null) bar(bars.gr, -g, 0, comp ? 24 : 60, true)
+    if (i != null && o != null) { live.setAttribute('cx', px(clampTo(i, X0, X1))); live.setAttribute('cy', py(clampTo(o + (comp ? 0 : 0), Y0, Y1))) }
+  }
+  return box
+}
+// De-esser: a notch at the sibilance frequency. Drag the point across for the frequency, up/down for the amount (range); the T marker on the
+// IN bar is the threshold. IN is the level after the preamp gain, ATT the de-esser's gain reduction, OUT = IN + ATT.
+function dsGraph(s) {
+  const W = 640, H = 200, L = 34, R = 90, T = 8, B = 18, pw = W - L - R, ph = H - T - B
+  const fx = (f) => L + pw * Math.log(f / 20) / Math.log(1000), xf = (x) => 20 * Math.pow(1000, (x - L) / pw)
+  const Y0 = -30, yd = (d) => T + ph * (0 - d) / (0 - Y0), dy = (y) => -(y - T) * (0 - Y0) / ph
+  const svg = sv('svg', { viewBox: `0 0 ${W} ${H}`, style: GSTYLE })
+  for (const f of [20, 50, 100, 200, 500, 1000, 2000, 5000, 10000, 20000]) {
+    svg.append(sv('line', { x1: fx(f), x2: fx(f), y1: T, y2: T + ph, stroke: '#ffffff18' }))
+    const t = sv('text', { x: fx(f), y: H - 5, fill: '#8a93a0', 'font-size': 10, 'text-anchor': 'middle' }); t.textContent = f >= 1000 ? f / 1000 + 'k' : f; svg.append(t)
+  }
+  for (let d = 0; d >= Y0; d -= 6) {
+    svg.append(sv('line', { x1: L, x2: L + pw, y1: yd(d), y2: yd(d), stroke: d === 0 ? '#ffffff55' : '#ffffff18' }))
+    const t = sv('text', { x: L - 4, y: yd(d) + 3, fill: '#8a93a0', 'font-size': 10, 'text-anchor': 'end' }); t.textContent = d; svg.append(t)
+  }
+  const area = sv('path', { fill: '#4f8cff33' }), line = sv('path', { fill: 'none', stroke: '#fff', 'stroke-width': 2 }); svg.append(area, line)
+  const pt = sv('circle', { r: 11, stroke: '#f0592a', 'stroke-width': 2, fill: '#f0592a55' }), pl = sv('text', { 'font-size': 11, 'text-anchor': 'middle', fill: '#fff', style: 'pointer-events:none' }); pl.textContent = 'F'
+  svg.append(pt, pl)
+  const mx0 = L + pw + 22, bars = {}, bt = (db) => T + ph - clampTo((db + 60) / 60, 0, 1) * ph
+  for (const [i, [id, lab]] of [['in', 'IN'], ['att', 'ATT'], ['out', 'OUT']].entries()) {
+    const x = mx0 + i * 22
+    svg.append(sv('rect', { x, y: T, width: 12, height: ph, fill: '#000', stroke: '#ffffff30' }))
+    bars[id] = sv('rect', { x, y: T + ph, width: 12, height: 0, fill: id === 'att' ? '#f59e0b' : '#22c55e' }); svg.append(bars[id])
+    const t = sv('text', { x: x + 6, y: H - 5, fill: '#8a93a0', 'font-size': 9, 'text-anchor': 'middle' }); t.textContent = lab; svg.append(t)
+  }
+  const th = sv('circle', { r: 8, cx: mx0 + 6, stroke: '#f0592a', 'stroke-width': 2, fill: '#f0592a55' }), tl = sv('text', { 'font-size': 10, 'text-anchor': 'middle', fill: '#fff', style: 'pointer-events:none' }); tl.textContent = 'T'
+  svg.append(th, tl)
+  let last = {}; const over = {}
+  const val = (k, d) => (k in over ? over[k] : last[k] ?? d)
+  const info = el('div', { cls: 'note tab', text: '' })
+  function draw() {
+    const f = val('ds.freq', 6400), q = val('ds.q', 4), r = val('ds.range', -12), thr = val('ds.thresh', -40)
+    const xs = []; for (let i = 0; i <= 200; i++) xs.push(20 * Math.pow(1000, i / 200))
+    const d = xs.map((x, i) => (i ? 'L' : 'M') + fx(x).toFixed(1) + ' ' + yd(clampTo(DspCurve.bandDb({ freq: f, gain: Math.min(0, r), q }, x), Y0, 0)).toFixed(1)).join('')
+    line.setAttribute('d', d); area.setAttribute('d', d + `L${fx(20000)} ${yd(0)}L${fx(20)} ${yd(0)}Z`)
+    const off = last['ds.bypass'] === 1; line.setAttribute('stroke', off ? '#6b7078' : '#fff'); area.setAttribute('fill', off ? '#ffffff0d' : '#f0592a44')
+    for (const n of [pt, th]) { n.setAttribute('stroke', off ? '#8a8f96' : '#f0592a'); n.setAttribute('fill', off ? '#2a2d31' : '#f0592a55') }
+    pt.setAttribute('cx', fx(clampTo(f, 20, 20000))); pt.setAttribute('cy', yd(clampTo(r, Y0, 0))); pl.setAttribute('x', pt.getAttribute('cx')); pl.setAttribute('y', Number(pt.getAttribute('cy')) + 4)
+    th.setAttribute('cy', bt(thr)); tl.setAttribute('x', mx0 + 6); tl.setAttribute('y', bt(thr) + 3.5)
+    info.textContent = `Frequency ${f >= 1000 ? (f / 1000).toFixed(2) + ' kHz' : Math.round(f) + ' Hz'} · Amount ${r.toFixed(1)} dB · Threshold ${thr.toFixed(1)} dB · Width Q ${q.toFixed(1)}` + (last['ds.prname'] ? ' · Preset: ' + last['ds.prname'] : '') + (off ? ' (bypassed)' : '')
+  }
+  const wk = (n) => `${s.id}.ds.${n}`
+  dragPoint(svg, pt, [wk('freq'), wk('range')], (x, y, fin) => {
+    const f = Math.round(clampTo(xf(x), 1000, 16000)), r = Number(clampTo(dy(y), -24, 0).toFixed(1)); over['ds.freq'] = f; over['ds.range'] = r; gwrite(wk('freq'), f, fin); gwrite(wk('range'), r, fin); draw()
+  }, () => { for (const k of Object.keys(over)) delete over[k]; draw() }, W, H)
+  dragPoint(svg, th, [wk('thresh')], (x, y, fin) => {
+    const v = Number(clampTo((T + ph - y) / ph * 60 - 60, -60, 0).toFixed(1)); over['ds.thresh'] = v; gwrite(wk('thresh'), v, fin); draw()
+  }, () => { for (const k of Object.keys(over)) delete over[k]; draw() }, W, H)
+  const box = el('div', { cls: 'grp gl', style: 'grid-column:1 / -1' }, [el('div', { cls: 'side' }, [swBtn('ds.bypass', 'De-esser', '#f0592a'), presetBar(s, 'ds', 'de-esser')]), el('div', { cls: 'gmain' }, [svg,el('div', { style: 'margin-top:4px' }, [info]),
+    el('div', { cls: 'note', text: 'Drag F across for the sibilance frequency and up or down for how much it is turned down; drag T on the IN bar for the threshold. The sliders below set the width.' })])])
+  box._draw = (dsp) => { last = dsp; draw() }
+  box._meter = (l) => {
+    const bar = (n, y0, h) => { n.setAttribute('y', y0); n.setAttribute('height', Math.max(0, h)) }
+    const i = l.gain ?? l.pre, a = l.ds
+    if (i != null) bar(bars.in, bt(i), T + ph - bt(i))
+    if (a != null) bar(bars.att, T, clampTo(-a / 24, 0, 1) * ph)
+    if (i != null && a != null) bar(bars.out, bt(i + a), T + ph - bt(i + a))
+  }
+  return box
+}
+// an on/off switch for a section (lit = in circuit), coloured like the DLZ's own: data-bypass lets renderEditor keep it in step
+function swBtn(key, label, color) {
+  const b = el('button', { cls: 'gsw', 'data-bypass': key, title: 'In circuit or bypassed' }, [el('i'), el('span', { text: label })]); if (color) b.style.setProperty('--acc', color)
+  b.onclick = () => { const s = edStrip(); const cur = s?.dsp?.[key]; if (cur != null) set(`${s.id}.${key}`, cur ? 0 : 1) }
+  return b
+}
+// a picker for the presets stored on the console (read from it), with a confirmed Load that writes the preset's values through the guard.
+// Save, rename and delete stay on the console itself.
+function presetBar(s, type, what) {
+  const sel = el('select', { cls: 'ctl', title: 'Presets stored on the console' }), btn = el('button', { cls: 'ctl', text: 'Load preset', disabled: '' })
+  sel.append(new Option('Presets\u2026', ''))
+  fetch('/api/presets/' + type).then((r) => r.json()).then((j) => { if (j.ok) for (const n of j.names || []) sel.append(new Option(n, n)); else sel.options[0].textContent = 'Presets unavailable' }).catch(() => { sel.options[0].textContent = 'Presets unavailable' })
+  sel.onchange = () => { btn.disabled = !sel.value || !control }
+  btn.onclick = async () => {
+    const name = sel.value; if (!name) return
+    if (!await uiConfirm('Load the ' + what + ' preset "' + name + '" onto ' + s.label + '? It replaces that strip\'s current ' + what + ' settings.', { ok: 'Load preset', danger: true })) return
+    const j = await post('/api/preset/load', { strip: s.id, type, name, confirm: true })
+    if (j && j.ok) toast(j.dryRun ? 'Dry run: the preset was logged, not sent to the mixer' : 'Loaded ' + name + (j.skipped && j.skipped.length ? ' (' + j.skipped.length + ' values the app does not set were left as they are)' : ''), 4000)
+    else toast((j && j.reason) || 'The preset was not loaded', 4000)
+  }
+  return el('div', { cls: 'presetcol' }, [el('span', { cls: 'muted', text: 'Preset' }), sel, btn])
+}
+function buildEditor() {
+  const s = edStrip(); const body = $('edBody'); body.textContent = ''; body._gfx = null
+  if (!s) return
+  if (edTab === 'sends') {
+    const g = el('div', { cls: 'grp' }, [el('div', { cls: 'gh' }, [el('span', { text: `${s.label} sends` })])])
+    for (const sd of SENDS) {
+      if (sd.fx && s.kind === 'samples') continue
+      const p = { min: -60, max: 6, dp: 1 }
+      const row = slider(sd.l, sd.key(s), { reset: undefined,
+        value: (pos) => (pos <= 0 ? -200 : Number((p.min + pos / 1000 * (p.max - p.min)).toFixed(1))),
+        pos: (v) => Math.round(Math.max(0, (Math.max(v, p.min) - p.min) / (p.max - p.min) * 1000)),
+        show: (v) => v == null ? '–' : v <= -150 ? 'off' : (v > 0 ? '+' : '') + v.toFixed(1) + ' dB' })
+      row.dataset.send = sd.l; row._read = (st) => sd.get(st); g.append(row)
+    }
+    g.append(el('div', { cls: 'note', text: 'Slide to the bottom for off. Up to +6 dB.' })); body.append(g)
+  } else {
+    const d = DSP_TABS[edTab]
+    const gfx = edTab === 'eq' ? eqGraph(s) : edTab === 'comp' || edTab === 'gate' ? xferGraph(s, edTab) : edTab === 'ds' ? dsGraph(s) : null
+    if (gfx) { body._gfx = gfx; body.append(gfx) }
+    const host = gfx ? el('div', { cls: 'fgrid' }) : body
+    if (!gfx && d.groups.some((g) => g.bypass)) body.append(el('div', { cls: 'grp' }, [el('div', { cls: 'gh' }, [el('span', { text: `${d.label}, whole strip` }), bypassBtn(d.master, 'In circuit')])]))
+    for (const grp of d.groups) {
+      const head = el('div', { cls: 'gh' }, [el('span', { text: grp.title })])
+      const bk = grp.bypass || d.master
+      head.append(bypassBtn(bk, 'In circuit'))
+      const g = el('div', { cls: 'grp' }, [head])
+      for (const p of grp.params) {
+        const row = slider(p.l, `${s.id}.${p.k}`, { value: (pos) => fromPos(p, pos), pos: (v) => toPos(p, Math.min(p.max, Math.max(p.min, v))), show: (v) => fmtP(p, v) })
+        row._read = (st) => st.dsp?.[p.k] ?? null; g.append(row)
+      }
+      host.append(g)
+    }
+    if (gfx) {
+      const det = el('details', { cls: 'fine' }, [el('summary', { text: 'Fine adjust', title: 'Sliders and per-band switches' }), host])
+      host.prepend(fineHandle(host, det)); applyFinePos(host); body.append(det)
+    }
+  }
+  edBuilt = [edId, edTab].join('|')
+}
+// Fine adjust floats over the page; drag its title bar to move it off the graph. The spot is remembered.
+let finePos = null
+try { finePos = JSON.parse(localStorage.getItem('finePos') || 'null') } catch {}
+function applyFinePos(host) {
+  if (!finePos) return
+  host.style.left = Math.max(0, Math.min(finePos.x, innerWidth - 120)) + 'px'
+  host.style.top = Math.max(0, Math.min(finePos.y, innerHeight - 60)) + 'px'
+  host.style.bottom = 'auto'
+}
+function fineHandle(host, det) {
+  const x = el('button', { text: '\u2715', title: 'Close' }); x.addEventListener('click', () => { det.open = false })
+  const h = el('div', { cls: 'fhandle', title: 'Drag to move' }, [el('span', { text: '\u283F Fine adjust' }), x])
+  h.addEventListener('pointerdown', (e) => {
+    if (e.target === x) return
+    const r = host.getBoundingClientRect(), dx = e.clientX - r.left, dy = e.clientY - r.top
+    h.setPointerCapture(e.pointerId); e.preventDefault()
+    const mv = (ev) => { finePos = { x: ev.clientX - dx, y: ev.clientY - dy }; applyFinePos(host) }
+    const up = () => { h.removeEventListener('pointermove', mv); h.removeEventListener('pointerup', up); try { localStorage.setItem('finePos', JSON.stringify(finePos)) } catch {} }
+    h.addEventListener('pointermove', mv); h.addEventListener('pointerup', up)
+  })
+  return h
+}
+function renderEditor() {
+  const list = C.strips.filter(edAble)
+  if (!list.length) { $('editor').hidden = true; return }
+  $('editor').hidden = false
+  if (!edId || !list.some((s) => s.id === edId)) edId = (list.find((s) => s.kind === 'mic') || list[0]).id
+  const s = edStrip()
+  markSel()
+  const pk = list.map((x) => x.id).join()
+  if ($('edStrips').dataset.k !== pk) {
+    $('edStrips').dataset.k = pk; $('edStrips').textContent = ''
+    for (const x of list) { const b = el('button', { cls: 'ctl', 'data-ed': x.id, text: x.label }); b.onclick = () => { edId = x.id; renderEditor() }; $('edStrips').append(b) }
+  }
+  $('edStrips').querySelectorAll('[data-ed]').forEach((b) => b.classList.toggle('sel', b.dataset.ed === edId))
+  const tabs = edTabsFor(s); if (!tabs.some(([id]) => id === edTab)) edTab = tabs[0]?.[0] ?? 'sends'
+  const tk = edId + '|' + tabs.map(([id]) => id).join()
+  if ($('edTabs').dataset.k !== tk) {
+    $('edTabs').dataset.k = tk; $('edTabs').textContent = ''
+    for (const [id, label] of tabs) { const b = el('button', { cls: 'ctl', 'data-tab': id, text: label }); b.onclick = () => { edTab = id; renderEditor() }; $('edTabs').append(b) }
+  }
+  $('edTabs').querySelectorAll('[data-tab]').forEach((b) => b.classList.toggle('sel', b.dataset.tab === edTab))
+  if (edBuilt !== edId + '|' + edTab) buildEditor()
+  for (const row of $('edBody').querySelectorAll('.prm')) row._set(row._read(s))
+  if ($('edBody')._gfx) $('edBody')._gfx._draw(s.dsp || {})
+  for (const b of $('edBody').querySelectorAll('[data-bypass]')) {
+    const v = s.dsp?.[b.dataset.bypass]; b.disabled = v == null
+    b.classList.toggle('live', v === 0); if (!b.classList.contains('gsw')) b.textContent = v == null ? 'n/a' : v ? 'Bypassed' : 'In circuit'
+  }
+}
+
+let snapKey = '', snapAsked = false
 function render(c) {
   C = c
   document.querySelectorAll('[data-feat]').forEach((e) => { e.hidden = !(c.features || []).includes(e.dataset.feat) }) // makes without pads, FX, player or recorder hide them
@@ -330,33 +938,38 @@ function render(c) {
   $('tagMode').className = 'tag watch'; $('tagMode').textContent = 'WATCH ONLY'; $('tagMode').hidden = !!control
   $('unlockBtn').hidden = control || !pinAvailable
   updateStrips()
+  renderEditor()
+  if (control && !snapAsked && c.status === 'ready' && !c.snapshots.list.length) { snapAsked = true; cmd('SNAP_LIST') } // a read: fills the snapshot list once
   document.querySelectorAll('#banks [data-bank]').forEach((b) => b.classList.toggle('on', Number(b.dataset.bank) === c.pads.bank))
   for (const p of c.pads.pads) {
     const b = document.querySelector(`.pad[data-idx="${p.idx}"]`)
     b.querySelector('.pn').textContent = p.name
-    b.querySelector('.pm').textContent = p.mode === 'fx' ? 'FX hit (hold)' : p.mode === 'control' ? 'control' : ''
+    b.querySelector('.pm').textContent = [p.mode && p.mode !== 'stop' ? (p.mode === 'bleep' ? 'bleep (hold)' : p.mode) : '', p.active ? 'playing' : ''].filter(Boolean).join(' · ')
     b.classList.toggle('active', p.active)
     b.style.setProperty('--pc', p.color || 'var(--accent)'); b.style.borderColor = p.active ? '#fff' : (p.color || '')
   }
-  const togs = { 'censorBleep': c.controls.censor, 'autoDucking': c.controls.ducking, 'ctrl.fade.enable': c.controls.fade,
-    'fx.rev.enabled': c.fx.reverb, 'fx.del.enabled': c.fx.delay, 'fx.phone.enabled': c.fx.phone, 'fx.voice.enabled': c.fx.voice }
-  document.querySelectorAll('.tog[data-key]').forEach((b) => { const v = togs[b.dataset.key]; b.classList.toggle('on', !!v); b.title = v === null ? 'Not reported by the mixer' : '' })
-  if (c.fx.voiceMode && document.activeElement !== $('voiceMode')) $('voiceMode').value = c.fx.voiceMode
   $('fxReturns').textContent = ''
   for (const r of c.fx.returns) $('fxReturns').append(el('button', { cls:'ctl tog' + (r.bypass === false ? ' on' : ''), 'data-ret': r.id, text: `${r.id === 'f.0' ? 'FX 1' : 'FX 2'}${r.type ? ' ' + r.type : ''}: ${r.bypass ? 'bypassed' : 'on'}` }))
+  renderFxParams(c.fx.returns)
+  renderPadEdit()
+  StripSetup.render($('stripSetup'), c, { set, el, confirm: uiConfirm, toast })
   const pl = c.player
   $('plName').textContent = pl.name || 'No track'
   $('plState').textContent = `${pl.state ?? '–'}  ${mmss(pl.pos)} / ${mmss(pl.length)}`
+  $('plSeek').classList.toggle('na', !(pl.length > 0))
+  renderPlayerIn(c.strips.filter((s) => s.kind === 'player'))
   $('plBar').style.width = pl.length ? Math.min(100, (pl.pos ?? 0) / pl.length * 100) + '%' : '0'
   const rc = c.recorder
   $('recTime').textContent = mmss(rc.time ?? 0)
   $('recTime').classList.toggle('recon', rc.state === 'recording')
   $('recState').textContent = (rc.state ?? '–') + (rc.file ? ` · ${rc.file}` : '')
+  $('recWarn').hidden = rc.canSave !== false
   $('snapCur').textContent = c.snapshots.current || '–'
   const sl = JSON.stringify(c.snapshots.list)
   if (sl !== snapKey) { snapKey = sl; const s = $('snapSel'); s.length = 1; for (const n of c.snapshots.list) s.append(new Option(n, n)) ; s.options[0].textContent = c.snapshots.list.length ? 'Choose a snapshot\u2026' : 'Tap Refresh list to ask the mixer' }
 }
 function meters(lv) {
+  const g = $('edBody')._gfx; if (g && g._meter && lv[edId]) g._meter(lv[edId])
   for (const card of document.querySelectorAll('.strip')) {
     const l = lv[card.dataset.id]; if (!l) continue
     const db = l.post ?? l.gain ?? l.pre
@@ -401,6 +1014,35 @@ es.onerror = () => pill('pMixer', 'bad', 'App not reachable')
 es.onopen = () => refresh() // every (re)connect re-reads who we are
 setInterval(async () => { if (document.hidden) return; try { const w = await fetch('/api/whoami').then((r) => r.json()); if (w.control !== control) refresh() } catch {} }, 5000)
 refresh()
-</script>
+function markSel() { document.querySelectorAll('.strip').forEach((c) => c.classList.toggle('sel', c.dataset.id === edId && /lay-(one|tune)/.test(document.body.className))) }
+// page layout preference, kept in this browser (default: everything on one screen)
+function applyLayout() {
+  let l = 'one', m = 'live'; try { l = localStorage.getItem('consoleLayout') || 'one'; m = localStorage.getItem('consoleMode') || 'live' } catch {}
+  const b = document.body; b.classList.remove('lay-one', 'lay-live', 'lay-tune')
+  if (l === 'one') b.classList.add('lay-one'); else if (l === 'modes') b.classList.add(m === 'tune' ? 'lay-tune' : 'lay-live')
+  $('layoutSel').value = l; $('modeSw').hidden = l !== 'modes'
+  $('modeSw').querySelectorAll('button').forEach((x) => x.classList.toggle('sel', x.dataset.mode === m))
+  markSel()
+}
+$('layoutSel').onchange = () => { try { localStorage.setItem('consoleLayout', $('layoutSel').value) } catch {} applyLayout(); if (typeof renderEditor === 'function' && C) renderEditor() }
+$('modeSw').onclick = (e) => { const x = e.target.closest('[data-mode]'); if (!x) return; try { localStorage.setItem('consoleMode', x.dataset.mode) } catch {} applyLayout(); if (C) renderEditor() }
+applyLayout()
+// ---- Cue Card auto-level: the app's own fader loop (this was the separate /mix page)
+async function amRefresh() {
+  if (document.hidden) return
+  const s = await fetch('/api/status').then((r) => r.json()).catch(() => null); if (!s || !s.engine) return
+  const on = !!s.engine.enabled; $('amBtn').textContent = 'Auto-level: ' + (on ? 'ON' : 'off'); $('amBtn').classList.toggle('on', on)
+  const name = (ch) => (C && C.strips.find((x) => x.id === ch)?.label) || ch
+  const hold = $('amHold'); hold.textContent = ''
+  for (const ch of s.engine.handsOff || []) { const b = el('button', { cls: 'ctl', text: name(ch) + ': hands off \u2715', title: 'Give this channel back to auto-level' }); b.onclick = () => post('/api/release/' + ch).then(amRefresh); hold.append(b) }
+  const log = $('amLog'); log.textContent = ''
+  const acts = (s.recentActions || []).slice(-6).reverse()
+  if (!acts.length) log.textContent = 'No changes yet.'
+  for (const a of acts) log.append(el('div', { text: new Date(a.at).toLocaleTimeString() + ' ' + a.key + ' \u2192 ' + a.value + (a.reason ? ' (' + a.reason + ')' : '') }))
+}
+$('amBtn').onclick = () => post('/api/auto/' + ($('amBtn').classList.contains('on') ? 'off' : 'on')).then(amRefresh)
+$('amLoad').onclick = () => post('/api/profile/' + $('amProfile').value).then((r) => { if (r && r.ok !== false) toast('Profile loaded: ' + $('amProfile').value, 1500); amRefresh() })
+amRefresh(); setInterval(amRefresh, 2000)
+</script>0
 </body>
 </html>

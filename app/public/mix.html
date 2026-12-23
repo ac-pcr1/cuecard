@@ -3,40 +3,48 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Auto-mix</title>
+<title>Auto-level</title>
 <link rel="icon" type="image/svg+xml" href="/logo.svg">
 <link rel="manifest" href="/manifest.webmanifest">
 <meta name="theme-color" content="#101214">
 <script src="/brand.js"></script>
 <style>
-  :root { color-scheme: light dark; --ok:#2e9e5b; --warn:#d08a00; --bad:#c0392b; --muted:#888; }
-  body { font: 15px/1.4 system-ui, sans-serif; margin: 16px; max-width: 900px; }
-  header { display:flex; gap:12px; align-items:center; flex-wrap:wrap; }
-  header a.pill, header a.pill:visited { color:inherit; text-decoration:none; padding:6px 12px; background:color-mix(in srgb, CanvasText 10%, transparent); border:1px solid color-mix(in srgb, CanvasText 22%, transparent); }
-  .pill { padding:2px 10px; border-radius:999px; border:1px solid var(--muted); font-size:13px; }
-  .ok { border-color:var(--ok); color:var(--ok); } .bad { border-color:var(--bad); color:var(--bad); } .warn { border-color:var(--warn); color:var(--warn); }
-  button { font-size:16px; padding:10px 16px; border-radius:8px; border:1px solid var(--muted); background:transparent; cursor:pointer; }
-  button.big { font-size:20px; padding:14px 22px; }
-  #autoBtn { min-width:110px; }
-  #autoBtn.on { background:var(--ok); color:white; border-color:var(--ok); }
-  .bar2 { display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin:14px 0; }
-  .bar2 button, .bar2 select { box-sizing:border-box; font-size:16px; padding:0 16px; border-radius:8px; }
-  .bar2 select { padding:0 10px; border:1px solid var(--muted); background:transparent; color:CanvasText; font-family:inherit; }
+  :root { color-scheme: dark; --bg:#101214; --panel:#1a1d21; --panel2:#23272c; --line:#33383f; --text:#e8eaed; --muted:#8b939c; --ok:#2ea85f; --warn:#e0a000; --bad:#d9443a; --accent:#3b82f6; }
+  * { box-sizing:border-box; }
+  html, body { margin:0; background:var(--bg); color:var(--text); font:15px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  body { padding:0 8px 16px; }
+  header { display:flex; gap:6px; align-items:center; flex-wrap:wrap; padding:8px 0; }
+  header strong { font-size:17px; margin:0 6px 0 2px; }
+  header a.pill, header a.pill:visited { color:inherit; text-decoration:none; padding:6px 12px; background:var(--panel2); border:1px solid var(--line); }
+  .pill { display:inline-flex; align-items:center; padding:4px 10px; border-radius:999px; border:1px solid var(--line); background:var(--panel2); font-size:13px; }
+  .pill:empty { display:none; }
+  .ok { border-color:var(--ok); color:#7ee2a8; } .bad { border-color:var(--bad); color:#ff9a93; } .warn { border-color:var(--warn); color:#ffd666; }
+  button, select { font:inherit; color:var(--text); background:var(--panel2); border:1px solid var(--line); border-radius:8px; cursor:pointer; touch-action:manipulation; }
+  button:active { filter:brightness(1.3); }
+  button:disabled, select:disabled { opacity:.4; cursor:default; }
+  #autoBtn { min-width:130px; font-size:18px; padding:12px 20px; font-weight:600; }
+  #autoBtn.on { background:#14532d; color:#a7f3c6; border-color:var(--ok); }
+  .bar2 { display:flex; align-items:center; gap:12px; flex-wrap:wrap; padding:10px; margin:6px 0 10px; background:var(--panel); border:1px solid var(--line); border-radius:10px; }
+  .bar2 select { padding:8px 10px; }
   .prof { display:inline-flex; align-items:center; gap:8px; color:var(--muted); }
-  .strips { display:grid; grid-template-columns: repeat(auto-fill, minmax(90px,1fr)); gap:10px; margin:16px 0; }
-  .strip { border:1px solid var(--muted); border-radius:8px; padding:8px; text-align:center; }
-  .meter { height:140px; width:18px; margin:6px auto; background:#8883; position:relative; border-radius:3px; overflow:hidden; }
+  .help { color:var(--muted); font-size:13px; flex:1 1 280px; }
+  .strips { display:grid; grid-template-columns:repeat(auto-fill, minmax(100px,1fr)); gap:8px; margin:0 0 12px; }
+  .strip { background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:8px; text-align:center; font-weight:600; }
+  .strip:last-child { border-color:#555d68; }
+  .meter { height:140px; width:18px; margin:6px auto; background:#000; position:relative; border-radius:3px; overflow:hidden; }
   .bar { position:absolute; bottom:0; left:0; right:0; background:linear-gradient(to top, var(--ok) 70%, var(--warn) 88%, var(--bad)); }
-  .db { font-variant-numeric: tabular-nums; font-size:13px; color:var(--muted); }
-  .hold { color:var(--warn); font-size:12px; cursor:pointer; }
-  ol { padding-left:20px; font-size:13px; font-variant-numeric: tabular-nums; max-height:260px; overflow:auto; }
+  .db { font-variant-numeric:tabular-nums; font-size:13px; color:var(--muted); font-weight:400; }
+  .hold { color:var(--warn); font-size:12px; cursor:pointer; font-weight:400; }
+  h3 { font-size:13px; margin:0 0 6px; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); font-weight:600; }
+  ol { margin:0; padding:10px 10px 10px 30px; background:var(--panel); border:1px solid var(--line); border-radius:10px; font-size:13px; font-variant-numeric:tabular-nums; max-height:260px; overflow:auto; }
+  ol:empty::before { content:'Nothing yet. When auto-level is on, each change it makes appears here.'; color:var(--muted); margin-left:-20px; }
 </style>
 </head>
 <body>
 <header data-help="/help#mics">
   <img data-logo width="26" height="26" alt="" style="flex:none">
   <a class="pill" href="/?operator=1">&#9664; Run show</a>
-  <strong>DLZ auto-mix</strong>
+  <strong>Auto-level</strong>
   <span id="conn" class="pill">connecting</span>
   <span id="dry" class="pill"></span>
   <span id="meters" class="pill"></span>
@@ -44,6 +52,7 @@
 <div class="bar2">
   <button id="autoBtn">Auto: off</button>
   <label class="prof">Profile <select id="profile"><option>default</option><option>two-person</option></select></label>
+  <span class="help">Auto-level watches the live levels and moves faders for you. If someone moves a fader by hand, auto-level leaves that channel alone for a while; tap &ldquo;hands off&rdquo; under it to give it back.</span>
 </div>
 <div class="strips" id="strips"></div>
 <h3>What the loop changed</h3>

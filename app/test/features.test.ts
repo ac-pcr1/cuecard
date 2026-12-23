@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { parseCue, runCue, describeCue } from '../src/room/cues.js'
+import { parseCue, runCue, describeCue, triggerPad } from '../src/room/cues.js'
 import { Presenters } from '../src/room/presenters.js'
 import { LoudnessMeter } from '../src/engine/loudness.js'
 import { MicCheck } from '../src/engine/miccheck.js'
@@ -23,11 +23,13 @@ test('cues: parse the documented forms and refuse the rest', () => {
   assert.deepEqual(parseCue('snapshot Lunch talk'), { kind: 'snapshot', name: 'Lunch talk' })
   assert.deepEqual(parseCue('mute mic2'), { kind: 'set', key: 'i.1.mute', value: 1 })
   assert.deepEqual(parseCue('unmute player1'), { kind: 'set', key: 'p.0.mute', value: 0 })
-  assert.deepEqual(parseCue('fx reverb on'), { kind: 'set', key: 'fx.rev.enabled', value: 1 })
+  assert.deepEqual(parseCue('fx reverb on'), { kind: 'set', key: 'f.1.bypass', value: 0 }, 'f.1 is the reverb; bypass 0 means the effect is on')
+  assert.deepEqual(parseCue('fx delay off'), { kind: 'set', key: 'f.0.bypass', value: 1 })
   assert.deepEqual(parseCue('player play'), { kind: 'cmd', cmd: 'MEDIA_PLAY' })
   assert.deepEqual(parseCue('rec stop'), { kind: 'cmd', cmd: 'REC_STOP' })
+  assert.deepEqual(parseCue('rec resume'), { kind: 'cmd', cmd: 'REC_CONT' })
   assert.deepEqual(parseCue('set i.0.mix -10'), { kind: 'set', key: 'i.0.mix', value: -10 })
-  for (const bad of ['pad 9 1', 'pad 1 7', 'mute mic9', 'fx chorus on', 'player rewind', 'set settings.bt.enabled 1', 'format sd', ''])
+  for (const bad of ['pad 9 1', 'pad 1 7', 'mute mic9', 'fx chorus on', 'fx voice on', 'fx phone off', 'player rewind', 'set settings.bt.enabled 1', 'format sd', ''])
     assert.equal(typeof parseCue(bad), 'string', bad)
   assert.match(describeCue(parseCue('pad 1 3') as never), /pad/i)
 })
@@ -41,6 +43,24 @@ test('cues: a pad cue picks the bank, presses, then releases', async () => {
   const r = await runCue(parseCue('pad 3 2') as never, t, async () => {})
   assert.equal(r.ok, true)
   assert.deepEqual(sent, ['set bank=2', 'PADPRSD {"idx":1,"val":1}', 'PADPRSD {"idx":1,"val":0}'])
+})
+
+test('send cues: headphone and FX sends by name, level checked', () => {
+  assert.deepEqual(parseCue('send mic1 phones2 -10'), { kind: 'set', key: 'i.0.aux.1.value', value: -10 })
+  assert.deepEqual(parseCue('send player1 reverb off'), { kind: 'set', key: 'p.0.fx.1.value', value: -200 })
+  assert.deepEqual(parseCue('send MIC3 delay -6.5'), { kind: 'set', key: 'i.2.fx.0.value', value: -6.5 })
+  assert.deepEqual(parseCue('send samples phones 4 0'), { kind: 'set', key: 's.aux.3.value', value: 0 })
+  for (const bad of ['send mic1 phones5 -10', 'send mic1 phones1 7', 'send mic1 phones1 -97', 'send main phones1 0', 'send samples reverb 0', 'send mic9 reverb 0', 'send mic1 voice 0', 'send mic1 reverb'])
+    assert.equal(typeof parseCue(bad), 'string', bad)
+})
+
+test('triggerPad: refuses a bad bank or pad and presses nothing', async () => {
+  const sent: string[] = []
+  const t = { set: (k: string, v: number | string) => (sent.push(`set ${k}=${v}`), { ok: true }), command: (c: string) => (sent.push(c), { ok: true }) }
+  for (const [b, i] of [[8, 0], [-1, 0], [0, 6], [0, -1], [0.5, 1], [0, 1.5]]) assert.equal((await triggerPad(b, i, t, async () => {})).ok, false, `${b},${i}`)
+  assert.deepEqual(sent, [])
+  assert.equal((await triggerPad(7, 5, t, async () => {})).ok, true)
+  assert.deepEqual(sent, ['set bank=7', 'PADPRSD', 'PADPRSD'])
 })
 
 // ---- presenters ----------------------------------------------------------------

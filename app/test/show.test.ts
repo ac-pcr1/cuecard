@@ -370,3 +370,44 @@ test('resume leaves SAFE and stays on the step', async () => {
   assert.deepEqual(calls2, ['unmute i.0', 'unmute i.1', 'auto on'])
   assert.deepEqual(calls, ['scene Presenter'], "returns to the step's scene")
 })
+
+test('a delayed cue ("after 0.2s ...") fires later on the same step, and not after Next or SAFE', async () => {
+  const { runner, calls } = setup()
+  runner.show.steps[0].cues = ['after 0.2s mute mic1', 'mute mic2']
+  runner.show.steps[1].cues = ['after 0.2s mute mic3']
+  await runner.goTo(0)
+  assert.ok(calls.some((c) => c.includes('i.1')) && !calls.some((c) => c.includes('i.0.mute')), 'only the immediate cue so far')
+  await new Promise((r) => setTimeout(r, 350))
+  assert.ok(calls.some((c) => c.includes('i.0')), 'delayed cue fired')
+  calls.length = 0
+  await runner.next() // step 2 queues a delayed cue
+  await runner.safe() // SAFE cancels it
+  await new Promise((r) => setTimeout(r, 350))
+  assert.ok(!calls.some((c) => c.includes('i.2')), 'cancelled by SAFE')
+})
+
+test('testCue ignores the delay and fires at once', async () => {
+  const { runner, calls } = setup()
+  const r = await runner.testCue('after 5s mute mic1')
+  assert.equal(r.ok, true)
+  assert.ok(calls.some((c) => c.includes('i.0')), 'sent immediately')
+})
+
+test('a delayed cue adds its result to the fired list when it goes out', async () => {
+  const { runner } = setup()
+  runner.show.steps[0].cues = ['after 0.1s mute mic1']
+  await runner.goTo(0)
+  assert.ok(!runner.lastFired.some((f) => f.what.startsWith('Delayed cue')))
+  await new Promise((r) => setTimeout(r, 250))
+  assert.ok(runner.lastFired.some((f) => f.what.startsWith('Delayed cue') && f.ok))
+})
+
+test('a step camera move carries its travel speed, and a bad speed is dropped', async () => {
+  const seen: unknown[] = []
+  const { runner } = setup({ runCue: async (c) => (seen.push(c), { ok: true }) })
+  runner.setShow({ name: 'S', steps: [{ id: 'a', title: 'A', camera: 3, cameraSpeed: 2 }, { id: 'b', title: 'B', camera: 4, cameraSpeed: 9 as number }] } as never)
+  assert.equal(runner.show.steps[0].cameraSpeed, 2)
+  assert.equal(runner.show.steps[1].cameraSpeed, undefined)
+  await runner.goTo(0)
+  assert.deepEqual(seen[0], { kind: 'cam', action: 'preset', n: 3, speed: 2 })
+})

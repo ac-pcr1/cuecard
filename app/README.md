@@ -63,7 +63,7 @@ All six follow the same rules as everything else: only a device with control can
   | `mute mic2`, `unmute player1` | mic1-4, player1-3, samples, main |
   | `fx reverb on`, `fx voice off` | reverb, delay, phone, voice |
   | `player play` | play, pause, stop, next, prev |
-  | `rec start` | start, pause, stop |
+  | `rec start` | start, pause, resume, stop |
   | `set i.0.comp.thresh -18` | any key the write guard allows (KEYS.md) |
 
 - **Music ducking**: Duck music, under Auto-mix in the Mics panel (right side). The music channels (`beds` in the mix profile, Player 1 by default) dip by `duck.depthDb` while any unmuted mic or the Zoom return is talking, and come back after `duck.holdSec`. Works with auto-mix off. Auto-mix on also ducks, as before.
@@ -164,7 +164,7 @@ GETs are open to the LAN. Every POST needs control (this machine, `control.allow
 | POST | `/api/profile/<name>` | Load `profiles/<name>.json` |
 | POST | `/api/release/<ch>` | End a hands-off hold, e.g. `i.1` |
 | POST | `/api/set` | `{"key":"i.1.mix","value":-3}` through the guard; counts as an operator move |
-| POST | `/api/snapshot/<name>` | Recall a mixer snapshot |
+| POST | `/api/snapshot/<name>?confirm=1` | Recall a mixer snapshot (409 without `confirm=1`; it replaces the whole mixer state) |
 | GET | `/api/console` | Everything the console page shows |
 | POST | `/api/cmd` | `{"cmd":"PADPRSD","args":{"idx":0,"val":1}}`, `{"cmd":"MEDIA_PLAY"}` and the other commands in KEYS.md |
 | POST | `/api/assist/duck/on`, `/off`, `/api/assist/zoom/on`, `/off` | Music ducking, Zoom/Teams leveling |

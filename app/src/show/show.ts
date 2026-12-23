@@ -22,6 +22,8 @@ export type Step = {
   camera?: number
   /** which camera the preset is on (default: the first) */
   cameraId?: string
+  /** How fast the camera travels to `camera` (0-5): slow (1-2) when it is live, fast (4-5) in the dark. Unset = the camera's own setting. */
+  cameraSpeed?: number
   profile?: string
   /** Presenter profile per mic, e.g. {"i.0": "Dana"}. */
   presenters?: Record<string, string>
@@ -121,6 +123,7 @@ export function validateShow(raw: any): Show {
       scene: clean(s.scene, 80) || undefined,
       camera: Number.isInteger(Number(s.camera)) && s.camera !== null && s.camera !== '' && Number(s.camera) >= 1 && Number(s.camera) <= 255 ? Number(s.camera) : undefined,
       cameraId: clean(s.cameraId, 20) || undefined,
+      cameraSpeed: s.cameraSpeed !== null && s.cameraSpeed !== '' && s.cameraSpeed !== undefined && Number.isInteger(Number(s.cameraSpeed)) && Number(s.cameraSpeed) >= 0 && Number(s.cameraSpeed) <= 5 ? Number(s.cameraSpeed) : undefined,
       presenters: s.presenters && typeof s.presenters === 'object' && !Array.isArray(s.presenters)
         ? Object.fromEntries(Object.entries(s.presenters).filter(([ch, n]) => /^i\.[0-3]$/.test(ch) && typeof n === 'string' && n.trim()).map(([ch, n]) => [ch, clean(n, 40)]))
         : undefined,
@@ -142,6 +145,15 @@ export class ShowRunner extends EventEmitter<{ changed: [] }> {
   stepStartedAt = Date.now()
   rehearsal = false
   safeAt: number | null = null
+  /** Run one cue line now, outside any step (the step editor's Test button). Goes through the same guard as a step's cues. */
+  async testCue(line: string): Promise<{ ok: boolean; reason?: string; described?: string }> {
+    const c = parseCue(String(line ?? '').slice(0, 200))
+    if (typeof c === 'string') return { ok: false, reason: c }
+    // Test now always fires at once: the delay only applies when a show runs the step
+    const { afterMs: _delay, ...now } = c
+    const r = await this.deps.runCue(now as Cue)
+    return { ...r, described: describeCue(now as Cue) }
+  }
   /** Logs what happens during a run (set by the room). */
   recorder?: ShowRecorder
   private safeAutoWasOn = false
@@ -381,18 +393,32 @@ export class ShowRunner extends EventEmitter<{ changed: [] }> {
     if (!r.ok) d.log(`preview: ${scene}: ${r.reason}`)
   }
 
+  /** Delayed cues ("after 5s ..."): fire later, only if the show is still on the same step and nothing (Next, Back, SAFE, End) has moved on. */
+  private cueGen = 0
+  private later(c: Cue): { ok: boolean; reason?: string } {
+    const gen = this.cueGen
+    const timer = setTimeout(() => {
+      if (gen !== this.cueGen || this.rehearsal) return
+      this.deps.runCue(c).then((r) => { this.deps.log(`delayed cue ${describeCue(c)}: ${r.ok ? 'sent' : 'failed: ' + r.reason}`); this.recorder?.event('cue', { what: describeCue(c), ok: r.ok, reason: r.reason }); if (gen === this.cueGen) { this.lastFired = [...this.lastFired, { what: `Delayed cue: ${describeCue(c)}`, ok: r.ok, reason: r.reason }]; this.emit('changed') } }).catch((e) => this.deps.log(`delayed cue failed: ${(e as Error).message}`))
+    }, c.afterMs)
+    timer.unref?.()
+    return { ok: true, reason: `in ${(c.afterMs ?? 0) / 1000}s` }
+  }
+
   private async fire(step: Step, wasStarted: boolean): Promise<Fired[]> {
+    this.cueGen++ // a new step cancels the last step's waiting cues
     const d = this.deps
     const out: Fired[] = []
     const plan: Array<[string, () => Promise<{ ok: boolean; reason?: string }>]> = []
     const take = this.show.previewFirst !== false && d.takeScene
     if (step.scene) plan.push([`OBS scene ${step.scene}`, () => (take ? d.takeScene!(step.scene!) : d.setScene(step.scene!))])
-    if (step.camera) plan.push([`Camera preset ${step.camera}`, () => d.runCue({ kind: 'cam', action: 'preset', n: step.camera!, ...(step.cameraId ? { cam: step.cameraId } : {}) })])
+    if (step.camera) plan.push([`Camera preset ${step.camera}`, () => d.runCue({ kind: 'cam', action: 'preset', n: step.camera!, ...(step.cameraId ? { cam: step.cameraId } : {}), ...(step.cameraSpeed !== undefined ? { speed: step.cameraSpeed } : {}) })])
     for (const [ch, name] of Object.entries(step.presenters ?? {})) plan.push([`Presenter ${name} on ${ch}`, async () => d.loadPresenter(name, ch)])
     if (this.show.profile && !wasStarted) plan.push([`Mix profile ${this.show.profile}`, () => d.loadProfile(this.show.profile!)])
     for (const line of step.cues ?? []) {
       const c = parseCue(line)
       if (typeof c === 'string') plan.push([`Cue "${line}"`, async () => ({ ok: false, reason: c })])
+      else if (c.afterMs) plan.push([`Cue: ${describeCue(c)}`, async () => this.later(c)])
       else plan.push([`Cue: ${describeCue(c)}`, () => d.runCue(c)])
     }
     for (const p of step.companion ?? []) plan.push([`Companion ${p.page}/${p.row}/${p.col}`, () => d.press(p)])
@@ -414,6 +440,7 @@ export class ShowRunner extends EventEmitter<{ changed: [] }> {
     const d = this.deps
     const p = d.room.safe
     this.safeAt = Date.now()
+    this.cueGen++ // SAFE cancels cues still waiting
     const out: Fired[] = []
     d.stopFades?.()
     this.safeAutoWasOn = !!d.autoMixIsOn?.()

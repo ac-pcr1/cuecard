@@ -57,9 +57,10 @@
   .navpill svg { width:15px; height:15px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
   .pill.navpill:hover { background:color-mix(in srgb, var(--accent) 32%, var(--panel2)); }
   .pill.navpill.bad { border-color:var(--bad,#c0392b); }
+  .pill[hidden] { display:none !important; }
   .pill { display:inline-flex; align-items:center; gap:6px; padding:3px 8px; border-radius:999px; background:var(--panel2); border:1px solid var(--line); font-size:12px; white-space:nowrap; }
   .dot { width:9px; height:9px; border-radius:50%; background:var(--muted); flex:none; }
-  .ok .dot { background:var(--ok); } .warn .dot { background:var(--warn); } .bad .dot { background:var(--bad); } .live .dot { background:var(--live); box-shadow:0 0 6px var(--live); }
+  .ok .dot { background:var(--ok); } .warn .dot { background:var(--warn); } .idle .dot { background:#8a93a0; } .bad .dot { background:var(--bad); } .live .dot { background:var(--live); box-shadow:0 0 6px var(--live); }
   .tag { font-size:11px; font-weight:700; letter-spacing:.03em; padding:3px 6px; border-radius:6px; }
   .tag.dry { background:#5a4500; color:#ffd666; } .tag.reh { background:#1e3a8a; color:#bfd4ff; } .tag.watch { background:#3a3f46; color:#cfd6de; } .tag.ctl { background:#14532d; color:#a7f3c6; }
   #talker { font-weight:600; }
@@ -167,8 +168,8 @@
   .cpad { display:grid; grid-template-columns:repeat(3, 1fr); grid-auto-rows:52px; gap:6px; } .cpad button { font-size:20px; padding:0; }
   .crow { display:flex; gap:6px; align-items:center; } .crow button { flex:1; min-width:0; padding:8px 4px; font-size:13px; }
   .crow .pmode { flex:none; } .crow .pmode button { flex:none; min-width:auto; padding:6px 10px; white-space:nowrap; }
-  #cPresets { display:grid; grid-template-columns:repeat(3, 1fr); gap:6px; } #cPresets button { height:62px; font-size:15px; padding:0; background-size:cover; background-position:center; text-shadow:0 1px 3px #000; }
-  #cPresets button.on { background:#1e3a8a; border-color:var(--accent); } #cPresets.saving button { border-color:var(--warn); }
+  #cPresets { display:grid; grid-template-rows:repeat(2, 62px); grid-auto-flow:column; grid-auto-columns:calc((100% - 12px) / 3); gap:6px; overflow-x:auto; scroll-snap-type:x mandatory; scrollbar-width:none; overscroll-behavior-x:contain; } #cPresets::-webkit-scrollbar { display:none; } #cPresets > button { min-width:0; scroll-snap-align:start; } #cPresets button { height:62px; font-size:15px; padding:0; background-size:cover; background-position:center; text-shadow:0 1px 3px #000; }
+  #cPresets button.on { background:#1e3a8a; border-color:var(--accent); } #cPresets.saving button { border-color:var(--warn); } .pstrip { position:relative; } .pnav { position:absolute; top:0; bottom:0; width:30px; padding:0; font-size:24px; line-height:1; background:#0b0f14d9; border:1px solid var(--line); border-radius:8px; z-index:1; touch-action:manipulation; } .pnav.prev { left:0; } .pnav.next { right:0; }
   #cPresets small { display:block; font-size:10px; color:#e8edf3; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; padding:0 2px; }
   #micStrip { flex:none; border-top:1px solid var(--line); padding:6px 8px; display:grid; gap:4px; } #micStrip[hidden] { display:none; }
   .ms { display:grid; grid-template-columns:70px 1fr 54px; gap:6px; align-items:center; font-size:12px; }
@@ -180,6 +181,9 @@
   .mic { display:flex; flex-direction:column; align-items:center; gap:6px; flex:1; min-width:0; }
   .mic .meter { flex:1; width:22px; min-height:80px; background:#0006; border-radius:4px; position:relative; overflow:hidden; border:1px solid var(--line); }
   .mic .bar { position:absolute; left:0; right:0; bottom:0; background:linear-gradient(to top, var(--ok) 70%, var(--warn) 88%, var(--bad)); transition:height 80ms linear; }
+  .mic .fmark { position:absolute; left:-1px; right:-1px; height:3px; margin-bottom:-1.5px; background:#fff; border-radius:2px; box-shadow:0 0 0 1px #0008; pointer-events:none; } .mic .fmark.off { background:var(--muted, #8b939c); }
+  .mic .fdb { font-size:11px; color:var(--muted, #8b939c); }
+  .mic .fsrc { font-size:10px; min-height:12px; color:var(--muted, #8b939c); } .mic .fsrc.sw { color:var(--warn, #f5b942); font-weight:700; }
   .mic .lab { font-size:12px; text-align:center; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; width:100%; }
   .mic.talk .lab { color:#7ee2a6; font-weight:700; }
   .mic button { width:100%; padding:6px 0; font-size:12px; }
@@ -233,6 +237,9 @@
   #editor .edScroll { flex:1 1 auto; min-height:0; overflow:auto; margin:6px 0; }
   #editor .edFoot { flex:none; display:flex; gap:8px; justify-content:flex-end; padding-top:8px; border-top:1px solid var(--line); }
   #edRows { display:flex; flex-direction:column; gap:8px; position:relative; }
+  .cuegrid { display:grid; gap:10px; margin-top:6px; } .cuegrid .cueb { margin-top:0 !important; align-self:start; } .cuel { min-width:0; }
+  @media (min-width:1000px) { .cuegrid { grid-template-columns:minmax(0,1fr) 330px; } }
+  .cuegrid [data-cuestrip] button { min-height:0; box-sizing:border-box; line-height:20px; padding:0 6px; border-radius:6px; }
   .stc { background:var(--panel2); border:1px solid var(--line); border-radius:10px; }
   .stc.drag { position:relative; z-index:5; box-shadow:0 8px 24px #000a; border-color:var(--accent); opacity:.95; }
   .stc.shift { transition:transform var(--dur-ui); }
@@ -337,7 +344,6 @@
       <div id="menu" hidden>
         <div class="mg">Control</div>
         <a href="/console"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4v16M12 4v16M19 4v16"/><circle cx="5" cy="9" r="2" fill="currentColor"/><circle cx="12" cy="15" r="2" fill="currentColor"/><circle cx="19" cy="8" r="2" fill="currentColor"/></svg><span><b>Console</b><small>channels, sends, FX, pads</small></span></a>
-        <a href="/mix"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h3l2-6 3 12 3-9 2 3h5"/></svg><span><b>Mix detail</b><small>auto-mix</small></span></a>
         <a href="/camera"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l1.5-2h7L17 8h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg><span><b>Camera</b><small>move, zoom, presets</small></span></a>
         <a href="/wireless"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20v-9"/><circle cx="12" cy="9" r="2"/><path d="M7.5 13.5a6 6 0 0 1 0-9M16.5 13.5a6 6 0 0 0 0-9"/></svg><span><b>Wireless</b><small>battery, RF, mute</small></span></a>
         <div class="mg">Displays</div>
@@ -407,7 +413,7 @@
     <div id="tabMics" class="pane">
     <div class="head"><h2>Mics</h2><button id="micChkBtn" class="ctl linkBtn advOnly" title="Guided level check, one mic at a time, before the show">Mic check…</button></div>
     <div id="micList"></div>
-    <div id="autoRow" class="advOnly"><button id="autoBtn" class="ctl" style="flex:1">Turn on auto-mix</button><a href="/mix" class="muted" style="font-size:12px">detail</a></div>
+    <div id="autoRow" class="advOnly"><button id="autoBtn" class="ctl" style="flex:1">Turn on auto-level</button><a href="/console#autoMixPanel" class="muted" style="font-size:12px">detail</a></div>
     <div class="assistRow advOnly"><button id="duckBtn" class="ctl" title="Walk-in music dips while any mic is open, comes back after">Turn on music ducking</button><button id="zoomLvBtn" class="ctl" title="Keeps the far-end guests at a steady level">Level Zoom/Teams</button></div>
       </div>
     <div id="tabCamera" class="pane" hidden>
@@ -423,7 +429,7 @@
       <div class="keys"><button data-cz="1" title="Tele: zoom in" aria-label="Lens tele (zoom in)">T</button><button data-cf="1" title="Focus far" aria-label="Focus far">F</button><button id="cAf" title="Auto focus" aria-label="Auto focus" style="touch-action:manipulation;font-size:14px">AF</button><button data-cz="-1" title="Wide: zoom out" aria-label="Lens wide (zoom out)">W</button><button data-cf="-1" title="Focus near" aria-label="Focus near">N</button><span></span><span class="kc">lens</span><span class="kc">focus</span><span class="kc">auto</span></div></div></div>
       <div class="crow"><span class="muted" style="font-size:12px">Speed</span><input id="cSpeed" type="range" min="1" max="12" value="6" style="flex:1"></div>
       <div class="crow" style="justify-content:space-between"><span class="muted" style="font-size:12px">Presets</span><span class="pmode" id="cPm" role="group" aria-label="Preset action"><button data-pm="recall" class="on" aria-pressed="true">Recall</button><button data-pm="edit">Rename</button><button data-pm="save">Save</button><button data-pm="delete">Delete</button></span><input type="checkbox" id="cEdit" hidden><input type="checkbox" id="cDel" hidden><input type="checkbox" id="cSave" hidden></div>
-      <div id="cPresets"></div>
+      <div class="pstrip"><div id="cPresets"></div><button type="button" class="pnav prev" id="cPrev" aria-label="Earlier presets" title="Earlier presets" hidden>&#8249;</button><button type="button" class="pnav next" id="cNext" aria-label="More presets (7-16)" title="More presets (7-16)" hidden>&#8250;</button></div>
       <div class="crow"><span id="cMsg" class="muted" style="font-size:12px;flex:1"></span><a href="/camera" class="muted" style="font-size:12px">all camera settings &#9654;</a></div>
     </div>
     <div id="micStrip" class="advOnly" hidden></div>
@@ -517,7 +523,7 @@ async function loadCamNames() {
 const curCam = () => { const l = R?.cameras || []; return l.find((c) => c.id === (CAM || l[0]?.id)) || R?.camera || {} }
 function renderCamPresets() {
   uiCamPicker($('cPick'), R?.cameras, () => { camNames = {}; camInfo = {}; $('cPresets').dataset.h = ''; loadCamNames(); renderCamPresets() })
-  const n = curCam().presets || 0, box = $('cPresets')
+  const n = curCam().presets || 0, box = $('cPresets'); requestAnimationFrame(cNav)
   const want = Array.from({ length: n }, (_, i) => `<button data-cp="${i + 1}" class="ctl ${curCam().lastPreset === i + 1 ? 'on' : ''}" ${camInfo[i + 1]?.snapshot ? `style="background-image:linear-gradient(#0008,#0008),url(/api/camera/preset/${i + 1}.jpg?v=${camInfo[i + 1].snapshot}${CAM ? '&cam=' + encodeURIComponent(CAM) : ''})"` : ''}>${i + 1}${camNames[i + 1] ? `<small>${esc(camNames[i + 1])}</small>` : ''}</button>`).join('')
   if (box.dataset.h !== want) { box.dataset.h = want; box.innerHTML = want }
 }
@@ -527,11 +533,11 @@ function camHold(btn, send, stop) {
   for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) btn.addEventListener(ev, end)
 }
 const cSpeed = () => Number($('cSpeed').value)
-uiJoystick($('cJoy'), { maxSpeed: cSpeed, enabled: () => !!control, move: (pan, tilt, sp) => post('/api/camera/move', { pan, tilt, speed: sp }).then((r) => csay(r)) })
+uiJoystick($('cJoy'), { maxSpeed: cSpeed, enabled: () => !!control, move: (pan, tilt, sp) => post('/api/camera/move', { pan, tilt, speed: sp }).then((r) => csay(r)), analog: (x, y, sp) => post('/api/camera/analog', { x, y, speed: sp }).then((r) => csay(r)) })
 { const setC = (m) => { document.body.classList.toggle('cjoy', m === 'joy'); document.querySelectorAll('#cCtl button').forEach((b) => { b.classList.toggle('on', b.dataset.ct === m); b.setAttribute('aria-pressed', b.dataset.ct === m) }); localStorage.setItem('camCtl', m) }
   document.querySelectorAll('#cCtl button').forEach((b) => b.onclick = () => setC(b.dataset.ct)); setC(localStorage.getItem('camCtl') || 'joy') }
 document.querySelectorAll('[data-cm]').forEach((b) => { const [pan, tilt] = b.dataset.cm.split(',').map(Number)
-  camHold(b, () => post('/api/camera/move', { pan, tilt, speed: cSpeed() }), () => post('/api/camera/move', { pan: 0, tilt: 0, speed: 1 })) })
+  camHold(b, () => post('/api/camera/analog', { x: pan, y: tilt, speed: cSpeed() }), () => post('/api/camera/analog', { x: 0, y: 0, speed: cSpeed() })) })
 document.querySelectorAll('[data-cz]').forEach((b) => { const dir = Number(b.dataset.cz)
   camHold(b, () => post('/api/camera/zoom', { dir, speed: Math.min(7, cSpeed()) }), () => post('/api/camera/zoom', { dir: 0, speed: 1 })) })
 document.querySelectorAll('[data-cf]').forEach((b) => { const dir = Number(b.dataset.cf)
@@ -544,6 +550,11 @@ function setPM(m) {
   document.querySelectorAll('#cPm button').forEach((b) => { const on = b.dataset.pm === m; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on) })
 }
 document.querySelectorAll('#cPm button').forEach((b) => b.onclick = () => setPM(b.dataset.pm))
+function cNav() { const s = $('cPresets'); $('cPrev').hidden = s.scrollLeft <= 2; $('cNext').hidden = s.scrollLeft + s.clientWidth >= s.scrollWidth - 2 }
+$('cPrev').onclick = () => $('cPresets').scrollBy({ left: -$('cPresets').clientWidth, behavior: 'smooth' })
+$('cNext').onclick = () => $('cPresets').scrollBy({ left: $('cPresets').clientWidth, behavior: 'smooth' })
+$('cPresets').addEventListener('scroll', cNav, { passive: true })
+window.addEventListener('resize', cNav)
 $('cPresets').addEventListener('click', (e) => { if (e.target.closest('button[data-cp]')) setTimeout(() => setPM('recall'), 0) })
 $('cPresets').addEventListener('click', async (e) => {
   const n = Number(e.target.closest('button')?.dataset.cp); if (!n) return
@@ -564,11 +575,12 @@ $('cPresets').addEventListener('click', async (e) => {
   } else csay(await post(`/api/camera/preset/${n}/recall`), `Preset ${n}`)
 })
 async function camLiveTick() {
-  if (document.hidden || $('tabCamera').hidden) return
+  if (document.hidden || $('tabCamera').hidden) return false
   const r = await fetch('/api/camera/live').then((x) => (x.status === 403 ? { error: uiT('err.watch.live') } : x.json())).catch(() => ({ error: 'no answer' }))
-  if (r.image) { $('cLive').src = r.image; $('cLiveMsg').hidden = true } else { $('cLiveMsg').hidden = false; $('cLiveMsg').textContent = r.error || 'no picture' }
+  if (r.image) { $('cLive').src = r.image; $('cLiveMsg').hidden = true; return true } else { $('cLiveMsg').hidden = false; $('cLiveMsg').textContent = r.error || 'no picture'; return false }
 }
-setInterval(camLiveTick, 1000)
+// ~8 pictures a second while the camera tab is open: the next is asked for when the last has arrived; slow down when hidden or no picture
+;(async function camLiveLoop() { for (;;) { const t = Date.now(); let ok = false; try { ok = await camLiveTick() } catch {} await new Promise((r) => setTimeout(r, ok ? Math.max(20, 120 - (Date.now() - t)) : 1000)) } })()
 { const dv = () => { const bad = ['pMixer', 'pObs'].map($).some((e) => e.classList.contains('bad')), d = $('devBtn')
     d.classList.toggle('bad', bad); d.classList.toggle('ok', !bad); d.title = bad ? 'Setup: mixer or OBS not reachable' : 'Setup: addresses and what is connected' }
   setInterval(dv, 1000) }
@@ -629,8 +641,8 @@ function render(r) {
   $('pObs').title = r.obs.error || (r.obs.simulated ? 'Connected to the OBS simulator, not real OBS: nothing really goes out' : r.obs.version ? 'OBS ' + r.obs.version : '')
   if ((r.cameras || []).length > 1) {
     const on = r.cameras.filter((c) => c.active === true), unk = r.cameras.every((c) => c.active === null)
-    pill('pCam', on.length ? 'ok' : unk ? 'bad' : 'warn', on.length ? on.map((c) => c.label).join(' + ') + ' on air' : unk ? 'Cameras ?' : 'Cameras standby')
-  } else pill('pCam', r.camera.active === true ? 'ok' : r.camera.active === false ? 'warn' : 'bad', r.camera.label + (r.camera.active === true ? ' on air' : r.camera.active === false ? ' standby' : ' ?'))
+    pill('pCam', on.length ? 'ok' : unk ? 'bad' : 'idle', on.length ? on.map((c) => c.label).join(' + ') + ' on air' : unk ? 'Cameras ?' : 'Cameras standby')
+  } else pill('pCam', r.camera.active === true ? 'ok' : r.camera.active === false ? 'idle' : 'bad', r.camera.label + (r.camera.active === true ? ' on air' : r.camera.active === false ? ' standby' : ' ?'))
   const zoom = r.outputs.find((o) => o.id === 'zoom')
   if (zoom) pill('pZoom', zoom.state === 'live' ? 'live' : zoom.state === 'off' ? '' : 'bad', 'Zoom/Teams ' + (zoom.state === 'live' ? 'LIVE' : zoom.state))
   $('pZoom').hidden = !zoom
@@ -708,7 +720,20 @@ function render(r) {
   // mics
   if ($('micList').childElementCount !== r.mics.length || $('micList').dataset.k !== r.mics.map((m) => m.ch + m.label).join()) {
     $('micList').dataset.k = r.mics.map((m) => m.ch + m.label).join()
-    $('micList').innerHTML = r.mics.map((m) => `<div class="mic" id="mic-${m.ch.replace('.', '_')}"><div class="meter"><div class="bar"></div></div><div class="lab">${esc(m.label)}</div><button class="ctl" data-mute="${m.ch}">Mute</button></div>`).join('')
+    $('micList').innerHTML = r.mics.map((m) => `<div class="mic" id="mic-${m.ch.replace('.', '_')}"><div class="meter"><div class="bar"></div><div class="fmark" title="Fader position"></div></div><div class="fdb tab">--</div><div class="fsrc"></div><div class="lab">${esc(m.label)}</div><button class="ctl" data-mute="${m.ch}">Mute</button></div>`).join('')
+  }
+  // fader position: a marker on the bar (-60..+6 dB, the console's "off" sits at the bottom) and the dB under it
+  for (const m of r.mics) {
+    const el = document.querySelector(`#mic-${m.ch.replace('.', '_')}`); if (!el) continue
+    const db = typeof m.mix === 'number' ? m.mix : -200, off = db <= -60
+    el.querySelector('.fmark').style.bottom = Math.max(0, Math.min(100, (db + 60) / 66 * 100)) + '%'
+    el.querySelector('.fmark').classList.toggle('off', off)
+    el.querySelector('.fdb').textContent = off ? 'off' : (db > 0 ? '+' : '') + db.toFixed(1)
+    // desk faders are not motorised: after the app sets a level the lever may be somewhere else
+    const sw = m.src === 'software', tag = el.querySelector('.fsrc')
+    tag.textContent = sw ? 'app set' : m.src === 'physical' ? 'desk' : ''
+    tag.classList.toggle('sw', sw)
+    tag.title = sw ? 'The app set this level. The physical fader is not motorised and may be at a different position.' : m.src === 'physical' ? 'Last moved on the desk.' : ''
   }
   { const key = r.mics.map((m) => m.ch + m.label).join()
     if ($('micStrip').dataset.k !== key) { $('micStrip').dataset.k = key; $('micStrip').innerHTML = r.mics.map((m) => `<div class="ms" id="ms-${m.ch.replace('.', '_')}"><span class="lb" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(m.label)}</span><div class="mt"><div class="bar"></div></div><button class="ctl" data-mute="${m.ch}">Mute</button></div>`).join('') }
@@ -730,7 +755,7 @@ function render(r) {
     $('pLoud').title = `Approximate, from the mixer's master meter (no K-weighting).\nShort-term ${fmt(L.shortTerm)}, integrated ${fmt(L.integrated)}, target ${L.target} ±${L.tolerance}.\nTap to reset the integrated value.`
   }
   renderMicCheck(r.micCheck)
-  $('autoBtn').textContent = r.autoMix ? 'Auto-mix: ON (tap to stop)' : 'Turn on auto-mix'
+  $('autoBtn').textContent = r.autoMix ? 'Auto-level: ON (tap to stop)' : 'Turn on auto-level'
   $('autoBtn').classList.toggle('on', r.autoMix)
   $('ver').textContent = r.version ? 'v' + r.version : ''
   setControl(r.control ?? control)
@@ -776,12 +801,13 @@ function meters(lv) {
   let best = null, bestDb = -45
   for (const m of R?.mics ?? []) {
     const l = lv[m.ch]; if (!l) continue
-    const db = l.gain ?? l.post ?? l.pre
+    const db = l.gain ?? l.post ?? l.pre // who is talking: before the fader, so a pulled-down mic still counts
+    const shown = l.post ?? db // what the bar draws: after the fader, so it agrees with the marker
     const el = document.querySelector(`#mic-${m.ch.replace('.', '_')}`)
     if (!el || db === undefined) continue
     el.classList.toggle('isMuted', !!m.muted); document.querySelector(`#ms-${m.ch.replace('.', '_')}`)?.classList.toggle('isMuted', !!m.muted)
-    el.querySelector('.bar').style.height = Math.max(0, Math.min(100, (db + 60) / 60 * 100)) + '%'
-    const ms = document.querySelector(`#ms-${m.ch.replace('.', '_')} .bar`); if (ms) ms.style.width = Math.max(0, Math.min(100, (db + 60) / 60 * 100)) + '%'
+    el.querySelector('.bar').style.height = Math.max(0, Math.min(100, (shown + 60) / 60 * 100)) + '%'
+    const ms = document.querySelector(`#ms-${m.ch.replace('.', '_')} .bar`); if (ms) ms.style.width = Math.max(0, Math.min(100, (shown + 60) / 60 * 100)) + '%'
     const live = !m.muted && db > bestDb
     if (live) { bestDb = db; best = m }
   }
@@ -851,7 +877,7 @@ function safeShow() {
 }
 $('safeBtn').onclick = async () => {
   if (R?.show?.safeAt) {
-    if (!await uiConfirm('Exit SAFE and stay on this step? It unmutes the mics SAFE muted, puts auto-mix back if it was on, and returns to this step\'s scene.', { ok: 'Resume step' })) return
+    if (!await uiConfirm('Exit SAFE and stay on this step? It unmutes the mics SAFE muted, puts auto-level back if it was on, and returns to this step\'s scene.', { ok: 'Resume step' })) return
     const r = await post('/api/safe/resume')
     if (r.fired) toast('SAFE off: ' + r.fired.map((f) => `${f.what} ${f.ok ? '✓' : '✗'}`).join(', '), 5000)
     return
@@ -912,7 +938,7 @@ function renderMicCheck(mc) {
   $('mcHint').textContent = mc.listening ? `Listening… ${Math.ceil(mc.secondsLeft)} s` : 'Tap Listen, then have them talk'
   $('mcListen').disabled = mc.listening
   $('mcRows').innerHTML = mc.results.map((x, i) => `<tr data-i="${i}" class="${i === mc.index ? 'cur' : ''}">
-    <td>${esc(x.label)}</td><td class="muted tab">avg ${f(x.avgDb)} · peak ${f(x.peakDb)} dB</td>
+    <td>${esc(x.label)}</td><td class="muted tab"><div style="width:120px;height:8px;background:#0003;border-radius:4px;overflow:hidden" title="live level, before the fader"><div style="height:100%;width:${Math.max(0, Math.min(100, ((x.live ?? -80) + 80) * 100 / 80))}%;background:${(x.live ?? -80) > -6 ? 'var(--bad,#d33)' : (x.live ?? -80) > -45 ? 'var(--ok)' : '#888'}"></div></div>live ${f(x.live)} dB<br>avg ${f(x.avgDb)} · peak ${f(x.peakDb)} dB</td>
     <td>${x.verdict ? `<span class="verdict ${x.verdict}">${VERDICT[x.verdict]}</span>` : (i === mc.index && mc.listening ? '<span class="muted">listening</span>' : '')}<div class="muted" style="font-size:12px">${esc(x.note || '')}</div></td>
     <td style="width:110px">${x.suggestGain !== null && x.suggestGain !== undefined ? `<button data-apply="${x.ch}">Set gain ${x.suggestGain}</button>` : ''}</td></tr>`).join('')
 }
@@ -980,32 +1006,44 @@ function edRender() {
   $('edRows').innerHTML = draft.steps.map((s, i) => {
     const camTxt = s.camera ? (((R.cameras || []).length > 1 && s.cameraId ? ((R.cameras.find((c) => c.id === s.cameraId) || {}).label || s.cameraId) + ' ' : '') + ((!s.cameraId || s.cameraId === CAM || (!CAM && s.cameraId === R.cameras?.[0]?.id)) && camNames[s.camera] || 'preset ' + s.camera)) : ''
     const sum = [s.scene, camTxt && '\u{1F4F7} ' + camTxt, s.durationMin && s.durationMin + ' min', i === 0 && s.holdClock && 'manual clock', i === last && s.stopAfter && 'stops outputs'].filter(Boolean).map((t) => `<span>${esc(t)}</span>`).join('')
-    const hasAudio = false || Object.keys(s.presenters || {}).length || (s.cues || []).length
     return `<div class="stc ${edOpen.has(s.id) ? 'open' : ''}" data-i="${i}" data-id="${esc(s.id)}">
     <div class="hd"><button type="button" class="handle" aria-label="Move step ${i + 1}: drag, or press the up and down arrow keys" title="Drag to reorder">&#8942;&#8942;</button><span class="num">${i + 1}</span>
       <input data-f="title" value="${esc(s.title)}" placeholder="Title"><span class="sum" title="${esc([s.scene, camTxt, s.durationMin ? s.durationMin + ' min' : ''].filter(Boolean).join(' · '))}">${sum}</span>
       <button data-act="toggle">${edOpen.has(s.id) ? 'Done' : 'Edit'}</button></div>
     <div class="body">
-      <div class="g">
+      <div class="stRow" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;align-items:end">
         <label class="muted">Scene<select data-f="scene" style="width:100%"><option value="">(no scene change)</option>${[...new Set([...scenes, ...(s.scene ? [s.scene] : [])])].map((n) => `<option ${n === s.scene ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></label>
-        <label class="muted">Length (minutes)<input data-f="durationMin" type="number" min="0" step="0.5" value="${s.durationMin ?? ''}" placeholder="none" style="width:100%"></label>
+        ${(R.cameras || []).length > 1 ? `<label class="muted">Camera<select data-f="cameraId" style="width:100%">${R.cameras.map((c) => `<option value="${esc(c.id)}" ${(s.cameraId || R.cameras[0].id).toLowerCase() === c.id.toLowerCase() ? 'selected' : ''}>${esc(c.label)}</option>`).join('')}</select></label>` : ''}
+        <label class="muted">${(R.cameras || []).length > 1 ? 'Preset at start' : 'Camera preset at start'}<select data-f="camera" style="width:100%"><option value="">(no camera move)</option>${Array.from({ length: Math.max(R.camera?.presets || 16, ...(R.cameras || []).map((c) => c.presets)) }, (_, k) => k + 1).map((n) => `<option value="${n}" ${n === s.camera ? 'selected' : ''}>${n}${camNames[n] ? ': ' + esc(camNames[n]) : ''}</option>`).join('')}</select></label>
+        <label class="muted">Move speed<select data-f="cameraSpeed" style="width:100%">${CAM_SPEEDS.map(([v, l]) => `<option value="${v}" ${String(s.cameraSpeed ?? '') === v ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></label>
+        <label class="muted">Length (min)<input data-f="durationMin" type="number" min="0" step="0.5" value="${s.durationMin ?? ''}" placeholder="none" style="width:100%"></label>
       </div>
-      <div><div class="muted" style="font-size:13px;margin-bottom:4px">Camera preset (recalled after the scene; tap again to clear)</div>
-        ${(R.cameras || []).length > 1 ? `<label class="muted" style="display:block;margin-bottom:6px">Which camera<select data-f="cameraId" style="width:100%">${R.cameras.map((c, k) => `<option value="${esc(c.id)}" ${(s.cameraId || R.cameras[0].id).toLowerCase() === c.id.toLowerCase() ? 'selected' : ''}>${esc(c.label)}</option>`).join('')}</select></label>` : ''}
-        <input type="hidden" data-f="camera" value="${s.camera ?? ''}">
-        <div class="chips">${Array.from({ length: Math.max(R.camera?.presets || 16, ...(R.cameras || []).map((c) => c.presets)) }, (_, k) => k + 1).map((n) => `<button type="button" class="chip ${n === s.camera ? 'on' : ''}" data-cam="${n}">${n}${camNames[n] ? ': ' + esc(camNames[n]) : ''}</button>`).join('')}</div></div>
       <div class="g">${isCd(s, i) || i === last ? `<label class="muted" style="grid-column:1/-1">${isCd(s, i) ? 'Message on the viewer countdown' : 'Closing message'}<input data-f="message" value="${esc(s.message || '')}" placeholder="${isCd(s, i) ? 'e.g. We begin shortly' : 'e.g. Thank you for attending'}" style="width:100%"></label>` : ''}
         ${i === 0 ? `<label class="ck"><input type="checkbox" data-f="holdClock" ${s.holdClock ? 'checked' : ''} style="width:auto"> I start the clock myself (the step runs, the countdown waits for Start clock)</label>` : ''}
         ${i === last ? `<label class="ck"><input type="checkbox" data-f="stopAfter" ${s.stopAfter ? 'checked' : ''} style="width:auto"> Stop all outputs when time is up</label>` : ''}</div>
-      <details ${hasAudio ? 'open' : ''}><summary>Audio: presenters and mixer cues</summary>
+      <details ${(s.presenters && Object.keys(s.presenters).length) ? 'open' : ''}><summary>Presenters on mics</summary>
         <div class="g">${R.mics.map((m) => `<label class="muted">${esc(m.label)}<select data-pres="${m.ch}" style="width:100%"><option value="">(as is)</option>${[...new Set([...R.presenters, ...(s.presenters?.[m.ch] ? [s.presenters[m.ch]] : [])])].map((n) => `<option ${s.presenters?.[m.ch] === n ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></label>`).join('')}</div>
-        <textarea data-f="cues" rows="3" placeholder="Mixer cues, one per line" style="width:100%;margin-top:6px;font-family:ui-monospace,monospace;font-size:12px">${esc((s.cues || []).join('\n'))}</textarea></details>
+      </details>
+      <details open data-cuebox><summary>Timeline and cues</summary>
+        <div data-cuestrip class="muted" style="margin-top:6px;border:1px solid var(--line,#30363d);border-radius:8px;padding:8px;font-size:12px"></div>
+        <div class="cueb" data-cueb style="margin-top:6px;padding:8px;border:1px solid var(--line,#30363d);border-radius:8px">
+          <div class="muted" style="font-size:12px;margin-bottom:4px">Add to the timeline: pick what to do (camera, mics, effects, music), set when, then Add to step or Test now</div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:end">
+            <label class="muted" style="font-size:12px">Do<select data-cuekind>${['Camera', 'Mics and levels', 'Effects and sends', 'Music and recorder', 'Snapshots and other'].map((g) => `<optgroup label="${g}">${CUE_KINDS.map((k, n) => k.grp === g ? `<option value="${n}">${esc(k.label)}</option>` : '').join('')}</optgroup>`).join('')}</select></label>
+            <span data-cuef style="display:contents"></span>
+            <label class="muted" style="font-size:12px">When<select data-cuewhen><option value="">at step start</option>${[1, 2, 3, 5, 8, 10, 15, 20, 30, 45, 60, 90, 120].map((n) => `<option value="${n}">after ${n}s</option>`).join('')}</select></label>
+          </div>
+          <div style="display:flex;gap:6px;margin-top:6px"><input data-cueline placeholder="The cue line appears here (you can edit it)" style="flex:1;font-family:ui-monospace,monospace;font-size:12px"><button type="button" data-cueadd>Add to step</button><button type="button" data-cueupd hidden>Update selected</button><button type="button" data-cuedel hidden>Delete selected</button><button type="button" data-cuetest title="Sends this cue to the mixer or camera right now (dry run if the mixer is in dry run)">Test now</button></div>
+          <div class="muted" data-cueres style="font-size:12px;min-height:1.2em"></div></div>
+        <textarea data-f="cues" rows="3" placeholder="Cue lines, one per line (the box above writes these for you)" style="width:100%;margin-top:6px;font-family:ui-monospace,monospace;font-size:12px">${esc((s.cues || []).join('\n'))}</textarea>
+      </details>
       <details ${s.notes || (s.companion || []).length ? 'open' : ''}><summary>Notes and Companion</summary>
         <textarea data-f="notes" rows="2" placeholder="Notes for the operator" style="width:100%">${esc(s.notes || '')}</textarea>
         <input data-f="companion" value="${esc((s.companion || []).map((p) => `${p.page}/${p.row}/${p.col}`).join(', '))}" placeholder="Companion 1/0/1, 1/0/2" style="width:100%;margin-top:6px"></details>
       <div style="display:flex;gap:6px;justify-content:flex-end"><button data-act="up">&uarr; Move up</button><button data-act="down">&darr; Move down</button><button data-act="del">Delete step</button></div>
     </div></div>`
   }).join('')
+  document.querySelectorAll('#edRows [data-cueb]').forEach((b) => { cueFields(b); drawStrip(b.closest('details')) })
 }
 let edOpen = new Set()
 function edRead() {
@@ -1014,7 +1052,7 @@ function edRead() {
     const s = draft.steps[Number(tr.dataset.i)]
     const v = (f) => tr.querySelector(`[data-f="${f}"]`).value.trim()
     const ck = (f) => tr.querySelector(`[data-f="${f}"]`)?.checked || undefined
-    s.title = v('title'); s.notes = v('notes') || undefined; s.scene = v('scene') || undefined; s.camera = v('camera') ? Number(v('camera')) : undefined; { const ci = tr.querySelector('[data-f="cameraId"]')?.value; s.cameraId = s.camera && ci && ci !== R.cameras[0].id ? ci : undefined };
+    s.title = v('title'); s.notes = v('notes') || undefined; s.scene = v('scene') || undefined; s.camera = v('camera') ? Number(v('camera')) : undefined; { const ci = tr.querySelector('[data-f="cameraId"]')?.value; s.cameraId = s.camera && ci && ci !== R.cameras[0].id ? ci : undefined }; { const sp = tr.querySelector('[data-f="cameraSpeed"]')?.value; s.cameraSpeed = s.camera && sp !== '' && sp !== undefined ? Number(sp) : undefined };
     s.durationMin = v('durationMin') ? Number(v('durationMin')) : undefined
     s.message = tr.querySelector('[data-f="message"]')?.value.trim() || undefined
     s.stopAfter = ck('stopAfter'); s.holdClock = ck('holdClock') // only the last / first step offer these; others drop them
@@ -1038,12 +1076,142 @@ $('editBtn').onclick = async () => {
     (R.show.savedShows?.length ? `<optgroup label="My shows">${R.show.savedShows.map((t) => `<option value="s:${esc(t)}">${esc(t)}</option>`).join('')}</optgroup>` : '')
   edRender(); edRead(); edSnap = JSON.stringify(draft); edQuickShow(); $('editor').classList.add('open')
 }
+// Cue helper: each kind lists its boxes and turns them into one cue line (see room/cues.ts for the syntax)
+// Camera travel speed: slow while the camera is on air, fast when it moves in the dark (the camera's own preset speed, 0-5)
+const CAM_SPEEDS = [['', 'Camera default'], ['2', 'Live: slow (2)'], ['1', 'Live: very slow (1)'], ['3', 'Medium (3)'], ['4', 'In the dark: fast (4)'], ['5', 'In the dark: fastest (5)']]
+const CH_ALL = ['mic1', 'mic2', 'mic3', 'mic4', 'player1', 'player2', 'player3', 'samples', 'main'], CH_SEND = CH_ALL.slice(0, 7)
+const camIds = () => (R.cameras || []).map((c) => ({ id: c.id, label: c.label || c.id, presets: c.presets || 16 }))
+const camPrefix = (id) => (id && R.cameras && R.cameras[0] && id !== R.cameras[0].id ? id + ' ' : '')
+const CUE_KINDS = [
+  { label: 'Mute a mic or channel', grp: 'Mics and levels', f: [{ k: 'ch', l: 'Channel', o: CH_ALL }], line: (v) => `mute ${v.ch}` },
+  { label: 'Unmute a mic or channel', grp: 'Mics and levels', f: [{ k: 'ch', l: 'Channel', o: CH_ALL }], line: (v) => `unmute ${v.ch}` },
+  { label: 'Fade a channel', grp: 'Mics and levels', f: [{ k: 'ch', l: 'Channel', o: CH_ALL }, { k: 'to', l: 'To (dB)', o: ['off', '-40', '-30', '-20', '-15', '-10', '-6', '0'], d: '-20' }, { k: 'sec', l: 'Over', o: ['1', '2', '3', '5', '8', '10', '20'], d: '3', u: 's' }, { k: 'ease', l: 'Curve', o: ['straight', 'ease'] }], line: (v) => `fade ${v.ch} ${v.to} over ${v.sec}s${v.ease === 'ease' ? ' ease' : ''}` },
+  { label: 'Reverb or delay on/off', grp: 'Effects and sends', f: [{ k: 'fx', l: 'Effect', o: ['reverb', 'delay'] }, { k: 'on', l: 'Set', o: ['on', 'off'] }], line: (v) => `fx ${v.fx} ${v.on}` },
+  { label: 'Send level (reverb, delay, headphones)', grp: 'Effects and sends', f: [{ k: 'ch', l: 'Channel', o: CH_SEND }, { k: 'dest', l: 'To', o: ['reverb', 'delay', 'phones1', 'phones2', 'phones3', 'phones4'] }, { k: 'lv', l: 'Level (dB)', o: ['off', '-40', '-30', '-20', '-15', '-10', '-6', '0'], d: '-20' }], line: (v) => `send ${v.ch} ${v.dest} ${v.lv}` },
+  { label: 'Music player', grp: 'Music and recorder', f: [{ k: 'a', l: 'Action', o: ['play', 'pause', 'stop', 'next', 'prev'] }], line: (v) => `player ${v.a}` },
+  { label: 'Sample pad', grp: 'Music and recorder', f: [{ k: 'bank', l: 'Bank', o: [1, 2, 3, 4, 5, 6, 7, 8].map(String) }, { k: 'pad', l: 'Pad', o: [1, 2, 3, 4, 5, 6].map(String) }], line: (v) => `pad ${v.bank} ${v.pad}` },
+  { label: 'Stop all pads', grp: 'Music and recorder', f: [], line: () => 'stop pads' },
+  { label: 'Recorder', grp: 'Music and recorder', f: [{ k: 'a', l: 'Action', o: ['start', 'pause', 'resume', 'stop'] }], line: (v) => `rec ${v.a}` },
+  { label: 'Recall a mixer snapshot', grp: 'Snapshots and other', f: [{ k: 'name', l: 'Snapshot name', t: 'text' }], line: (v) => `snapshot ${v.name || 'Name'}` },
+  { label: 'Camera: move to a preset', grp: 'Camera', cam: 1, f: [{ k: 'n', l: 'Preset', o: 'presets' }, { k: 'spd', l: 'Move speed', o: CAM_SPEEDS, d: '2' }], line: (v) => `cam ${camPrefix(v.cam)}preset ${v.n}${v.spd !== undefined && v.spd !== '' ? ' speed ' + v.spd : ''}` },
+  { label: 'Camera: go home', grp: 'Camera', cam: 1, f: [], line: (v) => `cam ${camPrefix(v.cam)}home` },
+  { label: 'Any other mixer setting', grp: 'Snapshots and other', f: [{ k: 'key', l: 'Key', t: 'text', d: 'i.0.mix' }, { k: 'val', l: 'Value', t: 'text', d: '-10' }], line: (v) => `set ${v.key} ${v.val}` },
+]
+// Timeline strip: the step's scene, camera and cue lines laid out by time. Click a cue to edit or delete it.
+const cueSecs = (line) => { const m = /^\s*after\s+(\d+(?:\.\d+)?)\s*(ms|s)?\s+(.+)$/i.exec(line); return m ? { t: Number(m[1]) * (m[2] === 'ms' ? 0.001 : 1), rest: m[3] } : { t: 0, rest: line.trim() } }
+// How long a cue occupies the timeline. Fades are exact. A camera move is an ESTIMATE from its speed (a guess until measured on the camera).
+const camRes = (rest) => { const m = /^cam\s+(?!preset\b|home\b)(\S+)/i.exec(rest); return 'camera ' + (m ? m[1].toLowerCase() : '') }
+const CAM_TRAVEL_S = { 0: 25, 1: 20, 2: 14, 3: 9, 4: 6, 5: 4 }
+function cueDur(rest) {
+  const f = /^fade\s+\S+\s+\S+\s+over\s+(\d+(?:\.\d+)?)\s*(ms|s)?/i.exec(rest)
+  if (f) return { d: Number(f[1]) * (f[2] === 'ms' ? 0.001 : 1), est: false, res: 'fade ' + /^fade\s+(\S+)/i.exec(rest)[1].toLowerCase() }
+  const c = /^cam\b.*\bpreset\s+\d+(?:\s+speed\s+(\d))?/i.exec(rest)
+  if (c) return { d: c[1] !== undefined ? CAM_TRAVEL_S[c[1]] : 5, est: true, res: camRes(rest) }
+  if (/^cam\b.*\bhome\b/i.test(rest)) return { d: 5, est: true, res: camRes(rest) }
+  return { d: 0, est: false }
+}
+function drawStrip(box) {
+  const card = box.closest('.stc'), host = box.querySelector('[data-cuestrip]'); if (!host || !card) return
+  const val = (f) => card.querySelector(`[data-f="${f}"]`)?.value || ''
+  const lines = box.querySelector('[data-f="cues"]').value.split('\n')
+  const items = []
+  if (val('scene')) items.push({ lane: 0, t: 0, text: val('scene'), fixed: true })
+  if (val('camera')) { const id = val('cameraId'), first = R.cameras && R.cameras[0] && R.cameras[0].id, txt = 'cam ' + (id && id !== first ? id + ' ' : '') + 'preset ' + val('camera') + (val('cameraSpeed') !== '' && val('cameraSpeed') != null ? ' speed ' + val('cameraSpeed') : ''); items.push({ lane: 1, t: 0, text: txt, fixed: true, ...cueDur(txt) }) }
+  lines.forEach((ln, i) => { if (!ln.trim()) return; const { t, rest } = cueSecs(ln); items.push({ lane: /^cam\b/i.test(rest) ? 1 : 2, t, text: rest, i, ...cueDur(rest), bad: /\bspeed\s+([6-9]|\d\d)\b/i.test(rest) }) })
+  // overlaps: the same camera asked to move again before it arrives, or two fades on one channel
+  const overlaps = [], byRes = {}
+  items.filter((x) => x.d > 0 && x.res).forEach((x) => { (byRes[x.res] = byRes[x.res] || []).push(x) })
+  Object.values(byRes).forEach((g) => {
+    g.sort((a, b) => a.t - b.t)
+    g.forEach((b, j) => { for (let k = 0; k < j; k++) { const a = g[k], end = Math.min(a.t + a.d, b.t + b.d); if (b.t < a.t + a.d - 0.001) { b.over = a.over = true; overlaps.push({ from: b.t, to: end, a, b }) } } })
+  })
+  const dur = Number(val('durationMin')) * 60 || 0, last = Math.max(0, ...items.map((x) => x.t + (x.d || 0)))
+  const total = Math.max(dur, last + 15, 30), W = Math.max(300, host.clientWidth - 90), sel = box.dataset.sel === undefined ? -1 : Number(box.dataset.sel)
+  const px = (x) => Math.round((x.t / total) * W), colors = ['#58a6ff', '#7ee2a6', '#ff9d5c'], names = ['Scene', 'Cameras', 'Audio']
+  const step = [1, 2, 5, 10, 15, 30, 60, 120, 300].find((x) => total / x <= 8) || 600, marks = []
+  for (let t = 0; t <= total + 0.001; t += step) marks.push(t)
+  const ticks = marks.map((t, k) => `<span style="position:absolute;left:${Math.round((t / total) * W)}px;${k === marks.length - 1 && t / total > 0.97 ? 'transform:translateX(-100%)' : ''}">${t >= 60 && t % 60 === 0 ? t / 60 + 'm' : t + 's'}</span>`).join('')
+  const bands = () => overlaps.map((o) => `<div title="Overlap" style="position:absolute;left:${Math.round((o.from / total) * W)}px;width:${Math.max(3, Math.round(((o.to - o.from) / total) * W))}px;top:0;bottom:0;background:rgba(255,93,85,.22);pointer-events:none"></div>`).join('')
+  const grid = marks.map((t) => `<div style="position:absolute;left:${Math.round((t / total) * W)}px;top:0;bottom:0;border-left:1px dotted rgba(139,147,156,.35);pointer-events:none"></div>`).join('')
+  let out = ''
+  for (let lane = 0; lane < 3; lane++) {
+    const rowsEnd = []; let chips = ''
+    items.filter((x) => x.lane === lane).sort((a, b) => a.t - b.t).forEach((x) => {
+      const w = Math.min(220, x.text.length * 7 + 18), left = px(x); let r = rowsEnd.findIndex((e) => e + 4 <= left); if (r < 0) { r = rowsEnd.length; rowsEnd.push(0) }
+      rowsEnd[r] = left + w
+      chips += `<button type="button" ${x.fixed ? 'disabled title="Set above (scene or camera chips)"' : `data-cuechip="${x.i}"`} title="${esc(x.text)}${x.bad ? ' (speed must be 0 to 5: this cue will not run)' : ''}" style="position:absolute;left:${left}px;top:${r * 34}px;width:${w}px;height:24px;min-height:0;line-height:20px;box-sizing:border-box;padding:0 6px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:left;font:11px ui-monospace,monospace;color:${colors[lane]};border:1px solid ${colors[lane]};border-radius:6px;background:${x.i === sel && !x.fixed ? '#3a3315' : 'transparent'};${x.i === sel ? 'outline:2px solid #ffc857;' : ''}${x.bad ? 'border-color:#ff5d55;color:#ff5d55;' : ''}${x.over ? 'outline:2px dashed #ff5d55;outline-offset:1px;' : ''}">${esc(x.text)}</button>`
+      if (x.d > 0) chips += `<div title="${x.est ? 'Estimated travel time (' + x.d + ' s at this speed)' : x.d + ' s'}" style="position:absolute;left:${left}px;top:${r * 34 + 26}px;width:${Math.max(4, Math.round((x.d / total) * W))}px;height:5px;border-radius:3px;background:${x.est ? 'repeating-linear-gradient(90deg,' + colors[lane] + ' 0 6px,transparent 6px 9px)' : colors[lane]}"></div>`
+    })
+    out += `<div style="display:flex;gap:8px;margin-bottom:4px"><div style="width:74px;flex:none;color:${colors[lane]};font-weight:600">${names[lane]}</div><div style="position:relative;flex:1;min-height:${Math.max(1, rowsEnd.length) * 34}px;border-top:1px dotted var(--line,#30363d)">${grid}${bands()}${chips}</div></div>`
+  }
+  const nm = (x) => x.text + ' (' + x.t + 's)'
+  const warn = overlaps.map((o) => `<div style="color:#ff5d55;margin-top:2px">Overlap ${Math.round(o.from * 10) / 10}s to ${Math.round(o.to * 10) / 10}s: <b>${esc(nm(o.b))}</b> starts before <b>${esc(nm(o.a))}</b> has finished${o.a.est ? ' (travel time estimated)' : ''}.</div>`).join('')
+  host.innerHTML = out + `<div style="display:flex;gap:8px"><div style="width:74px;flex:none"></div><div style="position:relative;flex:1;height:14px">${ticks}</div></div>${warn}`
+}
+function cueFields(box) {
+  const kind = CUE_KINDS[Number(box.querySelector('[data-cuekind]').value)], cams = camIds(), host = box.querySelector('[data-cuef]')
+  const one = (f, i) => {
+    if (f.t === 'text') return `<label class="muted" style="font-size:12px">${esc(f.l)}<input data-cv="${f.k}" value="${esc(f.d || '')}" style="width:9em"></label>`
+    const first = cams[0]
+    if (f.o === 'presets') {
+      const n = first ? first.presets : 16, known = (k) => camNames[k] || camInfo[k]?.snapshot
+      return `<label class="muted" style="font-size:12px">${esc(f.l)}<select data-cv="${f.k}">${Array.from({ length: n }, (_, i) => i + 1).map((k) => `<option value="${k}">${k}${camNames[k] ? ': ' + esc(camNames[k]) : known(k) ? '' : ' (not saved here?)'}</option>`).join('')}</select></label>`
+    }
+    const opts = f.o
+    return `<label class="muted" style="font-size:12px">${esc(f.l)}<select data-cv="${f.k}">${opts.map((o) => { const [v, l] = Array.isArray(o) ? o : [o, o]; return `<option value="${esc(v)}" ${v === f.d ? 'selected' : ''}>${esc(l)}</option>` }).join('')}</select></label>`
+  }
+  host.innerHTML = (kind.cam && cams.length > 1 ? `<label class="muted" style="font-size:12px">Camera<select data-cv="cam">${cams.map((c) => `<option value="${esc(c.id)}">${esc(c.label)}</option>`).join('')}</select></label>` : '') + kind.f.map(one).join('')
+  cueLine(box)
+}
+function cueLine(box) {
+  const kind = CUE_KINDS[Number(box.querySelector('[data-cuekind]').value)], v = {}
+  box.querySelectorAll('[data-cv]').forEach((x) => { v[x.dataset.cv] = x.value })
+  const when = box.querySelector('[data-cuewhen]').value
+  box.querySelector('[data-cueline]').value = (when ? `after ${when}s ` : '') + kind.line(v)
+  box.querySelector('[data-cueres]').textContent = ''
+}
+$('edRows').onchange = (e) => {
+  if (e.target.matches('[data-f="scene"],[data-f="durationMin"],[data-f="camera"],[data-f="cameraId"],[data-f="cameraSpeed"]')) e.target.closest('.stc')?.querySelectorAll('details').forEach((d) => d.querySelector('[data-cuestrip]') && drawStrip(d))
+  const box = e.target.closest('[data-cueb]'); if (!box) return
+  if (e.target.matches('[data-cuekind]')) cueFields(box)
+  else if (e.target.matches('[data-cv],[data-cuewhen]')) cueLine(box)
+}
+$('edRows').oninput = (e) => {
+  if (e.target.matches('[data-cv]')) cueLine(e.target.closest('[data-cueb]'))
+  else if (e.target.matches('[data-f="cues"]')) { const d = e.target.closest('details'); delete d.dataset.sel; drawStrip(d) }
+  else if (e.target.matches('[data-f="durationMin"],[data-f="scene"]')) e.target.closest('.stc')?.querySelectorAll('details').forEach((d) => d.querySelector('[data-cuestrip]') && drawStrip(d))
+}
+document.addEventListener('toggle', (e) => { if (e.target.matches?.('#edRows details') && e.target.open && e.target.querySelector('[data-cuestrip]')) drawStrip(e.target) }, true)
 $('edRows').onclick = async (e) => {
+  const sc = e.target.closest('[data-cuechip],[data-cueupd],[data-cuedel]')
+  if (sc) {
+    const box = sc.closest('details'), ta = box.querySelector('[data-f="cues"]'), inp = box.querySelector('[data-cueline]'), out = box.querySelector('[data-cueres]')
+    const lines = ta.value.split('\n'), show = (on) => box.querySelectorAll('[data-cueupd],[data-cuedel]').forEach((b) => { b.hidden = !on })
+    if (sc.hasAttribute('data-cuechip')) { const i = Number(sc.dataset.cuechip); box.dataset.sel = i; inp.value = lines[i].trim(); show(true); out.textContent = 'Selected. Change the line (or the boxes), then Update selected, Test now or Delete selected.'; drawStrip(box); return }
+    const i = Number(box.dataset.sel)
+    if (!(i >= 0 && i < lines.length)) return
+    if (sc.hasAttribute('data-cueupd')) { if (!inp.value.trim()) return; lines[i] = inp.value.trim(); out.textContent = 'Updated.' } else { lines.splice(i, 1); out.textContent = 'Deleted.'; inp.value = '' }
+    ta.value = lines.join('\n'); delete box.dataset.sel; show(false); drawStrip(box); return
+  }
+  const cb = e.target.closest('[data-cueadd],[data-cuetest]')
+  if (cb) {
+    const box = cb.closest('details'), inp = box.querySelector('[data-cueline]'), out = box.querySelector('[data-cueres]'), line = inp.value.trim()
+    if (!line) { out.textContent = 'Pick what to do first.'; return }
+    if (cb.hasAttribute('data-cueadd')) {
+      const ta = box.querySelector('[data-f="cues"]')
+      ta.value = (ta.value.trim() ? ta.value.replace(/\s+$/, '') + '\n' : '') + line
+      inp.value = ''; out.textContent = 'Added.'; drawStrip(box); return
+    }
+    out.textContent = 'Testing…'
+    try { const r = await post('/api/cue/test', { line }); out.textContent = r.ok ? (r.reason ? r.reason : 'Sent: ' + (r.described || line)) : 'Not sent: ' + (r.reason || 'refused') } catch { out.textContent = 'Could not reach the app.' }
+    return
+  }
   const chip = e.target.closest('[data-cam]')
   if (chip) {
     const card = chip.closest('.stc'), inp = card.querySelector('[data-f="camera"]'), n = chip.dataset.cam
     inp.value = inp.value === n ? '' : n
     card.querySelectorAll('[data-cam]').forEach((c) => c.classList.toggle('on', c.dataset.cam === inp.value))
+    card.querySelectorAll('details').forEach((d) => d.querySelector('[data-cuestrip]') && drawStrip(d))
     return
   }
   const b = e.target.closest('[data-act]'); if (!b) return

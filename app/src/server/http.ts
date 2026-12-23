@@ -1,4 +1,4 @@
-/**
+﻿/**
  * Local HTTP server: operator page, engineer (mix) page, JSON API for Companion / Stream Deck
  * (Generic HTTP module), and a Server-Sent Events stream for meters, previews and state.
  * Node's built-in http only.
@@ -17,6 +17,9 @@
  *   GET  /api/status            mixer, engine and fader summary
  *   GET  /api/room              everything the operator page shows
  *   GET  /api/camera            camera status, last preset, presets, control
+ *   POST /api/camera/analog {x,y,speed}   proportional pan/tilt, x and y -1..1, eased by the server
+ *   GET  /api/camera/limits   POST /api/camera/limits {key: panMin|panMax|tiltMin|tiltMax, value: 'here'|degrees|null} or {clear:true} or {lock:true|false}   limits you set; the app stops the camera there
+ *   POST /api/camera/nudge {pan,tilt}   exact small move in degrees (max 10 each; pan right+, tilt up+)
  *   POST /api/camera/move {pan,tilt,speed} | zoom {dir,speed} | focus {dir} | autofocus/(on|off) | home
  *   POST /api/camera/preset/:n/recall | /save {confirm:true, name?}
  *   GET  /api/camera/preset/:n.jpg   preview picture   POST /api/camera/preset/:n/name {name} | /snapshot | /delete (clears our name and picture; the position stays on the camera)
@@ -24,6 +27,7 @@
  *   POST /api/camera/group/:id {values} | /api/camera/goto {pan,tilt,zoom}
  *   GET  /api/wireless          receivers and channels (battery, RF, level, mute)
  *   POST /api/wireless/:rx/:ch/mute/(on|off)
+ *   POST /api/wireless/:rx/:ch/gain/:db   receiver gain, whole dB from -18 to +20
  *   GET  /api/quiet   POST /api/quiet {"on":true}   Windows program: quiet mode (mute Windows sounds and notifications, restore later)
  *   GET  /api/update   POST /api/update/check | /api/update/enabled {"on":true}   newer-release check (off until turned on)
  *   GET  /api/mode, POST /api/mode/(simple|advanced)   Simple hides the advanced pages (/console)
@@ -41,12 +45,15 @@
  *   POST /api/profile/:name     load profiles/<name>.json
  *   POST /api/release/:ch       end a hands-off hold (e.g. i.1)
  *   POST /api/set               {"key":"i.1.mix","value":-3}  (same guard as the loop)
- *   POST /api/cmd               {"cmd":"PADPRSD","args":{"idx":0,"val":1}}  (guarded command list)
+ *   POST /api/cmd               {"cmd":"PADPRSD","args":{"idx":0,"val":1}}  (guarded command list; SNAP_LOAD also needs "confirm":true)
+ *   POST /api/pad/:bank/:pad    fire a sample pad (bank 0-7, pad 0-5): selects the bank, presses, releases
  *   POST /api/mute/:ch/on|off   mic mute (i.0 .. i.3)
- *   POST /api/snapshot/:name    recall a mixer snapshot
-  *   POST /api/show/next|back    run of show; /api/show/goto/:n (0-based)
+ *   POST /api/snapshot/:name?confirm=1   recall a mixer snapshot (refused with 409 unless confirmed: it replaces the whole mixer state)
+  *   POST /api/cue/test {line}   run one mixer or camera cue line now (the step editor's Test button)
+ *   POST /api/show/next|back    run of show; /api/show/goto/:n (0-based)
  *   GET  /api/companion         flat tally JSON for Stream Deck key lights (Companion polls it)
  *   POST /api/countdown/style {style | reset:true}   how the countdown page looks (page: /countdown-look)
+ *   GET  /api/log?lines=200      the tail of state/app.log (camera, cue and mixer messages), plain text
  *   GET  /api/countdown           for the /countdown page (an OBS browser source); POST /api/show/cancel-stop
  *   POST /api/show/rehearsal/on|off
  *   POST /api/show/template/:name   replace the current show with a template
@@ -86,7 +93,11 @@ import { CAMERA_MAKES } from '../camera/camera.js'
 import { brandName, brandScript } from '../brand.js'
 import type { SettingsBackup } from '../room/backup.js'
 import { loadCopy, say } from '../copy.js'
+import { triggerPad } from '../room/cues.js'
+import { tailLog } from '../logfile.js'
+import { withSource, requestSource } from '../writesource.js'
 
+const SNAP_CONFIRM = { ok: false, needsConfirm: true, reason: 'Loading a snapshot changes the whole mixer. Send it again with confirm (?confirm=1 on /api/snapshot/:name, "confirm": true on /api/cmd) once a person has said yes.' }
 const PAGES: Record<string, string> = { '/help': 'help.html', '/help.html': 'help.html', '/': 'index.html', '/index.html': 'index.html', '/mix': 'mix.html', '/mix.html': 'mix.html', '/console': 'console.html', '/console.html': 'console.html', '/devices': 'devices.html', '/devices.html': 'devices.html', '/camera': 'camera.html', '/camera.html': 'camera.html', '/wireless': 'wireless.html', '/wireless.html': 'wireless.html', '/countdown': 'countdown.html', '/countdown.html': 'countdown.html', '/countdown-look': 'countdown-look.html', '/presenter': 'presenter.html', '/presenter.html': 'presenter.html' }
 
 /** Pages only served in Advanced mode. */
@@ -131,6 +142,8 @@ export function startHttp(app: App, room: Room, access: Access, port: number, ho
     roomQueued = true
     setTimeout(() => { roomQueued = false; sse('room', room.state()) }, 50)
   }
+  // a mic fader or mute moved (on the desk or from a page): refresh the operator page's markers and buttons
+  app.mixer.on('change', (k) => { if (/^i\.\d\.(mix|mute)$/.test(k)) pushRoom() })
   room.show.on('changed', pushRoom)
   room.obs.on('changed', pushRoom)
   room.obs.on('status', pushRoom)
@@ -165,7 +178,8 @@ export function startHttp(app: App, room: Room, access: Access, port: number, ho
     })
   const body = async (req: IncomingMessage, max = 200_000) => JSON.parse((await readBody(req, max)) || '{}')
 
-  const server = createServer(async (req, res) => {
+  // every mixer write made while serving a request is tagged with who asked (page or api, address, route): see writesource.ts
+  const server = createServer((req, res) => withSource(requestSource(req, (req.url ?? '/').split('?')[0]), async () => {
     const url = new URL(req.url ?? '/', 'http://x')
     const path = url.pathname
     try {
@@ -199,9 +213,20 @@ export function startHttp(app: App, room: Room, access: Access, port: number, ho
         res.writeHead(200, { 'content-type': 'text/javascript; charset=utf-8', 'cache-control': 'no-store' })
         return res.end(await readFile(join(publicDir, 'ui.js')))
       }
+      const presetRoute = req.method === 'GET' ? /^\/api\/presets\/(eq|comp|gate|ds)$/.exec(path) : null
+      if (presetRoute) return json(res, 200, await app.presetList(presetRoute[1])) // a read of the console's stored presets
+      if (req.method === 'GET' && (path === '/dspcurve.js' || path === '/stripsetup.js')) {
+        res.writeHead(200, { 'content-type': 'text/javascript; charset=utf-8', 'cache-control': 'no-store' })
+        return res.end(await readFile(join(publicDir, path.slice(1))))
+      }
       if (req.method === 'GET' && PAGES[path]) {
         res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' })
         return res.end(await readFile(join(publicDir, PAGES[path])))
+      }
+      if (req.method === 'GET' && path === '/api/log') {
+        const n = Number(new URL(req.url ?? '', 'http://x').searchParams.get('lines')) || 200
+        res.writeHead(200, { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' })
+        return res.end(tailLog(n))
       }
       if (req.method === 'GET' && path === '/api/countdown') {
         const sh = room.show.state(), st = sh.steps[sh.index]
@@ -237,6 +262,7 @@ export function startHttp(app: App, room: Room, access: Access, port: number, ho
         if (!u) return json(res, 404, { ok: false, reason: 'no such camera' })
         if (path === '/api/camera/live') return json(res, 200, await room.cameraLive(u))
         if (path === '/api/camera/groups') return json(res, 200, { groups: u.control.groups() })
+        if (path === '/api/camera/limits') return json(res, 200, u.limits.state())
         if (path === '/api/camera/position') return json(res, 200, await u.control.position())
         if (path === '/api/camera/presets') { const c = await u.control.presetNames(); return json(res, 200, u.book.list(u.def.presets, Array.isArray(c) ? c : [])) }
         if ((gm = /^\/api\/camera\/preset\/(\d{1,3})\.jpg$/.exec(path))) {
@@ -406,6 +432,22 @@ export function startHttp(app: App, room: Room, access: Access, port: number, ho
         const bad = { ok: false, reason: 'direction must be -1, 0 or 1' }
         let cm: RegExpExecArray | null
         if (path === '/api/camera/move') { const b = await body(req); const p = dir(b.pan), t = dir(b.tilt); return json(res, 200, p === null || t === null ? bad : cam.move(p, t, b.speed)) }
+        if (path === '/api/camera/analog') { const b = await body(req); return json(res, 200, cam.moveAnalog(Number(b.x), Number(b.y), Number(b.speed))) }
+        if (path === '/api/camera/nudge') { const b = await body(req); return json(res, 200, await cam.nudge(Number(b.pan ?? 0), Number(b.tilt ?? 0))) }
+        if (path === '/api/camera/limits') {
+          const b = await body(req)
+          if (typeof b.lock === 'boolean') { const r = u.limits.setLocked(b.lock); return json(res, 200, r.ok ? { ok: true, limits: u.limits.state() } : r) }
+          if (b.clear === true) { const r = u.limits.clearAll(); return json(res, 200, r.ok ? { ok: true, limits: u.limits.state() } : r) }
+          if (u.limits.isLocked) return json(res, 200, { ok: false, reason: 'the limits are locked: unlock them on the camera page to change them' })
+          let v: number | null = b.value === null ? null : Number(b.value)
+          if (b.value === 'here') {
+            const p = await cam.position()
+            if (!('pan' in p)) return json(res, 200, { ok: false, reason: 'camera position unknown: cannot set a limit here' })
+            v = /^pan/.test(String(b.key)) ? p.pan : p.tilt
+          }
+          const r = u.limits.set(b.key, v)
+          return json(res, 200, r.ok ? { ok: true, limits: u.limits.state() } : r)
+        }
         if (path === '/api/camera/zoom') { const b = await body(req); const d = dir(b.dir); return json(res, 200, d === null ? bad : cam.zoom(d, b.speed)) }
         if (path === '/api/camera/focus') { const d = dir((await body(req)).dir); return json(res, 200, d === null ? bad : cam.focus(d)) }
         if ((cm = /^\/api\/camera\/autofocus\/(on|off)$/.exec(path))) return json(res, 200, cam.autoFocus(cm[1] === 'on'))
@@ -442,6 +484,7 @@ export function startHttp(app: App, room: Room, access: Access, port: number, ho
       }
 
       let m: RegExpExecArray | null
+      if ((m = /^\/api\/wireless\/([a-z0-9_-]{1,20})\/(\d{1,3})\/gain\/(-?\d{1,3})$/i.exec(path))) { const r = room.wireless.gain(m[1], Number(m[2]), Number(m[3])); pushRoom(); return json(res, 200, r) }
       if ((m = /^\/api\/wireless\/([a-z0-9_-]{1,20})\/(\d{1,3})\/mute\/(on|off)$/i.exec(path))) { const r = room.wireless.mute(m[1], Number(m[2]), m[3] === 'on'); pushRoom(); return json(res, 200, r) }
       if (path === '/api/update/check') return json(res, 200, { ok: true, ...(await room.update.check()) })
       if (path === '/api/update/enabled') { room.update.setEnabled((await body(req)).on === true); return json(res, 200, { ok: true, ...room.update.state() }) }
@@ -452,8 +495,11 @@ export function startHttp(app: App, room: Room, access: Access, port: number, ho
         app.engine.release(m[1])
         return json(res, 200, { ok: true })
       }
-      if ((m = /^\/api\/snapshot\/(.{1,64})$/.exec(path)))
+      if ((m = /^\/api\/snapshot\/(.{1,64})$/.exec(path))) {
+        // a snapshot load replaces the whole mixer state, so it is never one stray request: it needs ?confirm=1
+        if (new URL(req.url ?? '', 'http://x').searchParams.get('confirm') !== '1') return json(res, 409, SNAP_CONFIRM)
         return json(res, 200, app.mixer.command('SNAP_LOAD', { name: decodeURIComponent(m[1]) }))
+      }
       if (path === '/api/set') {
         const b = await body(req)
         const v = typeof b.value === 'string' && !/^-?\d/.test(b.value) ? b.value : Number(b.value)
@@ -463,13 +509,31 @@ export function startHttp(app: App, room: Room, access: Access, port: number, ho
       if (path === '/api/cmd') {
         const b = await body(req)
         const args = b.args && typeof b.args === 'object' && !Array.isArray(b.args) ? b.args : undefined
+        if (b.cmd === 'SNAP_LOAD' && b.confirm !== true) return json(res, 409, SNAP_CONFIRM)
+        // saving or renaming onto a name that exists replaces that snapshot: it needs a person's yes
+        const target = b.cmd === 'SNAP_SAVE' ? args?.name : b.cmd === 'SNAP_RENAME' ? args?.newName : undefined
+        if (typeof target === 'string' && app.mixer.snapshots.includes(target) && b.confirm !== true) return json(res, 409, { ok: false, needsConfirm: true, reason: `A snapshot called "${target}" already exists. Send it again with "confirm": true once a person has said replace.` })
         return json(res, 200, app.mixer.command(String(b.cmd), args))
+      }
+      if (path === '/api/preset/load') {
+        // overwrites a strip's EQ / compressor / gate / de-esser settings, so it needs a person's yes (confirm), like a snapshot
+        const b = await body(req)
+        if (b.confirm !== true) return json(res, 409, { ok: false, needsConfirm: true, reason: 'Loading a preset replaces that strip\'s settings. Send it again with "confirm": true once a person has said yes.' })
+        const r = await app.presetLoad(String(b.strip), String(b.type), String(b.name))
+        return json(res, 200, { ...r, dryRun: app.mixer.dryRun })
+      }
+      if ((m = /^\/api\/pad\/([0-7])\/([0-5])$/.exec(path))) {
+        // bank 0-7, pad 0-5 (the pad cue and Companion use 1-based numbers; this API is 0-based like /console)
+        const target = { set: (k: string, v: number | string) => app.manualSet(k, v), command: (c: string, a?: Record<string, unknown>) => app.mixer.command(c, a) }
+        const r = await triggerPad(Number(m[1]), Number(m[2]), target)
+        return json(res, 200, { ...r, dryRun: app.mixer.dryRun })
       }
       if ((m = /^\/api\/mute\/(i\.[0-3])\/(on|off)$/.exec(path))) {
         const r = app.manualSet(`${m[1]}.mute`, m[2] === 'on' ? 1 : 0)
         pushRoom()
         return json(res, 200, { ...r, dryRun: app.mixer.dryRun })
       }
+      if (path === '/api/cue/test') return json(res, 200, await room.show.testCue(String((await body(req)).line ?? '')))
       if (path === '/api/show/next') return json(res, 200, await room.show.next())
       if (path === '/api/show/back') return json(res, 200, await room.show.back())
       if ((m = /^\/api\/show\/goto\/(\d{1,3})$/.exec(path))) {
@@ -624,7 +688,7 @@ export function startHttp(app: App, room: Room, access: Access, port: number, ho
     } catch (e) {
       return json(res, 400, { error: String((e as Error).message ?? e) })
     }
-  })
+  }))
   server.on('close', () => { clearInterval(previewTimer); clearInterval(checkTimer) })
   server.on('error', (e: NodeJS.ErrnoException) => {
     if (e.code === 'EADDRINUSE') {

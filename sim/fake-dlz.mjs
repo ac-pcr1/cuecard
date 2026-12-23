@@ -42,24 +42,30 @@ const DEAD = Number(arg('dead', 0)) - 1 // -1 = none
 const HOT = Number(arg('hot', 0)) - 1
 
 const state = { version: '1.2.0 (home sim)', amix: 0, 'settings.ndi.devicename': 'DLZ Creator (sim)' }
-const strip = (id, extra = {}) => Object.assign(state, { [`${id}.mix`]: 0, [`${id}.mute`]: 0, ...extra })
+const strip = (id, extra = {}) => Object.assign(state, { [`${id}.mix`]: 0, [`${id}.mute`]: 0, [`${id}.name`]: '', ...extra })
 const sends = (id, fx = true) => {
   for (let n = 0; n < 4; n++) Object.assign(state, { [`${id}.aux.${n}.value`]: -10, [`${id}.aux.${n}.mute`]: 0 })
   if (fx) for (let n = 0; n < 2; n++) state[`${id}.fx.${n}.value`] = -96
 }
 for (let i = 0; i < 4; i++) {
-  strip(`i.${i}`, { [`i.${i}.gain`]: 40, [`i.${i}.amix`]: 0, [`i.${i}.amixweight`]: 1, [`i.${i}.solo`]: 0, [`i.${i}.pan`]: 0.5,
+  strip(`i.${i}`, { [`i.${i}.gain`]: 40, [`i.${i}.autogain`]: 0, [`i.${i}.amix`]: 1, [`i.${i}.amixweight`]: 0, [`i.${i}.solo`]: 0, [`i.${i}.pan`]: 0.5,
     [`i.${i}.phantom`]: 0, [`i.${i}.eq.bypass`]: 0, [`i.${i}.comp.bypass`]: 0, [`i.${i}.gate.bypass`]: 1, [`i.${i}.ds.bypass`]: 1,
     [`i.${i}.comp.thresh`]: -18, [`i.${i}.comp.ratio`]: 3, [`i.${i}.comp.gain`]: 2, [`i.${i}.gate.thresh`]: -50 })
   sends(`i.${i}`)
 }
-for (let i = 0; i < 3; i++) { strip(`p.${i}`, { [`p.${i}.mix`]: -10, [`p.${i}.solo`]: 0, [`p.${i}.pan`]: 0.5 }); sends(`p.${i}`) }
+for (let i = 0; i < 3; i++) { strip(`p.${i}`, { [`p.${i}.trim`]: 12, [`p.${i}.mixminus`]: 0, [`p.${i}.mix`]: -10, [`p.${i}.solo`]: 0, [`p.${i}.pan`]: 0.5 }); sends(`p.${i}`) }
 strip('s', { 's.solo': 0 }); sends('s', false)
 for (let n = 0; n < 4; n++) strip(`a.${n}`)
 // FX returns: f.0 delay, f.1 reverb (fxtype 0 reverb, 1 delay, 2 telephone, 3 voice)
-strip('f.0', { 'f.0.mix': -6, 'f.0.fxtype': 1, 'f.0.bypass': 0 })
-strip('f.1', { 'f.1.mix': -6, 'f.1.fxtype': 0, 'f.1.bypass': 0 })
+strip('f.0', { 'f.0.mix': -6, 'f.0.fxtype': 1, 'f.0.bypass': 0, 'f.0.time': 500, 'f.0.feedback': 50, 'f.0.lpf': 8000 })
+strip('f.1', { 'f.1.mix': -6, 'f.1.fxtype': 0, 'f.1.bypass': 0, 'f.1.predelay': 0, 'f.1.time': 200, 'f.1.lpf': 20000 })
 strip('m')
+// EQ / compressor / gate on players, samples and Main (same key names as the mics, values like a real snapshot)
+for (const id of ['p.0', 'p.1', 'p.2', 's', 'm']) {
+  for (const [b, f] of [['b1', 200], ['b2', 1000], ['b3', 5000]]) Object.assign(state, { [`${id}.eq.${b}.bypass`]: 0, [`${id}.eq.${b}.freq`]: f, [`${id}.eq.${b}.gain`]: 0, [`${id}.eq.${b}.q`]: 1.9 })
+  Object.assign(state, { [`${id}.eq.bypass`]: 0, [`${id}.eq.hp.bypass`]: 1, [`${id}.eq.hp.freq`]: 70, [`${id}.comp.bypass`]: 1, [`${id}.comp.thresh`]: -30, [`${id}.comp.ratio`]: 2, [`${id}.comp.gain`]: 0,
+    [`${id}.comp.attack`]: 42, [`${id}.comp.release`]: 500, [`${id}.comp.knee`]: 1, [`${id}.gate.bypass`]: 1, [`${id}.gate.thresh`]: -45, [`${id}.gate.depth`]: -19, [`${id}.gate.attack`]: 19, [`${id}.gate.hold`]: 50, [`${id}.gate.release`]: 92 })
+}
 Object.assign(state, {
   'fx.rev.enabled': 0, 'fx.del.enabled': 0, 'fx.phone.enabled': 0, 'fx.voice.enabled': 0, 'fx.voice.mode': 'pitch',
   censorBleep: 0, autoDucking: 0, 'ctrl.fade.enable': 0, bank: 0, snapshot: 'Default',
@@ -75,7 +81,7 @@ for (let b = 0; b < 8; b++) for (let p = 0; p < 6; p++) {
   Object.assign(state, {
     [k + 'name']: b === 0 ? STOCK[p] : b === 1 ? FXHITS[p] : `Pad ${p + 1}`,
     [k + 'mode']: b === 1 ? 2 : 0,
-    [k + 'colorhex']: COLORS[p],
+    [k + 'colorhex']: COLORS[p], [k + 'type']: b === 1 ? 'bleep' : 'stop', [k + 'fadeIn']: 3, [k + 'fadeOut']: 3,
     [k + 'active']: 0,
   })
 }
@@ -133,6 +139,8 @@ io.on('connection', (sock) => {
     }
     const changed = {}
     for (const [k, v] of Object.entries(msg)) if (typeof v === 'number' || typeof v === 'string') { state[k] = v; changed[k] = v }
+    // auto gain: the fake listens for 3 s, then sets the gain and clears the flag
+    for (const k of Object.keys(changed)) { const m = /^(i\.[0-3])\.autogain$/.exec(k); if (m && changed[k] === 1) setTimeout(() => { if (state[k] === 1) put({ [k]: 0, [`${m[1]}.gain`]: 32 }) }, 3000) }
     if (!QUIET) console.log('write', JSON.stringify(changed))
     io.emit('message', changed)
   })
@@ -176,6 +184,15 @@ function command(cmd, args) {
       put({ recState: 3 }); setTimeout(() => put({ recState: 4 }), 1200)
       return true
     case 'SNAP_LIST': return snapshots // reply shape is a guess: the real mixer may differ
+    case 'AUTO_GAIN_STOP': { const ch = {}; for (let i = 0; i < 4; i++) ch[`i.${i}.autogain`] = 0; return put(ch), true }
+    case 'MEDIA_SEEK': return put({ 'player.pos': Math.round((args.pos ?? 0) * (state['player.length'] || 0)) }), true
+    case 'SNAP_SAVE':
+      if (!snapshots.includes(args.name)) snapshots.push(args.name)
+      return true
+    case 'SNAP_RENAME': {
+      const i = snapshots.indexOf(args.name); if (i < 0) return false
+      snapshots[i] = args.newName; return true
+    }
     case 'SNAP_LOAD':
       if (!snapshots.includes(args.name)) return false
       return put({ snapshot: args.name }), true

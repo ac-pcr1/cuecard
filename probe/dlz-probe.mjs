@@ -20,11 +20,11 @@ const seen = { cmds: {}, vuFrames: 0, vuSample: null, otherSamples: [], changes:
 // Keys the app's console page reads or writes. Source: companion module (module), Oulsen notes (notes) or our guess.
 const EXPECT = [
   ['i.0.solo', 'module'], ['i.0.pan', 'module'], ['i.0.phantom', 'module'], ['i.0.eq.bypass', 'module'], ['i.0.comp.bypass', 'module'],
-  ['i.0.gate.bypass', 'module'], ['i.0.ds.bypass', 'module'], ['i.0.aux.0.value', 'module'], ['i.0.aux.0.mute', 'module'], ['i.0.fx.0.value', 'module'],
+  ['i.0.gate.bypass', 'module'], ['i.0.ds.bypass', 'module'], ['i.0.aux.0.value', 'module'], ['i.0.aux.0.value2', 'web-ui'], ['i.0.fx.0.value', 'module'], ['i.0.fx.1.value', 'web-ui'],
   ['p.0.pan', 'module'], ['s.solo', 'module'], ['f.0.mix', 'module'], ['f.0.bypass', 'module'], ['f.0.fxtype', 'module'], ['f.1.fxtype', 'module'],
-  ['fx.rev.enabled', 'module'], ['fx.del.enabled', 'module'], ['fx.phone.enabled', 'module'], ['fx.voice.enabled', 'module'], ['fx.voice.mode', 'module'],
-  ['censorBleep', 'module'], ['autoDucking', 'module'], ['ctrl.fade.enable', 'module'], ['bank', 'module'],
-  ['B.0.0.name', 'module'], ['B.0.0.active', 'module'], ['B.0.0.mode', 'module'], ['B.0.0.colorhex', 'notes'],
+  // names the console's own web UI uses (firmware 01.04.2023); the Companion module's fx.*.enabled, censorBleep, autoDucking and ctrl.fade.enable do not exist on it
+  ['f.1.bypass', 'web-ui'], ['settings.rec.autoDucking', 'web-ui'], ['pad.4.pressed', 'web-ui'], ['Bleep.sample.mute', 'web-ui'], ['bank', 'module'],
+  ['B.0.0.name', 'module'], ['B.0.0.state', 'web-ui'], ['B.0.0.type', 'web-ui'], ['B.0.0.colorhex', 'notes'],
   ['player.state', 'module'], ['player.name', 'module'], ['player.pos', 'guess'], ['player.length', 'guess'],
   ['recState', 'module'], ['recTime', 'guess'], ['recFile', 'guess'], ['snapshot', 'module'],
   ['i.0.comp.thresh', 'module'], ['i.0.comp.ratio', 'module'], ['i.0.comp.gain', 'module'], ['i.0.gate.thresh', 'module'],
@@ -64,7 +64,7 @@ function handle(msg) {
     if (msg.cmd && msg.cmd !== 'INIT') { seen.replies.push(msg); console.log(`reply ${msg.cmd}:`, JSON.stringify(msg).slice(0, 400)) }
     else if (!msg.cmd && seen.changes.length < 2000) {
       seen.changes.push({ t: +((Date.now() - t0) / 1000).toFixed(2), ...msg })
-      const interesting = Object.keys(msg).filter((k) => /^(B\.|player\.|rec|fx\.|bank$|snapshot$|censorBleep|autoDucking|ctrl\.|i\.\d\.(comp|gate)\.)/.test(k))
+      const interesting = Object.keys(msg).filter((k) => /^(B\.|pad\.|player\.|rec|f\.\d\.bypass|settings\.rec\.|bank$|snapshot$|i\.\d\.(comp|gate|aux|fx)\.)/.test(k))
       if (interesting.length) console.log('change:', JSON.stringify(Object.fromEntries(interesting.map((k) => [k, msg[k]]))))
     }
   }

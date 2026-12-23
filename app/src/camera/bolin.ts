@@ -194,24 +194,32 @@ export class BolinHttpCamera extends EventEmitter<{ status: [CameraStatus] }> im
    * recall never overtakes the setting. The camera keeps that speed for later recalls until another cue sets one.
    */
   private presetSpeedNow: number | null = null
+  private presetChain: Promise<unknown> = Promise.resolve()
   recallPreset(n: number, speed?: number) {
     if (speed === undefined) return this.send('ReqSetPTZFPreset', presetBody('recall', n))
     if (this.status !== 'connected') return { ok: false, reason: 'camera not connected' }
     const sp = Math.max(0, Math.min(5, Math.round(speed)))
-    ;(async () => {
-      if (this.presetSpeedNow !== sp) {
-        const cur = (await this.call('ptzctrl', 'ReqGetPTZFPresetSpeed'))?.PTZFPresetSpeed ?? {}
-        await this.call('ptzctrl', 'ReqSetPTZFPresetSpeed', { PTZFPresetSpeed: { ...cur, PresetSpeed: sp } })
-        this.presetSpeedNow = sp
+    // one preset recall at a time, in the order asked: two moves close together must not tangle their speed setting
+    this.presetChain = this.presetChain.then(async () => {
+      try {
+        if (this.presetSpeedNow !== sp) {
+          const cur = (await this.call('ptzctrl', 'ReqGetPTZFPresetSpeed'))?.PTZFPresetSpeed ?? {}
+          await this.call('ptzctrl', 'ReqSetPTZFPresetSpeed', { PTZFPresetSpeed: { ...cur, PresetSpeed: sp } })
+          this.presetSpeedNow = sp
+          this.log(`camera: preset speed set to ${sp}`)
+        }
+        await this.call('ptzctrl', 'ReqSetPTZFPreset', presetBody('recall', n))
+        this.log(`camera: recall preset ${n} at speed ${sp} sent`)
+      } catch (e) {
+        this.presetSpeedNow = null // unknown now: set it again next time
+        this.log(`camera: preset ${n} at speed ${sp} FAILED: ${(e as Error).message}`)
+        if (!/failed \(status/.test((e as Error).message)) { this.set('down'); this.schedule() }
       }
-      await this.call('ptzctrl', 'ReqSetPTZFPreset', presetBody('recall', n))
-    })().catch((e) => {
-      this.log(`camera: ${e.message}`)
-      if (!/failed \(status/.test(e.message)) { this.set('down'); this.schedule() }
     })
     return { ok: true }
   }
-  savePreset(n: number, name?: string) { return this.send('ReqSetPTZFPreset', presetBody('save', n, name)) }
+  // plain recalls also reset what we think the speed is only if someone else changes it; we never track that
+    savePreset(n: number, name?: string) { return this.send('ReqSetPTZFPreset', presetBody('save', n, name)) }
 
   // ---- advanced: settings groups are discovered from the camera's own capability lists ----
   private caps = new Map<string, Promise<any>>()

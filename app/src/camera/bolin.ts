@@ -265,7 +265,14 @@ export class BolinHttpCamera extends EventEmitter<{ status: [CameraStatus] }> im
       const g = GROUPS.find((x) => x.id === id)
       if (!g) return { ok: false, reason: 'unknown setting group' }
       if (g.list && values.Channel === undefined) return { ok: false, reason: 'say which channel' }
-      await this.call(g.area, g.set, { [g.key]: g.list ? [values] : values })
+      // The camera wants the whole block back, not just the one value that changed (a lone Iris gives status -1), so lay the change over what it has now.
+      let body: Record<string, unknown> = values
+      try {
+        const cur = (await this.call(g.area, g.get))[g.key]
+        const row = (Array.isArray(cur) ? cur.find((r: any) => String(r?.Channel) === String(values.Channel)) ?? cur[0] : cur) ?? {}
+        body = { ...row, ...values }
+      } catch { /* fall back to sending only the change */ }
+      await this.call(g.area, g.set, { [g.key]: g.list ? [body] : body })
       return { ok: true }
     },
     position: async (): Promise<Position> => {

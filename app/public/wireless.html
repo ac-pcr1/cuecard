@@ -21,10 +21,18 @@
   .pill { display:inline-flex; align-items:center; gap:6px; padding:4px 10px; border-radius:999px; background:var(--panel2); border:1px solid var(--line); font-size:13px; }
   .tag { font-size:12px; font-weight:700; padding:3px 8px; border-radius:6px; background:#3a3f46; color:#cfd6de; } .tag.dry { background:#5a4500; color:#ffd666; }
   .dot { width:10px; height:10px; border-radius:50%; background:var(--muted); } .connected .dot { background:var(--ok); } .connecting .dot { background:var(--warn); } .down .dot { background:var(--bad); }
-  main { padding:0 10px 14px; max-width:900px; }
+  main { padding:0 10px 14px; max-width:1100px; }
   .rx { background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:10px; margin-bottom:10px; }
   .rxh { display:flex; align-items:center; gap:8px; margin-bottom:6px; font-weight:600; }
-  .ch { display:grid; grid-template-columns:150px 110px 110px 1fr 84px; gap:10px; align-items:center; padding:8px 0; border-top:1px solid var(--line); }
+  .strips { display:grid; grid-template-columns:repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap:10px; }
+  .strip { background:var(--panel2); border:1px solid var(--line); border-radius:12px; padding:14px; display:flex; flex-direction:column; gap:12px; }
+  .strip.nosig .lv { opacity:.55; }
+  .sh { display:flex; align-items:center; gap:10px; } .sh .num { width:34px; height:34px; border-radius:8px; background:var(--panel); display:flex; align-items:center; justify-content:center; font-weight:700; flex:none; }
+  .sh .nm { flex:1; min-width:0; } .sh .nm b { font-size:17px; } .sh .chip { padding:3px 10px; border-radius:999px; font-size:12px; font-weight:700; background:#3a3f46; color:#cfd6de; }
+  .chip.live { background:#12301f; color:#6ee7a0; } .chip.warn { background:#3a2f10; color:#f5c451; } .chip.bad { background:#3a1616; color:#ff9a9a; }
+  .lv { display:grid; grid-template-columns:56px 1fr 110px; gap:10px; align-items:center; font-size:13px; } .lv > span:first-child { font-size:12px; letter-spacing:.06em; color:var(--muted); } .lv > span:last-child { text-align:right; font-variant-numeric:tabular-nums; }
+  .sf { display:flex; align-items:center; gap:10px; border-top:1px solid var(--line); padding-top:12px; } .sf .gain { flex:1; }
+  #banner { margin:0 0 10px; padding:10px 12px; border-radius:10px; background:#3a1616; color:#ff9a9a; font-weight:600; } #banner[hidden] { display:none; }
   .bars { display:inline-flex; gap:2px; align-items:flex-end; height:16px; } .bars i { width:6px; background:#3a3f46; display:block; } .bars i.f { background:var(--ok); } .bars.low i.f { background:var(--bad); } .bars.mid i.f { background:var(--warn); }
   .meter { height:12px; background:#000; border-radius:4px; overflow:hidden; position:relative; } .meter i { position:absolute; left:0; top:0; bottom:0; background:linear-gradient(to right, var(--ok) 70%, var(--warn) 88%, var(--bad)); }
   .muted { color:var(--muted); font-size:13px; }
@@ -41,7 +49,7 @@
   <span id="tagDry" class="tag dry" hidden>DRY RUN: mute is not sent</span>
   <span id="ctl" class="tag">WATCH ONLY</span>
 </header>
-<main><div id="list"></div><div id="empty" hidden>No receivers set up yet. Add them under "wireless" in room.json, then set their addresses on the Setup page.</div><div id="msg" class="muted"></div></main>
+<main><div id="banner" role="alert" hidden></div><div id="list"></div><div id="empty" hidden>No receivers set up yet. Add them under "wireless" in room.json, then set their addresses on the Setup page.</div><div id="msg" class="muted"></div></main>
 <script src="/ui.js"></script>
 <script>
 const $ = (id) => document.getElementById(id)
@@ -54,15 +62,34 @@ function bars(n) {
   const cls = n <= 1 ? 'low' : n === 2 ? 'mid' : ''
   return `<span class="bars ${cls}" title="${n} of 5">` + [1,2,3,4,5].map((i) => `<i class="${i <= n ? 'f' : ''}" style="height:${4 + i * 2.4}px"></i>`).join('') + '</span>'
 }
+function chip(c, linkUp) {
+  if (!linkUp) return ['bad', 'No data']
+  if (c.audioDb === null && c.rfDbm === null) return ['', 'No signal']
+  if (c.muted) return ['bad', 'Muted']
+  if (c.battBars !== null && c.battBars <= 1) return ['bad', 'Battery low']
+  if (c.battBars === 2) return ['warn', 'Battery 2 of 5']
+  if (c.audioDb === null) return ['', 'No signal']
+  return ['live', 'Live']
+}
 function render(w) {
   $('tagDry').hidden = !w.dryRun
   $('empty').hidden = w.receivers.length > 0
-  $('list').innerHTML = w.receivers.map((r) => `<section class="rx"><div class="rxh"><span class="pill ${r.status}"><span class="dot"></span>${esc(r.id)}: ${ST[r.status]}</span></div>` +
-    r.channels.map((c) => `<div class="ch"><div><b>${esc(c.name)}</b><div class="muted">Channel ${c.ch}</div></div>
-      <div>${bars(c.battBars)}<div class="muted">battery</div></div>
-      <div>${c.rfDbm === null ? '<span class="muted">no RF</span>' : c.rfDbm + ' dBm ' + esc(c.antenna)}<div class="muted">RF</div></div>
-      <div>${c.audioDb === null ? '<span class="muted">no signal</span>' : `<div class="meter"><i style="width:${Math.max(0, Math.min(100, (c.audioDb + 60) / 60 * 100))}%"></i></div>`}</div>
-      <button data-rx="${esc(r.id)}" data-ch="${c.ch}" data-muted="${c.muted === true}" class="${c.muted ? 'on' : ''}" ${control ? '' : 'disabled'}>${c.muted ? 'Muted' : 'Mute'}</button></div>`).join('') + '</section>').join('')
+  const down = w.receivers.filter((r) => r.status !== 'connected')
+  $('banner').hidden = !down.length
+  $('banner').textContent = down.map((r) => `${r.id} is not reachable (it may have a new address: check Setup)`).join(' · ')
+  $('list').innerHTML = w.receivers.map((r) => `<section class="rx"><div class="rxh"><span class="pill ${r.status}"><span class="dot"></span>${esc(r.id)}: ${ST[r.status]}</span></div><div class="strips">` +
+    r.channels.map((c) => {
+      const [cc, ct] = chip(c, r.status === 'connected')
+      const nosig = c.audioDb === null && c.rfDbm === null
+      const rfPct = c.rfDbm === null ? 0 : Math.max(0, Math.min(100, (c.rfDbm + 120) / 90 * 100))
+      const sub = [c.freqMhz ? esc(c.freqMhz) + ' MHz' : '', c.txType ? esc(c.txType) : ''].filter(Boolean).join(' · ') || 'Channel ' + c.ch
+      return `<div class="strip${nosig ? ' nosig' : ''}"><div class="sh"><div class="num">${c.ch}</div><div class="nm"><b>${esc(c.name)}</b><div class="muted">${sub}</div></div><span class="chip ${cc}">${ct}</span></div>
+      <div class="lv"><span>RF</span><div class="meter"><i style="width:${rfPct}%;background:var(--accent)"></i></div><span>${c.rfDbm === null ? 'no RF' : c.rfDbm + ' dBm ' + esc(c.antenna)}</span></div>
+      <div class="lv"><span>AUDIO</span>${c.audioDb === null ? '<div class="meter"></div><span>no signal</span>' : `<div class="meter"><i style="width:${Math.max(0, Math.min(100, (c.audioDb + 60) / 60 * 100))}%"></i></div><span>${c.audioDb} dB</span>`}</div>
+      <div class="lv"><span>BATT</span><div>${bars(c.battBars)}</div><span>${c.battBars === null ? '' : c.battBars + ' of 5'}</span></div>
+      <div class="sf"><div class="gain"><span class="muted">Gain</span> <b>${c.gainDb === null || c.gainDb === undefined ? '--' : (c.gainDb > 0 ? '+' : '') + c.gainDb + ' dB'}</b> <span class="muted">(set on the receiver)</span></div>
+      <button data-rx="${esc(r.id)}" data-ch="${c.ch}" data-muted="${c.muted === true}" class="${c.muted ? 'on' : ''}" ${control ? '' : 'disabled'}>${c.muted ? 'Unmute' : 'Mute'}</button></div></div>`
+    }).join('') + '</div></section>').join('')
   $('ctl').textContent = 'WATCH ONLY'; $('ctl').classList.toggle('hideok', !!control)
 }
 async function refresh() { const w = await (await fetch('/api/wireless')).json(); control = w.control; render(w) }

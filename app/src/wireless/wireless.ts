@@ -22,6 +22,10 @@ export type WirelessChannel = {
   /** null when no recent level (no signal). */
   audioDb: number | null
   antenna: string
+  /** Read from the receiver where it reports them (Shure): MHz text, gain in dB (read only), transmitter model. */
+  freqMhz?: string | null
+  gainDb?: number | null
+  txType?: string | null
 }
 
 export interface WirelessDriver extends EventEmitter<{ status: [WirelessStatus]; change: [] }> {

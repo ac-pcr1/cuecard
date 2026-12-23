@@ -259,7 +259,7 @@ export class BolinHttpCamera extends EventEmitter<{ status: [CameraStatus] }> im
       const sample = (Array.isArray(values) ? values[0] : values) ?? {}
       const capGroup = caps?.[g.key] && !Array.isArray(caps[g.key]) ? caps[g.key] : Array.isArray(caps?.[g.key]) ? caps[g.key][0] : {}
       const fields = Object.keys(sample).map((k) => (capGroup?.[k]?.Type ? fieldFromCap(k, capGroup[k], sample[k]) : fieldFromSample(k, sample[k])))
-      return { fields, values, caps: capGroup } as SettingRead
+      return { fields, values, caps: capGroup, capsRaw: Object.keys(capGroup ?? {}).length ? undefined : caps } as SettingRead
     },
     write: async (id, values) => {
       const g = GROUPS.find((x) => x.id === id)

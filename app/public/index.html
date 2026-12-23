@@ -1126,7 +1126,12 @@ function cueFields(box) {
   const kind = CUE_KINDS[Number(box.querySelector('[data-cuekind]').value)], cams = camIds(), host = box.querySelector('[data-cuef]')
   const one = (f, i) => {
     if (f.t === 'text') return `<label class="muted" style="font-size:12px">${esc(f.l)}<input data-cv="${f.k}" value="${esc(f.d || '')}" style="width:9em"></label>`
-    const first = cams[0], opts = f.o === 'presets' ? Array.from({ length: first ? first.presets : 16 }, (_, n) => String(n + 1)) : f.o
+    const first = cams[0]
+    if (f.o === 'presets') {
+      const n = first ? first.presets : 16, known = (k) => camNames[k] || camInfo[k]?.snapshot
+      return `<label class="muted" style="font-size:12px">${esc(f.l)}<select data-cv="${f.k}">${Array.from({ length: n }, (_, i) => i + 1).map((k) => `<option value="${k}">${k}${camNames[k] ? ': ' + esc(camNames[k]) : known(k) ? '' : ' (not saved here?)'}</option>`).join('')}</select></label>`
+    }
+    const opts = f.o
     return `<label class="muted" style="font-size:12px">${esc(f.l)}<select data-cv="${f.k}">${opts.map((o) => `<option ${o === f.d ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select></label>`
   }
   host.innerHTML = (kind.cam && cams.length > 1 ? `<label class="muted" style="font-size:12px">Camera<select data-cv="cam">${cams.map((c) => `<option value="${esc(c.id)}">${esc(c.label)}</option>`).join('')}</select></label>` : '') + kind.f.map(one).join('')

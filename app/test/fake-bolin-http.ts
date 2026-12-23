@@ -31,7 +31,7 @@ export function startFakeBolinHttp(opts: { password?: string; port?: number; ref
         if (!String(req.headers.cookie).includes(`Token=${token}`) || !token) return reply({ Status: 37 })
         calls.push({ cmd: b.Cmd, content: b.Content })
         let m: RegExpExecArray | null
-        if (b.Cmd === 'ReqGetImageCapabilities') return reply({ Status: 0, ...caps })
+        if (b.Cmd === 'ReqGetImageCapabilities') return reply({ ...caps })
         if (b.Cmd === 'ReqGetPTZFPresetSpeed') return reply({ Status: 0, PTZFPresetSpeed: store.PTZFPresetSpeed ?? (store.PTZFPresetSpeed = { PresetSpeed: 3, PresetZoomSpeed: 4 }) })
         if (b.Cmd === 'ReqSetPTZFPresetSpeed') { store.PTZFPresetSpeed = b.Content.PTZFPresetSpeed; return reply({ Status: 0 }) }
         if (b.Cmd === 'ReqSetPTZFPreset' && b.Content?.PresetInfo?.Action === 'Call' && b.Content.PresetInfo.Number === opts.refusePreset) return reply({ Status: -1 })

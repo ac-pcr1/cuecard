@@ -45,7 +45,7 @@ export type SettingField = {
   max?: number
 }
 export type SettingGroup = { id: string; label: string; section: string; list?: boolean }
-export type SettingRead = { fields: SettingField[]; values: Record<string, unknown> | Record<string, unknown>[]; /** the camera's own description of the fields (limits, options), for troubleshooting */ caps?: unknown }
+export type SettingRead = { fields: SettingField[]; values: Record<string, unknown> | Record<string, unknown>[]; /** the camera's own description of the fields (limits, options), for troubleshooting */ caps?: unknown; capsRaw?: unknown }
 export type Position = { pan: number; tilt: number; zoom: number }
 
 export interface CameraAdvanced {

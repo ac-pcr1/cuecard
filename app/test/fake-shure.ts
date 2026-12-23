@@ -26,6 +26,7 @@ export function startFakeShure(port = 0, channels = 2): Promise<{ port: number; 
         if (op === 'GET' && key === 'FREQUENCY') s.write(`< REP ${ch} FREQUENCY ${st[ch - 1].freq} >`)
         if (op === 'GET' && key === 'AUDIO_GAIN') s.write(`< REP ${ch} AUDIO_GAIN ${String(st[ch - 1].gain).padStart(3, '0')} >`)
         if (op === 'GET' && key === 'BATT_RUN_TIME') s.write(`< REP ${ch} BATT_RUN_TIME ${String(st[ch - 1].run).padStart(5, '0')} >`)
+        if (op === 'GET' && key === 'GROUP_CHAN') s.write(`< REP ${ch} GROUP_CHAN 01,${ch === 1 ? '65' : '11'} >`)
         if (op === 'GET' && key === 'RF_INT_DET') s.write(`< REP ${ch} RF_INT_DET NONE >`)
         if (op === 'GET' && key === 'TX_TYPE') s.write(`< REP ${ch} TX_TYPE ${st[ch - 1].tx} >`)
         if (op === 'GET' && key === 'BATT_BARS') s.write(`< REP ${ch} BATT_BARS ${String(st[ch - 1].batt).padStart(3, '0')} >`)

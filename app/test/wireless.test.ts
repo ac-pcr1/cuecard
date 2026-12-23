@@ -46,6 +46,8 @@ test('ShureReceiver against the fake: connect, read, meters, mute, junk, drop', 
   await until(() => rx.channels()[0].freqMhz !== null)
   assert.equal(rx.channels()[0].freqMhz, '597.500')
   assert.equal(rx.channels()[1].freqMhz, '541.600')
+  await until(() => rx.channels()[0].group !== null)
+  assert.equal(rx.channels()[0].group, '01,65')
   assert.equal(rx.channels()[0].gainDb, -12, 'raw 006 is -12 dB')
   assert.equal(rx.channels()[0].txType, 'ULXD1')
   assert.equal(rx.channels()[1].txType, null, 'UNKN means no transmitter')

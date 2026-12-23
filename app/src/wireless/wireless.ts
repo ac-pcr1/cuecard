@@ -29,6 +29,8 @@ export type WirelessChannel = {
   /** Transmitter battery run time in minutes, and an interference warning (null = none). */
   runMins?: number | null
   interference?: string | null
+  /** Group and channel as the receiver reports them, e.g. "01,65". */
+  group?: string | null
 }
 
 export interface WirelessDriver extends EventEmitter<{ status: [WirelessStatus]; change: [] }> {

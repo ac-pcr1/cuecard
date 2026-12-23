@@ -146,14 +146,10 @@ export class ShowRunner extends EventEmitter<{ changed: [] }> {
   async testCue(line: string): Promise<{ ok: boolean; reason?: string; described?: string }> {
     const c = parseCue(String(line ?? '').slice(0, 200))
     if (typeof c === 'string') return { ok: false, reason: c }
-    if (c.afterMs) {
-      // a delayed test waits like the real thing, on its own (a step change does not cancel it)
-      const t = setTimeout(() => { this.deps.runCue(c).then((r) => { if (!r.ok) this.deps.log(`test cue ${describeCue(c)} failed: ${r.reason}`) }).catch(() => {}) }, c.afterMs)
-      t.unref?.()
-      return { ok: true, reason: `will fire in ${c.afterMs / 1000}s`, described: describeCue(c) }
-    }
-    const r = await this.deps.runCue(c)
-    return { ...r, described: describeCue(c) }
+    // Test now always fires at once: the delay only applies when a show runs the step
+    const { afterMs: _delay, ...now } = c
+    const r = await this.deps.runCue(now as Cue)
+    return { ...r, described: describeCue(now as Cue) }
   }
   /** Logs what happens during a run (set by the room). */
   recorder?: ShowRecorder
@@ -400,7 +396,7 @@ export class ShowRunner extends EventEmitter<{ changed: [] }> {
     const gen = this.cueGen
     const timer = setTimeout(() => {
       if (gen !== this.cueGen || this.rehearsal) return
-      this.deps.runCue(c).then((r) => { if (!r.ok) this.deps.log(`delayed cue ${describeCue(c)} failed: ${r.reason}`) }).catch((e) => this.deps.log(`delayed cue failed: ${(e as Error).message}`))
+      this.deps.runCue(c).then((r) => { this.deps.log(`delayed cue ${describeCue(c)}: ${r.ok ? 'sent' : 'failed: ' + r.reason}`); this.recorder?.event('cue', { what: describeCue(c), ok: r.ok, reason: r.reason }); if (gen === this.cueGen) { this.lastFired = [...this.lastFired, { what: `Delayed cue: ${describeCue(c)}`, ok: r.ok, reason: r.reason }]; this.emit('changed') } }).catch((e) => this.deps.log(`delayed cue failed: ${(e as Error).message}`))
     }, c.afterMs)
     timer.unref?.()
     return { ok: true, reason: `in ${(c.afterMs ?? 0) / 1000}s` }

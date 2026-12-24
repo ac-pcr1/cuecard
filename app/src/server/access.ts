@@ -12,6 +12,18 @@ import type { RoomConfig } from '../room/config.js'
 const normalize = (a: string | undefined) => (a ?? '').replace(/^::ffff:/, '')
 export const isLoopback = (a: string) => a === '127.0.0.1' || a === '::1' || a.startsWith('127.')
 
+/**
+ * True for a request a browser sent from some other web page (it names that page in Origin).
+ * Our own pages match the Host they were loaded from; Companion, curl and the MCP server send no Origin.
+ */
+export function fromOtherSite(req: IncomingMessage): boolean {
+  const origin = req.headers.origin
+  if (origin === undefined) return false
+  let from: string
+  try { from = new URL(origin).host.toLowerCase() } catch { return true } // "null": a sandboxed or file page
+  return ![req.headers.host, req.headers['x-forwarded-host']].flatMap((h) => String(h ?? '').split(',')).some((h) => h.trim().toLowerCase() === from)
+}
+
 export class Access {
   /** Unlock tokens and when each expires. With a file they survive a restart. */
   private tokens = new Map<string, number>()

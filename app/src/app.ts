@@ -113,7 +113,7 @@ export class App extends EventEmitter<{ actions: [Action[]]; desk: [key: string,
   }
 
   private async loadProfileInner(name: string) {
-    const raw = JSON.parse(await readFile(join(this.opts.profilesDir, `${name}.json`), 'utf8')) as Partial<Profile>
+    const raw = JSON.parse((await readFile(join(this.opts.profilesDir, `${name}.json`), 'utf8')).replace(/^\uFEFF/, '')) as Partial<Profile>
     const p = mergeProfile(DEFAULT_PROFILE, raw)
     this.engine.setProfile(p)
     const setup = this.engine.setupActions()

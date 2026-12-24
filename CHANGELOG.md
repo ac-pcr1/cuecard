@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- **One bad web address no longer stops the app**: a request for a path such as `//`, from any device on the network, crashed Cue Card. It is now refused.
+- **Another web site can no longer press buttons**: this computer always has control, so a page open in its browser could send commands. Requests a browser sends from another site are now refused. Companion, Stream Deck and scripts are unaffected.
+- **Auto-mix leaves a fader that is off alone**: music turned all the way down came back up to its set level about a minute later.
+- **Startup**: a second copy says Cue Card is already running; a busy port names the program holding it; a port Windows has reserved gets a plain message; `room.json` saved by Windows PowerShell is read; a damaged current show is set aside instead of stopping the start. `start-app-window.bat` no longer opens an older copy without saying so, and `stop-cuecard.bat` is new.
+
 ## 0.9.0
 
 - **Camera settings**: read and change Bolin picture settings, with dropdowns for Mode and Sensitivity and sliders limited to safe ranges. Camera preset travel speed (`cam preset 3 speed 2`); recalls run in order and report the camera's real answer.

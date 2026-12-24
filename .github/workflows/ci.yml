@@ -1,0 +1,53 @@
+name: Test
+# Runs the tests on Linux and on Windows, then builds the Windows program and starts it, so startup problems show
+# up on a real Windows machine before a release.
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Test
+        working-directory: app
+        run: |
+          npm ci
+          npm test
+      - name: Windows startup check
+        if: runner.os == 'Windows'
+        working-directory: app
+        shell: pwsh
+        run: |
+          node scripts/build-exe.mjs
+          $dir = (Get-ChildItem exe -Directory | Select-Object -First 1).FullName
+          $env:CUECARD_OPEN = '0'; $env:HTTP_PORT = '8099'
+          $first = Start-Process "$dir\cuecard.exe" -WorkingDirectory $dir -PassThru
+          try {
+            Start-Sleep -Seconds 6
+            $a = Invoke-RestMethod http://127.0.0.1:8099/api/about
+            "running: $($a.name) $($a.version)"
+            # a second copy must explain itself and give up
+            $second = & "$dir\cuecard.exe" 2>&1 | Out-String
+            $second
+            if ($second -notmatch 'already running') { throw 'second copy did not say Cue Card is already running' }
+          } finally { Stop-Process -Id $first.Id -Force }
+          # another program on the port must be named
+          $env:HTTP_PORT = '8098'
+          $other = Start-Process node -ArgumentList '-e', "require('http').createServer((q,r)=>{r.statusCode=404;r.end()}).listen(8098,'0.0.0.0')" -PassThru
+          try {
+            Start-Sleep -Seconds 2
+            $msg = & "$dir\cuecard.exe" 2>&1 | Out-String
+            $msg
+            if ($msg -notmatch 'already in use by node\.exe \(PID') { throw 'busy port message did not name the program' }
+          } finally { Stop-Process -Id $other.Id -Force }

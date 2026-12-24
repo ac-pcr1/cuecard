@@ -6,7 +6,8 @@
  * Rehearsal walks the same steps and fires nothing.
  */
 import { EventEmitter } from 'node:events'
-import { existsSync, readdirSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs'
+import { existsSync, readdirSync, writeFileSync, mkdirSync, renameSync } from 'node:fs'
+import { readText } from '../json.js'
 import { join } from 'node:path'
 import type { CompanionPress, RoomConfig } from '../room/config.js'
 import { parseCue, describeCue, type Cue } from '../room/cues.js'
@@ -171,8 +172,16 @@ export class ShowRunner extends EventEmitter<{ changed: [] }> {
     super()
     mkdirSync(join(dir, 'templates'), { recursive: true })
     const cur = join(dir, 'current.json')
-    if (existsSync(cur)) this.show = validateShow(JSON.parse(readFileSync(cur, 'utf8')))
-    else if (this.templates().length) this.loadTemplate(this.templates()[0])
+    let loaded = false
+    if (existsSync(cur)) {
+      try { this.show = validateShow(JSON.parse(readText(cur))); loaded = true }
+      catch (e) { // a half-written or hand-edited file must not stop the app from starting
+        const aside = `${cur}.damaged-${Date.now()}`
+        renameSync(cur, aside)
+        this.deps.log(`the current show could not be read (${(e as Error).message}); kept as ${aside}, starting from a template`)
+      }
+    }
+    if (!loaded && this.templates().length) this.loadTemplate(this.templates()[0])
     this.stopTimer = setInterval(() => void this.stopTick(), 1000)
     this.stopTimer.unref?.()
   }
@@ -213,7 +222,7 @@ export class ShowRunner extends EventEmitter<{ changed: [] }> {
 
   loadTemplate(name: string) {
     if (!/^[a-z0-9_-]{1,40}$/i.test(name)) throw new Error('bad template name')
-    this.setShow(validateShow(JSON.parse(readFileSync(join(this.dir, 'templates', `${name}.json`), 'utf8'))))
+    this.setShow(validateShow(JSON.parse(readText(join(this.dir, 'templates', `${name}.json`)))))
   }
 
   /** Set by the room: what shows were saved, edited or run (optional). */
@@ -229,7 +238,7 @@ export class ShowRunner extends EventEmitter<{ changed: [] }> {
 
   loadSaved(slug: string) {
     if (!/^[a-z0-9_-]{1,40}$/i.test(slug)) throw new Error('bad show name')
-    this.setShow(validateShow(JSON.parse(readFileSync(join(this.dir, 'saved', `${slug}.json`), 'utf8'))))
+    this.setShow(validateShow(JSON.parse(readText(join(this.dir, 'saved', `${slug}.json`)))))
   }
 
   /** Save a copy under its own name and make it the current show. Refuses names that belong to a template. */
@@ -249,7 +258,7 @@ export class ShowRunner extends EventEmitter<{ changed: [] }> {
   /** A file to keep: the current show, or every saved show in one bundle. Plain JSON, safe to archive and re-import. */
   exportCurrent() { return { format: 'cue-card-show', version: 1, exportedAt: new Date().toISOString(), show: this.show } }
   exportAll() {
-    const shows = this.saved().map((s) => { try { return validateShow(JSON.parse(readFileSync(join(this.dir, 'saved', `${s}.json`), 'utf8'))) } catch { return null } }).filter((x): x is Show => !!x)
+    const shows = this.saved().map((s) => { try { return validateShow(JSON.parse(readText(join(this.dir, 'saved', `${s}.json`)))) } catch { return null } }).filter((x): x is Show => !!x)
     if (!shows.length) shows.push(this.show)
     return { format: 'cue-card-shows', version: 1, exportedAt: new Date().toISOString(), shows }
   }
@@ -291,7 +300,9 @@ export class ShowRunner extends EventEmitter<{ changed: [] }> {
     const i = this.show.steps.findIndex((s) => s.id === keepId)
     if (i >= 0) this.index = i
     else { this.index = 0; this.stepStartedAt = Date.now(); this.started = false; this.clockRunning = true }
-    writeFileSync(join(this.dir, 'current.json'), JSON.stringify(this.show, null, 2))
+    const cur = join(this.dir, 'current.json')
+    writeFileSync(cur + '.tmp', JSON.stringify(this.show, null, 2)) // whole file or nothing, even if the power goes
+    renameSync(cur + '.tmp', cur)
     this.emit('changed')
   }
 

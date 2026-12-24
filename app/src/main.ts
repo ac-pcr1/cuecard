@@ -21,7 +21,6 @@ import { isSea } from 'node:sea'
 import { ScreenCloser } from './screenclose.js'
 import { QuietMode } from './quiet.js'
 import { TestStream } from './teststream.js'
-import { spawn } from 'node:child_process'
 import { dirname, join, resolve } from 'node:path'
 import { networkInterfaces } from 'node:os'
 import { App, startupProfile } from './app.js'
@@ -31,6 +30,7 @@ import { Access } from './server/access.js'
 import { loadRoom } from './room/config.js'
 import { Room } from './room/room.js'
 import { brandName } from './brand.js'
+import { openBrowser } from './portbusy.js'
 import { SettingsBackup } from './room/backup.js'
 import { initLogFile, appendLog } from './logfile.js'
 
@@ -63,7 +63,7 @@ if (bootProfile) app.mixer.once('ready', () => {
 else log('no mix profile written at start (set DLZ_PROFILE to apply one; load one from the page when wanted)')
 const httpPort = Number(process.env.HTTP_PORT ?? 8080)
 const httpHost = process.env.HTTP_HOST ?? '0.0.0.0'
-startHttp(app, room, access, httpPort, httpHost, join(root, 'public'), roomPath, new SettingsBackup({ roomPath, profilesDir, presentersDir: join(root, 'presenters'), stateDir: join(root, 'state') }))
+const server = startHttp(app, room, access, httpPort, httpHost, join(root, 'public'), roomPath, new SettingsBackup({ roomPath, profilesDir, presentersDir: join(root, 'presenters'), stateDir: join(root, 'state') }))
 
 const lan = Object.values(networkInterfaces()).flat().filter((i) => i && i.family === 'IPv4' && !i.internal).map((i) => i!.address)
 log(`mixer ${host ? `${host}:${config.dlz.port}` : 'not configured (set it on /devices)'} ${dryRun ? '(DRY RUN: no writes reach the mixer)' : '(LIVE)'}; OBS ${config.obs.url}; Companion ${config.companion.url || 'not set'}`)
@@ -72,11 +72,7 @@ log(`operator page: http://localhost:${httpPort}/  (this machine: control)`)
 for (const a of httpHost === '0.0.0.0' ? lan : [httpHost]) log(`other devices: http://${a}:${httpPort}/  (${config.control.remote ? 'watch only; unlock with PIN' : 'watch only'})`)
 
 // Packaged program: open the operator page in the default browser. CUECARD_OPEN=0 turns it off (start-app-window.bat does).
-if (isSea() && process.env.CUECARD_OPEN !== '0') {
-  const url = `http://localhost:${httpPort}/`
-  const [cmd, args] = process.platform === 'win32' ? ['cmd', ['/c', 'start', '', url]] : process.platform === 'darwin' ? ['open', [url]] : ['xdg-open', [url]]
-  setTimeout(() => { try { const c = spawn(cmd, args, { detached: true, stdio: 'ignore' }); c.on('error', () => {}); c.unref() } catch { /* no browser available */ } }, 1200)
-}
+if (isSea() && process.env.CUECARD_OPEN !== '0') server.once('listening', () => openBrowser(`http://localhost:${httpPort}/`))
 
 const shutdown = () => {
   room.testStream.stop()

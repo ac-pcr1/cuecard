@@ -877,10 +877,10 @@ function previews(p) {
 let busy = false
 $('nextBtn').onclick = async () => {
   if (busy || !R) return
+  const seen = { from: R.show.index, started: R.show.started } // refused if another screen or a Stream Deck key moves first
   const pf = R.show.preflight.next
   if (pf?.light === 'red' && !R.show.rehearsal && !await uiConfirm('Next step check is red:\n' + pf.checks.filter((c) => c.result === 'fail').map((c) => c.label + ': ' + c.detail).join('\n') + '\n\nGo anyway?', { ok: 'Go to next step', danger: true })) return
   busy = true
-  const seen = { from: R.show.index, started: R.show.started } // refused if another screen or a Stream Deck key moved first
   try { await uiBusy($('nextBtn'), '', () => post('/api/show/next', seen)) } finally { busy = false }
 }
 // Ctrl+Space = Next, Ctrl+Shift+Space = Back (works from anywhere on the page, not while typing or with a dialog or the editor open)

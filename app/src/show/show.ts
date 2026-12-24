@@ -207,9 +207,10 @@ export class ShowRunner extends EventEmitter<{ changed: [] }> {
   private restoreRun() {
     let r: any
     try { r = JSON.parse(readText(this.runFile)) } catch { return } // none yet, or unreadable: start at the top
-    if (r?.rehearsal === true) this.rehearsal = true
-    const i = this.show.steps.findIndex((s) => s.id === r?.step)
-    if (r?.started !== true || i < 0 || !(Date.now() - r.at < RESUME_WINDOW_MS)) return
+    if (!(Date.now() - r?.at < RESUME_WINDOW_MS)) return
+    if (r.rehearsal === true) this.rehearsal = true
+    const i = this.show.steps.findIndex((s) => s.id === r.step)
+    if (r.started !== true || i < 0) return
     this.index = i
     this.started = true
     this.resumed = true

@@ -270,7 +270,7 @@ const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&':'&amp;', '<
 const advNote = (t) => { advReady = false; $('adv').hidden = false; $('advTabs').innerHTML = ''; $('advBody').innerHTML = '<p class="muted">' + t + '</p>' }
 async function initAdv() {
   const mode = await fetch('/api/mode').then((r) => r.json()).catch(() => ({}))
-  if (mode.mode !== 'advanced') { advReady = false; $('adv').hidden = true; return }
+  if (uiView(mode.mode) !== 'advanced') { advReady = false; $('adv').hidden = true; return }
   if (!C?.control) return advNote('Camera settings need control (watch only now).')
   if (C.status !== 'connected') return advNote('Camera settings need a connected camera.')
   if (advReady) return

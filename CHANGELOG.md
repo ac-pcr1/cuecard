@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- **The show survives a restart**: after a crash, update or power cut, Cue Card comes back at the step it was on (and in SAFE or rehearsal if it was), for up to six hours. Nothing is re-sent, and a closing step will not stop outputs on its own after a restart. **Start from the top** clears it.
+- **Next and SAFE stay with you**: Console, Camera, Wireless, Setup, Auto-mix and Help show the current step, Next, SAFE and a way back to the run of show.
+- **Two screens cannot skip a step**: if another screen or a Stream Deck key has already moved the show, a page's Next or Back is refused instead of moving again.
+- **Presses are not lost**: the step list, outputs, checks and wireless strips update in place, so a button is no longer swapped out while it is being pressed.
+- **Dry run and rehearsal are always visible**: the bar at the top of every page says so. It also says when the screen has lost the app and is out of date.
+- **Simple or Advanced is per screen**: changing it on one device no longer changes the others.
 - **One bad web address no longer stops the app**: a request for a path such as `//`, from any device on the network, crashed Cue Card. It is now refused.
 - **Another web site can no longer press buttons**: this computer always has control, so a page open in its browser could send commands. Requests a browser sends from another site are now refused. Companion, Stream Deck and scripts are unaffected.
 - **Auto-mix leaves a fader that is off alone**: music turned all the way down came back up to its set level about a minute later.

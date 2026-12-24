@@ -362,7 +362,7 @@ function render(devs) {
 async function refresh() {
   const j = await (await fetch('/api/devices')).json()
   control = j.control
-  mode = (await (await fetch('/api/mode')).json()).mode
+  mode = uiView((await (await fetch('/api/mode')).json()).mode)
   render(j.devices)
   renderRoutes(j.dante)
 }
@@ -399,7 +399,7 @@ $('save').onclick = async () => {
 let dirty = false
 document.addEventListener('input', (e) => { if (!e.target.closest('.edit')) return; dirty = true; $('saveRes').className = 'res'; $('saveRes').style.color = '#f0c36d'; $('saveRes').textContent = 'Unsaved changes' })
 addEventListener('beforeunload', (e) => { if (dirty) e.preventDefault() })
-new EventSource('/api/events').addEventListener('room', (e) => { const r = JSON.parse(e.data); mode = r.mode; render(r.devices) })
+new EventSource('/api/events').addEventListener('room', (e) => { const r = JSON.parse(e.data); mode = uiView(r.mode); render(r.devices) })
 refresh(); setInterval(refresh, 3000)
 
 async function osCheck() {

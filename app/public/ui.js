@@ -37,6 +37,33 @@
   .uiBox button.uiX { position:absolute; top:6px; right:6px; min-width:var(--touch); padding:0; font-size:22px; background:transparent; border-color:transparent; }`
   document.head.appendChild(css)
 
+  // Updates an element's contents in place. The room state arrives every second, and rebuilding a list each time swapped
+  // the button under the operator's finger for a new one, so the press was lost. Elements that are still there are kept.
+  window.uiHTML = (el, html) => {
+    if (el._html === html) return
+    el._html = html
+    const t = document.createElement('template'); t.innerHTML = html
+    morph(el, t.content)
+  }
+  function morph(old, next) {
+    const a = [...old.childNodes], b = [...next.childNodes]
+    b.forEach((n, i) => {
+      const o = a[i]
+      if (!o) return old.appendChild(n)
+      // a busy button restores its own label when done, so it is replaced rather than updated underneath
+      if (o.nodeType !== n.nodeType || o.nodeName !== n.nodeName || (o.nodeType === 1 && o.getAttribute('aria-busy') === 'true')) return old.replaceChild(n, o)
+      if (o.nodeType !== 1) { if (o.nodeValue !== n.nodeValue) o.nodeValue = n.nodeValue; return }
+      for (const { name } of [...o.attributes]) if (!n.hasAttribute(name)) o.removeAttribute(name)
+      for (const { name, value } of [...n.attributes]) if (o.getAttribute(name) !== value) { o.setAttribute(name, value); if (name === 'value') o.value = value }
+      morph(o, n)
+    })
+    for (const extra of a.slice(b.length)) extra.remove()
+  }
+
+  // Simple or Advanced is this screen's own choice; the app's stored mode is what a new screen starts with.
+  window.uiView = (stored) => /(?:^|;\s*)cc_view=(simple|advanced)\b/.exec(document.cookie)?.[1] ?? (stored === 'advanced' ? 'advanced' : 'simple')
+  window.uiSetView = (m) => { document.cookie = `cc_view=${m}; Path=/; Max-Age=31536000; SameSite=Lax` }
+
   window.uiBusy = async (btn, label, fn) => {
     if (!btn || btn.getAttribute('aria-busy') === 'true') return
     const old = btn.innerHTML, w = btn.offsetWidth
@@ -169,6 +196,8 @@
   #modeBar { position:fixed; top:0; left:0; right:0; height:var(--modebar); z-index:2000; display:flex; align-items:center; justify-content:center; gap:10px;
     font:600 13px/1 system-ui, -apple-system, "Segoe UI", sans-serif; letter-spacing:.02em; white-space:nowrap; overflow:hidden; padding:0 8px; }
   #modeBar span { overflow:hidden; text-overflow:ellipsis; }
+  #modeBar.dry { background:#7c4a03; color:#ffe7b3; }
+  #modeBar.lost { background:#b91c1c; color:#fff; }
   #modeBar.ctl { background:#14532d; color:#bbf7d0; }
   #modeBar.watch { background:repeating-linear-gradient(135deg,#b45309 0 14px,#92400e 14px 28px); color:#fff; }
   #modeBar button { min-height:0; height:20px; padding:0 10px; font-size:12px; border-radius:10px; border:1px solid #fff8; background:#0006; color:#fff; cursor:pointer; }`
@@ -176,15 +205,19 @@
   const bar = document.createElement('div')
   bar.id = 'modeBar'; bar.setAttribute('role', 'status')
   document.body.prepend(bar)
-  let last = '', who = null
+  let last = '', who = null, testing = ''
   const paint = () => {
     if (!who) return
-    const w = who, key = [w.control, w.pinAvailable, w.via, mode, Object.keys(table).length].join('|')
+    const w = who, key = [w.control, w.pinAvailable, w.via, mode, testing, Object.keys(table).length].join('|')
     if (key === last) return
     last = key
     bar.className = w.control ? 'ctl' : 'watch'
     const t = document.createElement('span')
     t.textContent = w.control ? '\u25CF ' + uiT('bar.control', { via: w.via ? uiT('bar.control.' + w.via) : '' }).replace(/ \u2013 $/, '') : uiT('bar.watch')
+    if (testing) { // rehearsal and dry run look like a live show otherwise: say so at the top of every page
+      if (w.control) bar.className = 'dry'
+      t.textContent = testing + ' \u00b7 ' + t.textContent
+    }
     bar.replaceChildren(t)
     if (w.control && w.via === 'pin') {
       const l = document.createElement('button'); l.textContent = uiT('btn.lock')
@@ -206,14 +239,14 @@
     try {
       const [w, m, c] = await Promise.all([fetch('/api/whoami').then((r) => r.json()), fetch('/api/mode').then((r) => r.json()), Object.keys(table).length ? Promise.resolve(null) : fetch('/copy.json').then((r) => r.json())])
       if (c) table = Object.fromEntries(Object.entries(c).filter(([k, v]) => !k.startsWith('_') && v && v.simple !== undefined))
-      mode = m.mode === 'advanced' ? 'advanced' : 'simple'; who = w; paint(); say()
-    } catch { last = ''; who = null; bar.className = 'watch'; bar.textContent = 'Cannot reach Cue Card' }
+      mode = uiView(m.mode); testing = m.rehearsal ? 'REHEARSAL: nothing is sent' : m.dryRun ? 'DRY RUN: nothing is sent to the mixer' : ''; who = w; paint(); say()
+    } catch { last = ''; who = null; bar.className = 'lost'; bar.textContent = 'Cannot reach Cue Card: this screen is out of date' }
   }
   // Static page text: a span with a data-say attribute shows the simple or advanced wording for the current mode.
   const say = () => document.querySelectorAll('[data-say]').forEach((el) => { const e = table[el.dataset.say]; if (e && el._said !== mode) { el._said = mode; el.innerHTML = e[mode] } })
   new MutationObserver(say).observe(document.documentElement, { childList: true, subtree: true })
   window.uiRefreshWording = check
-  check(); setInterval(check, 5000); document.addEventListener('visibilitychange', () => { if (!document.hidden) check() })
+  check(); setInterval(check, 2500); document.addEventListener('visibilitychange', () => { if (!document.hidden) check() })
 })()
 
 // ---- several cameras: every /api/camera call carries ?cam=<id> for the camera chosen here (empty = the first)
@@ -363,4 +396,79 @@ window.uiUnlockButton = () => {
     }
   }
   if (document.body) mount(); else document.addEventListener('DOMContentLoaded', mount)
+})()
+
+// Show bar: the control pages keep the current step, Next and SAFE at the bottom, so opening the console or the camera
+// in the middle of a show does not take the show out of reach. The operator page has its own; room screens never get one.
+;(() => {
+  const here = location.pathname.replace(/\.html$/, '').replace(/\/$/, '') || '/'
+  if (!['/console', '/camera', '/wireless', '/devices', '/countdown-look', '/mix', '/help'].includes(here)) return
+  const css = document.createElement('style')
+  css.textContent = `
+  :root { --showbar:64px; }
+  html { padding-bottom:var(--showbar); }
+  body.lay-one, body.lay-live, body.lay-tune { height:calc(100vh - var(--modebar, 0px) - var(--showbar)); }
+  #toast { bottom:calc(var(--showbar) + 16px); }
+  details.fine > .fgrid { bottom:calc(var(--showbar) + 16px); }
+  #showBar { position:fixed; left:0; right:0; bottom:0; height:var(--showbar); z-index:900; box-sizing:border-box; display:flex; align-items:center; gap:10px; padding:8px 10px;
+    background:var(--panel,#1a1d21); border-top:2px solid var(--line,#33383f); font:15px/1.25 system-ui, -apple-system, "Segoe UI", sans-serif; color:var(--text,#e8edf3); }
+  #showBar .sbNow { flex:1; min-width:0; } #showBar .sbNow > * { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  #showBar .sbNow small { color:var(--muted,#8b939c); }
+  #showBar a, #showBar button { flex:none; min-height:48px; box-sizing:border-box; border-radius:8px; border:1px solid var(--line,#33383f); background:var(--panel2,#23272c); color:inherit; font:700 15px system-ui,sans-serif; padding:0 14px; display:inline-flex; align-items:center; text-decoration:none; cursor:pointer; }
+  #showBar [hidden] { display:none; }
+  #showBar button:disabled { opacity:.45; cursor:default; }
+  #showBar #sbNext { flex:0 1 320px; min-width:120px; background:#14532d; border-color:#22c55e; color:#fff; } #showBar #sbNext span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  #showBar #sbSafe { min-width:96px; justify-content:center; background:#7a1f1b; border-color:#e5484d; color:#fff; }
+  #showBar #sbSafe.on, #showBar #sbSafe.arm { background:#e5484d; }
+  @media (max-width:560px) { #showBar { gap:6px; padding:8px 6px; } #showBar a { padding:0 10px; } #showBar #sbNext { flex-basis:110px; min-width:90px; padding:0 8px; } #showBar #sbSafe { min-width:74px; padding:0 8px; } }`
+  document.head.appendChild(css)
+  const bar = document.createElement('div')
+  bar.id = 'showBar'; bar.setAttribute('role', 'region'); bar.setAttribute('aria-label', 'Show controls')
+  bar.innerHTML = '<div class="sbNow"><b id="sbTitle">Show</b><small id="sbSub"></small></div><a href="/?operator=1" title="Back to the run of show">Run show</a><button id="sbSafe" type="button">SAFE</button><button id="sbNext" type="button" hidden><span></span></button>'
+  document.body.appendChild(bar)
+  const $b = (id) => bar.querySelector('#' + id)
+  let S = null, armed = 0, note = '', noteUntil = 0
+  const send = async (path, body) => {
+    const r = await fetch(path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: body && JSON.stringify(body) }).then((x) => x.json()).catch(() => ({ ok: false, reason: 'Cannot reach Cue Card' }))
+    if (r.ok === false || r.error) { note = r.reason || r.error; noteUntil = Date.now() + 5000 }
+    const failed = (r.fired || []).filter((f) => !f.ok)
+    if (failed.length) { note = 'Did not work: ' + failed.map((f) => f.what).join(', '); noteUntil = Date.now() + 8000 }
+    await poll()
+  }
+  const paint = () => {
+    const safe = $b('sbSafe'), next = $b('sbNext')
+    if (!S) { $b('sbTitle').textContent = 'Cannot reach Cue Card'; $b('sbSub').textContent = ''; safe.disabled = next.disabled = true; return }
+    $b('sbTitle').textContent = S.started ? `${S.index + 1}. ${S.title}` : 'Show not started'
+    const left = S.endsAt ? Math.round((S.endsAt - Date.now() + (S.skew || 0)) / 1000) : null
+    const time = left === null ? '' : ` \u00b7 ${left < 0 ? '+' : ''}${Math.floor(Math.abs(left) / 60)}:${String(Math.abs(left) % 60).padStart(2, '0')} ${left < 0 ? 'over' : 'left'}`
+    $b('sbSub').textContent = note && Date.now() < noteUntil ? note : (S.rehearsal ? 'Rehearsal \u00b7 ' : '') + `Step ${S.started ? S.index + 1 : 0} of ${S.total}` + time
+    const arm = armed && Date.now() - armed < 3000
+    if (!arm) armed = 0
+    safe.disabled = !S.control; safe.classList.toggle('arm', !!arm); safe.classList.toggle('on', S.safe && !arm)
+    safe.textContent = arm ? 'TAP AGAIN' : S.safe ? 'SAFE ON' : 'SAFE'
+    next.hidden = !S.started
+    next.disabled = !S.control || S.nextIndex === null
+    next.firstChild.textContent = S.nextIndex === null ? 'Last step' : `Next: ${S.nextIndex + 1}. ${S.nextTitle}`
+    next.title = next.firstChild.textContent
+  }
+  const poll = async () => {
+    try { const r = await fetch('/api/showbar').then((x) => x.json()); S = { ...r, skew: Date.now() - r.now } } catch { S = null }
+    paint()
+  }
+  $b('sbNext').onclick = async () => {
+    if (!S || S.nextIndex === null) return
+    const from = S.index
+    if (S.red.length && !S.rehearsal && !await uiConfirm('Next step check is red:\n' + S.red.join('\n') + '\n\nGo anyway?', { ok: 'Go to next step', danger: true })) return
+    await send('/api/show/next', { from, started: true })
+  }
+  $b('sbSafe').onclick = async () => {
+    if (S?.safe) {
+      if (await uiConfirm("Exit SAFE and stay on this step? It unmutes the mics SAFE muted, puts auto-level back if it was on, and returns to this step's scene.", { ok: 'Resume step' })) await send('/api/safe/resume')
+      return
+    }
+    if (armed && Date.now() - armed < 3000) { armed = 0; await send('/api/safe'); return }
+    armed = Date.now(); paint()
+  }
+  poll(); setInterval(() => { if (!document.hidden) poll() }, 1000)
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) poll() })
 })()

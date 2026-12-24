@@ -101,11 +101,58 @@ await post('/api/mode/simple')
   await ctx.close()
 }
 
+// The control pages keep the show in reach
+await post('/api/mode/advanced')
+for (const name of Object.keys(sizes)) {
+  for (const p of ['/console', '/camera', '/wireless', '/devices']) {
+    const { page, ctx } = await open(name, p)
+    const got = { next: await onScreen(page, '#showBar #sbNext'), safe: await onScreen(page, '#showBar #sbSafe'),
+      sideways: await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1) }
+    if (!got.next || !got.safe) report.checks[`Next and SAFE on screen on ${p} (${name})`] = false
+    if (got.sideways) report.checks[`no sideways scroll on ${p} (${name})`] = false
+    if (name === 'laptop' || name === 'phone') await shot(page, `6-showbar-${name}-${p.slice(1)}`)
+    await ctx.close()
+  }
+}
+report.checks['control pages checked for Next and SAFE'] = true
+{
+  const { page, ctx } = await open('laptop', '/console')
+  const at = async () => (await fetch(BASE + '/api/showbar').then((r) => r.json())).index
+  const before = await at()
+  await page.click('#sbNext'); await sleep(500)
+  if (await page.$('.uiBack')) await page.click('.uiBack .uiOk')
+  await sleep(1200)
+  report.checks['Next on the console page moves the show one step'] = (await at()) === before + 1
+  await ctx.close()
+}
+await post('/api/mode/simple')
+
+// Changing the view on one screen leaves another alone
+{
+  const a = await open('desktop', '/?operator=1'), b = await open('tablet', '/?operator=1')
+  await a.page.click('#mAdv'); await sleep(2500)
+  report.checks['Advanced on one screen leaves the other in Simple'] = await a.page.evaluate(() => document.body.classList.contains('adv')) && !(await b.page.evaluate(() => document.body.classList.contains('adv')))
+  await a.ctx.close(); await b.ctx.close()
+}
+
+// Restart in the middle of a show
+{
+  const at = async () => fetch(BASE + '/api/showbar').then((r) => r.json())
+  const before = await at()
+  app.kill(); await sleep(800); app = startApp(8080, true); await sleep(4000)
+  const after = await at()
+  report.checks['a restart comes back on the same step'] = before.started && after.started && after.index === before.index
+  const { page, ctx } = await open('laptop', '/?operator=1')
+  report.checks['the operator is told it was picked up after a restart'] = await onScreen(page, '#resumeNote')
+  await shot(page, '7-after-restart-laptop')
+  await ctx.close()
+}
+
 // Dry run: does the operator see that nothing is being sent?
 app.kill(); await sleep(800); app = startApp(8080, false); await sleep(4000)
 for (const name of Object.keys(sizes)) {
   const { page, ctx } = await open(name, '/?operator=1')
-  report.checks[`dry run is visible on ${name}`] = await onScreen(page, '#tagDry') || await onScreen(page, '#dryBanner')
+  report.checks[`dry run is visible on ${name}`] = await onScreen(page, '#tagDry') || await page.evaluate(() => /DRY RUN/.test(document.querySelector('#modeBar')?.textContent ?? ''))
   if (name === 'laptop') await shot(page, '4-dry-run-laptop')
   await ctx.close()
 }
@@ -113,9 +160,9 @@ for (const name of Object.keys(sizes)) {
 // Connection lost: what does the operator see?
 const pages = []
 for (const name of ['desktop', 'tablet']) pages.push([name, await open(name, '/?operator=1')])
-app.kill(); await sleep(4000)
+app.kill(); await sleep(6000)
 for (const [name, { page, ctx }] of pages) {
-  report.checks[`lost connection is visible on ${name}`] = await page.evaluate(() => /not reachable|lost|reconnect|can.t reach/i.test(document.body.innerText))
+  report.checks[`lost connection is visible on ${name}`] = await page.evaluate(() => /not reachable|cannot reach|out of date/i.test(document.body.innerText))
   await shot(page, `5-app-stopped-${name}`)
   await ctx.close()
 }
@@ -128,4 +175,9 @@ if (process.env.GITHUB_ACTIONS) for (const [title, body] of [['checks', { checks
 await browser.close()
 rmSync(config, { force: true })
 for (const k of kids) k.kill()
-process.exit(0)
+// The things an operator depends on fail the job; the rest is reported
+const broken = Object.entries(report.checks).filter(([, v]) => v === false || v === 0).map(([k]) => k)
+for (const [name, v] of Object.entries(report.views)) if (!v.safeOnScreen || (!name.endsWith('phone') && !v.outputsOnScreen) || !v.muteOnScreen) broken.push(`${name}: ${!v.safeOnScreen ? 'SAFE ' : ''}${!v.outputsOnScreen ? 'outputs ' : ''}${!v.muteOnScreen ? 'mute ' : ''}off screen`)
+if (errors.length) broken.push('page errors')
+if (broken.length) console.log(`::error title=screens broken::${broken.join(' | ')}`)
+process.exit(broken.length ? 1 : 0)

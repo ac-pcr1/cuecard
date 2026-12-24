@@ -83,7 +83,7 @@ import { join } from 'node:path'
 import { networkInterfaces, hostname, platform, release } from 'node:os'
 import type { App } from '../app.js'
 import type { Room } from '../room/room.js'
-import type { Access } from './access.js'
+import { fromOtherSite, type Access } from './access.js'
 import { consoleState } from '../dlz/console.js'
 import { testConnect } from '../room/devices.js'
 import { saveAddresses, saveCameras, saveMixer, saveReceivers, saveZoomFeed } from '../room/config.js'
@@ -94,7 +94,8 @@ import { brandName, brandScript } from '../brand.js'
 import type { SettingsBackup } from '../room/backup.js'
 import { loadCopy, say } from '../copy.js'
 import { triggerPad } from '../room/cues.js'
-import { tailLog } from '../logfile.js'
+import { appendLog, tailLog } from '../logfile.js'
+import { openBrowser, portBusyMessage } from '../portbusy.js'
 import { withSource, requestSource } from '../writesource.js'
 
 const SNAP_CONFIRM = { ok: false, needsConfirm: true, reason: 'Loading a snapshot changes the whole mixer. Send it again with confirm (?confirm=1 on /api/snapshot/:name, "confirm": true on /api/cmd) once a person has said yes.' }
@@ -175,7 +176,8 @@ export function startHttp(app: App, room: Room, access: Access, port: number, ho
 
   // every mixer write made while serving a request is tagged with who asked (page or api, address, route): see writesource.ts
   const server = createServer((req, res) => withSource(requestSource(req, (req.url ?? '/').split('?')[0]), async () => {
-    const url = new URL(req.url ?? '/', 'http://x')
+    let url: URL // a path like "//" makes the parser throw; unguarded, that one request stopped the whole app
+    try { url = new URL(req.url ?? '/', 'http://x') } catch { return json(res, 400, { error: 'bad request path' }) }
     const path = url.pathname
     try {
       if (req.method === 'GET' && ADVANCED_PAGES.has(path) && room.mode.get() === 'simple') {
@@ -354,6 +356,11 @@ export function startHttp(app: App, room: Room, access: Access, port: number, ho
       }
       if (req.method !== 'POST') return json(res, 404, { error: 'not found' })
 
+      // this computer always has control, so another web site open in its browser must not be able to press buttons
+      if (fromOtherSite(req)) {
+        console.warn(`[access] refused POST ${path}: sent by the web page ${String(req.headers.origin).slice(0, 80)}`)
+        return json(res, 403, { ok: false, reason: 'refused: that request came from another web site' })
+      }
       if (path === '/api/unlock') {
         const r = access.unlock(req, String((await body(req)).pin ?? ''))
         if (!r.ok) return json(res, 403, r)
@@ -669,12 +676,14 @@ export function startHttp(app: App, room: Room, access: Access, port: number, ho
   }))
   server.on('close', () => { clearInterval(previewTimer); clearInterval(checkTimer) })
   server.on('error', (e: NodeJS.ErrnoException) => {
-    if (e.code === 'EADDRINUSE') {
-      console.error(`\nPort ${port} is already in use: another copy of the app (an older one?) is probably still running.`)
-      console.error(`Close its "app" window, or set HTTP_PORT to another port, then start this again.\n`)
-      process.exit(1)
-    }
-    throw e
+    if (e.code !== 'EADDRINUSE' && e.code !== 'EACCES') throw e
+    void portBusyMessage(port, e.code).then(({ text, running }) => {
+      console.error(`\n${text}\n`)
+      appendLog(`${new Date().toISOString()} ${text}`)
+      // double-clicked a second time: show the copy that is already running (same version only)
+      if (running === room.version && isSea() && process.env.CUECARD_OPEN !== '0') openBrowser(`http://localhost:${port}/`)
+      setTimeout(() => process.exit(1), 200)
+    })
   })
   server.listen(port, host)
   return server

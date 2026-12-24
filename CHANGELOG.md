@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- **One bad web address no longer stops the app**: a request for a path such as `//`, from any device on the network, crashed Cue Card. It is now refused.
+- **Another web site can no longer press buttons**: this computer always has control, so a page open in its browser could send commands. Requests a browser sends from another site are now refused. Companion, Stream Deck and scripts are unaffected.
+- **Auto-mix leaves a fader that is off alone**: music turned all the way down came back up to its set level about a minute later.
+- **Mixer lines reach the log file**: connection status and mixer writes (including dry-run ones) were only in the window; `/api/log` has them now.
+- **Startup**: a second copy says Cue Card is already running; a busy port names the program holding it; a port Windows has reserved gets a plain message; `room.json` saved by Windows PowerShell is read; a damaged current show is set aside instead of stopping the start. `start-app-window.bat` no longer opens an older copy without saying so, and `stop-cuecard.bat` is new.
 - **Operator page on laptop screens**: on screens 860 px high or less the previews and type are smaller, so the next-step check and the output lights are more likely to be on screen without scrolling.
 - **Dark scrollbars and drop-downs** to match the rest of the page.
 - **Long names** wrap instead of pushing the layout sideways. The Next button no longer reads "Holding → Holding".

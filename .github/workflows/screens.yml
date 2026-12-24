@@ -1,0 +1,38 @@
+name: Screens
+# Renders the pages against the simulators so layout can be looked at, and reports what an operator can and
+# cannot see or press. The pictures are attached to the run as "screens".
+on:
+  pull_request:
+    paths: ['app/public/**', 'app/scripts/screens.mjs', '.github/workflows/screens.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  screens:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Build
+        run: |
+          cd sim
+          npm ci
+          cd ../app
+          npm ci
+          npm run build
+      - name: Browser
+        working-directory: app
+        run: |
+          npm i --no-save playwright@1
+          npx playwright install --with-deps chromium
+      - name: Render
+        working-directory: app
+        run: node scripts/screens.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: screens
+          path: app/screens/

@@ -6,7 +6,8 @@
  * Rehearsal walks the same steps and fires nothing.
  */
 import { EventEmitter } from 'node:events'
-import { existsSync, readdirSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs'
+import { existsSync, readdirSync, writeFileSync, mkdirSync, renameSync } from 'node:fs'
+import { readText } from '../json.js'
 import { join } from 'node:path'
 import type { CompanionPress, RoomConfig } from '../room/config.js'
 import { parseCue, describeCue, type Cue } from '../room/cues.js'
@@ -100,6 +101,9 @@ export interface ShowDeps {
 
 const clean = (s: unknown, max: number) => String(s ?? '').slice(0, max)
 
+/** A run older than this is a finished show, not one to pick up again after a restart. */
+const RESUME_WINDOW_MS = 6 * 60 * 60 * 1000
+
 export function validateShow(raw: any): Show {
   if (!raw || typeof raw !== 'object' || !Array.isArray(raw.steps)) throw new Error('show needs a steps list')
   if (raw.steps.length > 200) throw new Error('too many steps')
@@ -163,6 +167,8 @@ export class ShowRunner extends EventEmitter<{ changed: [] }> {
   /** False while a hold-clock step waits for Start clock. */
   clockRunning = true
   lastFired: Fired[] = []
+  /** Set when a restart picked the show up mid-run; cleared by the next step. */
+  resumed = false
   /** The step run (index:start time) whose automatic stop has fired or was cancelled. */
   private stopHandled = ''
   private stopTimer: NodeJS.Timeout | null = null
@@ -171,10 +177,65 @@ export class ShowRunner extends EventEmitter<{ changed: [] }> {
     super()
     mkdirSync(join(dir, 'templates'), { recursive: true })
     const cur = join(dir, 'current.json')
-    if (existsSync(cur)) this.show = validateShow(JSON.parse(readFileSync(cur, 'utf8')))
-    else if (this.templates().length) this.loadTemplate(this.templates()[0])
+    let loaded = false
+    if (existsSync(cur)) {
+      try { this.show = validateShow(JSON.parse(readText(cur))); loaded = true }
+      catch (e) { // a half-written or hand-edited file must not stop the app from starting
+        const aside = `${cur}.damaged-${Date.now()}`
+        renameSync(cur, aside)
+        this.deps.log(`the current show could not be read (${(e as Error).message}); kept as ${aside}, starting from a template`)
+      }
+    }
+    if (!loaded && this.templates().length) this.loadTemplate(this.templates()[0])
+    else if (loaded) this.restoreRun()
     this.stopTimer = setInterval(() => void this.stopTick(), 1000)
     this.stopTimer.unref?.()
+  }
+
+  private get runFile() { return join(this.dir, 'run.json') }
+
+  /** Where the run is, so a restart (crash, update, power) does not put a live show back at step 1. */
+  private saveRun() {
+    const run = { at: Date.now(), started: this.started, step: this.show.steps[this.index]?.id, stepStartedAt: this.stepStartedAt, clockRunning: this.clockRunning, rehearsal: this.rehearsal, safeAt: this.safeAt, safeMuted: this.safeMuted, safeAutoWasOn: this.safeAutoWasOn }
+    try {
+      writeFileSync(this.runFile + '.tmp', JSON.stringify(run))
+      renameSync(this.runFile + '.tmp', this.runFile)
+    } catch (e) { this.deps.log(`could not note the show position: ${(e as Error).message}`) }
+  }
+
+  /** Puts the position back. Fires nothing: the mixer, OBS and camera are left as they are. */
+  private restoreRun() {
+    let r: any
+    try { r = JSON.parse(readText(this.runFile)) } catch { return } // none yet, or unreadable: start at the top
+    if (!(Date.now() - r?.at < RESUME_WINDOW_MS)) return
+    if (r.rehearsal === true) this.rehearsal = true
+    const i = this.show.steps.findIndex((s) => s.id === r.step)
+    if (r.started !== true || i < 0) return
+    this.index = i
+    this.started = true
+    this.resumed = true
+    this.clockRunning = r.clockRunning !== false
+    this.stepStartedAt = Number(r.stepStartedAt) || Date.now()
+    this.safeAt = Number(r.safeAt) || null
+    this.safeMuted = Array.isArray(r.safeMuted) ? r.safeMuted.map(String) : []
+    this.safeAutoWasOn = r.safeAutoWasOn === true
+    this.stopHandled = this.stopKey() // a restart must never stop live outputs on its own
+    this.deps.log(`picked the show up at step ${i + 1} "${this.show.steps[i].title}" after a restart; nothing was sent`)
+  }
+
+  /** Back to the top, nothing run. Fires nothing. */
+  reset() {
+    this.cueGen++
+    this.index = 0
+    this.started = false
+    this.resumed = false
+    this.clockRunning = true
+    this.safeAt = null
+    this.lastFired = []
+    this.stepStartedAt = Date.now()
+    this.saveRun()
+    this.deps.log('show set back to the top; nothing was sent')
+    this.emit('changed')
   }
 
   private stopKey() { return `${this.index}:${this.stepStartedAt}` }
@@ -191,6 +252,7 @@ export class ShowRunner extends EventEmitter<{ changed: [] }> {
     if (!this.started || this.clockRunning) return
     this.clockRunning = true
     this.stepStartedAt = Date.now()
+    this.saveRun()
     this.deps.log('step clock started')
     this.emit('changed')
   }
@@ -213,7 +275,7 @@ export class ShowRunner extends EventEmitter<{ changed: [] }> {
 
   loadTemplate(name: string) {
     if (!/^[a-z0-9_-]{1,40}$/i.test(name)) throw new Error('bad template name')
-    this.setShow(validateShow(JSON.parse(readFileSync(join(this.dir, 'templates', `${name}.json`), 'utf8'))))
+    this.setShow(validateShow(JSON.parse(readText(join(this.dir, 'templates', `${name}.json`)))))
   }
 
   /** Set by the room: what shows were saved, edited or run (optional). */
@@ -229,7 +291,7 @@ export class ShowRunner extends EventEmitter<{ changed: [] }> {
 
   loadSaved(slug: string) {
     if (!/^[a-z0-9_-]{1,40}$/i.test(slug)) throw new Error('bad show name')
-    this.setShow(validateShow(JSON.parse(readFileSync(join(this.dir, 'saved', `${slug}.json`), 'utf8'))))
+    this.setShow(validateShow(JSON.parse(readText(join(this.dir, 'saved', `${slug}.json`)))))
   }
 
   /** Save a copy under its own name and make it the current show. Refuses names that belong to a template. */
@@ -249,7 +311,7 @@ export class ShowRunner extends EventEmitter<{ changed: [] }> {
   /** A file to keep: the current show, or every saved show in one bundle. Plain JSON, safe to archive and re-import. */
   exportCurrent() { return { format: 'cue-card-show', version: 1, exportedAt: new Date().toISOString(), show: this.show } }
   exportAll() {
-    const shows = this.saved().map((s) => { try { return validateShow(JSON.parse(readFileSync(join(this.dir, 'saved', `${s}.json`), 'utf8'))) } catch { return null } }).filter((x): x is Show => !!x)
+    const shows = this.saved().map((s) => { try { return validateShow(JSON.parse(readText(join(this.dir, 'saved', `${s}.json`)))) } catch { return null } }).filter((x): x is Show => !!x)
     if (!shows.length) shows.push(this.show)
     return { format: 'cue-card-shows', version: 1, exportedAt: new Date().toISOString(), shows }
   }
@@ -291,12 +353,16 @@ export class ShowRunner extends EventEmitter<{ changed: [] }> {
     const i = this.show.steps.findIndex((s) => s.id === keepId)
     if (i >= 0) this.index = i
     else { this.index = 0; this.stepStartedAt = Date.now(); this.started = false; this.clockRunning = true }
-    writeFileSync(join(this.dir, 'current.json'), JSON.stringify(this.show, null, 2))
+    const cur = join(this.dir, 'current.json')
+    writeFileSync(cur + '.tmp', JSON.stringify(this.show, null, 2)) // whole file or nothing, even if the power goes
+    renameSync(cur + '.tmp', cur)
+    this.saveRun()
     this.emit('changed')
   }
 
   setRehearsal(on: boolean) {
     this.rehearsal = on
+    this.saveRun()
     this.deps.log(`rehearsal ${on ? 'ON: steps fire nothing' : 'off'}`)
     this.emit('changed')
   }
@@ -373,6 +439,8 @@ export class ShowRunner extends EventEmitter<{ changed: [] }> {
     this.clockRunning = !step.holdClock
     this.stepStartedAt = Date.now()
     this.safeAt = null
+    this.resumed = false
+    this.saveRun() // before the cues: if the app dies while firing, it comes back on this step
     if (!wasStarted && !this.rehearsal) this.history?.record('started', this.show)
     if (!wasStarted) this.recorder?.begin(this.show, this.rehearsal)
     this.lastFired = await this.fire(step, wasStarted)
@@ -445,6 +513,7 @@ export class ShowRunner extends EventEmitter<{ changed: [] }> {
     d.stopFades?.()
     this.safeAutoWasOn = !!d.autoMixIsOn?.()
     this.safeMuted = [...p.muteMics]
+    this.saveRun()
     if (this.rehearsal) {
       out.push({ what: 'Safe', ok: true, reason: 'rehearsal: not sent' })
     } else {
@@ -455,6 +524,7 @@ export class ShowRunner extends EventEmitter<{ changed: [] }> {
     }
     d.log(`SAFE: ${out.map((f) => `${f.what} ${f.ok ? 'ok' : 'FAILED ' + f.reason}`).join('; ')}`)
     this.lastFired = out
+    this.saveRun()
     this.recorder?.event('safe', { fired: out })
     this.emit('changed')
     return out
@@ -474,6 +544,7 @@ export class ShowRunner extends EventEmitter<{ changed: [] }> {
       if (step?.scene) out.push({ what: `OBS scene ${step.scene}`, ...(await d.setScene(step.scene)) })
     }
     this.safeAt = null
+    this.saveRun()
     d.log(`RESUME: ${out.map((f) => `${f.what} ${f.ok ? 'ok' : 'FAILED ' + f.reason}`).join('; ')}`)
     this.lastFired = out
     this.recorder?.event('resume', { fired: out })
@@ -499,6 +570,7 @@ export class ShowRunner extends EventEmitter<{ changed: [] }> {
       stopAt: this.stopAt(),
       rehearsal: this.rehearsal,
       safeAt: this.safeAt,
+      resumed: this.resumed,
       lastFired: this.lastFired,
       templates: this.templates(),
       savedShows: this.saved(),

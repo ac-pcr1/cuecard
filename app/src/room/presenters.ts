@@ -2,7 +2,8 @@
  * Presenter profiles: one person's mic settings (gain, EQ/comp/gate/de-esser, pan) saved by name
  * from a mic strip, and loaded onto whichever mic they use. Files in presenters/<slug>.json.
  */
-import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readdirSync, writeFileSync } from 'node:fs'
+import { readText } from '../json.js'
 import { join } from 'node:path'
 
 export const PRESENTER_KEYS = ['gain', 'pan', 'eq.bypass', 'comp.bypass', 'comp.thresh', 'comp.ratio', 'comp.gain', 'gate.bypass', 'gate.thresh', 'ds.bypass'] as const
@@ -19,7 +20,7 @@ export class Presenters {
   list(): string[] {
     return readdirSync(this.dir)
       .filter((f) => f.endsWith('.json'))
-      .map((f) => { try { return (JSON.parse(readFileSync(join(this.dir, f), 'utf8')) as Presenter).name } catch { return null } })
+      .map((f) => { try { return (JSON.parse(readText(join(this.dir, f))) as Presenter).name } catch { return null } })
       .filter((n): n is string => !!n)
       .sort((a, b) => a.localeCompare(b))
   }
@@ -30,7 +31,7 @@ export class Presenters {
 
   get(name: string): Presenter | null {
     if (!this.exists(name)) return null
-    const p = JSON.parse(readFileSync(join(this.dir, `${slug(name)}.json`), 'utf8')) as Presenter
+    const p = JSON.parse(readText(join(this.dir, `${slug(name)}.json`))) as Presenter
     const settings: Record<string, number> = {}
     for (const k of PRESENTER_KEYS) if (typeof p.settings?.[k] === 'number' && Number.isFinite(p.settings[k])) settings[k] = p.settings[k]
     return { name: String(p.name).slice(0, 40), settings }

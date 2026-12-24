@@ -2,7 +2,8 @@
  * Room config (room.json, or the file named by ROOM_CONFIG). Everything here is
  * site-specific: OBS address, Companion address, outputs, safe state, who may control.
  */
-import { readFileSync, writeFileSync, renameSync } from 'node:fs'
+import { writeFileSync, renameSync } from 'node:fs'
+import { readText } from '../json.js'
 import { DEFAULT_LOUDNESS, type LoudnessConfig } from '../engine/loudness.js'
 
 export type ReceiverDef = { id: string; label: string; host: string; port: number; channels: number; /** which wireless make's driver talks to it (see wireless/wireless.ts WIRELESS_MAKES) */ driver: string }
@@ -95,7 +96,7 @@ function normalizeDante(raw: Partial<RoomConfig['dante']> | undefined): RoomConf
 export function loadRoom(path: string): RoomConfig {
   let raw: Partial<RoomConfig> = {}
   try {
-    raw = JSON.parse(readFileSync(path, 'utf8'))
+    raw = JSON.parse(readText(path))
   } catch (e) {
     console.error(`room config ${path}: ${(e as Error).message}; using defaults`)
   }
@@ -139,7 +140,7 @@ export type AddressEdit = { dlzHost?: string; dlzPort?: number; obsUrl?: string;
 export function saveAddresses(path: string, a: AddressEdit): { ok: true } | { ok: false; reason: string } {
   let raw: Record<string, any> = {}
   try {
-    raw = JSON.parse(readFileSync(path, 'utf8'))
+    raw = JSON.parse(readText(path))
   } catch (e) {
     if ((e as NodeJS.ErrnoException).code !== 'ENOENT') return { ok: false, reason: `room config is not valid JSON: ${(e as Error).message}` }
   }
@@ -184,7 +185,7 @@ export function saveAddresses(path: string, a: AddressEdit): { ok: true } | { ok
 export function saveCameras(path: string, list: unknown, knownDrivers: string[]): { ok: true } | { ok: false; reason: string } {
   if (!Array.isArray(list) || list.length < 1 || list.length > MAX_CAMERAS) return { ok: false, reason: `give 1 to ${MAX_CAMERAS} cameras` }
   let raw: Record<string, any> = {}
-  try { raw = JSON.parse(readFileSync(path, 'utf8')) } catch (e) { if ((e as NodeJS.ErrnoException).code !== 'ENOENT') return { ok: false, reason: `room config is not valid JSON: ${(e as Error).message}` } }
+  try { raw = JSON.parse(readText(path)) } catch (e) { if ((e as NodeJS.ErrnoException).code !== 'ENOENT') return { ok: false, reason: `room config is not valid JSON: ${(e as Error).message}` } }
   const old: any[] = Array.isArray(raw.cameras) && raw.cameras.length ? raw.cameras : raw.camera ? [{ id: 'cam1', ...raw.camera }] : []
   const out: Array<Record<string, unknown>> = []
   const seen = new Set<string>()
@@ -239,7 +240,7 @@ export function saveMixer(
     if (!Object.keys(map).length) return { ok: false, reason: 'map at least one channel' }
   }
   let raw: Record<string, any> = {}
-  try { raw = JSON.parse(readFileSync(path, 'utf8')) } catch (er) { if ((er as NodeJS.ErrnoException).code !== 'ENOENT') return { ok: false, reason: `room config is not valid JSON: ${(er as Error).message}` } }
+  try { raw = JSON.parse(readText(path)) } catch (er) { if ((er as NodeJS.ErrnoException).code !== 'ENOENT') return { ok: false, reason: `room config is not valid JSON: ${(er as Error).message}` } }
   const dlz: Record<string, unknown> = { ...raw.dlz, driver: make.id, host, port }
   if (map) dlz.map = map; else delete dlz.map
   raw.dlz = dlz
@@ -268,7 +269,7 @@ export function saveReceivers(path: string, list: unknown, knownDrivers: string[
     out.push({ id, label: String(r.label ?? id).trim().slice(0, 60) || id, host, port, channels, driver })
   }
   let raw: Record<string, any> = {}
-  try { raw = JSON.parse(readFileSync(path, 'utf8')) } catch (e) { if ((e as NodeJS.ErrnoException).code !== 'ENOENT') return { ok: false, reason: `room config is not valid JSON: ${(e as Error).message}` } }
+  try { raw = JSON.parse(readText(path)) } catch (e) { if ((e as NodeJS.ErrnoException).code !== 'ENOENT') return { ok: false, reason: `room config is not valid JSON: ${(e as Error).message}` } }
   raw.wireless = { ...raw.wireless, receivers: out }
   try { writeFileSync(path + '.tmp', JSON.stringify(raw, null, 2) + '\n'); renameSync(path + '.tmp', path) } catch (e) { return { ok: false, reason: (e as Error).message } }
   return { ok: true }
@@ -277,7 +278,7 @@ export function saveReceivers(path: string, list: unknown, knownDrivers: string[
 /** Remember which scene goes to Zoom/Teams and what the Zoom window source is called (written to room.json; the caller updates the live config). */
 export function saveZoomFeed(path: string, a: { scene: string; source: string }): { ok: true } | { ok: false; reason: string } {
   let raw: Record<string, any> = {}
-  try { raw = JSON.parse(readFileSync(path, 'utf8')) } catch (e) { if ((e as NodeJS.ErrnoException).code !== 'ENOENT') return { ok: false, reason: `room config is not valid JSON: ${(e as Error).message}` } }
+  try { raw = JSON.parse(readText(path)) } catch (e) { if ((e as NodeJS.ErrnoException).code !== 'ENOENT') return { ok: false, reason: `room config is not valid JSON: ${(e as Error).message}` } }
   const vc = (raw.outputs ?? []).find((o: any) => o?.kind === 'virtualcam')
   if (!vc) return { ok: false, reason: 'no Zoom / Teams (virtual camera) output in the room config' }
   if (a.scene) vc.showsScene = a.scene; else delete vc.showsScene

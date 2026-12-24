@@ -87,7 +87,7 @@ function render(w) {
   const down = w.receivers.filter((r) => r.status !== 'connected')
   $('banner').hidden = !down.length
   $('banner').textContent = down.map((r) => `${r.id} is not reachable (it may have a new address: check Setup)`).join(' · ')
-  $('list').innerHTML = w.receivers.map((r) => `<section class="rx"><div class="rxh"><span class="pill ${r.status}"><span class="dot"></span>${esc(r.id)}: ${ST[r.status]}</span></div><div class="strips">` +
+  uiHTML($('list'), w.receivers.map((r) => `<section class="rx"><div class="rxh"><span class="pill ${r.status}"><span class="dot"></span>${esc(r.id)}: ${ST[r.status]}</span></div><div class="strips">` +
     r.channels.map((c) => {
       const [cc, ct] = chip(c, r.status === 'connected')
       const nosig = c.audioDb === null
@@ -99,7 +99,7 @@ function render(w) {
       <div class="lv"><span>BATT</span>${segs(c.battBars)}<span>${c.battBars === null ? 'unknown' : c.battBars + ' of 5' + (c.runMins ? ' · ' + Math.floor(c.runMins / 60) + 'h ' + (c.runMins % 60) + 'm' : '')}</span></div></div>
       <div class="sf"><div class="gain">${c.gainDb === null || c.gainDb === undefined ? '<span class="muted">GAIN --</span>' : `<label class="muted" for="g${esc(r.id)}${c.ch}">GAIN</label><div class="gs"><input type="range" id="g${esc(r.id)}${c.ch}" data-gain data-rx="${esc(r.id)}" data-ch="${c.ch}" min="-18" max="20" step="1" value="${Math.min(20, c.gainDb)}" ${control ? '' : 'disabled'} aria-label="Gain for channel ${c.ch}, capped at plus 20 dB"><div class="sc"><span>-18</span><span>${c.gainDb > 20 ? 'set above the +20 cap on the receiver' : 'cap +20 dB (receiver allows +42)'}</span></div></div><b class="gv">${(c.gainDb > 0 ? '+' : '') + c.gainDb} dB</b>`}</div>
       <button data-rx="${esc(r.id)}" data-ch="${c.ch}" data-muted="${c.muted === true}" class="${c.muted ? 'on' : ''}" ${control ? '' : 'disabled'}>${c.muted ? 'Unmute' : 'Mute'}</button></div></div>`
-    }).join('') + '</div></section>').join('')
+    }).join('') + '</div></section>').join(''))
   $('ctl').textContent = 'WATCH ONLY'; $('ctl').classList.toggle('hideok', !!control)
 }
 async function refresh() { const w = await (await fetch('/api/wireless')).json(); control = w.control; render(w) }

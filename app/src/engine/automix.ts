@@ -14,6 +14,8 @@ export type Action = { key: string; value: number; reason: string }
 type MicStats = { speechSec: number; avgDb: number | null; lastActive: number }
 
 const round = (v: number, step: number) => Math.round(v / step) * step
+/** A fader pulled all the way down (the console reports -200). The loop must not bring it back up. */
+const isOff = (db: number) => db <= -90
 
 export class AutoMixEngine {
   /** The auto-mix loop (balance, master loudness, clip guard, and ducking while it runs). */
@@ -129,6 +131,7 @@ export class AutoMixEngine {
     for (const bed of this.enabled || this.duckOn ? p.beds : []) {
       if (this.isHandsOff(bed.ch, now)) continue
       const key = `${bed.ch}.mix`
+      if (isOff(fader(key))) { this.bedLevel.delete(bed.ch); continue }
       const target = voiceActive ? bed.baseDb - p.duck.depthDb : bed.baseDb
       const cur = this.bedLevel.get(bed.ch) ?? fader(key)
       const rate = target < cur ? p.duck.attackDbPerSec : p.duck.releaseDbPerSec
@@ -147,7 +150,7 @@ export class AutoMixEngine {
       const key = `${fe.ch}.mix`
       const desired = fe.baseDb + Math.max(-fe.maxTrimDb, Math.min(fe.maxTrimDb, fe.targetDb - this.farEnd.avgDb))
       const cur = fader(key)
-      if (Math.abs(desired - cur) >= fe.stepDb) {
+      if (!isOff(cur) && Math.abs(desired - cur) >= fe.stepDb) {
         this.farEnd.lastStepAt = now
         push({ key, value: round(cur + Math.sign(desired - cur) * fe.stepDb, 0.5), reason: `level far end (avg ${this.farEnd.avgDb.toFixed(1)} dBFS)` })
       }
@@ -165,7 +168,7 @@ export class AutoMixEngine {
         const want = Math.max(-vb.maxTrimDb, Math.min(vb.maxTrimDb, vb.targetDb - st.avgDb))
         const desired = vb.baseFaderDb + want
         const cur = fader(key)
-        if (Math.abs(desired - cur) >= vb.stepDb) {
+        if (!isOff(cur) && Math.abs(desired - cur) >= vb.stepDb) {
           const next = round(cur + Math.sign(desired - cur) * vb.stepDb, 0.5)
           this.lastBalanceAt.set(mic.ch, now)
           push({ key, value: next, reason: `balance ${mic.label} (speech avg ${st.avgDb.toFixed(1)} dBFS)` })
@@ -178,7 +181,7 @@ export class AutoMixEngine {
       const l = p.loudness
       const want = Math.max(-l.maxTrimDb, Math.min(l.maxTrimDb, l.targetDb - this.masterAvg))
       const cur = fader('m.mix')
-      if (Math.abs(want - cur) >= l.stepDb)
+      if (!isOff(cur) && Math.abs(want - cur) >= l.stepDb)
         push({ key: 'm.mix', value: round(cur + Math.sign(want - cur) * l.stepDb, 0.5), reason: 'master loudness' })
     }
 

@@ -104,7 +104,7 @@
   #steps li { border-radius:8px; border:1px solid transparent; }
   #steps li .stepBtn { display:flex; gap:8px; align-items:flex-start; width:100%; padding:8px; background:none; border:0; border-radius:8px; color:inherit; font:inherit; text-align:left; cursor:pointer; }
   #steps li .n { color:var(--muted); min-width:1.4em; text-align:right; }
-  #steps li .t { flex:1; }
+  #steps li .t { flex:1; min-width:0; overflow-wrap:anywhere; }
   #steps li .s { font-size:12px; color:var(--muted); }
   #steps li.done { opacity:.5; }
   #steps li.cur { background:#1d3b2a; border-color:var(--ok); }
@@ -125,7 +125,9 @@
   .pv .none { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; color:var(--muted); font-size:13px; text-align:center; padding:10px; }
   #info { display:grid; grid-template-columns: 1fr auto; gap:8px; }
   #notesBox { padding:10px; }
-  #curTitle { font-size:20px; font-weight:700; margin:0 0 4px; }
+  #curTitle { font-size:20px; font-weight:700; margin:0 0 4px; overflow-wrap:anywhere; }
+  #notesBox, #whenNext, #checks, .out .note { overflow-wrap:anywhere; }
+  #info > *, #upnext > * { min-width:0; }
   #notes { white-space:pre-wrap; color:#cfd6de; }
   #fired { font-size:12px; color:var(--muted); margin-top:6px; }
   #clocks { display:grid; grid-template-columns:auto auto; gap:2px 14px; padding:10px; align-content:start; }
@@ -143,15 +145,27 @@
   #whenNext ul { list-style:none; margin:0; padding:0; display:grid; grid-template-columns:repeat(auto-fill, minmax(200px, 1fr)); gap:6px 14px; font-size:14px; }
   #whenNext li .t { display:block; font-size:11px; color:var(--muted); text-transform:uppercase; letter-spacing:.04em; }
   #checks { padding:8px 10px; font-size:13px; }
-  #checks span { margin-right:12px; white-space:nowrap; }
+  #checks span { margin-right:12px; display:inline-block; max-width:100%; }
   #outputs { display:grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap:8px; }
   .out { padding:8px 10px; display:flex; flex-direction:column; gap:6px; }
   .out .row { display:flex; align-items:center; gap:8px; }
-  .out .name { flex:1; font-weight:600; font-size:14px; }
+  .out .name { flex:1; min-width:0; overflow-wrap:anywhere; font-weight:600; font-size:14px; }
   .out .st { font-size:12px; font-weight:700; }
   .out.idle { opacity:.55; } .out.idle .note { display:none; } .out .st { white-space:nowrap; }
   .out.live { border-color:var(--live); }
   .out .note { font-size:11px; color:var(--muted); }
+
+  /* laptop-height screens: smaller previews and type, so the next-step check and output lights need no scrolling.
+     The program preview is about 0.346 x the row's width high, so 76vh of width makes it about 26vh tall. */
+  @media (min-width: 821px) and (max-height: 860px) and (orientation: landscape) {
+    #center { gap:6px; padding:6px; }
+    #previews { width:100%; max-width:76vh; margin:0 auto; }
+    #notesBox { padding:6px 10px; } #curTitle { font-size:17px; margin-bottom:2px; }
+    #cdCard { padding:8px 10px; gap:3px; } #cdBig { font-size:32px; }
+    #whenNext { padding:8px 10px; } #whenNext h3 { margin-bottom:4px; }
+    #checks { padding:5px 10px; }
+    .out { padding:5px 10px; gap:3px; }
+  }
 
   /* mics */
   #mics { grid-area:mics; display:flex; flex-direction:column; overflow:hidden; }
@@ -316,6 +330,21 @@
   @media (min-width:1100px) { #tagReh[hidden] { display:inline-block !important; visibility:hidden; } }
   @media (min-width:1450px) { #tagDry[hidden], #tagReh[hidden] { display:inline-block !important; visibility:hidden; } }
 #outBanner[hidden]{display:none!important}
+  /* Short landscape screens (a laptop): everything that is live comes before the detail of the next step, so the
+     output lights and the next-step check are on screen without scrolling. */
+  @media (min-width:821px) and (max-height:760px) and (orientation:landscape) {
+    #checks { order:1; } #outputs { order:2; } #endRow { order:3; } #upnext { order:4; }
+    .out { flex-direction:row; flex-wrap:wrap; align-items:center; } .out .row { flex:1; min-width:110px; } .out .note:not(.keep) { display:none; } .out .note.keep { order:3; flex:1 0 100%; }
+  }
+  /* Phone: what is live first (pictures, time left, mics), the rundown last. Next and SAFE stay at the bottom. */
+  @media (max-width:560px) {
+    body #layout, body.adv #layout { display:flex; flex-direction:column; }
+    #center, #upnext { display:contents; }
+    #layout > #status, #center > #obsBanner { order:0; }
+    #previews { order:1; } #cdCard { order:2; } #mics { order:3; } #checks { order:4; } #info { order:5; } #whenNext { order:6; } #outputs { order:7; } #endRow { order:8; } #ros { order:9; }
+    #layout > * , #center > *, #upnext > * { flex:none; }
+    #mics { min-height:0; height:auto; } #micList { min-height:170px; max-height:190px; } .mic .meter { min-height:60px; }
+  }
 </style>
 </head>
 <body class="watch">
@@ -385,6 +414,7 @@
     </div>
     <div id="info">
       <div id="notesBox" class="panel">
+        <div id="resumeNote" hidden style="border:1px solid var(--warn);border-radius:8px;padding:8px;margin-bottom:6px;display:flex;gap:8px;align-items:center;flex-wrap:wrap"><span style="flex:1">Picked up where the show was before a restart. Nothing was re-sent.</span><button id="resumeTop" class="ctl" type="button">Start from the top</button></div>
         <div id="curTitle">-</div>
         <div id="notes" class="muted"></div>
         <div id="fired"></div>
@@ -587,13 +617,14 @@ async function camLiveTick() {
 function renderWl(w) {
   const bars = (n) => (n === null || n === undefined ? '<span class="muted">?</span>' : `<span class="b ${n <= 1 ? 'low' : n === 2 ? 'mid' : ''}" title="${n} of 5">${'&#9646;'.repeat(n)}<span style="opacity:.25">${'&#9646;'.repeat(5 - n)}</span></span>`)
   const rx = w?.receivers ?? []
-  $('wlList').innerHTML = rx.length ? rx.map((r) => `<div class="muted" style="font-size:12px;padding-top:6px">${esc(r.id)}: ${esc(r.status)}</div>` + r.channels.map((c) => `<div class="wch"><div><b>${esc(c.name)}</b><div class="muted">${c.rfDbm === null ? 'no RF' : c.rfDbm + ' dBm ' + esc(c.antenna || '')}</div></div><div>${bars(c.battBars)}</div><button class="ctl" data-wrx="${esc(r.id)}" data-wch="${c.ch}" data-wm="${c.muted === true}">${c.muted ? 'Muted' : 'Mute'}</button></div>`).join('')).join('') : '<p class="muted">No receivers set up.</p>'
+  uiHTML($('wlList'), rx.length ? rx.map((r) => `<div class="muted" style="font-size:12px;padding-top:6px">${esc(r.id)}: ${esc(r.status)}</div>` + r.channels.map((c) => `<div class="wch"><div><b>${esc(c.name)}</b><div class="muted">${c.rfDbm === null ? 'no RF' : c.rfDbm + ' dBm ' + esc(c.antenna || '')}</div></div><div>${bars(c.battBars)}</div><button class="ctl" data-wrx="${esc(r.id)}" data-wch="${c.ch}" data-wm="${c.muted === true}">${c.muted ? 'Muted' : 'Mute'}</button></div>`).join('')).join('') : '<p class="muted">No receivers set up.</p>')
 }
 $('wlList').addEventListener('click', async (e) => {
   const b = e.target.closest('button[data-wrx]'); if (!b) return
   await post(`/api/wireless/${b.dataset.wrx}/${b.dataset.wch}/mute/${b.dataset.wm === 'true' ? 'off' : 'on'}`)
 })
-document.querySelectorAll('#modeSeg button').forEach((b) => b.onclick = async () => { await post('/api/mode/' + b.dataset.mode); await window.uiRefreshWording?.() })
+// this screen only: changing it here leaves the other screens as they are
+document.querySelectorAll('#modeSeg button').forEach((b) => b.onclick = async () => { uiSetView(b.dataset.mode); if (R) render(R); await window.uiRefreshWording?.() })
 { let hp = null, ht = null
   const FIX = { pOut: 'OBS cannot keep this output connected. Check the internet connection and the stream key or server in OBS (Settings, Stream); look at the OBS window for the exact error.', pMixer: 'Check the mixer address on Setup, and that the mixer is on the same network.', pObs: 'Start OBS and turn on its WebSocket server (Tools menu), then check the address on Setup.', pWl: 'Open Wireless to see which receiver or battery needs attention.', pCam: 'Check the camera address on Setup. A red or grey light can also just mean it is on standby.', pZoom: 'The Zoom/Teams output is not running. Start it from its card if the show needs it.' }
   const items = () => ['pMixer', 'pObs', 'pWl', 'pCam', 'pZoom', 'pOut'].map($).filter((e) => !e.hidden).map((e) => ({ id: e.id, level: e.classList.contains('bad') ? 'bad' : e.classList.contains('warn') ? 'warn' : 'ok', text: e.textContent.trim() }))
@@ -625,6 +656,7 @@ function muteBtn(b, m) {
 }
 function render(r) {
   renderRec(r.recording)
+  r = { ...r, mode: uiView(r.mode) }
   R = r
   if (typeof safeShow === 'function') safeShow()
   document.body.classList.toggle('adv', r.mode === 'advanced')
@@ -662,15 +694,17 @@ function render(r) {
   const sh = r.show
   $('showName').textContent = sh.name
   document.title = (window.BRAND || 'Cue Card') + (sh.name ? ' \u00b7 ' + sh.name : '')
-  $('steps').innerHTML = sh.steps.map((s, i) => `<li data-i="${i}" class="${!sh.started ? (i === 0 ? 'nxt' : '') : i < sh.index ? 'done' : i === sh.index ? 'cur' : i === sh.index + 1 ? 'nxt' : ''}"><button type="button" class="stepBtn" aria-label="Step ${i + 1}: ${esc(s.title)}" ${sh.started && i === sh.index ? 'aria-current="step"' : ''}>
+  uiHTML($('steps'), sh.steps.map((s, i) => `<li data-i="${i}" class="${!sh.started ? (i === 0 ? 'nxt' : '') : i < sh.index ? 'done' : i === sh.index ? 'cur' : i === sh.index + 1 ? 'nxt' : ''}"><button type="button" class="stepBtn" aria-label="Step ${i + 1}: ${esc(s.title)}" ${sh.started && i === sh.index ? 'aria-current="step"' : ''}>
       <span class="n">${i + 1}</span><span class="t">${esc(s.title)}<div class="s">${[s.scene, s.camera ? 'cam ' + (camNames[s.camera] || s.camera) : '', s.durationMin ? s.durationMin + ' min' : '', ...Object.values(s.presenters || {}), s.cues?.length ? s.cues.length + ' cue' + (s.cues.length > 1 ? 's' : '') : ''].filter(Boolean).map(esc).join(' · ')}</div></span>
-      <span class="light ${i === (sh.started ? sh.index : 0) || i === (sh.started ? sh.index : 0) + 1 ? sh.lights[i] : ''}" title="preflight"></span></button></li>`).join('')
+      <span class="light ${i === (sh.started ? sh.index : 0) || i === (sh.started ? sh.index : 0) + 1 ? sh.lights[i] : ''}" title="preflight"></span></button></li>`).join(''))
   const nxtI = sh.started ? sh.index + 1 : sh.index
   const cur = sh.steps[sh.index], nxt = sh.steps[nxtI]
+  $('resumeNote').hidden = !sh.resumed
+  $('resumeNote').style.display = sh.resumed ? 'flex' : 'none'
   $('curTitle').textContent = cur ? `${sh.index + 1}. ${cur.title}` : 'No steps'
   $('notes').textContent = cur?.notes || ''
   $('fired').textContent = sh.lastFired.length ? 'Fired: ' + sh.lastFired.map((f) => `${f.what} ${f.ok ? (f.reason ? '(' + f.reason + ')' : '✓') : '✗ ' + f.reason}`).join(' · ') : ''
-  $('nextTitle').textContent = nxt ? `${nxtI + 1}. ${nxt.title}${nxt.scene ? '  →  ' + nxt.scene : ''}` : 'End of show'
+  $('nextTitle').textContent = nxt ? `${nxtI + 1}. ${nxt.title}${nxt.scene && nxt.scene !== nxt.title ? '  →  ' + nxt.scene : ''}` : 'End of show'
   { const ul = $('steps'), c = ul.querySelector('li.cur, li.nxt'); if (c && ul.dataset.at !== String(sh.index)) { ul.dataset.at = sh.index; ul.scrollTop = Math.max(0, c.offsetTop - ul.offsetTop - 40) } }
   $('nextLight').className = 'light ' + (sh.preflight.next?.light || '')
   $('nextBtn').disabled = !nxt
@@ -678,15 +712,15 @@ function render(r) {
   $('backBtn').disabled = !sh.started || sh.index <= 0
   const pf = sh.preflight.next
   const LT = (c) => `<span class="light ${c.result === 'ok' ? 'green' : c.result === 'warn' ? 'amber' : 'red'}" style="display:inline-block;margin:0 4px 0 0"></span>`
-  if (!pf) $('checks').innerHTML = '<span class="muted">Last step</span>'
+  if (!pf) uiHTML($('checks'), '<span class="muted">Last step</span>')
   else if (document.body.classList.contains('adv')) {
     // Advanced: one short line; the full list is the tooltip
     const bad = pf.checks.filter((c) => c.result !== 'ok')
     $('checks').title = pf.checks.map((c) => c.label + (c.detail ? ' (' + c.detail + ')' : '')).join('\n')
-    $('checks').innerHTML = '<span class="muted">Next step check:</span><span>' + (bad.length ? LT(bad.some((c) => c.result === "fail") ? { result: "fail" } : { result: "warn" }) + bad.length + ' of ' + pf.checks.length + ': ' + esc(bad.slice(0, 3).map((c) => c.label).join(', ')) + (bad.length > 3 ? '…' : '') : LT({ result: 'ok' }) + 'all ' + pf.checks.length + ' clear') + '</span>'
+    uiHTML($('checks'), '<span class="muted">Next step check:</span><span>' + (bad.length ? LT(bad.some((c) => c.result === "fail") ? { result: "fail" } : { result: "warn" }) + bad.length + ' of ' + pf.checks.length + ': ' + esc(bad.slice(0, 3).map((c) => c.label).join(', ')) + (bad.length > 3 ? '…' : '') : LT({ result: 'ok' }) + 'all ' + pf.checks.length + ' clear') + '</span>')
   } else {
     $('checks').title = ''
-    $('checks').innerHTML = '<span class="muted">Next step check:</span>' + pf.checks.map((c) => `<span>${LT(c)}${esc(c.label)}${(c.short && document.body.classList.contains('adv') ? c.short : c.detail) ? ' <span class="muted">' + esc(c.short && document.body.classList.contains('adv') ? c.short : c.detail) + '</span>' : ''}</span>`).join('')
+    uiHTML($('checks'), '<span class="muted">Next step check:</span>' + pf.checks.map((c) => `<span>${LT(c)}${esc(c.label)}${(c.short && document.body.classList.contains('adv') ? c.short : c.detail) ? ' <span class="muted">' + esc(c.short && document.body.classList.contains('adv') ? c.short : c.detail) + '</span>' : ''}</span>`).join(''))
   }
 
   // what pressing Next will do
@@ -699,19 +733,19 @@ function render(r) {
       needs.length && [sh.autoStart ? 'Outputs' : 'Needs live', needs.map((id) => r.outputs.find((o) => o.id === id)?.label || id).join(', ')],
       nx.durationMin && ['Planned', nx.durationMin + ' min'],
     ].filter(Boolean) : []
-    $('whenNext').innerHTML = nx ? `<h3>When you press Next: ${esc(nx.title)}</h3><ul>${items.map(([k, v]) => `<li><span class="t">${esc(k)}</span>${esc(v)}</li>`).join('') || '<li class="muted">Nothing set for this step</li>'}</ul>` : '<h3>This is the last step</h3>' }
+    uiHTML($('whenNext'), nx ? `<h3>When you press Next: ${esc(nx.title)}</h3><ul>${items.map(([k, v]) => `<li><span class="t">${esc(k)}</span>${esc(v)}</li>`).join('') || '<li class="muted">Nothing set for this step</li>'}</ul>` : '<h3>This is the last step</h3>') }
 
   // outputs
   const inShow = new Set(sh.outputs ?? [])
   for (const id of Object.keys(outWant)) { const o = r.outputs.find((x) => x.id === id); if (!o || o.state === (outWant[id].on ? 'live' : 'off') || Date.now() - outWant[id].at > 120000) delete outWant[id] }
-  $('outputs').innerHTML = [...r.outputs].sort((a, b) => inShow.has(b.id) - inShow.has(a.id)).map((o) => `<div class="out panel ${o.state === 'live' ? 'live' : ''} ${inShow.has(o.id) || o.state === 'live' ? '' : 'idle'}">
+  uiHTML($('outputs'), [...r.outputs].sort((a, b) => inShow.has(b.id) - inShow.has(a.id)).map((o) => `<div class="out panel ${o.state === 'live' ? 'live' : ''} ${inShow.has(o.id) || o.state === 'live' ? '' : 'idle'}">
       <div class="row"><span class="dot" style="background:${o.state === 'live' ? 'var(--live)' : o.state === 'off' ? 'var(--muted)' : 'transparent'};${o.state === 'unknown' ? 'border:1px dashed var(--muted)' : ''}"></span>
       <span class="name">${esc(o.label)}</span>${outWant[o.id] ? `<span class="st" style="color:var(--warn)">${outWant[o.id].waiting ? (outWant[o.id].on ? 'STARTING…' : 'STOPPING…') : 'REQUESTED'}</span>` : `<span class="st" style="color:${o.trouble ? 'var(--bad)' : o.state === 'live' ? 'var(--live)' : 'var(--muted)'}">${o.trouble ? ({ reconnecting: 'RECONNECTING', failed: 'FAILED', dropped: 'DROPPED' })[o.trouble] : o.state === 'live' ? 'LIVE' : o.state === 'off' ? 'OFF' : o.kind === 'manual' ? 'MANUAL' : 'NO OBS'}</span>`}</div>
       <div class="note" style="color:${inShow.has(o.id) && o.state === 'off' ? 'var(--warn)' : 'var(--muted)'}">${inShow.has(o.id) ? (o.state === 'live' ? uiT('out.inShow') : o.state === 'off' ? uiT('out.inShow.off') + (sh.autoStart ? uiT('out.autoStart') : '') : uiT('out.inShow')) : uiT('out.notInShow')}</div>
-      ${o.trouble ? `<div class="note" style="color:var(--bad)">${esc(({ reconnecting: 'OBS lost the server and is retrying.', failed: 'OBS could not connect to the server.', dropped: 'OBS stopped this output by itself.' })[o.trouble])} Check OBS.${o.trouble !== 'reconnecting' ? ` <button class="ctl" data-dismiss="${esc(o.id)}">Dismiss</button>` : ''}</div>` : ''}
-      ${outWant[o.id] && !outWant[o.id].waiting ? `<div class="note" style="color:var(--warn)">${esc(uiT(outWant[o.id].on ? 'out.pending.start' : 'out.pending.stop', { time: new Date(outWant[o.id].at).toLocaleTimeString() }))}</div>` : ''}
+      ${o.trouble ? `<div class="note keep" style="color:var(--bad)">${esc(({ reconnecting: 'OBS lost the server and is retrying.', failed: 'OBS could not connect to the server.', dropped: 'OBS stopped this output by itself.' })[o.trouble])} Check OBS.${o.trouble !== 'reconnecting' ? ` <button class="ctl" data-dismiss="${esc(o.id)}">Dismiss</button>` : ''}</div>` : ''}
+      ${outWant[o.id] && !outWant[o.id].waiting ? `<div class="note keep" style="color:var(--warn)">${esc(uiT(outWant[o.id].on ? 'out.pending.start' : 'out.pending.stop', { time: new Date(outWant[o.id].at).toLocaleTimeString() }))}</div>` : ''}
       ${o.kind === 'manual' && o.state === 'unknown' ? `<div class="note">${esc(o.note || '')}</div>` : `<div class="note">${esc(o.note || ({ virtualcam: 'OBS virtual camera', stream: 'OBS stream output', record: 'OBS recording' })[o.kind] || '')}${r.obs.simulated ? ' <b style="color:var(--warn)">(simulated OBS)</b>' : ''}</div><button class="ctl" data-out="${esc(o.id)}" data-on="${o.state === 'live' ? 0 : 1}" ${o.state === 'unknown' ? 'disabled' : ''}>${o.state === 'live' ? 'Stop' : 'Start'}</button>`}
-    </div>`).join('')
+    </div>`).join(''))
 
   { const live = r.outputs.filter((o) => o.kind !== 'manual' && o.state === 'live'), last = sh.index >= sh.steps.length - 1
     $('endRow').style.display = live.length ? '' : 'none'
@@ -843,10 +877,11 @@ function previews(p) {
 let busy = false
 $('nextBtn').onclick = async () => {
   if (busy || !R) return
+  const seen = { from: R.show.index, started: R.show.started } // refused if another screen or a Stream Deck key moves first
   const pf = R.show.preflight.next
   if (pf?.light === 'red' && !R.show.rehearsal && !await uiConfirm('Next step check is red:\n' + pf.checks.filter((c) => c.result === 'fail').map((c) => c.label + ': ' + c.detail).join('\n') + '\n\nGo anyway?', { ok: 'Go to next step', danger: true })) return
   busy = true
-  try { await uiBusy($('nextBtn'), '', () => post('/api/show/next')) } finally { busy = false }
+  try { await uiBusy($('nextBtn'), '', () => post('/api/show/next', seen)) } finally { busy = false }
 }
 // Ctrl+Space = Next, Ctrl+Shift+Space = Back (works from anywhere on the page, not while typing or with a dialog or the editor open)
 document.addEventListener('keydown', (e) => {
@@ -857,7 +892,8 @@ document.addEventListener('keydown', (e) => {
   e.preventDefault()
   ;(e.shiftKey ? $('backBtn') : $('nextBtn')).click()
 })
-$('backBtn').onclick = () => post('/api/show/back')
+$('backBtn').onclick = () => post('/api/show/back', { from: R.show.index, started: R.show.started })
+$('resumeTop').onclick = async () => { if (await uiConfirm('Go back to the top of the show? Nothing is sent to the mixer, OBS or the camera.', { ok: 'Back to the top' })) post('/api/show/reset') }
 $('steps').onclick = async (e) => {
   const li = e.target.closest('li'); if (!li || !control) return
   const i = Number(li.dataset.i)
@@ -869,10 +905,10 @@ function safeShow() {
   const b = $('safeBtn'), on = !!(R && R.show && R.show.safeAt)
   const armed = safeArmed && Date.now() - safeArmed < 3000
   b.classList.toggle('arm', !!armed); b.classList.toggle('on', on && !armed)
-  if (armed) { b.innerHTML = 'TAP AGAIN<small>' + Math.ceil((3000 - (Date.now() - safeArmed)) / 1000) + 's to fire</small>'; return }
+  if (armed) { uiHTML(b, 'TAP AGAIN<small>' + Math.ceil((3000 - (Date.now() - safeArmed)) / 1000) + 's to fire</small>'); return }
   if (safeTick) { clearInterval(safeTick); safeTick = 0 }
   safeArmed = 0
-  b.innerHTML = on ? 'SAFE ON<small>tap to resume this step</small>' : 'SAFE'
+  uiHTML(b, on ? 'SAFE ON<small>tap to resume this step</small>' : 'SAFE')
   b.title = on ? 'Safe is on: mics muted and the safe scene is showing. Tap to resume this step (unmutes, back to the step scene), or press Next to move on.' : 'Mutes the mics and switches to the safe scene (tap twice)'
 }
 $('safeBtn').onclick = async () => {
@@ -906,7 +942,7 @@ setBtn($('recBtn'), 'rec', 'Recording is off', 'Recording is off. Tap to log eac
 function renderRec(rc) { const b = $('recBtn'); if (!b || !rc) return; setBtn(b, 'rec', rc.enabled ? (rc.active ? 'Recording now' : 'Recording is on') : 'Recording is off', rc.enabled ? (rc.active ? 'Recording this show. Tap to switch recording off' : 'Recording is on: the next show or rehearsal is logged. Tap to switch off') : 'Recording is off. Tap to log each show or rehearsal with times (see Setup, Recordings)'); b.classList.toggle('on', !!rc.enabled); b.classList.toggle('live', !!rc.active); $('noteBtn').hidden = !rc.enabled }
 $('recBtn').onclick = async () => { const on = !$('recBtn').classList.contains('on'); const r = await post('/api/show/recording', { on }); if (r.ok) { renderRec({ enabled: r.enabled, active: r.active }); toast(r.enabled ? 'Recording on: shows and rehearsals are logged' : 'Recording off') } else toast(r.reason || 'Not changed') }
 $('noteBtn').onclick = async () => { const t = await uiPrompt('Note for the show recording (it is saved with the time):', ''); if (!t) return; const r = await post('/api/show/mark', { text: t }); toast(r.ok ? 'Noted' : (r.reason || 'Not saved')) }
-$('rehBtn').onclick = () => post('/api/show/rehearsal/' + (R.show.rehearsal ? 'off' : 'on'))
+$('rehBtn').onclick = async () => { await post('/api/show/rehearsal/' + (R.show.rehearsal ? 'off' : 'on')); await window.uiRefreshWording?.() }
 $('autoBtn').onclick = () => post('/api/auto/' + (R.autoMix ? 'off' : 'on'))
 $('duckBtn').onclick = () => post('/api/assist/duck/' + (R.assist?.duck ? 'off' : 'on'))
 $('zoomLvBtn').onclick = () => post('/api/assist/zoom/' + (R.assist?.zoom ? 'off' : 'on'))
@@ -937,10 +973,10 @@ function renderMicCheck(mc) {
   const f = (v) => v === null || v === undefined ? '--' : v.toFixed(0)
   $('mcHint').textContent = mc.listening ? `Listening… ${Math.ceil(mc.secondsLeft)} s` : 'Tap Listen, then have them talk'
   $('mcListen').disabled = mc.listening
-  $('mcRows').innerHTML = mc.results.map((x, i) => `<tr data-i="${i}" class="${i === mc.index ? 'cur' : ''}">
+  uiHTML($('mcRows'), mc.results.map((x, i) => `<tr data-i="${i}" class="${i === mc.index ? 'cur' : ''}">
     <td>${esc(x.label)}</td><td class="muted tab"><div style="width:120px;height:8px;background:#0003;border-radius:4px;overflow:hidden" title="live level, before the fader"><div style="height:100%;width:${Math.max(0, Math.min(100, ((x.live ?? -80) + 80) * 100 / 80))}%;background:${(x.live ?? -80) > -6 ? 'var(--bad,#d33)' : (x.live ?? -80) > -45 ? 'var(--ok)' : '#888'}"></div></div>live ${f(x.live)} dB<br>avg ${f(x.avgDb)} · peak ${f(x.peakDb)} dB</td>
     <td>${x.verdict ? `<span class="verdict ${x.verdict}">${VERDICT[x.verdict]}</span>` : (i === mc.index && mc.listening ? '<span class="muted">listening</span>' : '')}<div class="muted" style="font-size:12px">${esc(x.note || '')}</div></td>
-    <td style="width:110px">${x.suggestGain !== null && x.suggestGain !== undefined ? `<button data-apply="${x.ch}">Set gain ${x.suggestGain}</button>` : ''}</td></tr>`).join('')
+    <td style="width:110px">${x.suggestGain !== null && x.suggestGain !== undefined ? `<button data-apply="${x.ch}">Set gain ${x.suggestGain}</button>` : ''}</td></tr>`).join(''))
 }
 document.addEventListener('click', async (e) => {
   const m = e.target.closest('[data-mute]')

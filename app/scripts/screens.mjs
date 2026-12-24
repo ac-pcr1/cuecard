@@ -45,6 +45,15 @@ const onScreen = (page, selector) => page.evaluate((s) => {
   const hit = document.elementFromPoint(Math.min(innerWidth - 1, r.left + r.width / 2), Math.min(innerHeight - 1, r.top + Math.min(r.height / 2, 20)))
   return r.top >= 0 && r.top < innerHeight && !!hit && (e === hit || e.contains(hit))
 }, selector)
+/** Where the parts of the page ended up, for reading a layout without the picture. */
+const layout = (page) => page.evaluate(() => {
+  const box = (s) => { const e = document.querySelector(s); if (!e || !e.getClientRects().length) return null; const r = e.getBoundingClientRect(); return [r.left, r.top, r.width, r.height].map(Math.round).join(',') }
+  const small = [...document.querySelectorAll('button, a')].filter((e) => { const r = e.getBoundingClientRect(); return r.width && r.height && (r.width < 40 || r.height < 40) }).map((e) => e.id || e.textContent.trim().slice(0, 16))
+  const clipped = [...document.querySelectorAll('button, .pill, .tag, h2, h3, .lab, .t, .name')].filter((e) => e.clientWidth && e.scrollWidth > e.clientWidth + 2).map((e) => e.id || e.textContent.trim().slice(0, 24))
+  return { page: `${document.documentElement.scrollWidth}x${document.documentElement.scrollHeight}`, window: `${innerWidth}x${innerHeight}`,
+    boxes: Object.fromEntries(['header', '#ros', '#previews', '#upnext', '#checks', '#outputs', '#mics', '#next', '#safeBtn'].map((s) => [s, box(s)]).filter(([, v]) => v)),
+    small: small.slice(0, 12), clipped: clipped.slice(0, 12) }
+})
 const shot = (page, file) => page.screenshot({ path: `${OUT}/${file}.png` })
 const viewports = async (tag) => {
   for (const name of Object.keys(sizes)) {
@@ -55,6 +64,7 @@ const viewports = async (tag) => {
       nextCheckOnScreen: await onScreen(page, '#checks'),
       safeOnScreen: await onScreen(page, '#safeBtn'),
       muteOnScreen: await onScreen(page, '#micList button, #micStrip button'),
+      ...await layout(page),
     }
     await ctx.close()
   }
@@ -113,6 +123,8 @@ for (const [name, { page, ctx }] of pages) {
 report.pageErrors = errors
 writeFileSync(`${OUT}/report.json`, JSON.stringify(report, null, 2))
 console.log(JSON.stringify(report, null, 2))
+// The same report as annotations on the run, which can be read without downloading the pictures
+if (process.env.GITHUB_ACTIONS) for (const [title, body] of [['checks', { checks: report.checks, pageErrors: errors }], ...['1-', '2-', '4-'].map((n) => [n, Object.fromEntries(Object.entries(report.views).filter(([k]) => k.startsWith(n)))])]) console.log(`::notice title=screens ${title}::${JSON.stringify(body)}`)
 await browser.close()
 rmSync(config, { force: true })
 for (const k of kids) k.kill()

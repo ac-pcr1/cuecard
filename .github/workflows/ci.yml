@@ -55,10 +55,12 @@ jobs:
           # start-app-window.bat: starts one server, a second run reuses it, a different version is reported.
           # Run it with no inherited pipe: the server and browser it starts would keep a pipe open for good.
           function Launch {
-            $p = Start-Process cmd -ArgumentList '/c', "`"$dir\start-app-window.bat`" < nul > launch.txt 2>&1" -WorkingDirectory $PWD -WindowStyle Hidden -PassThru
+            # a new file each time: the browser from an earlier run still has the previous one open
+            $script:n++; $out = "launch$($script:n).txt"
+            $p = Start-Process cmd -ArgumentList '/c', "`"$dir\start-app-window.bat`" < nul > $out 2>&1" -WorkingDirectory $PWD -WindowStyle Hidden -PassThru
             $null = $p.Handle
-            if (-not $p.WaitForExit(90000)) { Get-Content launch.txt | Out-Host; throw 'the launcher did not finish in 90 seconds' }
-            Get-Content launch.txt | Out-Host; "launcher exit $($p.ExitCode)" | Out-Host
+            if (-not $p.WaitForExit(90000)) { Get-Content $out | Out-Host; throw 'the launcher did not finish in 90 seconds' }
+            Get-Content $out | Out-Host; "launcher exit $($p.ExitCode)" | Out-Host
             $p.ExitCode
           }
           function Servers { @(Get-CimInstance Win32_Process -Filter "Name='cmd.exe'" | Where-Object { $_.CommandLine -like '*cmd /k cuecard.exe*' }).Count }
@@ -74,7 +76,7 @@ jobs:
           try {
             Start-Sleep -Seconds 2
             $code = Launch
-            if ($code -ne 1 -or (Get-Content launch.txt -Raw) -notmatch 'different version') { throw "did not notice the other version (exit $code)" }
+            if ($code -ne 1 -or (Get-Content "launch$($script:n).txt" -Raw) -notmatch 'different version') { throw "did not notice the other version (exit $code)" }
           } finally { Stop-Process -Id $old.Id -Force }
           "startup checks passed"
           exit 0

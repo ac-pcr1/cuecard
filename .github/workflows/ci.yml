@@ -72,11 +72,11 @@ jobs:
           taskkill /IM cuecard.exe /F
           Get-CimInstance Win32_Process -Filter "Name='cmd.exe'" | Where-Object { $_.CommandLine -like '*/k cuecard.exe*' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }
           $env:HTTP_PORT = '8096'
-          $old = Start-Process node -ArgumentList '-e', "require('http').createServer((q,r)=>r.end(JSON.stringify({name:'Cue Card',version:'0.0.1'}))).listen(8096,'0.0.0.0')" -PassThru
+          $old = Start-Process node -ArgumentList '-e', "require('http').createServer((q,r)=>r.end(JSON.stringify({name:'CueCard',version:'0.0.1'}))).listen(8096,'0.0.0.0')" -PassThru
           try {
             Start-Sleep -Seconds 2
             $code = Launch
             if ($code -ne 1 -or (Get-Content "launch$($script:n).txt" -Raw) -notmatch 'different version') { throw "did not notice the other version (exit $code)" }
-          } finally { Stop-Process -Id $old.Id -Force }
+          } finally { Stop-Process -Id $old.Id -Force -ErrorAction SilentlyContinue }
           "startup checks passed"
           exit 0

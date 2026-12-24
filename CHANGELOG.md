@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- **Operator page on laptop screens**: on screens 860 px high or less the previews and type are smaller, so the next-step check and the output lights are more likely to be on screen without scrolling.
+- **Dark scrollbars and drop-downs** to match the rest of the page.
+- **Long names** wrap instead of pushing the layout sideways. The Next button no longer reads "Holding → Holding".
+
 ## 0.9.0
 
 - **Camera settings**: read and change Bolin picture settings, with dropdowns for Mode and Sensitivity and sliders limited to safe ranges. Camera preset travel speed (`cam preset 3 speed 2`); recalls run in order and report the camera's real answer.

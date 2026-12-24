@@ -5,7 +5,7 @@
 (() => {
   const css = document.createElement('style')
   css.textContent = `
-  :root { --dur-feedback:100ms; --dur-ui:200ms; --touch:44px; --focus:#3b82f6; }
+  :root { color-scheme:dark; --dur-feedback:100ms; --dur-ui:200ms; --touch:44px; --focus:#3b82f6; }
   /* visible keyboard focus everywhere */
   :focus-visible { outline:2px solid var(--focus); outline-offset:2px; }
   /* every control is at least a finger wide and tall; checkboxes get a bigger box and a bigger label area */

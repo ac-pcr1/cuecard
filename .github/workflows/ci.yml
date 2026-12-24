@@ -53,8 +53,14 @@ jobs:
             if ($msg -notmatch 'already in use by node\.exe \(PID') { throw 'busy port message did not name the program' }
           } finally { Stop-Process -Id $other.Id -Force }
           # start-app-window.bat: starts one server, a second run reuses it, a different version is reported.
-          # Output goes to a file: a pipe would stay open for as long as the server and browser it starts.
-          function Launch { cmd /c "`"$dir\start-app-window.bat`" < nul > launch.txt 2>&1"; $code = $LASTEXITCODE; Get-Content launch.txt | Out-Host; "launcher exit $code" | Out-Host; $code }
+          # Run it with no inherited pipe: the server and browser it starts would keep a pipe open for good.
+          function Launch {
+            $p = Start-Process cmd -ArgumentList '/c', "`"$dir\start-app-window.bat`" < nul > launch.txt 2>&1" -WorkingDirectory $PWD -WindowStyle Hidden -PassThru
+            $null = $p.Handle
+            if (-not $p.WaitForExit(90000)) { Get-Content launch.txt | Out-Host; throw 'the launcher did not finish in 90 seconds' }
+            Get-Content launch.txt | Out-Host; "launcher exit $($p.ExitCode)" | Out-Host
+            $p.ExitCode
+          }
           function Servers { @(Get-CimInstance Win32_Process -Filter "Name='cmd.exe'" | Where-Object { $_.CommandLine -like '*cmd /k cuecard.exe*' }).Count }
           $env:HTTP_PORT = '8097'
           if ((Launch) -ne 0) { throw 'first launch failed' }

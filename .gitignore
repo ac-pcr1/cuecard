@@ -4,3 +4,5 @@ state/
 .superpowers/
 
 app/exe/
+dlz-init-snapshot*.json
+dlz-probe-log.json

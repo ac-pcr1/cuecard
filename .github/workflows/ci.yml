@@ -28,6 +28,7 @@ jobs:
         if: runner.os == 'Windows'
         working-directory: app
         shell: pwsh
+        timeout-minutes: 8
         run: |
           node scripts/build-exe.mjs
           $dir = (Get-ChildItem exe -Directory | Select-Object -First 1).FullName
@@ -51,3 +52,23 @@ jobs:
             $msg
             if ($msg -notmatch 'already in use by node\.exe \(PID') { throw 'busy port message did not name the program' }
           } finally { Stop-Process -Id $other.Id -Force }
+          # start-app-window.bat: starts one server, a second run reuses it, a different version is reported
+          $env:HTTP_PORT = '8097'
+          cmd /c "`"$dir\start-app-window.bat`" < nul"
+          if ($LASTEXITCODE -ne 0) { throw "first start-app-window.bat run returned $LASTEXITCODE" }
+          Invoke-RestMethod http://127.0.0.1:8097/api/about | Out-Null
+          cmd /c "`"$dir\start-app-window.bat`" < nul"
+          if ($LASTEXITCODE -ne 0) { throw "second run returned $LASTEXITCODE" }
+          $copies = @(Get-Process cuecard).Count
+          if ($copies -ne 1) { throw "expected one cuecard.exe, found $copies" }
+          taskkill /IM cuecard.exe /F
+          $env:HTTP_PORT = '8096'
+          $old = Start-Process node -ArgumentList '-e', "require('http').createServer((q,r)=>r.end(JSON.stringify({name:'Cue Card',version:'0.0.1'}))).listen(8096,'0.0.0.0')" -PassThru
+          try {
+            Start-Sleep -Seconds 2
+            $out = cmd /c "`"$dir\start-app-window.bat`" < nul" | Out-String
+            $out
+            if ($out -notmatch 'different version') { throw 'did not notice the other version' }
+          } finally { Stop-Process -Id $old.Id -Force }
+          "startup checks passed"
+          exit 0

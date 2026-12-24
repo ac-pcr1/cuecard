@@ -2,6 +2,7 @@
 import { EventEmitter } from 'node:events'
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
+import { appendLog } from './logfile.js'
 import { createMixer, type Mixer } from './mixer/mixer.js'
 import type { Value } from './dlz/guard.js'
 import { AutoMixEngine, type Action } from './engine/automix.js'
@@ -44,7 +45,11 @@ export class App extends EventEmitter<{ actions: [Action[]]; desk: [key: string,
   private writeSrc = new Map<string, string>()
   /** Who last changed each fader or mute we have seen: this app ("software") or somebody at the desk ("physical"). */
   private sources = new Map<string, { source: 'software' | 'physical'; at: number }>()
-  private log = (msg: string) => console.log(new Date().toISOString(), msg)
+  private log = (msg: string) => {
+    const line = `${new Date().toISOString()} ${msg}`
+    console.log(line)
+    appendLog(line) // so mixer writes can be read back afterwards (/api/log), not only in the window
+  }
 
   /** Who last moved this key, or null if nobody since the app started. The desk faders are not motorised, so a "software" value may not match the lever. */
   lastSource(key: string): 'software' | 'physical' | null { return this.sources.get(key)?.source ?? null }
@@ -113,7 +118,7 @@ export class App extends EventEmitter<{ actions: [Action[]]; desk: [key: string,
   }
 
   private async loadProfileInner(name: string) {
-    const raw = JSON.parse(await readFile(join(this.opts.profilesDir, `${name}.json`), 'utf8')) as Partial<Profile>
+    const raw = JSON.parse((await readFile(join(this.opts.profilesDir, `${name}.json`), 'utf8')).replace(/^\uFEFF/, '')) as Partial<Profile>
     const p = mergeProfile(DEFAULT_PROFILE, raw)
     this.engine.setProfile(p)
     const setup = this.engine.setupActions()

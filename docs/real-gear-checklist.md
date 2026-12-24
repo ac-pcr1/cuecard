@@ -82,7 +82,7 @@ Use your mixer's address. It only asks for the state and the snapshot list. Duri
 
 - [ ] Rehearse first, then run it start to end.
 - [ ] A phone with the PIN can press Next; without it, it can only watch.
-- [ ] Restart Cue Card mid-show: the same show loads, back at the start. Check you can jump to the step you were on.
+- [ ] Restart Cue Card mid-show: it comes back on the same step, says so, and nothing is re-sent (mixer, OBS and camera stay as they were). **Start from the top** clears it.
 
 ## Send back
 

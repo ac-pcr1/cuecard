@@ -6,3 +6,5 @@ state/
 app/exe/
 dlz-init-snapshot*.json
 dlz-probe-log.json
+app/screens/
+app/shows/run.json

@@ -1,5 +1,22 @@
 # Changelog
 
+## Unreleased
+
+- **The show survives a restart**: after a crash, update or power cut, Cue Card comes back at the step it was on (and in SAFE or rehearsal if it was), for up to six hours. Nothing is re-sent, and a closing step will not stop outputs on its own after a restart. **Start from the top** clears it.
+- **Next and SAFE stay with you**: Console, Camera, Wireless, Setup, Auto-mix and Help show the current step, Next, SAFE and a way back to the run of show.
+- **Two screens cannot skip a step**: if another screen or a Stream Deck key has already moved the show, a page's Next or Back is refused instead of moving again.
+- **Presses are not lost**: the step list, outputs, checks and wireless strips update in place, so a button is no longer swapped out while it is being pressed.
+- **Dry run and rehearsal are always visible**: the bar at the top of every page says so. It also says when the screen has lost the app and is out of date.
+- **Simple or Advanced is per screen**: changing it on one device no longer changes the others.
+- **One bad web address no longer stops the app**: a request for a path such as `//`, from any device on the network, crashed Cue Card. It is now refused.
+- **Another web site can no longer press buttons**: this computer always has control, so a page open in its browser could send commands. Requests a browser sends from another site are now refused. Companion, Stream Deck and scripts are unaffected.
+- **Auto-mix leaves a fader that is off alone**: music turned all the way down came back up to its set level about a minute later.
+- **Mixer lines reach the log file**: connection status and mixer writes (including dry-run ones) were only in the window; `/api/log` has them now.
+- **Startup**: a second copy says Cue Card is already running; a busy port names the program holding it; a port Windows has reserved gets a plain message; `room.json` saved by Windows PowerShell is read; a damaged current show is set aside instead of stopping the start. `start-app-window.bat` no longer opens an older copy without saying so, and `stop-cuecard.bat` is new.
+- **Operator page on laptop screens**: on screens 860 px high or less the previews and type are smaller, so the next-step check and the output lights are more likely to be on screen without scrolling.
+- **Dark scrollbars and drop-downs** to match the rest of the page.
+- **Long names** wrap instead of pushing the layout sideways. The Next button no longer reads "Holding → Holding".
+
 ## 0.9.0
 
 - **Camera settings**: read and change Bolin picture settings, with dropdowns for Mode and Sensitivity and sliders limited to safe ranges. Camera preset travel speed (`cam preset 3 speed 2`); recalls run in order and report the camera's real answer.

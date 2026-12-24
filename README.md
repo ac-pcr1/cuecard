@@ -104,6 +104,8 @@ There is no login beyond the PIN. Keep the app and the mixer on an isolated netw
 
 The room setup (room.json, launcher, camera password, saved shows, OBS scenes) lives outside git. To move it to another account on the same PC: run `scripts\cuecard-portable.ps1 -Action Export` as the old user, then `-Action Import -Bundle <zip>` as the new one, then `-Action Verify`. The camera password is encrypted per Windows user (DPAPI), so Import re-enters it (or re-encrypts it, if you exported with `-IncludeSecrets`). Secret-free examples are in `config-example\`. Full steps and the checklist of things no script moves: [docs/portable-setup.md](docs/portable-setup.md).
 
+Step by step for Windows: [docs/windows-setup.md](docs/windows-setup.md). Before trusting it in a room: [docs/real-gear-checklist.md](docs/real-gear-checklist.md).
+
 ## Tests
 
 ```bash

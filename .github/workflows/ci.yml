@@ -63,14 +63,14 @@ jobs:
             Get-Content $out | Out-Host; "launcher exit $($p.ExitCode)" | Out-Host
             $p.ExitCode
           }
-          function Servers { @(Get-CimInstance Win32_Process -Filter "Name='cmd.exe'" | Where-Object { $_.CommandLine -like '*cmd /k cuecard.exe*' }).Count }
+          function Servers { @(Get-CimInstance Win32_Process -Filter "Name='cmd.exe'" | Where-Object { $_.CommandLine -like '*/k cuecard.exe*' }).Count }
           $env:HTTP_PORT = '8097'
           if ((Launch) -ne 0) { throw 'first launch failed' }
           Invoke-RestMethod http://127.0.0.1:8097/api/about | Out-Null
           if ((Launch) -ne 0) { throw 'second launch failed' }
           if ((Servers) -ne 1) { throw "expected one server window, found $(Servers)" }
           taskkill /IM cuecard.exe /F
-          Get-CimInstance Win32_Process -Filter "Name='cmd.exe'" | Where-Object { $_.CommandLine -like '*cmd /k cuecard.exe*' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }
+          Get-CimInstance Win32_Process -Filter "Name='cmd.exe'" | Where-Object { $_.CommandLine -like '*/k cuecard.exe*' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }
           $env:HTTP_PORT = '8096'
           $old = Start-Process node -ArgumentList '-e', "require('http').createServer((q,r)=>r.end(JSON.stringify({name:'Cue Card',version:'0.0.1'}))).listen(8096,'0.0.0.0')" -PassThru
           try {

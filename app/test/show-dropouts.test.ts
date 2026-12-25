@@ -33,6 +33,8 @@ function rig() {
     room: { ...DEFAULT_ROOM, outputs: [], safe: { obsScene: 'Safe', muteMics: ['i.0', 'i.1'], autoMixOff: true, companion: [] } },
     log() {},
     mixerReady: () => r.up,
+    metersArriving: () => r.up, obsConnected: () => true, obsScenes: () => ['Wide', 'Safe'], outputLive: () => false,
+    profileExists: () => true, presenterExists: () => true, companionConfigured: () => false, cameraStatus: () => 'connected', cameraPresets: () => 9,
     runCue: async (c: { kind: string; key?: string; value?: unknown }) => {
       if (c.kind === 'cam') { await gate(); r.sent.push('camera') } else r.sent.push(`${c.key}=${c.value}`)
       return { ok: true }
@@ -269,4 +271,91 @@ test('End show cancels cues that were still waiting', async () => {
     room.stop()
     app.stop()
   }
+})
+
+const two = [{ id: 'a', title: 'One', cues: ['unmute mic1', 'unmute mic2'] }, { id: 'b', title: 'Two' }]
+
+test('what a step could not send is sent again only when asked, and only that', async () => {
+  const { r, deps } = rig()
+  let down = true
+  deps.runCue = async (c) => { const key = (c as { key: string }).key; if (down && key === 'i.1.mute') return { ok: false, reason: 'mixer not connected' }; r.sent.push(key); return { ok: true } }
+  const run = new ShowRunner(deps, dirWith(two))
+  await run.next()
+  assert.deepEqual(run.state().failed, ['Cue: i.1.mute = 0'])
+  down = false
+  r.sent.length = 0
+  run.mixerBack()
+  assert.deepEqual(r.sent, [], 'nothing goes out on its own')
+  assert.equal((await run.sendFailed()).ok, true)
+  assert.deepEqual(r.sent, ['i.1.mute'])
+  assert.deepEqual(run.state().failed, [])
+  assert.equal((await run.sendFailed()).ok, false)
+})
+
+test('failed cues are not sent during SAFE, and are forgotten on the next step', async () => {
+  const { r, deps } = rig()
+  deps.runCue = async () => ({ ok: false, reason: 'mixer not connected' })
+  const run = new ShowRunner(deps, dirWith(two))
+  await run.next()
+  await run.safe()
+  r.sent.length = 0
+  assert.equal((await run.sendFailed()).ok, false)
+  assert.equal(run.state().failed.length, 2)
+  await run.resume()
+  await run.next()
+  assert.deepEqual(run.state().failed, [])
+})
+
+test('cues cut off by SAFE can be sent after Resume', async () => {
+  const { r, deps } = rig()
+  const run = new ShowRunner(deps, dirWith(slowSteps))
+  r.hold = true
+  const step = run.next()
+  await sleep(5)
+  const releaseCamera = r.release
+  r.hold = false
+  await run.safe()
+  releaseCamera()
+  await step
+  assert.deepEqual(run.state().failed, ['Cue: i.0.mute = 0'])
+  await run.resume()
+  await run.sendFailed()
+  assert.ok(r.sent.includes('i.0.mute=0'))
+})
+
+test('Next after SAFE keeps the mics muted and says so; Unmute puts them and auto-mix back', async () => {
+  const { r, deps } = rig()
+  const run = new ShowRunner(deps, dirWith([{ id: 'a', title: 'One' }, { id: 'b', title: 'Two' }]))
+  await run.next()
+  await run.safe()
+  assert.deepEqual(run.state().safeLeft, [], 'Resume covers it while SAFE is on')
+  assert.equal(run.unmuteSafe().ok, false)
+  await run.next()
+  assert.deepEqual([...r.muted].sort(), ['i.0', 'i.1'])
+  assert.deepEqual(run.state().safeLeft, ['i.0', 'i.1'])
+  assert.equal(run.unmuteSafe().ok, true)
+  assert.deepEqual([...r.muted], [])
+  assert.equal(r.auto, true)
+  assert.deepEqual(run.state().safeLeft, [])
+})
+
+test('a mic someone unmutes is no longer offered, and reset keeps the rest', async () => {
+  const { r, deps } = rig()
+  const run = new ShowRunner(deps, dirWith([{ id: 'a', title: 'One' }, { id: 'b', title: 'Two' }]))
+  await run.next()
+  await run.safe()
+  await run.next()
+  r.muted.delete('i.0')
+  run.micOpened('i.0')
+  run.reset()
+  assert.deepEqual(run.state().safeLeft, ['i.1'])
+})
+
+test('a fade cut short can be run again', async () => {
+  const { deps } = rig()
+  const run = new ShowRunner(deps, dirWith([{ id: 'a', title: 'One', cues: ['fade player1 -20 over 3s'] }]))
+  await run.next()
+  run.fadeStopped('p.0.mix', 'mixer not synchronized')
+  assert.equal(run.state().failed.length, 1)
+  assert.equal(run.lastFired.at(-1)?.ok, false)
 })

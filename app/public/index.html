@@ -415,9 +415,11 @@
     <div id="info">
       <div id="notesBox" class="panel">
         <div id="resumeNote" hidden style="border:1px solid var(--warn);border-radius:8px;padding:8px;margin-bottom:6px;display:flex;gap:8px;align-items:center;flex-wrap:wrap"><span style="flex:1">Picked up where the show was before a restart. Nothing was re-sent.</span><button id="resumeTop" class="ctl" type="button">Start from the top</button></div>
+        <div id="safeLeft" hidden style="border:1px solid var(--warn);border-radius:8px;padding:8px;margin-bottom:6px;display:none;gap:8px;align-items:center;flex-wrap:wrap"><span id="safeLeftTxt" style="flex:1"></span><button id="safeUnmute" class="ctl" type="button">Unmute</button></div>
         <div id="curTitle">-</div>
         <div id="notes" class="muted"></div>
         <div id="fired"></div>
+        <button id="sendFailed" class="ctl" type="button" hidden style="margin-top:6px"></button>
       </div>
     </div>
     <div id="upnext">
@@ -701,6 +703,13 @@ function render(r) {
   const cur = sh.steps[sh.index], nxt = sh.steps[nxtI]
   $('resumeNote').hidden = !sh.resumed
   $('resumeNote').style.display = sh.resumed ? 'flex' : 'none'
+  const left = sh.safeLeft || []
+  $('safeLeft').hidden = !left.length
+  $('safeLeft').style.display = left.length ? 'flex' : 'none'
+  if (left.length) $('safeLeftTxt').textContent = `${micNames(left)} still muted by SAFE`
+  const redo = !sh.safeAt && !sh.rehearsal ? (sh.failed || []) : []
+  $('sendFailed').hidden = !redo.length
+  if (redo.length) $('sendFailed').textContent = redo.length === 1 ? 'Send the failed cue again' : `Send ${redo.length} failed cues again`
   $('curTitle').textContent = cur ? `${sh.index + 1}. ${cur.title}` : 'No steps'
   $('notes').textContent = cur?.notes || ''
   $('fired').textContent = sh.lastFired.length ? 'Fired: ' + sh.lastFired.map((f) => `${f.what} ${f.ok ? (f.reason ? '(' + f.reason + ')' : '✓') : '✗ ' + f.reason}`).join(' · ') : ''
@@ -899,6 +908,18 @@ $('steps').onclick = async (e) => {
   const i = Number(li.dataset.i)
   if (R.show.started && i === R.show.index) return
   if (await uiConfirm(`Jump to step ${i + 1}, "${R.show.steps[i].title}"? It fires that step${R.show.rehearsal ? ' (rehearsal: nothing goes out)' : ''}.`, { ok: `Jump to step ${i + 1}` })) post('/api/show/goto/' + i)
+}
+const micNames = (chs) => chs.map((ch) => (R?.mics || []).find((m) => m.ch === ch)?.label || ch).join(', ')
+$('safeUnmute').onclick = async () => {
+  const left = R?.show?.safeLeft || []
+  if (!left.length || !await uiConfirm(`Unmute ${micNames(left)}? SAFE muted them.${R.show.safeLeftAuto ? ' Auto-level goes back on too.' : ''}`, { ok: 'Unmute' })) return
+  await post('/api/safe/unmute')
+}
+$('sendFailed').onclick = async () => {
+  const list = R?.show?.failed || []
+  const seen = { from: R.show.index, at: R.show.stepStartedAt } // refused if the show moves before it arrives
+  if (!list.length || !await uiConfirm(`Send these again?\n${list.join('\n')}`, { ok: 'Send again' })) return
+  await uiBusy($('sendFailed'), 'Sending', () => post('/api/show/send-failed', seen))
 }
 let safeArmed = 0, safeTick = 0
 function safeShow() {

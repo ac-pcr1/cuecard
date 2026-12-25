@@ -71,6 +71,7 @@
  *   POST /api/show/import       an exported file (one show or a bundle): saved under My shows, templates untouched
  *   POST /api/show/save         body: the whole show {name, steps}
  *   POST /api/safe             drop to the safe state in room.json
+ *   POST /api/safe/unmute      open the mics SAFE left muted after Next; POST /api/show/send-failed {from?, at?} sends what the step could not
  *   POST /api/screens/close-all | /api/screens/auto-close {"on":true}   Windows program: close OBS's room-screen windows (also on End show, if auto-close is on)
  *   POST /api/output/:id/dismiss   forget a failed or dropped output warning
  *   POST /api/output/:id/start|stop   POST /api/outputs/stop-all   stop everything OBS is sending (the end-of-show cleanup)
@@ -291,7 +292,7 @@ export function startHttp(app: App, room: Room, access: Access, port: number, ho
         const pf = nxt ? sh.preflight(nxt) : null
         return json(res, 200, { started: sh.started, index: i, total: sh.show.steps.length, title: cur?.title ?? '', nextTitle: nxt?.title ?? '', nextIndex: nxt ? n : null,
           red: pf?.light === 'red' ? pf.checks.filter((c) => c.result === 'fail').map((c) => c.label + (c.detail ? ': ' + c.detail : '')) : [],
-          safe: !!sh.safeAt, rehearsal: sh.rehearsal, endsAt: cur?.durationMin && sh.started && sh.clockRunning ? sh.stepStartedAt + cur.durationMin * 60000 : null, now: Date.now(), control: access.canControl(req) })
+          safe: !!sh.safeAt, safeLeft: sh.state().safeLeft.length, rehearsal: sh.rehearsal, endsAt: cur?.durationMin && sh.started && sh.clockRunning ? sh.stepStartedAt + cur.durationMin * 60000 : null, now: Date.now(), control: access.canControl(req) })
       }
       if (req.method === 'GET' && (path === '/api/show/export' || path === '/api/show/export/all')) {
         const all = path.endsWith('/all'), data = all ? room.show.exportAll() : room.show.exportCurrent()
@@ -538,6 +539,13 @@ export function startHttp(app: App, room: Room, access: Access, port: number, ho
         if (Number.isInteger(b.from) && (b.from !== room.show.index || b.started !== room.show.started)) return json(res, 200, { ok: false, reason: 'The show already moved. Check the current step, then press again.' })
         return json(res, 200, await (path === '/api/show/next' ? room.show.next() : room.show.back()))
       }
+      if (path === '/api/show/send-failed') {
+        // same guard as Next: the page says which run of which step it is looking at
+        const b = await body(req).catch(() => ({}))
+        if (Number.isInteger(b.from) && (b.from !== room.show.index || b.at !== room.show.stepStartedAt)) return json(res, 200, { ok: false, reason: 'The show already moved. Check the current step.' })
+        return json(res, 200, await room.show.sendFailed())
+      }
+      if (path === '/api/safe/unmute') return json(res, 200, room.show.unmuteSafe())
       if (path === '/api/show/reset') { room.show.reset(); return json(res, 200, { ok: true }) }
       if ((m = /^\/api\/show\/goto\/(\d{1,3})$/.exec(path))) {
         // A key made for an older layout carries a stamp of the step it meant; refuse (red key) rather than jump somewhere else
@@ -670,6 +678,7 @@ export function startHttp(app: App, room: Room, access: Access, port: number, ho
       if (path === '/api/safe/resume') return json(res, 200, { ok: true, fired: await room.show.resume() })
       if (path === '/api/safe' || path === '/api/panic') return json(res, 200, { ok: true, fired: await room.show.safe() })
       if (path === '/api/outputs/stop-all') {
+        if (!room.show.rehearsal) room.show.endRun() // or a cue still waiting fires after the show has ended
         const r = await room.stopAllOutputs()
         room.recorder.end(room.show.rehearsal ? 'End show (rehearsal)' : 'End show')
         const screens = room.closer.autoClose && !room.show.rehearsal ? await room.closeRoomScreens() : undefined

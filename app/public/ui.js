@@ -441,7 +441,7 @@ window.uiUnlockButton = () => {
     $b('sbTitle').textContent = S.started ? `${S.index + 1}. ${S.title}` : 'Show not started'
     const left = S.endsAt ? Math.round((S.endsAt - Date.now() + (S.skew || 0)) / 1000) : null
     const time = left === null ? '' : ` \u00b7 ${left < 0 ? '+' : ''}${Math.floor(Math.abs(left) / 60)}:${String(Math.abs(left) % 60).padStart(2, '0')} ${left < 0 ? 'over' : 'left'}`
-    $b('sbSub').textContent = note && Date.now() < noteUntil ? note : (S.rehearsal ? 'Rehearsal \u00b7 ' : '') + `Step ${S.started ? S.index + 1 : 0} of ${S.total}` + time
+    $b('sbSub').textContent = note && Date.now() < noteUntil ? note : (S.rehearsal ? 'Rehearsal \u00b7 ' : '') + (S.safeLeft ? `${S.safeLeft} mic${S.safeLeft > 1 ? 's' : ''} still muted by SAFE \u00b7 ` : '') + `Step ${S.started ? S.index + 1 : 0} of ${S.total}` + time
     const arm = armed && Date.now() - armed < 3000
     if (!arm) armed = 0
     safe.disabled = !S.control; safe.classList.toggle('arm', !!arm); safe.classList.toggle('on', S.safe && !arm)

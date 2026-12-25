@@ -68,7 +68,7 @@ export class App extends EventEmitter<{ actions: [Action[]]; desk: [key: string,
       if (ours) return // our own write coming back
       if (/\.(mix|mute)$/.test(k)) this.emit('desk', k, v, typeof prev === 'number' ? prev : undefined)
     })
-    this.mixer.on('status', (s) => this.log(`mixer: ${s}`))
+    this.mixer.on('status', (s) => { this.log(`mixer: ${s}`); if (s !== 'ready') this.engine.forgetMixer() })
     this.mixer.on('ready', () => this.log(`synced: ${this.mixer.state.size} keys, model ${this.mixer.model}`))
     // the source tag is what the caller declared (writesource.ts); a command is logged inside the caller's call, a key write when its batch goes out
     this.mixer.on('write', (b, dry) => this.log(`${dry ? '[dry-run] would write' : 'write'} [source=${sourcesFor(Object.keys(b), this.writeSrc)}] ${JSON.stringify(b)}`))

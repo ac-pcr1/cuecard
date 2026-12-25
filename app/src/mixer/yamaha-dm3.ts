@@ -137,6 +137,8 @@ export class YamahaDm3 extends EventEmitter<MixerEvents> implements Mixer {
     sock.on('error', () => {})
     sock.on('close', () => {
       this.clearTimers()
+      this.pending.clear() // or the next write after reconnecting would send these too
+      this.pendingValue.clear()
       this.state.clear()
       this.setStatus('disconnected')
       if (!this.closed) this.retry = setTimeout(() => this.connect(), 3000)

@@ -148,6 +148,26 @@ await post('/api/mode/simple')
   await ctx.close()
 }
 
+// After SAFE and Next the mics stay muted, and a step that could not send something offers it again
+{
+  await post('/api/show/save', { name: 'Check', steps: [{ id: 'one', title: 'One' }, { id: 'two', title: 'Two', cues: ['cam nope preset 1'] }] })
+  await post('/api/show/reset'); await post('/api/show/next'); await post('/api/safe'); await sleep(500); await post('/api/show/next'); await sleep(1500)
+  for (const name of ['laptop', 'phone']) {
+    const { page, ctx } = await open(name, '/?operator=1')
+    report.checks[`mics SAFE left muted are named on ${name}`] = await page.locator('#safeUnmute').isVisible()
+    report.checks[`a failed cue can be sent again on ${name}`] = await page.locator('#sendFailed').isVisible()
+    await shot(page, `8-after-safe-${name}`)
+    if (name === 'laptop') {
+      await page.locator('#safeUnmute').click(); await sleep(300)
+      await page.click('.uiBack .uiOk'); await sleep(1500)
+      report.checks['Unmute opens the mics SAFE muted'] = !(await page.locator('#safeUnmute').isVisible())
+      // the second screen still has something to unmute
+      await post('/api/safe'); await sleep(500); await post('/api/show/back'); await sleep(500); await post('/api/show/next'); await sleep(1500)
+    }
+    await ctx.close()
+  }
+}
+
 // Dry run: does the operator see that nothing is being sent?
 app.kill(); await sleep(800); app = startApp(8080, false); await sleep(4000)
 for (const name of Object.keys(sizes)) {

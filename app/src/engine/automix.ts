@@ -100,6 +100,13 @@ export class AutoMixEngine {
     return (this.handsOffUntil.get(ch) ?? 0) > now
   }
 
+  /** The mixer link dropped: what we thought the faders were doing is out of date. */
+  forgetMixer(): void {
+    this.bedLevel.clear()
+    this.ours.clear()
+    this.clipFrames.clear()
+  }
+
   /** Releases a manual hold (UI button). */
   release(ch: string): void {
     this.handsOffUntil.delete(ch)

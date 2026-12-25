@@ -59,6 +59,8 @@ export class DlzConnection extends EventEmitter<DlzEvents> implements Mixer {
       this.socket!.emit('message', { cmd: 'INIT', id: this.nextId++ })
     })
     this.socket.on('disconnect', () => {
+      // a write still waiting would be held by the socket and land after the reconnect, long after it was meant
+      this.queue.stop()
       this.state.clear()
       this.setStatus('disconnected')
     })

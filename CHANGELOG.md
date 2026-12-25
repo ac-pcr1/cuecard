@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- **SAFE stops a step that is still going out**: the rest of its cues (an unmute, a camera move, a stream start) are not sent.
+- **A second Next cannot run two steps over each other**: while a step is still being sent, another press is refused. After 5 s it takes over and the old step's leftover cues are dropped.
+- **Pressing SAFE twice no longer loses Resume**: auto-mix comes back, and a mic that was muted before SAFE stays muted.
+- **SAFE during a mixer drop-out**: mics that could not be muted are muted when the mixer comes back, while SAFE is still on. Resume waits for the mixer instead of ending SAFE with mics still muted.
+- **Nothing stale after a drop-out**: a write still waiting when the link dropped is thrown away, ducking starts from the fader as it is, and a fade that was cut short says so.
+- **End show cancels delayed cues** that had not fired yet.
+- **Send the failed cues again**: what a step could not send can be re-sent on its own, after a confirm. Nothing is re-sent by itself.
+- **Mics left muted by SAFE are shown**: Next still does not unmute them; a note names them and has an Unmute button.
 - **The show survives a restart**: after a crash, update or power cut, Cue Card comes back at the step it was on (and in SAFE or rehearsal if it was), for up to six hours. Nothing is re-sent, and a closing step will not stop outputs on its own after a restart. **Start from the top** clears it.
 - **Next and SAFE stay with you**: Console, Camera, Wireless, Setup, Auto-mix and Help show the current step, Next, SAFE and a way back to the run of show.
 - **Two screens cannot skip a step**: if another screen or a Stream Deck key has already moved the show, a page's Next or Back is refused instead of moving again.

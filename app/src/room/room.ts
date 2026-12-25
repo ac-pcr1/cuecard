@@ -142,6 +142,7 @@ export class Room {
       set: (k, v) => app.manualSet(k, v),
       dryRun: () => app.mixer.dryRun,
       log,
+      failed: (k, reason) => this.show.report({ what: `Fade ${k.replace('.mix', '')} stopped part way`, ok: false, reason }),
     })
     const target = { set: (k: string, v: number | string) => app.manualSet(k, v), command: (c: string, a?: Record<string, unknown>) => app.mixer.command(c, a), fade: (k: string, to: number, ms: number, curve: 'linear' | 'ease') => this.fades.start(k, to, ms, curve) }
     this.show = new ShowRunner(
@@ -192,12 +193,14 @@ export class Room {
         autoMixOff: () => void app.setAuto(false),
         stopFades: () => this.fades.cancel(),
         unmuteMic: (ch) => app.manualSet(`${ch}.mute`, 0),
-        autoMixOn: () => void app.setAuto(true),
+        autoMixOn: () => app.setAuto(true),
+        micMuted: (ch) => (app.mixer.state.has(`${ch}.mute`) ? app.mixer.num(`${ch}.mute`) === 1 : null),
         autoMixIsOn: () => app.engine.enabled,
         log,
       },
       showsDir,
     )
+    app.mixer.on('ready', () => this.show.mixerBack())
     this.history = new ShowHistory(join(showsDir, '..', 'state', 'show-history'))
     this.show.history = this.history
     this.recorder = new ShowRecorder(join(showsDir, '..', 'state', 'show-runs'), Date.now, join(showsDir, '..', 'state', 'recording.json'))

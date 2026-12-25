@@ -87,12 +87,14 @@ export interface ShowDeps {
   startOutput(id: string): Promise<{ ok: boolean; reason?: string }>
   press(p: CompanionPress): Promise<{ ok: boolean; reason?: string }>
   muteMic(ch: string): { ok: boolean; reason?: string }
+  /** Optional: is the mic muted on the mixer right now? null when the mixer has not said. */
+  micMuted?(ch: string): boolean | null
   autoMixOff(): void
   /** Optional: stop timed fades (SAFE does). */
   stopFades?(): void
   /** Optional: needed for "Resume" after SAFE. */
   unmuteMic?(ch: string): { ok: boolean; reason?: string }
-  autoMixOn?(): void
+  autoMixOn?(): void | { ok: boolean; reason?: string }
   autoMixIsOn?(): boolean
   /** Clean end-of-show stop of every live output (optional; used by stopAfter steps). */
   stopOutputs?(): Promise<unknown>
@@ -162,6 +164,14 @@ export class ShowRunner extends EventEmitter<{ changed: [] }> {
   recorder?: ShowRecorder
   private safeAutoWasOn = false
   private safeMuted: string[] = []
+  /** Mics SAFE was asked to mute while the mixer had not said whether they already were. */
+  private safeUnknown: string[] = []
+  /** Counts SAFE presses, so work started before one can tell it happened. */
+  private safeCount = 0
+  /** Set while a step's cues are being sent. */
+  private sending: { gen: number; since: number } | null = null
+  /** How long a step may take to send before another press is allowed to take over from it. */
+  takeOverMs = 5000
   /** False until a step has been run: the first step is shown as ready, its clock not running, nothing fired. */
   started = false
   /** False while a hold-clock step waits for Start clock. */
@@ -196,7 +206,7 @@ export class ShowRunner extends EventEmitter<{ changed: [] }> {
 
   /** Where the run is, so a restart (crash, update, power) does not put a live show back at step 1. */
   private saveRun() {
-    const run = { at: Date.now(), started: this.started, step: this.show.steps[this.index]?.id, stepStartedAt: this.stepStartedAt, clockRunning: this.clockRunning, rehearsal: this.rehearsal, safeAt: this.safeAt, safeMuted: this.safeMuted, safeAutoWasOn: this.safeAutoWasOn }
+    const run = { at: Date.now(), started: this.started, step: this.show.steps[this.index]?.id, stepStartedAt: this.stepStartedAt, clockRunning: this.clockRunning, rehearsal: this.rehearsal, safeAt: this.safeAt, safeMuted: this.safeMuted, safeUnknown: this.safeUnknown, safeAutoWasOn: this.safeAutoWasOn }
     try {
       writeFileSync(this.runFile + '.tmp', JSON.stringify(run))
       renameSync(this.runFile + '.tmp', this.runFile)
@@ -219,13 +229,16 @@ export class ShowRunner extends EventEmitter<{ changed: [] }> {
     this.safeAt = Number(r.safeAt) || null
     this.safeMuted = Array.isArray(r.safeMuted) ? r.safeMuted.map(String) : []
     this.safeAutoWasOn = r.safeAutoWasOn === true
+    this.safeUnknown = Array.isArray(r.safeUnknown) ? r.safeUnknown.map(String) : []
     this.stopHandled = this.stopKey() // a restart must never stop live outputs on its own
     this.deps.log(`picked the show up at step ${i + 1} "${this.show.steps[i].title}" after a restart; nothing was sent`)
   }
 
   /** Back to the top, nothing run. Fires nothing. */
   reset() {
-    this.cueGen++
+    this.cancelCues()
+    this.safeMuted = []
+    this.safeUnknown = []
     this.index = 0
     this.started = false
     this.resumed = false
@@ -430,9 +443,47 @@ export class ShowRunner extends EventEmitter<{ changed: [] }> {
     return this.goTo(this.index - 1)
   }
 
+  /** Drops whatever has not been sent yet: the rest of a step still going out, and cues waiting on "after". */
+  cancelCues() {
+    this.cueGen++
+    this.sending = null
+  }
+
+  /** Something that happened outside a press, shown with the last step's results. */
+  report(f: Fired) {
+    this.lastFired = [...this.lastFired, f]
+    this.recorder?.event('cue', f)
+    this.emit('changed')
+  }
+
+  /**
+   * The mixer is connected again. Nothing from the run is sent, with one exception: while SAFE is on, any mic it
+   * should have muted that is still open (the mute never arrived, or the mixer restarted) is muted now.
+   */
+  mixerBack() {
+    if (this.safeAt === null || this.rehearsal) return
+    const d = this.deps
+    const out: Fired[] = []
+    for (const ch of [...this.safeMuted]) {
+      if (d.micMuted?.(ch) === true) {
+        // muted already, and SAFE never knew how it was before: leave it to whoever muted it
+        if (this.safeUnknown.includes(ch)) this.safeMuted = this.safeMuted.filter((c) => c !== ch)
+        continue
+      }
+      out.push({ what: `Mute ${ch} (mixer is back, SAFE is on)`, ...d.muteMic(ch) })
+    }
+    this.safeUnknown = []
+    this.saveRun()
+    if (!out.length) return
+    d.log(`SAFE after reconnect: ${out.map((f) => `${f.what} ${f.ok ? 'ok' : 'FAILED ' + f.reason}`).join('; ')}`)
+    for (const f of out) this.report(f)
+  }
+
   async goTo(i: number): Promise<{ ok: boolean; reason?: string; fired?: Fired[] }> {
     const step = this.show.steps[i]
     if (!step) return { ok: false, reason: 'no such step' }
+    // a second press while cues are still going out would run two steps over each other
+    if (this.sending && Date.now() - this.sending.since < this.takeOverMs) return { ok: false, reason: 'The last step is still being sent. Press again in a moment.' }
     const wasStarted = this.started
     this.index = i
     this.started = true
@@ -443,12 +494,21 @@ export class ShowRunner extends EventEmitter<{ changed: [] }> {
     this.saveRun() // before the cues: if the app dies while firing, it comes back on this step
     if (!wasStarted && !this.rehearsal) this.history?.record('started', this.show)
     if (!wasStarted) this.recorder?.begin(this.show, this.rehearsal)
-    this.lastFired = await this.fire(step, wasStarted)
-    this.recorder?.event('step', { index: i, title: step.title, fired: this.lastFired })
-    await this.stageNext(i)
+    const gen = ++this.cueGen // a new step cancels the last step's waiting cues
+    const sending = { gen, since: Date.now() }
+    this.sending = sending
+    let fired: Fired[]
+    try { fired = await this.fire(step, wasStarted, gen) }
+    finally { if (this.sending === sending) this.sending = null }
+    this.recorder?.event('step', { index: i, title: step.title, fired })
+    // SAFE, End show, Back to the top or a later press came in while this was going out: theirs stays on screen
+    if (gen === this.cueGen) {
+      this.lastFired = fired
+      await this.stageNext(i)
+    }
     this.deps.log(`step ${i + 1} "${step.title}"${this.rehearsal ? ' (rehearsal)' : ''}`)
     this.emit('changed')
-    return { ok: true, fired: this.lastFired }
+    return { ok: true, fired }
   }
 
   /** Studio Mode: line up the following step's scene in preview so Next just takes it. */
@@ -473,8 +533,7 @@ export class ShowRunner extends EventEmitter<{ changed: [] }> {
     return { ok: true, reason: `in ${(c.afterMs ?? 0) / 1000}s` }
   }
 
-  private async fire(step: Step, wasStarted: boolean): Promise<Fired[]> {
-    this.cueGen++ // a new step cancels the last step's waiting cues
+  private async fire(step: Step, wasStarted: boolean, gen: number): Promise<Fired[]> {
     const d = this.deps
     const out: Fired[] = []
     const plan: Array<[string, () => Promise<{ ok: boolean; reason?: string }>]> = []
@@ -497,9 +556,13 @@ export class ShowRunner extends EventEmitter<{ changed: [] }> {
         if (o && o.kind !== 'manual' && !d.outputLive(id)) plan.push([`Start ${o.label}`, () => d.startOutput(id)])
       }
     for (const [what, run] of plan) {
+      if (gen !== this.cueGen) { out.push({ what, ok: false, reason: 'not sent: a later press took over' }); continue }
       if (this.rehearsal) { out.push({ what, ok: true, reason: 'rehearsal: not sent' }); continue }
+      const safes = this.safeCount
       const r = await run().catch((e) => ({ ok: false, reason: (e as Error).message }))
       out.push({ what, ok: r.ok, reason: r.reason })
+      // a scene change that was already on its way can land after SAFE's: put the safe scene back
+      if (safes !== this.safeCount && what.startsWith('OBS scene ') && this.safeAt !== null && d.room.safe.obsScene) await d.setScene(d.room.safe.obsScene)
     }
     return out
   }
@@ -507,18 +570,31 @@ export class ShowRunner extends EventEmitter<{ changed: [] }> {
   async safe(): Promise<Fired[]> {
     const d = this.deps
     const p = d.room.safe
+    const resafe = this.safeAt !== null
     this.safeAt = Date.now()
-    this.cueGen++ // SAFE cancels cues still waiting
+    this.cancelCues() // SAFE cancels cues still waiting, and the rest of a step still going out
     const out: Fired[] = []
     d.stopFades?.()
-    this.safeAutoWasOn = !!d.autoMixIsOn?.()
-    this.safeMuted = [...p.muteMics]
-    this.saveRun()
+    this.safeCount++
     if (this.rehearsal) {
+      this.saveRun()
       out.push({ what: 'Safe', ok: true, reason: 'rehearsal: not sent' })
     } else {
+      // What Resume has to put back. A second SAFE (or one after Next) must not forget what the first one changed,
+      // and a mic somebody had muted before SAFE stays muted.
+      const autoWasOn = !!d.autoMixIsOn?.()
+      this.safeAutoWasOn = resafe ? this.safeAutoWasOn || autoWasOn : autoWasOn
+      const still = this.safeMuted.filter((ch) => d.micMuted?.(ch) !== false)
+      const muted = new Set(still)
+      for (const ch of p.muteMics) {
+        const before = d.micMuted?.(ch)
+        if (before !== true) muted.add(ch)
+        if (before === null && !this.safeUnknown.includes(ch)) this.safeUnknown.push(ch)
+      }
+      this.safeMuted = [...muted]
       if (p.autoMixOff) { d.autoMixOff(); out.push({ what: 'Auto-mix off', ok: true }) }
       for (const ch of p.muteMics) { const r = d.muteMic(ch); out.push({ what: `Mute ${ch}`, ...r }) }
+      this.saveRun()
       if (p.obsScene) out.push({ what: `OBS scene ${p.obsScene}`, ...(await d.setScene(p.obsScene)) })
       for (const c of p.companion) out.push({ what: `Companion ${c.page}/${c.row}/${c.col}`, ...(await d.press(c)) })
     }
@@ -538,10 +614,23 @@ export class ShowRunner extends EventEmitter<{ changed: [] }> {
     const step = this.show.steps[this.index]
     if (this.rehearsal) {
       out.push({ what: 'Resume', ok: true, reason: 'rehearsal: not sent' })
+    } else if (d.mixerReady?.() === false && (this.safeMuted.length || this.safeAutoWasOn)) {
+      // ending SAFE now would forget what it muted: stay in SAFE, send nothing, and let Resume be pressed again
+      out.push({ what: 'Resume', ok: false, reason: 'mixer not connected: still in SAFE. Press Resume again when it is back.' })
+      this.lastFired = out
+      this.emit('changed')
+      return out
     } else {
       for (const ch of this.safeMuted) if (d.unmuteMic) out.push({ what: `Unmute ${ch}`, ...d.unmuteMic(ch) })
-      if (this.safeAutoWasOn && d.autoMixOn) { d.autoMixOn(); out.push({ what: 'Auto-mix on', ok: true }) }
+      if (this.safeAutoWasOn && d.autoMixOn) { const r = d.autoMixOn(); out.push({ what: 'Auto-mix on', ...(r ?? { ok: true }) }) }
+      this.safeMuted = []
+      this.safeUnknown = []
+      const safes = this.safeCount
       if (step?.scene) out.push({ what: `OBS scene ${step.scene}`, ...(await d.setScene(step.scene)) })
+      if (safes !== this.safeCount) { // SAFE was pressed again meanwhile: it stays on, with its scene
+        if (d.room.safe.obsScene) await d.setScene(d.room.safe.obsScene)
+        return out
+      }
     }
     this.safeAt = null
     this.saveRun()

@@ -13,6 +13,8 @@ export type FadeIo = {
   /** In dry run a fade is one logged write of the end level. */
   dryRun(): boolean
   log(m: string): void
+  /** Optional: a fade ended short of its level because a write was refused (the mixer dropped). */
+  failed?(key: string, reason: string): void
 }
 
 const ease = (t: number) => t * t * (3 - 2 * t) // smoothstep
@@ -48,7 +50,7 @@ export class FadeRunner {
       const t = Math.min(1, (now() - t0) / ms)
       const v = t >= 1 ? to : round(from + (to - from) * shape(curve, t))
       const r = this.io.set(key, v)
-      if (!r.ok) { this.stop(key); this.io.log(`fade of ${key} stopped: ${r.reason}`); return }
+      if (!r.ok) { this.stop(key); this.io.log(`fade of ${key} stopped: ${r.reason}`); this.io.failed?.(key, r.reason ?? 'refused'); return }
       run.recent.push(v); if (run.recent.length > 3) run.recent.shift()
       if (t >= 1) this.stop(key)
     }

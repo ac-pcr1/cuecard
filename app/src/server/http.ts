@@ -670,6 +670,7 @@ export function startHttp(app: App, room: Room, access: Access, port: number, ho
       if (path === '/api/safe/resume') return json(res, 200, { ok: true, fired: await room.show.resume() })
       if (path === '/api/safe' || path === '/api/panic') return json(res, 200, { ok: true, fired: await room.show.safe() })
       if (path === '/api/outputs/stop-all') {
+        if (!room.show.rehearsal) room.show.cancelCues() // or a cue still waiting fires after the show has ended
         const r = await room.stopAllOutputs()
         room.recorder.end(room.show.rehearsal ? 'End show (rehearsal)' : 'End show')
         const screens = room.closer.autoClose && !room.show.rehearsal ? await room.closeRoomScreens() : undefined
